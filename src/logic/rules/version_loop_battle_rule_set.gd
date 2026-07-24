@@ -265,7 +265,7 @@ func _resolve_random_outcome(battle) -> String:
 		if _blank_lottery_tube_ready and GameState.has_relic("blank_lottery_tube"):
 			_blank_lottery_tube_ready = false
 			battle.player.gain_shield(battle.modify_shield_amount(battle.player, battle.player, 4))
-			battle.notify_world_rule_feedback("歪了：空白签筒记录失败，获得 1 保底与 4 护盾")
+			battle.notify_relic_triggered("blank_lottery_tube", "空白签筒：首次歪时获得 1 保底与 4 点护盾")
 		else:
 			battle.notify_world_rule_feedback("歪了：失败记录为保底")
 	else:
@@ -623,7 +623,7 @@ func _track_xunji_card(battle, card: Resource) -> void:
 		if _xunji_macro_ready and GameState.has_relic("unsaved_macro"):
 			_xunji_macro_ready = false
 			_replay_xunji_script(battle, 40)
-			battle.notify_world_rule_feedback("未保存的宏：首次录制立即以 40% 强度复演")
+			battle.notify_relic_triggered("unsaved_macro", "未保存的宏：首次录制立即以 40% 强度复演")
 	if not payload.is_empty():
 		_xunji_last_payload = payload.duplicate(true)
 		_xunji_replayable_played_this_turn += 1
@@ -799,7 +799,7 @@ func _add_meme_shards(battle, amount: int) -> int:
 	if _mimo_index_ready and GameState.has_relic("discarded_index"):
 		_mimo_index_ready = false
 		granted += 1
-		battle.notify_world_rule_feedback("废弃索引：首次回收额外获得 1 枚模因片")
+		battle.notify_relic_triggered("discarded_index", "废弃索引：首次回收额外获得 1 枚模因片")
 	var shards := GameState.add_character_run_state_int("meme_shards", granted)
 	GameState.add_character_run_state_int("recycled_count", granted)
 	battle.notify_character_resource_updated()
@@ -875,7 +875,7 @@ func _change_heat(battle, amount: int, is_card_loss: bool = true) -> int:
 		if _feilan_indicator_ready and before < 5 and after >= 5 and GameState.has_relic("unextinguished_indicator"):
 			_feilan_indicator_ready = false
 			battle.player.draw_cards(2, battle.MAX_HAND_SIZE)
-			battle.notify_world_rule_feedback("未熄指示灯点亮：首次登上热榜，抽 2 张牌")
+			battle.notify_relic_triggered("unextinguished_indicator", "未熄指示灯：首次达到 5 热度，抽 2 张牌")
 	if actual_change < 0 and is_card_loss:
 		var spent := -actual_change
 		if _feilan_heat_loss_burst:

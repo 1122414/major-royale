@@ -10,19 +10,26 @@ func get_id() -> String:
 	return "campus"
 
 
-func get_starting_energy_bonus(_battle) -> int:
-	return 1 if GameState.has_relic("elite_badge") else 0
+func get_starting_energy_bonus(battle) -> int:
+	if GameState.has_relic("elite_badge"):
+		battle.notify_relic_triggered("elite_badge", "精英徽章：本场最大能量 +1")
+		return 1
+	return 0
 
 
 func on_battle_started(battle) -> void:
 	if GameState.has_relic("flash_drive"):
 		battle.player.draw_cards(1, battle.MAX_HAND_SIZE)
+		battle.notify_relic_triggered("flash_drive", "闪存盘：开局额外抽 1 张牌")
 	if GameState.has_relic("lucky_eraser"):
+		var debuffs_before := _count_debuffs(battle.player)
 		_remove_body_debuffs(battle.player)
 		for status_id in battle.player.statuses.keys():
 			if Status.is_debuff(status_id):
 				battle.player.remove_status(status_id)
 				break
+		if _count_debuffs(battle.player) < debuffs_before:
+			battle.notify_relic_triggered("lucky_eraser", "幸运橡皮：清除 1 个负面状态")
 
 
 func get_card_cost(_battle, card: Resource, base_cost: int) -> int:
@@ -34,16 +41,22 @@ func get_card_cost(_battle, card: Resource, base_cost: int) -> int:
 func on_card_played(battle, card: Resource, shield_before_card: int) -> void:
 	if GameState.has_relic("thesis_clip") and _thesis_clip_ready and card.cost > 0:
 		_thesis_clip_ready = false
+		battle.notify_relic_triggered("thesis_clip", "论文票夹：本回合首张牌费用 -1")
 	if GameState.has_relic("scientific_calculator") and str(card.type) == "attack":
 		battle.deal_direct_damage_to_enemy(2)
+		battle.notify_relic_triggered("scientific_calculator", "科学计算器：额外造成 2 点伤害")
 	if GameState.has_relic("risk_terminal") and str(card.type) == "attack" and shield_before_card >= 10:
 		battle.deal_direct_damage_to_enemy(4)
+		battle.notify_relic_triggered("risk_terminal", "风险模型终端：高护盾攻击额外造成 4 点伤害")
 	if GameState.has_relic("red_pen") and str(card.type) == "control":
 		battle.player.gain_shield(3)
+		battle.notify_relic_triggered("red_pen", "红笔批注：控制牌获得 3 点护盾")
 	if GameState.has_relic("rubber_duck") and str(card.type) == "skill" and battle.get_turn_card_type_count("skill") == 1:
 		battle.player.draw_cards(1, battle.MAX_HAND_SIZE)
+		battle.notify_relic_triggered("rubber_duck", "橡皮鸭调试器：本回合首张技能牌额外抽 1 张")
 	if GameState.has_relic("backstage_pass") and str(card.type) == "control" and battle.get_turn_card_type_count("control") == 1:
 		battle.energy += 1
+		battle.notify_relic_triggered("backstage_pass", "后台通行证：本回合首张控制牌返还 1 点能量")
 
 	if battle.player.major_id == "medicine" and card.type == "attack" and battle.roll_chance(0.3):
 		battle.deal_direct_damage_to_enemy(3)
@@ -88,8 +101,10 @@ func on_player_turn_started(battle) -> void:
 	_thesis_clip_ready = true
 	if GameState.has_relic("coffee_thermos"):
 		battle.player.gain_shield(2)
+		battle.notify_relic_triggered("coffee_thermos", "保温咖啡杯：回合开始获得 2 点护盾")
 	if battle.turn_count == 1 and GameState.has_relic("sticky_notes"):
 		battle.player.gain_shield(5)
+		battle.notify_relic_triggered("sticky_notes", "便利贴墙：战斗开始获得 5 点护盾")
 
 
 func modify_player_draw(battle, draw_amount: int, has_draw_override: bool) -> int:
@@ -98,8 +113,10 @@ func modify_player_draw(battle, draw_amount: int, has_draw_override: bool) -> in
 	return draw_amount
 
 
-func modify_pressure_damage_multiplier(_battle, multiplier: float) -> float:
+func modify_pressure_damage_multiplier(battle, multiplier: float) -> float:
 	if GameState.has_relic("noise_cancelling"):
+		if multiplier > 1.0:
+			battle.notify_relic_triggered("noise_cancelling", "降噪耳机：压力圈额外伤害减半")
 		return 1.0 + (multiplier - 1.0) * 0.5
 	return multiplier
 
@@ -112,13 +129,17 @@ func modify_shield_amount(battle, caster, _target, amount: int) -> int:
 
 func modify_heal_amount(battle, caster, _target, amount: int) -> int:
 	if caster == battle.player and GameState.has_relic("field_kit"):
+		battle.notify_relic_triggered("field_kit", "随身诊疗箱：治疗量 +3")
 		return amount + 3
 	return amount
 
 
 func after_heal(battle, caster, target, actual_healed: int, requested_heal: int) -> void:
 	if caster == battle.player and target == battle.player and GameState.has_relic("field_kit"):
-		target.gain_shield(maxi(0, requested_heal - actual_healed))
+		var overflow := maxi(0, requested_heal - actual_healed)
+		target.gain_shield(overflow)
+		if overflow > 0:
+			battle.notify_relic_triggered("field_kit", "随身诊疗箱：溢出治疗转化为 %d 点护盾" % overflow)
 
 
 func on_player_damaged(battle) -> void:
@@ -131,3 +152,11 @@ func on_player_damaged(battle) -> void:
 func _remove_body_debuffs(character: Character) -> void:
 	for status_id in ["bleed", "pressure"]:
 		character.remove_status(status_id)
+
+
+func _count_debuffs(character: Character) -> int:
+	var count := 0
+	for status_id in character.statuses:
+		if Status.is_debuff(str(status_id)):
+			count += 1
+	return count

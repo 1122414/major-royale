@@ -74,6 +74,7 @@ func _ready() -> void:
 	_test_persistent_upgrade_tracks()
 	await _test_ai_native_presentation()
 	await _test_defense_window_presentation()
+	await _test_relic_presentation()
 	print("TEST: 所有战斗逻辑测试通过")
 
 	print("TEST: 开始局内状态回归测试")
@@ -1012,6 +1013,8 @@ func _test_event_chains_and_relic_synergies() -> void:
 
 func _test_major_relic_effects() -> void:
 	assert(RelicCatalog.all_ids().size() == 19, "遗物池应包含校园遗物与版本回环四名角色初始遗物")
+	for relic_id in RelicCatalog.all_ids():
+		assert(not str(RelicCatalog.get_info(relic_id).get("icon", "")).is_empty(), "每件遗物都应提供战斗栏图标: %s" % relic_id)
 	var major_relics := {
 		"computer": "rubber_duck",
 		"law": "red_pen",
@@ -1038,6 +1041,12 @@ func _test_major_relic_effects() -> void:
 	computer_battle.energy = 3
 	computer_battle.play_card(0)
 	assert(computer_player.hand.size() == 2, "橡皮鸭应让每回合第一张技能牌额外抽 1 张")
+	assert(
+		computer_battle.get_relic_trigger_history().any(
+			func(trigger: Dictionary) -> bool: return str(trigger.get("relic_id", "")) == "rubber_duck"
+		),
+		"遗物生效时应写入可供界面展示的触发记录"
+	)
 
 	GameState.start_run("law")
 	GameState.run_relic_ids = ["red_pen"]
@@ -1403,6 +1412,29 @@ func _test_defense_window_presentation() -> void:
 	assert(not screen.defense_window.visible, "确认站位后应关闭答辩窗口")
 	assert(not screen.battle_stage.get_node("LaneZones").visible, "动作结算后应收起站位区")
 	assert(screen._battle.state == Battle.BattleState.PLAYER_TURN, "动作结算后应正常进入下一玩家回合")
+	screen.queue_free()
+	await get_tree().process_frame
+	Settings.ai_enabled = previous_ai_enabled
+
+
+func _test_relic_presentation() -> void:
+	var previous_ai_enabled := Settings.ai_enabled
+	Settings.ai_enabled = false
+	GameState.start_run("computer")
+	GameState.run_relic_ids = ["gym_bracelet", "mentor_letter"]
+	GameState.player_stats["current_enemy_id"] = "gpa_anxiety"
+	var packed := load("res://src/ui/screens/battle.tscn") as PackedScene
+	var screen := packed.instantiate()
+	add_child(screen)
+	await get_tree().process_frame
+	assert(screen.relic_grid.get_child_count() == 2, "战斗界面应逐件显示当前遗物")
+	var first_relic_button := screen.relic_grid.get_child(0) as Button
+	assert(first_relic_button != null and not first_relic_button.text.is_empty(), "遗物栏应使用可辨识图标")
+	assert("健身房手环" in first_relic_button.tooltip_text, "遗物图标应能查看名称与完整效果")
+	screen._battle.notify_relic_triggered("gym_bracelet", "健身房手环：测试触发反馈")
+	await get_tree().process_frame
+	assert(screen.relic_toast.visible, "遗物触发时应展示独立战斗反馈")
+	assert("健身房手环" in screen.relic_toast_label.text, "遗物反馈应说明具体触发来源")
 	screen.queue_free()
 	await get_tree().process_frame
 	Settings.ai_enabled = previous_ai_enabled

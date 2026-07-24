@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3 uid="uid://i1qkvnu0jq2qm"]
+[gd_scene load_steps=6 format=3 uid="uid://i1qkvnu0jq2qm"]
 
 [ext_resource type="Script" path="res://src/ui/screens/battle.gd" id="1_battle"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/scene_background.gd" id="3_bg"]
 [ext_resource type="PackedScene" path="res://src/ui/widgets/battle_stage.tscn" id="4_stage"]
+[ext_resource type="Script" path="res://src/ui/widgets/relic_bar.gd" id="5_relic_bar"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -330,13 +331,42 @@ text = "弃牌堆 0"
 [node name="DeckRule" type="HSeparator" parent="DeckPanel/VBox"]
 layout_mode = 2
 
-[node name="RelicLabel" type="Label" parent="DeckPanel/VBox"]
+[node name="RelicHeader" type="Label" parent="DeckPanel/VBox"]
 layout_mode = 2
-size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
 theme_override_font_sizes/font_size = 12
-text = "遗物：无"
-autowrap_mode = 3
+text = "遗物构筑"
+horizontal_alignment = 1
+
+[node name="RelicGrid" type="GridContainer" parent="DeckPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 5
+theme_override_constants/v_separation = 5
+columns = 4
+script = ExtResource("5_relic_bar")
+
+[node name="RelicToast" type="PanelContainer" parent="."]
+visible = false
+z_index = 16
+layout_mode = 0
+offset_left = 390.0
+offset_top = 88.0
+offset_right = 890.0
+offset_bottom = 128.0
+mouse_filter = 2
+
+[node name="ToastLabel" type="Label" parent="RelicToast"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.28, 1)
+theme_override_font_sizes/font_size = 17
+text = "✦ 遗物触发"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RelicToastTimer" type="Timer" parent="."]
+wait_time = 1.15
+one_shot = true
 
 [node name="HandContainer" type="HBoxContainer" parent="."]
 layout_mode = 0

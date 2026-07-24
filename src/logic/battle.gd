@@ -21,6 +21,7 @@ signal boss_phase_changed(phase_name: String)
 signal character_resource_updated
 signal world_rule_feedback(text: String)
 signal world_choice_requested(context: Dictionary)
+signal relic_triggered(relic_id: String, message: String)
 
 const BASE_DRAW := 5
 const BASE_ENERGY := 3
@@ -111,6 +112,7 @@ var _world_rules: RefCounted
 var _battle_finished_notified := false
 var _world_choice_context: Dictionary = {}
 var _intent_response_met := false
+var _relic_trigger_history: Array[Dictionary] = []
 
 
 func _init(p_player: Character, p_enemy_resource: Resource) -> void:
@@ -812,6 +814,20 @@ func notify_character_resource_updated() -> void:
 func notify_world_rule_feedback(text: String) -> void:
 	if not text.is_empty():
 		world_rule_feedback.emit(text)
+
+
+func notify_relic_triggered(relic_id: String, message: String) -> void:
+	if relic_id.is_empty() or message.is_empty():
+		return
+	var entry := {"relic_id": relic_id, "message": message}
+	_relic_trigger_history.append(entry)
+	if _relic_trigger_history.size() > 12:
+		_relic_trigger_history.pop_front()
+	relic_triggered.emit(relic_id, message)
+
+
+func get_relic_trigger_history() -> Array[Dictionary]:
+	return _relic_trigger_history.duplicate(true)
 
 
 func set_enemy_intent(intent: Dictionary) -> void:

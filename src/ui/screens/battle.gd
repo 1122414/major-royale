@@ -27,7 +27,10 @@ const RelicCatalog := preload("res://src/logic/relic.gd")
 @onready var draw_pile_label: Label = $DeckPanel/VBox/DrawPileLabel
 @onready var discard_pile_label: Label = $DeckPanel/VBox/DiscardPileLabel
 @onready var deck_total_label: Label = $DeckPanel/VBox/DeckTotalLabel
-@onready var relic_label: Label = $DeckPanel/VBox/RelicLabel
+@onready var relic_grid: GridContainer = $DeckPanel/VBox/RelicGrid
+@onready var relic_toast: PanelContainer = $RelicToast
+@onready var relic_toast_label: Label = $RelicToast/ToastLabel
+@onready var relic_toast_timer: Timer = $RelicToastTimer
 @onready var battle_stage: BattleStage = $Arena
 @onready var ai_banner: PanelContainer = $AIBanner
 @onready var ai_profile_panel: PanelContainer = $AIProfilePanel
@@ -62,6 +65,8 @@ var _defense_lane := 1
 var _ui_update_queued := false
 var _last_ai_actions_selected := "__uninitialized__"
 var _world_choice_panel: PanelContainer = null
+var _relic_toast_queue: Array[Dictionary] = []
+var _relic_toast_active := false
 
 
 func _ready() -> void:
@@ -85,6 +90,9 @@ func _ready() -> void:
 	_battle.character_resource_updated.connect(_request_ui_update)
 	_battle.world_rule_feedback.connect(_on_world_rule_feedback)
 	_battle.world_choice_requested.connect(_on_world_choice_requested)
+	_battle.relic_triggered.connect(_on_relic_triggered)
+	relic_grid.relic_pressed.connect(_on_relic_pressed)
+	relic_toast_timer.timeout.connect(_show_next_relic_toast)
 
 	AIClient.decision_received.connect(_on_ai_decision_received)
 	AIClient.decision_failed.connect(_on_ai_decision_failed)
@@ -107,6 +115,8 @@ func _ready() -> void:
 	_battle.request_current_ai_decision()
 
 	_update_ui()
+	for trigger in _battle.get_relic_trigger_history():
+		_queue_relic_toast(str(trigger.get("relic_id", "")), str(trigger.get("message", "")))
 	if _battle.state == Battle.BattleState.PLAYER_LOST:
 		call_deferred("_on_battle_ended", false)
 	AudioManager.play_sfx("click")
@@ -163,6 +173,7 @@ func _disconnect_battle_signals() -> void:
 		[_battle.character_resource_updated, _request_ui_update],
 		[_battle.world_rule_feedback, _on_world_rule_feedback],
 		[_battle.world_choice_requested, _on_world_choice_requested],
+		[_battle.relic_triggered, _on_relic_triggered],
 	]
 	for connection in connections:
 		if connection[0].is_connected(connection[1]):
@@ -405,11 +416,7 @@ func _update_ui() -> void:
 	deck_total_label.text = "牌库 %d" % deck_total
 	draw_pile_label.tooltip_text = "开局会先抽到手牌；抽完后从弃牌堆洗回。"
 	discard_pile_label.text = "弃牌堆 %d" % _battle.player.discard_pile.size()
-	relic_label.text = RelicCatalog.format_list(GameState.run_relic_ids)
-	relic_label.tooltip_text = relic_label.text
-	for rid in GameState.run_relic_ids:
-		var info: Dictionary = RelicCatalog.get_info(str(rid))
-		relic_label.tooltip_text += "\n【%s】%s" % [info.get("name", rid), info.get("desc", "")]
+	relic_grid.refresh(GameState.run_relic_ids)
 
 	_update_status_icons(enemy_status_container, _battle.enemy.statuses)
 	_update_status_icons(player_status_container, _battle.player.statuses)
@@ -760,6 +767,41 @@ func _on_skill_used(skill_name: String) -> void:
 func _on_world_rule_feedback(text: String) -> void:
 	message_label.text = text
 	_request_ui_update()
+
+
+func _on_relic_triggered(relic_id: String, message: String) -> void:
+	relic_grid.pulse(relic_id)
+	_queue_relic_toast(relic_id, message)
+
+
+func _on_relic_pressed(relic_id: String) -> void:
+	var info := RelicCatalog.get_info(relic_id)
+	_queue_relic_toast(relic_id, "%s：%s" % [
+		info.get("name", relic_id),
+		info.get("desc", ""),
+	])
+
+
+func _queue_relic_toast(relic_id: String, message: String) -> void:
+	if relic_id.is_empty() or message.is_empty():
+		return
+	_relic_toast_queue.append({"relic_id": relic_id, "message": message})
+	if not _relic_toast_active:
+		_show_next_relic_toast()
+
+
+func _show_next_relic_toast() -> void:
+	if _relic_toast_queue.is_empty():
+		relic_toast.visible = false
+		_relic_toast_active = false
+		return
+	_relic_toast_active = true
+	var trigger: Dictionary = _relic_toast_queue.pop_front()
+	var relic_id := str(trigger.get("relic_id", ""))
+	var info := RelicCatalog.get_info(relic_id)
+	relic_toast_label.text = "%s  %s" % [info.get("icon", "✦"), trigger.get("message", "")]
+	relic_toast.visible = true
+	relic_toast_timer.start()
 
 
 func _on_ai_decision_requested(context: Dictionary) -> void:
