@@ -5,6 +5,7 @@ const MajorResource := preload("res://src/resources/major_resource.gd")
 const CardResource := preload("res://src/resources/card_resource.gd")
 const BattleHandLayout := preload("res://src/ui/widgets/battle_hand_layout.gd")
 const RelicCatalog := preload("res://src/logic/relic.gd")
+const PotionCatalog := preload("res://src/logic/potion.gd")
 const CampusRouteScript := preload("res://src/logic/campus_route.gd")
 const VersionLoopWorldState := preload("res://src/logic/rules/version_loop_world_state.gd")
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_test_ai_decision_whitelist()
 	_test_rule_integrity_regressions()
 	_test_defense_window_core()
+	_test_potion_system()
 	_test_reward_determinism_and_uniqueness()
 	_test_seeded_run_reproducibility()
 	_test_difficulty_ladder_rules()
@@ -75,6 +77,7 @@ func _ready() -> void:
 	await _test_ai_native_presentation()
 	await _test_defense_window_presentation()
 	await _test_relic_presentation()
+	await _test_potion_presentation()
 	print("TEST: 所有战斗逻辑测试通过")
 
 	print("TEST: 开始局内状态回归测试")
@@ -1417,6 +1420,51 @@ func _test_defense_window_presentation() -> void:
 	Settings.ai_enabled = previous_ai_enabled
 
 
+func _test_potion_system() -> void:
+	assert(PotionCatalog.all_ids().size() == 5, "能力药水目录应包含五种基础药水")
+	GameState.start_run("computer")
+	assert(GameState.add_potion("energy_drink"), "空药水槽应能装入能力药水")
+	assert(GameState.add_potion("emergency_bandage"), "第二个药水槽应可用")
+	assert(GameState.add_potion("defense_notes"), "第三个药水槽应可用")
+	assert(not GameState.add_potion("bug_injector"), "三槽已满时不得继续装入药水")
+	assert(not GameState.add_potion("missing_potion"), "未知药水不得写入本局背包")
+
+	var battle := Battle.new(GameState.create_battle_player(), Config.enemies["gpa_anxiety"])
+	var energy_before := battle.energy
+	assert(battle.use_potion(0), "能量饮应能在玩家回合使用")
+	assert(battle.energy == energy_before + 2, "能量饮应只增加本回合 2 点能量")
+	assert(GameState.run_potion_ids == ["emergency_bandage", "defense_notes"], "使用后应消耗对应槽位并前移剩余药水")
+
+	var potion_count_before := GameState.run_potion_ids.size()
+	assert(not battle.use_potion(0), "满生命时紧急绷带应不可使用")
+	assert(GameState.run_potion_ids.size() == potion_count_before, "不可使用的药水不得被消耗")
+	battle.player.hp -= 15
+	assert(battle.use_potion(0), "受伤后紧急绷带应可使用")
+	assert(battle.player.max_hp - battle.player.hp == 3, "紧急绷带应恢复 12 点生命且不溢出")
+
+	GameState.start_run("computer")
+	var baseline_battle := Battle.new(GameState.create_battle_player(), Config.enemies["gpa_anxiety"])
+	baseline_battle._enemy_intent = {"id": "attack", "value": 10}
+	var baseline_context := baseline_battle.begin_defense_window()
+	assert(bool(baseline_context.get("enabled", false)), "攻击意图应生成基础答辩窗口")
+
+	GameState.run_potion_ids = ["defense_notes"]
+	var boosted_battle := Battle.new(GameState.create_battle_player(), Config.enemies["gpa_anxiety"])
+	boosted_battle._enemy_intent = {"id": "attack", "value": 10}
+	assert(not boosted_battle.is_intent_response_met(), "未出防御牌前不应完成攻击意图应对")
+	assert(boosted_battle.use_potion(0), "模拟答辩提纲应能强化下一次窗口")
+	assert(not boosted_battle.is_intent_response_met(), "药水不得替代防御牌完成敌方意图应对")
+	var boosted_context := boosted_battle.begin_defense_window()
+	assert(
+		float(boosted_context.get("duration", 0.0)) > float(baseline_context.get("duration", 0.0)),
+		"模拟答辩提纲应延长下一次答辩窗口"
+	)
+	assert(
+		float(boosted_context.get("perfect_width", 0.0)) > float(baseline_context.get("perfect_width", 0.0)),
+		"模拟答辩提纲应扩大精准区"
+	)
+
+
 func _test_relic_presentation() -> void:
 	var previous_ai_enabled := Settings.ai_enabled
 	Settings.ai_enabled = false
@@ -1435,6 +1483,29 @@ func _test_relic_presentation() -> void:
 	await get_tree().process_frame
 	assert(screen.relic_toast.visible, "遗物触发时应展示独立战斗反馈")
 	assert("健身房手环" in screen.relic_toast_label.text, "遗物反馈应说明具体触发来源")
+	screen.queue_free()
+	await get_tree().process_frame
+	Settings.ai_enabled = previous_ai_enabled
+
+
+func _test_potion_presentation() -> void:
+	var previous_ai_enabled := Settings.ai_enabled
+	Settings.ai_enabled = false
+	GameState.start_run("computer")
+	GameState.run_potion_ids = ["energy_drink", "defense_notes", "bug_injector"]
+	GameState.player_stats["current_enemy_id"] = "gpa_anxiety"
+	var packed := load("res://src/ui/screens/battle.tscn") as PackedScene
+	var screen := packed.instantiate()
+	add_child(screen)
+	await get_tree().process_frame
+	assert(screen.potion_bar.get_child_count() == GameState.POTION_CAPACITY, "战斗界面应固定展示三个药水槽")
+	var first_potion_button := screen.potion_bar.get_child(0) as Button
+	assert(first_potion_button != null and first_potion_button.text == "能", "药水槽应显示可辨识图标")
+	assert("浓缩能量饮" in first_potion_button.tooltip_text, "药水图标应能查看名称与完整效果")
+	screen._on_potion_pressed(0)
+	await get_tree().process_frame
+	assert(GameState.run_potion_ids == ["defense_notes", "bug_injector"], "战斗界面使用药水后应刷新槽位")
+	assert(screen.relic_toast.visible and "能量" in screen.relic_toast_label.text, "使用药水时应展示独立战斗反馈")
 	screen.queue_free()
 	await get_tree().process_frame
 	Settings.ai_enabled = previous_ai_enabled
@@ -1582,6 +1653,11 @@ func _test_reward_growth_loop() -> void:
 		"relic_id": "mentor_letter",
 	})
 	assert(GameState.has_relic("mentor_letter"), "遗物奖励应写入本局背包")
+	reward_screen._apply_reward({
+		"type": RewardGenerator.RewardType.POTION,
+		"potion_id": "bug_injector",
+	})
+	assert(GameState.run_potion_ids == ["bug_injector"], "药水奖励应写入本局三槽背包")
 	var deck_before := GameState.deck_card_ids.size()
 	reward_screen._on_card_picked("null_pointer")
 	assert(GameState.deck_card_ids.size() == deck_before + 1, "卡牌奖励应加入当前牌组")
@@ -1758,6 +1834,7 @@ func _test_run_save_roundtrip() -> void:
 	GameState.pending_buffs.append({"status_id": "shield", "stacks": 6})
 	GameState.run_relic_ids.clear()
 	GameState.run_relic_ids.append("mentor_letter")
+	GameState.run_potion_ids = ["calming_capsule", "bug_injector"]
 	GameState.run_event_flags.clear()
 	GameState.run_event_flags.append_array(["study_group", "event:pop_quiz"])
 	GameState.campus_player_position = Vector2(734, 488)
@@ -1785,6 +1862,12 @@ func _test_run_save_roundtrip() -> void:
 	var broken_world_snapshot := snapshot.duplicate(true)
 	broken_world_snapshot["world_id"] = "missing_world"
 	assert(not GameState.is_run_save_snapshot_valid(broken_world_snapshot), "存档引用未知世界时应安全拒绝")
+	var broken_potion_snapshot := snapshot.duplicate(true)
+	broken_potion_snapshot["run_potion_ids"] = ["missing_potion"]
+	assert(not GameState.is_run_save_snapshot_valid(broken_potion_snapshot), "存档引用未知药水时应安全拒绝")
+	var overflowing_potion_snapshot := snapshot.duplicate(true)
+	overflowing_potion_snapshot["run_potion_ids"] = ["energy_drink", "defense_notes", "bug_injector", "emergency_bandage"]
+	assert(not GameState.is_run_save_snapshot_valid(overflowing_potion_snapshot), "存档药水数量超过三槽时应安全拒绝")
 
 	GameState.start_run("computer")
 	assert(GameState.restore_run_save_snapshot(snapshot), "版本化一局快照应可恢复")
@@ -1794,6 +1877,7 @@ func _test_run_save_roundtrip() -> void:
 	assert(GameState.run_hp == expected_hp and GameState.deck_card_ids == expected_deck, "恢复后生命与牌组应保持一致")
 	assert(GameState.permanent_stats.get("资源", 0) == 2, "永久属性应进入存档")
 	assert(GameState.pending_buffs == [{"status_id": "shield", "stacks": 6}], "待生效状态应进入存档")
+	assert(GameState.run_potion_ids == ["calming_capsule", "bug_injector"], "能力药水应进入版本化存档并保持槽位顺序")
 	assert(GameState.campus_player_position == Vector2(734, 488), "校园位置应进入存档")
 	assert(GameState.run_event_flags == ["study_group", "event:pop_quiz"], "事件链线索与完成标识应进入存档")
 	assert(GameState.run_seed == 424242 and GameState.run_difficulty == 2, "固定种子与挑战难度应进入安全存档")

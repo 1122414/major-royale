@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3 uid="uid://i1qkvnu0jq2qm"]
+[gd_scene load_steps=7 format=3 uid="uid://i1qkvnu0jq2qm"]
 
 [ext_resource type="Script" path="res://src/ui/screens/battle.gd" id="1_battle"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/scene_background.gd" id="3_bg"]
 [ext_resource type="PackedScene" path="res://src/ui/widgets/battle_stage.tscn" id="4_stage"]
 [ext_resource type="Script" path="res://src/ui/widgets/relic_bar.gd" id="5_relic_bar"]
+[ext_resource type="Script" path="res://src/ui/widgets/potion_bar.gd" id="6_potion_bar"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -386,7 +387,7 @@ offset_bottom = 708.0
 
 [node name="VBox" type="VBoxContainer" parent="ActionPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 5
 
 [node name="ActionTitle" type="Label" parent="ActionPanel/VBox"]
 layout_mode = 2
@@ -395,14 +396,27 @@ theme_override_font_sizes/font_size = 15
 text = "本回合"
 horizontal_alignment = 1
 
+[node name="PotionHeader" type="Label" parent="ActionPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.86, 0.48, 1)
+theme_override_font_sizes/font_size = 12
+text = "能力药水"
+horizontal_alignment = 1
+
+[node name="PotionBar" type="HBoxContainer" parent="ActionPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+alignment = 1
+script = ExtResource("6_potion_bar")
+
 [node name="SkillButton" type="Button" parent="ActionPanel/VBox"]
-custom_minimum_size = Vector2(0, 60)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "专业技能"
 
 [node name="EndTurnButton" type="Button" parent="ActionPanel/VBox"]
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = &"PrimaryButton"

@@ -274,6 +274,7 @@ func _simulate_battle(enemy_id: String, profile: Dictionary) -> Dictionary:
 		battle.use_active_skill()
 	while battle.state == Battle.BattleState.PLAYER_TURN and turns < MAX_TURNS_PER_BATTLE:
 		turns += 1
+		_use_helpful_potions(battle, profile, input_rng)
 		for _play in 30:
 			var card_index := _pick_random_card_index(battle, input_rng) if bool(profile.get("random_cards", false)) else _pick_card_index(battle)
 			if card_index < 0:
@@ -310,6 +311,30 @@ func _pick_defense_outcome(rng: RandomNumberGenerator, profile: Dictionary, cont
 	if roll < perfect_chance + dodge_chance + brace_chance:
 		return "brace"
 	return "miss"
+
+
+func _use_helpful_potions(battle: Battle, profile: Dictionary, rng: RandomNumberGenerator) -> void:
+	var slot_index := 0
+	while slot_index < GameState.run_potion_ids.size():
+		var potion_id := GameState.run_potion_ids[slot_index]
+		var should_use := false
+		if bool(profile.get("random_choices", false)):
+			should_use = rng.randf() < 0.18
+		else:
+			match potion_id:
+				"calming_capsule":
+					should_use = battle.player.get_status_stacks("pressure") >= 2 or battle.player.spirit <= battle.player.max_spirit * 0.6
+				"emergency_bandage":
+					should_use = battle.player.hp <= battle.player.max_hp * 0.55
+				"defense_notes":
+					should_use = battle.get_intent_response_type() == "defense"
+				"bug_injector":
+					should_use = str(battle.enemy_resource.enemy_type) in ["elite", "ai_native", "boss"]
+				"energy_drink":
+					should_use = battle.turn_count == 1 and str(battle.enemy_resource.enemy_type) in ["elite", "ai_native", "boss"]
+		if should_use and battle.use_potion(slot_index):
+			continue
+		slot_index += 1
 
 
 func _pick_card_index(battle: Battle) -> int:
@@ -435,6 +460,19 @@ func _score_reward(reward: Dictionary) -> float:
 			return float(GameState.run_progress) * 7.0 + float(reward.get("value", 1)) * 8.0
 		RewardGenerator.RewardType.RELIC:
 			return 65.0
+		RewardGenerator.RewardType.POTION:
+			var potion_id := str(reward.get("potion_id", ""))
+			match potion_id:
+				"emergency_bandage":
+					var missing_hp := GameState.run_max_hp - GameState.run_hp
+					return 38.0 + minf(24.0, float(missing_hp) * 2.0)
+				"calming_capsule":
+					return 42.0 + minf(20.0, float(GameState.run_progress) * 4.0)
+				"defense_notes", "bug_injector":
+					return 60.0
+				"energy_drink":
+					return 56.0
+			return 48.0
 	return 0.0
 
 
@@ -476,3 +514,5 @@ func _apply_reward(reward: Dictionary, profile: Dictionary = {}, rng: RandomNumb
 			GameState.run_progress = maxi(0, GameState.run_progress - int(reward.get("value", 0)))
 		RewardGenerator.RewardType.RELIC:
 			GameState.add_relic(str(reward.get("relic_id", "")))
+		RewardGenerator.RewardType.POTION:
+			GameState.add_potion(str(reward.get("potion_id", "")))

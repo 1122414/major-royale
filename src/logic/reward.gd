@@ -3,6 +3,7 @@ extends RefCounted
 
 const StatLex := preload("res://src/logic/stat_lexicon.gd")
 const RelicCat := preload("res://src/logic/relic.gd")
+const PotionCat := preload("res://src/logic/potion.gd")
 
 ## 奖励类型。
 enum RewardType {
@@ -13,6 +14,7 @@ enum RewardType {
 	CREDITS,
 	REMOVE_PRESSURE,
 	RELIC,
+	POTION,
 }
 
 const STAT_NAMES: Array[String] = ["学识", "体能", "专注", "表达", "创造", "社交", "抗压", "资源"]
@@ -122,7 +124,18 @@ static func generate_rewards(major_id: String, rng: RandomNumberGenerator, is_el
 				if rewards[i].type == RewardType.RELIC:
 					rewards[0] = rewards[i]
 					break
-	return rewards.slice(0, count)
+	var visible_rewards: Array[Dictionary] = []
+	visible_rewards.assign(rewards.slice(0, count))
+	# 药水在核心奖励确定后追加，避免改变同种子下原有卡牌与遗物路线。
+	if GameState.has_potion_space() and rng.randf() < (1.0 if is_elite else 0.65):
+		var potion_id := PotionCat.random_potion(rng)
+		if not potion_id.is_empty():
+			visible_rewards.append({
+				"type": RewardType.POTION,
+				"label": "能力药水",
+				"potion_id": potion_id,
+			})
+	return visible_rewards
 
 
 static func _get_card_pool(major_id: String, prefer_rare: bool = false) -> Array:

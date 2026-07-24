@@ -3,6 +3,7 @@ extends Control
 
 const CARD_VIEW_SCENE := preload("res://src/ui/widgets/card_view.tscn")
 const StatLex := preload("res://src/logic/stat_lexicon.gd")
+const PotionCatalog := preload("res://src/logic/potion.gd")
 
 @onready var title_label: Label = $Header/Margin/Row/TitleLabel
 @onready var run_summary: Label = $Header/Margin/Row/RunSummary
@@ -38,10 +39,11 @@ func _ready() -> void:
 func _render_rewards() -> void:
 	for child in rewards_container.get_children():
 		child.queue_free()
+	var reward_width := 157.0 if _rewards.size() > 6 else 186.0
 	for i in _rewards.size():
 		var reward := _rewards[i]
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(186, 350)
+		btn.custom_minimum_size = Vector2(reward_width, 350)
 		btn.text = _format_reward(reward)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.add_theme_font_size_override("font_size", 15)
@@ -77,6 +79,15 @@ func _format_reward(reward: Dictionary) -> String:
 			var RelicCat = preload("res://src/logic/relic.gd")
 			var info: Dictionary = RelicCat.get_info(str(reward.relic_id))
 			return "✦\n%s\n\n【%s】\n%s" % [reward.get("label", "遗物"), info.get("name", reward.relic_id), info.get("desc", "")]
+		RewardGenerator.RewardType.POTION:
+			var info := PotionCatalog.get_info(str(reward.potion_id))
+			return "%s\n能力药水\n\n【%s】\n%s\n\n药水槽 %d/%d" % [
+				info.get("icon", "◈"),
+				info.get("name", reward.potion_id),
+				info.get("desc", ""),
+				GameState.run_potion_ids.size(),
+				GameState.POTION_CAPACITY,
+			]
 	return "未知奖励"
 
 
@@ -89,6 +100,7 @@ func _style_reward_button(button: Button, reward_type: int) -> void:
 		RewardGenerator.RewardType.CREDITS: UIColors.ACCENT_GOLD,
 		RewardGenerator.RewardType.REMOVE_PRESSURE: UIColors.SPIRIT_BLUE,
 		RewardGenerator.RewardType.RELIC: UIColors.ACCENT_GOLD_BRIGHT,
+		RewardGenerator.RewardType.POTION: UIColors.SUCCESS_GREEN,
 	}
 	var accent: Color = colors.get(reward_type, UIColors.BORDER_CYAN)
 	var normal := StyleBoxFlat.new()
@@ -122,6 +134,9 @@ func _on_reward_selected(index: int) -> void:
 		var RelicCat = preload("res://src/logic/relic.gd")
 		var info: Dictionary = RelicCat.get_info(str(reward.relic_id))
 		_finish_choice("已获得遗物：%s" % info.get("name", reward.relic_id))
+	elif reward.type == RewardGenerator.RewardType.POTION:
+		var info := PotionCatalog.get_info(str(reward.potion_id))
+		_finish_choice("已获得能力药水：%s" % info.get("name", reward.potion_id))
 	else:
 		_finish_choice()
 
@@ -182,6 +197,8 @@ func _apply_reward(reward: Dictionary) -> void:
 			var info: Dictionary = RelicCat.get_info(str(reward.relic_id))
 			# 消息在 _finish_choice 统一展示；此处仅写入
 			pass
+		RewardGenerator.RewardType.POTION:
+			GameState.add_potion(str(reward.potion_id))
 
 
 func _finish_choice(msg: String = "已选择奖励") -> void:
@@ -208,9 +225,11 @@ func _on_settings() -> void:
 
 
 func _refresh_run_summary() -> void:
-	run_summary.text = "牌库 %d　遗物 %d　生命 %d/%d　精神 %d/%d　压力 %d" % [
+	run_summary.text = "牌库 %d　遗物 %d　药水 %d/%d　生命 %d/%d　精神 %d/%d　压力 %d" % [
 		GameState.deck_card_ids.size(),
 		GameState.run_relic_ids.size(),
+		GameState.run_potion_ids.size(),
+		GameState.POTION_CAPACITY,
 		GameState.run_hp,
 		GameState.run_max_hp,
 		GameState.run_spirit,

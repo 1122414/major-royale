@@ -1,6 +1,8 @@
 extends Node
 ## 全局游戏状态：当前运行、玩家数据、场景栈。
 
+const PotionCatalogScript := preload("res://src/logic/potion.gd")
+
 enum Screen {
 	MENU,
 	MAJOR_SELECT,
@@ -16,8 +18,9 @@ enum Screen {
 	META_PROGRESSION,
 }
 
-const RUN_SAVE_VERSION := 3
+const RUN_SAVE_VERSION := 4
 const MIN_SUPPORTED_RUN_SAVE_VERSION := 1
+const POTION_CAPACITY := 3
 const DEFAULT_WORLD_ID := "campus"
 const RUN_SAVE_PATH := "user://run_save.json"
 const RUN_SAVE_BACKUP_PATH := "user://run_save.backup.json"
@@ -120,6 +123,7 @@ var deck_card_ids: Array[String] = []
 var permanent_stats: Dictionary = {}
 var pending_buffs: Array[Dictionary] = []  ## [{status_id, stacks}, ...]
 var run_relic_ids: Array[String] = []
+var run_potion_ids: Array[String] = []
 var run_event_flags: Array[String] = []
 var run_meta_effects: Dictionary = {}
 var run_meta_talent_ids: Array[String] = []
@@ -252,6 +256,7 @@ func create_run_save_snapshot(target_screen: Screen) -> Dictionary:
 		"permanent_stats": permanent_stats.duplicate(true),
 		"pending_buffs": pending_buffs.duplicate(true),
 		"run_relic_ids": run_relic_ids.duplicate(),
+		"run_potion_ids": run_potion_ids.duplicate(),
 		"run_event_flags": run_event_flags.duplicate(),
 		"run_meta_effects": run_meta_effects.duplicate(true),
 		"run_meta_talent_ids": run_meta_talent_ids.duplicate(),
@@ -325,6 +330,12 @@ func is_run_save_snapshot_valid(data: Dictionary) -> bool:
 	for card_id in saved_deck:
 		if not Config.cards.has(str(card_id)):
 			return false
+	var saved_potions = data.get("run_potion_ids", [])
+	if saved_potions is not Array or saved_potions.size() > POTION_CAPACITY:
+		return false
+	for potion_id in saved_potions:
+		if not PotionCatalogScript.POTIONS.has(str(potion_id)):
+			return false
 	if int(data.get("run_max_hp", 0)) <= 0 or int(data.get("run_max_spirit", 0)) <= 0:
 		return false
 	return true
@@ -365,6 +376,11 @@ func restore_run_save_snapshot(data: Dictionary) -> bool:
 		var normalized_relic_id := str(relic_id)
 		if not normalized_relic_id.is_empty() and normalized_relic_id not in run_relic_ids:
 			run_relic_ids.append(normalized_relic_id)
+	run_potion_ids.clear()
+	for potion_id in data.get("run_potion_ids", []):
+		var normalized_potion_id := str(potion_id)
+		if PotionCatalogScript.POTIONS.has(normalized_potion_id) and run_potion_ids.size() < POTION_CAPACITY:
+			run_potion_ids.append(normalized_potion_id)
 	run_event_flags.clear()
 	for event_flag in data.get("run_event_flags", []):
 		var normalized_flag := str(event_flag).strip_edges()
@@ -579,6 +595,7 @@ func start_run(major_id: String, seed_override: int = 0, difficulty: int = 0, wo
 	permanent_stats = {}
 	pending_buffs = []
 	run_relic_ids.clear()
+	run_potion_ids.clear()
 	run_event_flags.clear()
 	run_meta_effects = MetaProgression.get_combined_effects()
 	run_meta_talent_ids = MetaProgression.get_equipped_talent_ids()
@@ -658,6 +675,25 @@ func add_relic(relic_id: String) -> void:
 
 func has_relic(relic_id: String) -> bool:
 	return relic_id in run_relic_ids
+
+
+func add_potion(potion_id: String) -> bool:
+	if not PotionCatalogScript.POTIONS.has(potion_id) or run_potion_ids.size() >= POTION_CAPACITY:
+		return false
+	run_potion_ids.append(potion_id)
+	return true
+
+
+func consume_potion(slot_index: int) -> String:
+	if slot_index < 0 or slot_index >= run_potion_ids.size():
+		return ""
+	var potion_id := run_potion_ids[slot_index]
+	run_potion_ids.remove_at(slot_index)
+	return potion_id
+
+
+func has_potion_space() -> bool:
+	return run_potion_ids.size() < POTION_CAPACITY
 
 
 func add_event_flag(flag_id: String) -> void:

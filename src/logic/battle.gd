@@ -2,6 +2,7 @@ class_name Battle
 extends RefCounted
 
 const WorldBattleRuleFactory := preload("res://src/logic/rules/world_battle_rule_factory.gd")
+const PotionCatalog := preload("res://src/logic/potion.gd")
 
 ## 战斗状态。
 enum BattleState {
@@ -22,6 +23,7 @@ signal character_resource_updated
 signal world_rule_feedback(text: String)
 signal world_choice_requested(context: Dictionary)
 signal relic_triggered(relic_id: String, message: String)
+signal potion_used(potion_id: String, message: String)
 
 const BASE_DRAW := 5
 const BASE_ENERGY := 3
@@ -113,6 +115,7 @@ var _battle_finished_notified := false
 var _world_choice_context: Dictionary = {}
 var _intent_response_met := false
 var _relic_trigger_history: Array[Dictionary] = []
+var _next_defense_window_boost := false
 
 
 func _init(p_player: Character, p_enemy_resource: Resource) -> void:
@@ -218,6 +221,34 @@ func use_active_skill() -> bool:
 	return true
 
 
+func can_use_potion(slot_index: int) -> bool:
+	if state != BattleState.PLAYER_TURN or _defense_window_open or has_world_choice_pending():
+		return false
+	if slot_index < 0 or slot_index >= GameState.run_potion_ids.size():
+		return false
+	return PotionCatalog.can_use(GameState.run_potion_ids[slot_index], self)
+
+
+func use_potion(slot_index: int) -> bool:
+	if not can_use_potion(slot_index):
+		return false
+	var potion_id := GameState.run_potion_ids[slot_index]
+	var message := PotionCatalog.apply(potion_id, self)
+	if message.is_empty():
+		return false
+	GameState.consume_potion(slot_index)
+	potion_used.emit(potion_id, message)
+	energy_updated.emit()
+	hand_updated.emit()
+	character_resource_updated.emit()
+	_check_end_conditions()
+	return true
+
+
+func boost_next_defense_window() -> void:
+	_next_defense_window_boost = true
+
+
 func end_player_turn() -> void:
 	if state != BattleState.PLAYER_TURN or has_world_choice_pending():
 		return
@@ -257,6 +288,10 @@ func begin_defense_window() -> Dictionary:
 	duration = clampf(duration * challenge_scale * clampf(Settings.action_window_scale, 0.75, 2.0), 0.65, 5.0)
 	var perfect_width := clampf(0.055 + float(focus) * 0.006 + float(control_cards) * 0.022, 0.07, 0.22)
 	perfect_width = clampf(perfect_width * challenge_scale, 0.055, 0.22)
+	if _next_defense_window_boost:
+		_next_defense_window_boost = false
+		duration = clampf(duration * 1.4, 0.65, 5.0)
+		perfect_width = clampf(perfect_width + 0.05, 0.055, 0.28)
 	var danger_lane := _rng.randi_range(0, 2)
 	_defense_window_open = true
 	return {

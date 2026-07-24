@@ -187,15 +187,23 @@ func _open_bag() -> void:
 		var card = Config.cards.get(str(card_id))
 		card_lines.append("• %s ×%d" % [card.name if card != null else card_id, counts[card_id]])
 	var RelicCat = preload("res://src/logic/relic.gd")
+	var PotionCat = preload("res://src/logic/potion.gd")
 	var relic_lines: Array[String] = []
 	for relic_id in GameState.run_relic_ids:
 		var info: Dictionary = RelicCat.get_info(str(relic_id))
 		relic_lines.append("• %s：%s" % [info.get("name", relic_id), info.get("desc", "")])
-	_open_utility("背包与牌组", "牌库 %d 张\n%s\n\n遗物 %d 件\n%s\n\n学分 %d　信用点 %d" % [
+	var potion_lines: Array[String] = []
+	for potion_id in GameState.run_potion_ids:
+		var info: Dictionary = PotionCat.get_info(str(potion_id))
+		potion_lines.append("• %s：%s" % [info.get("name", potion_id), info.get("desc", "")])
+	_open_utility("背包与牌组", "牌库 %d 张\n%s\n\n遗物 %d 件\n%s\n\n能力药水 %d/%d\n%s\n\n学分 %d　信用点 %d" % [
 		GameState.deck_card_ids.size(),
 		"\n".join(card_lines),
 		GameState.run_relic_ids.size(),
 		"\n".join(relic_lines) if not relic_lines.is_empty() else "• 暂无遗物",
+		GameState.run_potion_ids.size(),
+		GameState.POTION_CAPACITY,
+		"\n".join(potion_lines) if not potion_lines.is_empty() else "• 暂无药水",
 		GameState.credits,
 		GameState.credit_points,
 	])

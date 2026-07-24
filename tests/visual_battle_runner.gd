@@ -10,6 +10,7 @@ func _ready() -> void:
 	var screenshot_path := ""
 	var show_defense_window := false
 	var show_relics := false
+	var show_potions := false
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--enemy="):
 			enemy_id = argument.trim_prefix("--enemy=")
@@ -23,9 +24,13 @@ func _ready() -> void:
 			show_defense_window = true
 		elif argument == "--relic-showcase":
 			show_relics = true
+		elif argument == "--potion-showcase":
+			show_potions = true
 	GameState.start_run(major_id)
 	if show_relics:
 		GameState.run_relic_ids = ["coffee_thermos", "scientific_calculator", "elite_badge", "thesis_clip"]
+	if show_potions:
+		GameState.run_potion_ids = ["energy_drink", "defense_notes", "bug_injector"]
 	GameState.player_stats["current_enemy_id"] = enemy_id
 	_open_battle.call_deferred(screenshot_path, show_defense_window)
 

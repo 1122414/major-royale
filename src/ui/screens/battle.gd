@@ -5,6 +5,7 @@ const CARD_VIEW_SCENE := preload("res://src/ui/widgets/card_view.tscn")
 const STATUS_ICON_SCENE := preload("res://src/ui/widgets/status_icon.tscn")
 const BattleHandLayout := preload("res://src/ui/widgets/battle_hand_layout.gd")
 const RelicCatalog := preload("res://src/logic/relic.gd")
+const PotionCatalog := preload("res://src/logic/potion.gd")
 
 @onready var enemy_name_label: Label = $EnemyPanel/VBoxContainer/EnemyNameLabel
 @onready var enemy_hp_label: Label = $EnemyPanel/VBoxContainer/EnemyHPLabel
@@ -18,6 +19,7 @@ const RelicCatalog := preload("res://src/logic/relic.gd")
 @onready var hand_container: HBoxContainer = $HandContainer
 @onready var end_turn_button: Button = $ActionPanel/VBox/EndTurnButton
 @onready var skill_button: Button = $ActionPanel/VBox/SkillButton
+@onready var potion_bar: HBoxContainer = $ActionPanel/VBox/PotionBar
 @onready var message_label: Label = $MessageLabel
 @onready var turn_label: Label = $TopBar/Margin/TopRow/TurnLabel
 @onready var battle_title: Label = $TopBar/Margin/TopRow/BattleTitle
@@ -91,7 +93,9 @@ func _ready() -> void:
 	_battle.world_rule_feedback.connect(_on_world_rule_feedback)
 	_battle.world_choice_requested.connect(_on_world_choice_requested)
 	_battle.relic_triggered.connect(_on_relic_triggered)
+	_battle.potion_used.connect(_on_potion_used)
 	relic_grid.relic_pressed.connect(_on_relic_pressed)
+	potion_bar.potion_pressed.connect(_on_potion_pressed)
 	relic_toast_timer.timeout.connect(_show_next_relic_toast)
 
 	AIClient.decision_received.connect(_on_ai_decision_received)
@@ -174,6 +178,7 @@ func _disconnect_battle_signals() -> void:
 		[_battle.world_rule_feedback, _on_world_rule_feedback],
 		[_battle.world_choice_requested, _on_world_choice_requested],
 		[_battle.relic_triggered, _on_relic_triggered],
+		[_battle.potion_used, _on_potion_used],
 	]
 	for connection in connections:
 		if connection[0].is_connected(connection[1]):
@@ -417,6 +422,10 @@ func _update_ui() -> void:
 	draw_pile_label.tooltip_text = "开局会先抽到手牌；抽完后从弃牌堆洗回。"
 	discard_pile_label.text = "弃牌堆 %d" % _battle.player.discard_pile.size()
 	relic_grid.refresh(GameState.run_relic_ids)
+	var usable_potion_slots: Array[bool] = []
+	for slot_index in GameState.POTION_CAPACITY:
+		usable_potion_slots.append(_battle.can_use_potion(slot_index))
+	potion_bar.refresh(GameState.run_potion_ids, usable_potion_slots)
 
 	_update_status_icons(enemy_status_container, _battle.enemy.statuses)
 	_update_status_icons(player_status_container, _battle.player.statuses)
@@ -785,7 +794,26 @@ func _on_relic_pressed(relic_id: String) -> void:
 func _queue_relic_toast(relic_id: String, message: String) -> void:
 	if relic_id.is_empty() or message.is_empty():
 		return
-	_relic_toast_queue.append({"relic_id": relic_id, "message": message})
+	var info := RelicCatalog.get_info(relic_id)
+	_queue_combat_toast(str(info.get("icon", "✦")), message)
+
+
+func _on_potion_pressed(slot_index: int) -> void:
+	if _battle.use_potion(slot_index):
+		AudioManager.play_sfx("heal")
+	else:
+		message_label.text = "当前状态不需要或无法使用这瓶药水"
+
+
+func _on_potion_used(potion_id: String, message: String) -> void:
+	var info := PotionCatalog.get_info(potion_id)
+	_queue_combat_toast(str(info.get("icon", "◈")), message)
+
+
+func _queue_combat_toast(icon: String, message: String) -> void:
+	if message.is_empty():
+		return
+	_relic_toast_queue.append({"icon": icon, "message": message})
 	if not _relic_toast_active:
 		_show_next_relic_toast()
 
@@ -797,9 +825,7 @@ func _show_next_relic_toast() -> void:
 		return
 	_relic_toast_active = true
 	var trigger: Dictionary = _relic_toast_queue.pop_front()
-	var relic_id := str(trigger.get("relic_id", ""))
-	var info := RelicCatalog.get_info(relic_id)
-	relic_toast_label.text = "%s  %s" % [info.get("icon", "✦"), trigger.get("message", "")]
+	relic_toast_label.text = "%s  %s" % [trigger.get("icon", "✦"), trigger.get("message", "")]
 	relic_toast.visible = true
 	relic_toast_timer.start()
 
