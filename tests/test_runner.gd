@@ -7,6 +7,7 @@ const BattleHandLayout := preload("res://src/ui/widgets/battle_hand_layout.gd")
 const RelicCatalog := preload("res://src/logic/relic.gd")
 const PotionCatalog := preload("res://src/logic/potion.gd")
 const CampusRouteScript := preload("res://src/logic/campus_route.gd")
+const CampusExploreScript := preload("res://src/ui/screens/campus_explore.gd")
 const VersionLoopWorldState := preload("res://src/logic/rules/version_loop_world_state.gd")
 
 func _ready() -> void:
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 	print("TEST: 开始校园探索竖切测试")
 	await _test_campus_world()
+	await _test_route_deck_services()
 	await _test_reward_growth_loop()
 	print("TEST: 校园探索竖切测试通过")
 	print("TEST: 开始完整交付界面回归")
@@ -67,6 +69,7 @@ func _ready() -> void:
 	_test_rule_integrity_regressions()
 	_test_defense_window_core()
 	_test_potion_system()
+	_test_deck_shaping_system()
 	_test_reward_determinism_and_uniqueness()
 	_test_seeded_run_reproducibility()
 	_test_difficulty_ladder_rules()
@@ -1465,6 +1468,49 @@ func _test_potion_system() -> void:
 	)
 
 
+func _test_deck_shaping_system() -> void:
+	GameState.start_run("computer")
+	var deck_size_before := GameState.deck_card_ids.size()
+	var upgrade_index := -1
+	for deck_index in GameState.deck_card_ids.size():
+		var card = Config.cards.get(GameState.deck_card_ids[deck_index])
+		if card != null and not card.effects.is_empty() and int(card.effects[0].value) > 0:
+			upgrade_index = deck_index
+			break
+	assert(upgrade_index >= 0, "初始牌组应至少包含一张有数值效果的卡")
+	var card_id := GameState.deck_card_ids[upgrade_index]
+	var base_card = Config.cards[card_id]
+	var base_cost := int(base_card.cost)
+	var base_name := str(base_card.name)
+	var base_effect_value := int(base_card.effects[0].value)
+	assert(GameState.upgrade_card_in_deck(upgrade_index), "未升级的牌组卡应可强化")
+	assert(not GameState.upgrade_card_in_deck(upgrade_index), "同一张牌不得重复强化")
+	var battle_player := GameState.create_battle_player()
+	var upgraded_card = battle_player.deck[upgrade_index]
+	assert(str(upgraded_card.name) == "%s+" % base_name, "升级牌应显示 + 标记")
+	assert(int(upgraded_card.cost) == base_cost, "常规数值升级不应绕过原有能量约束")
+	assert(int(upgraded_card.effects[0].value) > base_effect_value, "升级牌的基础数值应获得强化")
+	assert(
+		int(Config.cards[card_id].cost) == base_cost
+			and int(Config.cards[card_id].effects[0].value) == base_effect_value
+			and str(Config.cards[card_id].name) == base_name,
+		"本局升级不得污染全局卡牌原型"
+	)
+
+	var second_upgrade_index := mini(upgrade_index + 2, GameState.deck_card_ids.size() - 1)
+	if second_upgrade_index == upgrade_index:
+		second_upgrade_index = upgrade_index - 1
+	assert(GameState.upgrade_card_in_deck(second_upgrade_index), "另一张牌应可独立升级")
+	var removed_index := mini(upgrade_index, second_upgrade_index)
+	var shifted_original_index := maxi(upgrade_index, second_upgrade_index)
+	assert(not GameState.remove_card_from_deck(removed_index).is_empty(), "牌组大于下限时应可移除指定卡")
+	assert(GameState.deck_card_ids.size() == deck_size_before - 1, "删牌应仅移除一张牌")
+	assert(GameState.is_card_upgraded(shifted_original_index - 1), "删除较前卡牌后，后方升级索引应同步前移")
+	while GameState.deck_card_ids.size() > GameState.MIN_DECK_SIZE:
+		GameState.remove_card_from_deck(GameState.deck_card_ids.size() - 1)
+	assert(GameState.remove_card_from_deck(0).is_empty(), "牌组达到下限后不得继续删除")
+
+
 func _test_relic_presentation() -> void:
 	var previous_ai_enabled := Settings.ai_enabled
 	Settings.ai_enabled = false
@@ -1631,6 +1677,59 @@ func _test_campus_world() -> void:
 	campus.queue_free()
 	await get_tree().process_frame
 	assert(GameState.campus_player_position.distance_to(saved_position) < 0.1, "返回校园时应恢复玩家位置")
+
+
+func _test_route_deck_services() -> void:
+	GameState.start_run("computer")
+	var packed := load("res://src/ui/screens/campus_explore.tscn") as PackedScene
+	var campus := packed.instantiate()
+	add_child(campus)
+	await get_tree().process_frame
+	var library = campus.hotspots.get_node("Library") as CampusHotspot
+	GameState.run_enemies_defeated = [
+		{"id": "seat_grabber", "name": "抢座学霸", "type": "normal"},
+		{"id": "paper_reviewer", "name": "论文审稿人", "type": "ai_native"},
+	]
+	GameState.credits = 100
+	GameState.run_spirit = GameState.run_max_spirit
+	campus.hud.refresh()
+	var route_hint_found := false
+	for label in campus.hud.optional_list.get_children():
+		if "图书馆" in str(label.text) and "可精修" in str(label.text):
+			route_hint_found = true
+	assert(route_hint_found, "牌组服务解锁后应在路线目标中对玩家可见")
+	campus._pending_battle_after_event = false
+	campus._pending_hotspot = library
+	campus._open_hotspot_event(library)
+	assert(campus.hud.deck_service_panel.visible, "清空图书馆路线后应出现一次牌组升级风险节点")
+	assert(campus._pending_deck_service_mode == "upgrade", "图书馆路线服务应进入升级模式")
+	var credits_before := GameState.credits
+	var spirit_before := GameState.run_spirit
+	campus._on_deck_service_selected(0)
+	assert(GameState.is_card_upgraded(0), "图书馆精修应升级玩家选择的牌")
+	assert(GameState.credits == credits_before - CampusExploreScript.UPGRADE_CREDIT_COST, "升级路线应扣除明确学分代价")
+	assert(GameState.run_spirit == spirit_before - CampusExploreScript.UPGRADE_SPIRIT_COST, "升级路线应扣除明确精神代价")
+	assert(GameState.has_event_flag("route_upgrade_used"), "升级路线一局只能结算一次")
+	assert(campus.hud.event_panel.visible, "牌组服务结算后应展示风险收益结果")
+	campus._on_event_continue_requested()
+
+	var cafeteria = campus.hotspots.get_node("Cafeteria") as CampusHotspot
+	GameState.run_enemies_defeated.append({"id": "client_phantom", "name": "甲方幻影", "type": "normal"})
+	campus._pending_battle_after_event = false
+	campus._pending_hotspot = cafeteria
+	campus._open_hotspot_event(cafeteria)
+	assert(campus.hud.deck_service_panel.visible, "清空食堂路线后应出现一次牌组精简风险节点")
+	assert(campus._pending_deck_service_mode == "remove", "食堂路线服务应进入删牌模式")
+	var deck_size_before := GameState.deck_card_ids.size()
+	var hp_before := GameState.run_hp
+	credits_before = GameState.credits
+	campus._on_deck_service_selected(1)
+	assert(GameState.deck_card_ids.size() == deck_size_before - 1, "食堂精简应移除玩家选择的牌")
+	assert(GameState.credits == credits_before - CampusExploreScript.REMOVE_CREDIT_COST, "删牌路线应扣除明确学分代价")
+	assert(GameState.run_hp == hp_before - CampusExploreScript.REMOVE_HP_COST, "删牌路线应扣除明确生命代价")
+	assert(GameState.has_event_flag("route_remove_used"), "删牌路线一局只能结算一次")
+	campus.queue_free()
+	await get_tree().process_frame
 
 
 func _test_reward_growth_loop() -> void:
@@ -1835,6 +1934,7 @@ func _test_run_save_roundtrip() -> void:
 	GameState.run_relic_ids.clear()
 	GameState.run_relic_ids.append("mentor_letter")
 	GameState.run_potion_ids = ["calming_capsule", "bug_injector"]
+	assert(GameState.upgrade_card_in_deck(1), "存档测试应准备一张升级牌")
 	GameState.run_event_flags.clear()
 	GameState.run_event_flags.append_array(["study_group", "event:pop_quiz"])
 	GameState.campus_player_position = Vector2(734, 488)
@@ -1868,6 +1968,12 @@ func _test_run_save_roundtrip() -> void:
 	var overflowing_potion_snapshot := snapshot.duplicate(true)
 	overflowing_potion_snapshot["run_potion_ids"] = ["energy_drink", "defense_notes", "bug_injector", "emergency_bandage"]
 	assert(not GameState.is_run_save_snapshot_valid(overflowing_potion_snapshot), "存档药水数量超过三槽时应安全拒绝")
+	var broken_upgrade_snapshot := snapshot.duplicate(true)
+	broken_upgrade_snapshot["run_upgraded_card_indices"] = [GameState.deck_card_ids.size()]
+	assert(not GameState.is_run_save_snapshot_valid(broken_upgrade_snapshot), "存档升级索引越界时应安全拒绝")
+	var duplicate_upgrade_snapshot := snapshot.duplicate(true)
+	duplicate_upgrade_snapshot["run_upgraded_card_indices"] = [1, 1]
+	assert(not GameState.is_run_save_snapshot_valid(duplicate_upgrade_snapshot), "存档不得重复记录同一卡牌升级索引")
 
 	GameState.start_run("computer")
 	assert(GameState.restore_run_save_snapshot(snapshot), "版本化一局快照应可恢复")
@@ -1878,6 +1984,7 @@ func _test_run_save_roundtrip() -> void:
 	assert(GameState.permanent_stats.get("资源", 0) == 2, "永久属性应进入存档")
 	assert(GameState.pending_buffs == [{"status_id": "shield", "stacks": 6}], "待生效状态应进入存档")
 	assert(GameState.run_potion_ids == ["calming_capsule", "bug_injector"], "能力药水应进入版本化存档并保持槽位顺序")
+	assert(GameState.run_upgraded_card_indices == [1], "单张卡牌升级状态应进入版本化存档")
 	assert(GameState.campus_player_position == Vector2(734, 488), "校园位置应进入存档")
 	assert(GameState.run_event_flags == ["study_group", "event:pop_quiz"], "事件链线索与完成标识应进入存档")
 	assert(GameState.run_seed == 424242 and GameState.run_difficulty == 2, "固定种子与挑战难度应进入安全存档")
@@ -1888,10 +1995,12 @@ func _test_run_save_roundtrip() -> void:
 	legacy_snapshot.erase("run_meta_talent_ids")
 	legacy_snapshot.erase("run_meta_equipment")
 	legacy_snapshot.erase("run_instance_id")
+	legacy_snapshot.erase("run_upgraded_card_indices")
 	GameState.start_run("computer")
 	assert(GameState.restore_run_save_snapshot(legacy_snapshot), "旧一局存档缺少局外成长字段时应安全恢复")
 	assert(GameState.run_meta_effects.is_empty(), "旧一局存档应回落为空的局外加成")
 	assert(GameState.run_meta_talent_ids.is_empty() and GameState.run_meta_equipment.is_empty(), "旧一局存档应回落为空配置")
+	assert(GameState.run_upgraded_card_indices.is_empty(), "旧一局存档缺少卡牌升级字段时应回落为空")
 	assert(GameState.run_instance_id.begins_with("legacy-"), "旧一局存档应生成稳定的兼容结算标识")
 
 	var version_one_snapshot := snapshot.duplicate(true)

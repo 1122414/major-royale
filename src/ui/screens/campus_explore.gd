@@ -2,6 +2,12 @@ extends Node2D
 ## 可移动校园探索竖切：世界移动、五建筑交互与位置恢复。
 
 const CampusRouteScript := preload("res://src/logic/campus_route.gd")
+const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
+
+const UPGRADE_CREDIT_COST := 30
+const UPGRADE_SPIRIT_COST := 8
+const REMOVE_CREDIT_COST := 40
+const REMOVE_HP_COST := 6
 
 @onready var player: CampusPlayer = $World/Player
 @onready var hotspots: Node2D = $World/Hotspots
@@ -14,6 +20,7 @@ var _current_event: EventResource = null
 var _pending_battle_after_event := false
 var _pending_run_end_after_event := false
 var _pending_hotspot: CampusHotspot = null
+var _pending_deck_service_mode := ""
 
 
 func _ready() -> void:
@@ -29,6 +36,8 @@ func _ready() -> void:
 	hud.settings_requested.connect(_on_settings_pressed)
 	hud.event_choice_selected.connect(_on_event_choice_selected)
 	hud.event_continue_requested.connect(_on_event_continue_requested)
+	hud.deck_service_selected.connect(_on_deck_service_selected)
+	hud.deck_service_cancelled.connect(_on_deck_service_cancelled)
 	hud.set_area("校园正门")
 	hud.set_interaction(null)
 	hud.show_message("从校门进入校园。使用 WASD / 方向键移动，靠近建筑后按 E 交互。")
@@ -124,6 +133,8 @@ func _hotspot_description_fallback(location_id: String) -> String:
 
 
 func _open_hotspot_event(hotspot: CampusHotspot) -> void:
+	if not _pending_battle_after_event and _open_route_deck_service(hotspot.location_id):
+		return
 	var area_map := {
 		"teaching": "classroom",
 		"library": "library",
@@ -143,6 +154,127 @@ func _open_hotspot_event(hotspot: CampusHotspot) -> void:
 			player.controls_enabled = true
 		return
 	hud.show_event(hotspot.display_name, _current_event)
+
+
+func _open_route_deck_service(location_id: String) -> bool:
+	if location_id == "library" and not GameState.has_event_flag("route_upgrade_used"):
+		_pending_deck_service_mode = "upgrade"
+		var upgrade_candidates: Array[Dictionary] = []
+		for deck_index in GameState.deck_card_ids.size():
+			var card_id := GameState.deck_card_ids[deck_index]
+			var card = Config.cards.get(card_id)
+			if card == null:
+				continue
+			var upgraded := CardUpgradeScript.create_upgraded(card)
+			var upgrade_summary := (
+				"%d费 → %d费" % [card.cost, upgraded.cost]
+				if int(card.cost) != int(upgraded.cost)
+				else "%d费 · 数值强化" % card.cost
+			)
+			upgrade_candidates.append({
+				"deck_index": deck_index,
+				"text": "%s%s　%s\n%s" % [
+					card.name,
+					"（已升级）" if GameState.is_card_upgraded(deck_index) else "",
+					upgrade_summary,
+					upgraded.description.get_slice("\n", 0),
+				],
+				"tooltip": upgraded.description,
+				"disabled": GameState.is_card_upgraded(deck_index)
+					or GameState.credits < UPGRADE_CREDIT_COST
+					or GameState.run_spirit <= UPGRADE_SPIRIT_COST,
+			})
+		hud.show_deck_service(
+			"图书馆 · 深夜精修",
+			"风险节点：支付 %d 学分并失去 %d 精神，永久升级本局一张牌。已升级牌不可重复强化。" % [
+				UPGRADE_CREDIT_COST,
+				UPGRADE_SPIRIT_COST,
+			],
+			upgrade_candidates
+		)
+		return true
+	if location_id == "cafeteria" and not GameState.has_event_flag("route_remove_used"):
+		_pending_deck_service_mode = "remove"
+		var remove_candidates: Array[Dictionary] = []
+		for deck_index in GameState.deck_card_ids.size():
+			var card_id := GameState.deck_card_ids[deck_index]
+			var card = Config.cards.get(card_id)
+			if card == null:
+				continue
+			remove_candidates.append({
+				"deck_index": deck_index,
+				"text": "%s%s　%d费 · %s\n从本局牌组移除" % [
+					card.name,
+					"+" if GameState.is_card_upgraded(deck_index) else "",
+					card.cost,
+					card.archetype if not str(card.archetype).is_empty() else "通用",
+				],
+				"tooltip": card.description,
+				"disabled": GameState.deck_card_ids.size() <= GameState.MIN_DECK_SIZE
+					or GameState.credits < REMOVE_CREDIT_COST
+					or GameState.run_hp <= REMOVE_HP_COST,
+			})
+		hud.show_deck_service(
+			"食堂后巷 · 退课中介",
+			"风险节点：支付 %d 学分并失去 %d 生命，从本局牌组移除一张牌；牌组至少保留 %d 张。" % [
+				REMOVE_CREDIT_COST,
+				REMOVE_HP_COST,
+				GameState.MIN_DECK_SIZE,
+			],
+			remove_candidates
+		)
+		return true
+	return false
+
+
+func _on_deck_service_selected(deck_index: int) -> void:
+	if deck_index < 0 or deck_index >= GameState.deck_card_ids.size():
+		return
+	var card_id := GameState.deck_card_ids[deck_index]
+	var card = Config.cards.get(card_id)
+	var card_name: String = str(card.name) if card != null else card_id
+	var result := ""
+	if _pending_deck_service_mode == "upgrade":
+		if GameState.credits < UPGRADE_CREDIT_COST or GameState.run_spirit <= UPGRADE_SPIRIT_COST:
+			return
+		if not GameState.upgrade_card_in_deck(deck_index):
+			return
+		GameState.credits -= UPGRADE_CREDIT_COST
+		GameState.lose_spirit_run(UPGRADE_SPIRIT_COST)
+		GameState.add_event_flag("route_upgrade_used")
+		result = "【牌组升级】%s → %s+\n学分 -%d，精神 -%d。更高效率会伴随更少的容错资源。" % [
+			card_name,
+			card_name,
+			UPGRADE_CREDIT_COST,
+			UPGRADE_SPIRIT_COST,
+		]
+	elif _pending_deck_service_mode == "remove":
+		if GameState.credits < REMOVE_CREDIT_COST or GameState.run_hp <= REMOVE_HP_COST:
+			return
+		if GameState.remove_card_from_deck(deck_index).is_empty():
+			return
+		GameState.credits -= REMOVE_CREDIT_COST
+		GameState.damage_run(REMOVE_HP_COST)
+		GameState.add_event_flag("route_remove_used")
+		result = "【牌组精简】已移除 %s\n学分 -%d，生命 -%d。牌组更稳定，但当前生存资源下降。" % [
+			card_name,
+			REMOVE_CREDIT_COST,
+			REMOVE_HP_COST,
+		]
+	else:
+		return
+	_pending_deck_service_mode = ""
+	hud.close_deck_service()
+	hud.show_event_result(result, "返回校园")
+	hud.refresh()
+	GameState.save_run_checkpoint(GameState.Screen.CAMPUS_EXPLORE)
+
+
+func _on_deck_service_cancelled() -> void:
+	_pending_deck_service_mode = ""
+	_pending_hotspot = null
+	hud.close_deck_service()
+	player.controls_enabled = true
 
 
 func _on_event_choice_selected(choice_index: int) -> void:

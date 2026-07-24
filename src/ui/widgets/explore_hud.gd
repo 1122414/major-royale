@@ -5,6 +5,8 @@ extends CanvasLayer
 signal settings_requested
 signal event_choice_selected(choice_index: int)
 signal event_continue_requested
+signal deck_service_selected(deck_index: int)
+signal deck_service_cancelled
 
 const STAT_BAR_SCENE := preload("res://src/ui/widgets/stat_bar.tscn")
 const MINIMAP_SCENE := preload("res://src/ui/widgets/pressure_minimap.tscn")
@@ -38,6 +40,11 @@ const CampusRouteScript := preload("res://src/logic/campus_route.gd")
 @onready var event_title: Label = $EventPanel/Margin/VBox/EventTitle
 @onready var event_description: Label = $EventPanel/Margin/VBox/EventDescription
 @onready var event_choices: VBoxContainer = $EventPanel/Margin/VBox/ChoiceList
+@onready var deck_service_shade: ColorRect = $DeckServiceShade
+@onready var deck_service_panel: PanelContainer = $DeckServicePanel
+@onready var deck_service_title: Label = $DeckServicePanel/Margin/VBox/Title
+@onready var deck_service_description: Label = $DeckServicePanel/Margin/VBox/Description
+@onready var deck_service_cards: GridContainer = $DeckServicePanel/Margin/VBox/CardScroll/CardGrid
 
 var _hp_bar: StatBar
 var _spirit_bar: StatBar
@@ -67,6 +74,9 @@ func _ready() -> void:
 	interaction_prompt.visible = false
 	event_shade.visible = false
 	event_panel.visible = false
+	deck_service_shade.visible = false
+	deck_service_panel.visible = false
+	$DeckServicePanel/Margin/VBox/CancelButton.pressed.connect(func(): deck_service_cancelled.emit())
 	_close_utility()
 	refresh()
 
@@ -139,6 +149,8 @@ func show_event(area_name: String, event: EventResource) -> void:
 
 
 func show_event_result(message: String, continue_label: String) -> void:
+	event_shade.visible = true
+	event_panel.visible = true
 	event_title.text = "事件结果"
 	event_description.text = message
 	_clear_event_choices()
@@ -155,6 +167,37 @@ func close_event() -> void:
 	event_shade.visible = false
 	event_panel.visible = false
 	_clear_event_choices()
+
+
+func show_deck_service(title: String, description: String, candidates: Array[Dictionary]) -> void:
+	deck_service_title.text = title
+	deck_service_description.text = description
+	for child in deck_service_cards.get_children():
+		deck_service_cards.remove_child(child)
+		child.queue_free()
+	for candidate in candidates:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(480, 88)
+		button.text = str(candidate.get("text", "未知卡牌"))
+		button.tooltip_text = str(candidate.get("tooltip", ""))
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.disabled = bool(candidate.get("disabled", false))
+		button.pressed.connect(func(): deck_service_selected.emit(int(candidate.get("deck_index", -1))))
+		deck_service_cards.add_child(button)
+	deck_service_shade.visible = true
+	deck_service_panel.visible = true
+	for child in deck_service_cards.get_children():
+		if child is Button and not child.disabled:
+			child.grab_focus()
+			break
+
+
+func close_deck_service() -> void:
+	deck_service_shade.visible = false
+	deck_service_panel.visible = false
+	for child in deck_service_cards.get_children():
+		deck_service_cards.remove_child(child)
+		child.queue_free()
 
 
 func _add_event_button(text: String, choice_index: int, grab: bool) -> void:
@@ -180,12 +223,17 @@ func _danger_percent() -> int:
 
 func _open_bag() -> void:
 	var counts: Dictionary = {}
-	for card_id in GameState.deck_card_ids:
-		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	for deck_index in GameState.deck_card_ids.size():
+		var card_id := GameState.deck_card_ids[deck_index]
+		var key := "%s%s" % [card_id, "+" if GameState.is_card_upgraded(deck_index) else ""]
+		counts[key] = int(counts.get(key, 0)) + 1
 	var card_lines: Array[String] = []
-	for card_id in counts:
-		var card = Config.cards.get(str(card_id))
-		card_lines.append("• %s ×%d" % [card.name if card != null else card_id, counts[card_id]])
+	for card_key in counts:
+		var upgraded := str(card_key).ends_with("+")
+		var card_id := str(card_key).trim_suffix("+") if upgraded else str(card_key)
+		var card = Config.cards.get(card_id)
+		var card_name: String = str(card.name) if card != null else card_id
+		card_lines.append("• %s%s ×%d" % [card_name, "+" if upgraded else "", counts[card_key]])
 	var RelicCat = preload("res://src/logic/relic.gd")
 	var PotionCat = preload("res://src/logic/potion.gd")
 	var relic_lines: Array[String] = []
@@ -241,10 +289,17 @@ func _open_map() -> void:
 	var route_lines: Array[String] = []
 	for location_id in CampusRouteScript.LOCATION_ORDER:
 		var progress := CampusRouteScript.location_progress(location_id, GameState.run_enemies_defeated)
-		route_lines.append("• %s %d/%d" % [
+		var service_hint := ""
+		if bool(progress.get("completed", false)):
+			if location_id == "library" and not GameState.has_event_flag("route_upgrade_used"):
+				service_hint = " · 深夜精修可用"
+			elif location_id == "cafeteria" and not GameState.has_event_flag("route_remove_used"):
+				service_hint = " · 牌组精简可用"
+		route_lines.append("• %s %d/%d%s" % [
 			CampusRouteScript.LOCATION_NAMES.get(location_id, location_id),
 			progress.get("cleared", 0),
 			progress.get("total", 0),
+			service_hint,
 		])
 	_open_utility("校园地图", "已到达：%s\n压力危险区：%d%%\n当前目标：%s\n\n五区资格战\n%s" % [
 		visited_text,
@@ -272,6 +327,11 @@ func _on_shade_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if deck_service_panel.visible:
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			deck_service_cancelled.emit()
+		return
 	if event_panel.visible:
 		return
 	if utility_panel.visible and event.is_action_pressed("ui_cancel"):

@@ -1,6 +1,7 @@
 extends Node
 ## 多专业、多种子、全难度的纯逻辑长局模拟，用真实战斗与奖励规则发现数值断层。
 
+const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 const MAJORS: Array[String] = ["computer", "law", "medicine", "finance", "arts"]
 const SEEDS_PER_MAJOR := 8
 const MAX_TURNS_PER_BATTLE := 40
@@ -194,6 +195,7 @@ func _simulate_run(major_id: String, seed: int, difficulty: int, profile: Dictio
 		battles_won += 1
 		if encounter_index < ENCOUNTERS.size() - 1:
 			_claim_best_reward(profile)
+		_resolve_route_deck_service(enemy_id, profile)
 
 	return {
 		"clear": true,
@@ -214,6 +216,58 @@ func _failed_result(battles_won: int, turns: int, enemy_id: String, turn_cap: bo
 		"failure_encounter": enemy_id,
 		"turn_cap": turn_cap,
 	}
+
+
+func _resolve_route_deck_service(enemy_id: String, profile: Dictionary) -> void:
+	var random_choices := bool(profile.get("random_choices", false))
+	if not random_choices and GameState.run_difficulty >= 3:
+		return
+	var rng := GameState.make_run_rng("route_deck_service:%s" % enemy_id, GameState.run_battles_won)
+	if enemy_id == "paper_reviewer" and not GameState.has_event_flag("route_upgrade_used"):
+		if GameState.credits < 30 or GameState.run_spirit <= 8:
+			return
+		if random_choices and rng.randf() >= 0.25:
+			return
+		var candidate_indices: Array[int] = []
+		for deck_index in GameState.deck_card_ids.size():
+			if not GameState.is_card_upgraded(deck_index):
+				candidate_indices.append(deck_index)
+		if candidate_indices.is_empty():
+			return
+		var chosen_index := candidate_indices[rng.randi() % candidate_indices.size()]
+		if not random_choices:
+			var best_gain := -INF
+			for deck_index in candidate_indices:
+				var card = Config.cards.get(GameState.deck_card_ids[deck_index])
+				var upgraded = CardUpgradeScript.create_upgraded(card)
+				var gain := _score_card(upgraded) - _score_card(card)
+				if gain > best_gain:
+					best_gain = gain
+					chosen_index = deck_index
+		if GameState.upgrade_card_in_deck(chosen_index):
+			GameState.credits -= 30
+			GameState.lose_spirit_run(8)
+			GameState.add_event_flag("route_upgrade_used")
+	elif enemy_id == "client_phantom" and not GameState.has_event_flag("route_remove_used"):
+		if GameState.credits < 40 or GameState.run_hp <= 6 or GameState.deck_card_ids.size() <= GameState.MIN_DECK_SIZE:
+			return
+		if not random_choices and GameState.run_hp <= int(GameState.run_max_hp * 0.7):
+			return
+		if random_choices and rng.randf() >= 0.25:
+			return
+		var chosen_index := rng.randi() % GameState.deck_card_ids.size()
+		if not random_choices:
+			var worst_score := INF
+			for deck_index in GameState.deck_card_ids.size():
+				var card = Config.cards.get(GameState.deck_card_ids[deck_index])
+				var score := _score_card(card)
+				if score < worst_score:
+					worst_score = score
+					chosen_index = deck_index
+		if not GameState.remove_card_from_deck(chosen_index).is_empty():
+			GameState.credits -= 40
+			GameState.damage_run(6)
+			GameState.add_event_flag("route_remove_used")
 
 
 func _resolve_event(area_id: String, location_id: String, profile: Dictionary) -> void:

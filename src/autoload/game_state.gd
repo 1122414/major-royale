@@ -2,6 +2,7 @@ extends Node
 ## 全局游戏状态：当前运行、玩家数据、场景栈。
 
 const PotionCatalogScript := preload("res://src/logic/potion.gd")
+const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 enum Screen {
 	MENU,
@@ -18,9 +19,10 @@ enum Screen {
 	META_PROGRESSION,
 }
 
-const RUN_SAVE_VERSION := 4
+const RUN_SAVE_VERSION := 5
 const MIN_SUPPORTED_RUN_SAVE_VERSION := 1
 const POTION_CAPACITY := 3
+const MIN_DECK_SIZE := 5
 const DEFAULT_WORLD_ID := "campus"
 const RUN_SAVE_PATH := "user://run_save.json"
 const RUN_SAVE_BACKUP_PATH := "user://run_save.backup.json"
@@ -120,6 +122,7 @@ var run_max_hp: int = 60
 var run_spirit: int = 100
 var run_max_spirit: int = 100
 var deck_card_ids: Array[String] = []
+var run_upgraded_card_indices: Array[int] = []
 var permanent_stats: Dictionary = {}
 var pending_buffs: Array[Dictionary] = []  ## [{status_id, stacks}, ...]
 var run_relic_ids: Array[String] = []
@@ -253,6 +256,7 @@ func create_run_save_snapshot(target_screen: Screen) -> Dictionary:
 		"run_spirit": run_spirit,
 		"run_max_spirit": run_max_spirit,
 		"deck_card_ids": deck_card_ids.duplicate(),
+		"run_upgraded_card_indices": run_upgraded_card_indices.duplicate(),
 		"permanent_stats": permanent_stats.duplicate(true),
 		"pending_buffs": pending_buffs.duplicate(true),
 		"run_relic_ids": run_relic_ids.duplicate(),
@@ -330,6 +334,19 @@ func is_run_save_snapshot_valid(data: Dictionary) -> bool:
 	for card_id in saved_deck:
 		if not Config.cards.has(str(card_id)):
 			return false
+	var saved_upgrades = data.get("run_upgraded_card_indices", [])
+	if saved_upgrades is not Array:
+		return false
+	var seen_upgrade_indices := {}
+	for raw_index in saved_upgrades:
+		if raw_index is not int and raw_index is not float:
+			return false
+		if raw_index is float and raw_index != floorf(raw_index):
+			return false
+		var upgrade_index := int(raw_index)
+		if upgrade_index < 0 or upgrade_index >= saved_deck.size() or seen_upgrade_indices.has(upgrade_index):
+			return false
+		seen_upgrade_indices[upgrade_index] = true
 	var saved_potions = data.get("run_potion_ids", [])
 	if saved_potions is not Array or saved_potions.size() > POTION_CAPACITY:
 		return false
@@ -360,6 +377,12 @@ func restore_run_save_snapshot(data: Dictionary) -> bool:
 	deck_card_ids.clear()
 	for card_id in data.get("deck_card_ids", []):
 		deck_card_ids.append(str(card_id))
+	run_upgraded_card_indices.clear()
+	for raw_index in data.get("run_upgraded_card_indices", []):
+		var upgrade_index := int(raw_index)
+		if upgrade_index >= 0 and upgrade_index < deck_card_ids.size() and upgrade_index not in run_upgraded_card_indices:
+			run_upgraded_card_indices.append(upgrade_index)
+	run_upgraded_card_indices.sort()
 	permanent_stats = _sanitize_permanent_stats(data.get("permanent_stats", {}))
 	pending_buffs.clear()
 	for saved_buff in data.get("pending_buffs", []):
@@ -596,6 +619,7 @@ func start_run(major_id: String, seed_override: int = 0, difficulty: int = 0, wo
 	pending_buffs = []
 	run_relic_ids.clear()
 	run_potion_ids.clear()
+	run_upgraded_card_indices.clear()
 	run_event_flags.clear()
 	run_meta_effects = MetaProgression.get_combined_effects()
 	run_meta_talent_ids = MetaProgression.get_equipped_talent_ids()
@@ -781,10 +805,15 @@ func create_battle_player() -> Character:
 	var card_ids: Array = deck_card_ids
 	if card_ids.is_empty():
 		card_ids = major.starter_deck
-	for card_id in card_ids:
+	for deck_index in card_ids.size():
+		var card_id = card_ids[deck_index]
 		var card = Config.cards.get(str(card_id))
 		if card != null:
-			player.deck.append(card)
+			player.deck.append(
+				CardUpgradeScript.create_upgraded(card)
+				if deck_index in run_upgraded_card_indices
+				else card
+			)
 
 	for buff in pending_buffs:
 		var status_id := str(buff.get("status_id", ""))
@@ -825,9 +854,35 @@ func gain_spirit_run(amount: int) -> void:
 
 
 func add_card_to_deck(card_id: String) -> void:
-	if card_id.is_empty():
+	if card_id.is_empty() or not Config.cards.has(card_id):
 		return
 	deck_card_ids.append(card_id)
+
+
+func is_card_upgraded(deck_index: int) -> bool:
+	return deck_index in run_upgraded_card_indices
+
+
+func upgrade_card_in_deck(deck_index: int) -> bool:
+	if deck_index < 0 or deck_index >= deck_card_ids.size() or is_card_upgraded(deck_index):
+		return false
+	run_upgraded_card_indices.append(deck_index)
+	run_upgraded_card_indices.sort()
+	return true
+
+
+func remove_card_from_deck(deck_index: int) -> String:
+	if deck_index < 0 or deck_index >= deck_card_ids.size() or deck_card_ids.size() <= MIN_DECK_SIZE:
+		return ""
+	var removed_card_id := deck_card_ids[deck_index]
+	deck_card_ids.remove_at(deck_index)
+	var shifted_indices: Array[int] = []
+	for upgrade_index in run_upgraded_card_indices:
+		if upgrade_index == deck_index:
+			continue
+		shifted_indices.append(upgrade_index - 1 if upgrade_index > deck_index else upgrade_index)
+	run_upgraded_card_indices = shifted_indices
+	return removed_card_id
 
 
 func add_pending_buff(status_id: String, stacks: int) -> void:

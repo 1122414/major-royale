@@ -53,6 +53,11 @@ func refresh(visited_locations: Array[String], defeated_enemies: Array = []) -> 
 		]
 		if not next_enemy_id.is_empty() and next_enemy_id != CampusRouteScript.BOSS_ID:
 			title += " · %s" % _enemy_name(next_enemy_id)
+		elif bool(progress.get("completed", false)):
+			if location_id == "library" and not GameState.has_event_flag("route_upgrade_used"):
+				title += " · 可精修"
+			elif location_id == "cafeteria" and not GameState.has_event_flag("route_remove_used"):
+				title += " · 可精简"
 		optional_objectives.append({
 			"id": "route_%s" % location_id,
 			"title": title,
