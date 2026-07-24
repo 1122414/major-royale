@@ -55,7 +55,7 @@ def test_balance_matrix_regression():
     """以真实战斗、事件和奖励规则完成多专业、多种子、全难度长局模拟。"""
     result = _run_godot_scene(BALANCE_SCENE)
 
-    assert "BALANCE: 共模拟 480 局" in result.stdout
+    assert "BALANCE: 共模拟 800 局" in result.stdout
 
 
 def test_graceful_quit_releases_audio():

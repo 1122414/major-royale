@@ -107,7 +107,7 @@ func _run() -> void:
 		int(reports["regular:3"].clears) - int(reports["random_cards:3"].clears) >= 5,
 		"最高挑战的答辩动作收益不足以改变通关结果"
 	)
-	assert(memory_growth <= 8 * 1024 * 1024, "480 局纯逻辑模拟后静态内存增长过高")
+	assert(memory_growth <= 8 * 1024 * 1024, "800 局纯逻辑模拟后静态内存增长过高")
 
 	Settings.ai_enabled = previous_ai_enabled
 	Settings.action_window_scale = previous_action_window_scale
