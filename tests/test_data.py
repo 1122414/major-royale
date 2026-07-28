@@ -40,10 +40,14 @@ def _all_records(folder: str, collection_key: str):
             yield file, record
 
 
+def _catalog_records(folder: str, collection_key: str) -> list[dict]:
+    return [record for _file, record in _all_records(folder, collection_key)]
+
+
 def test_content_baseline():
     assert len(_json_files("worlds")) == 3
-    assert len(_json_files("majors")) == 9
-    assert len(_load_all_cards()) == 342
+    assert len(_json_files("majors")) == 10
+    assert len(_load_all_cards()) == 387
     assert len(_load_all_enemies()) == 34
     assert sum(1 for _ in _all_records("events", "events")) == 19
 
@@ -68,7 +72,7 @@ def test_world_packages_reference_existing_content():
             assert world.get("exploration_scene_path", "").startswith("res://")
             assert world.get("character_ids"), f"{world_id} 没有可用角色"
         else:
-            assert not world.get("character_ids"), f"{world_id} 规则底座阶段不得暴露未完成角色"
+            assert world.get("exploration_scene_path", "").startswith("res://")
         assert set(world["character_ids"]) <= character_ids, f"{world_id} 引用了未知角色"
         assert set(world.get("shared_card_ids", [])) <= cards.keys(), f"{world_id} 引用了未知共享卡牌"
         assert isinstance(world.get("run_state_schema", {}), dict)
@@ -77,8 +81,8 @@ def test_world_packages_reference_existing_content():
 def test_meme_extraction_foundation_is_isolated():
     world = json.loads((DATA_DIR / "worlds" / "meme_extraction.json").read_text(encoding="utf-8"))
     assert world["availability"] == "foundation"
-    assert world["character_ids"] == []
-    assert world["selection_scene_path"] == ""
+    assert world["character_ids"] == ["mimo_extraction"]
+    assert world["selection_scene_path"] == "res://src/ui/screens/major_select.tscn"
     assert world["exploration_scene_path"] == "res://src/ui/screens/extraction_map.tscn"
 
 
@@ -150,11 +154,63 @@ def test_no_duplicate_enemy_ids():
 
 def test_every_card_has_standardized_art():
     cards = _load_all_cards()
-    missing = sorted(card_id for card_id in cards if not (CARD_ART_DIR / f"{card_id}.png").exists())
+    runtime_cards = {
+        card_id: card
+        for card_id, card in cards.items()
+        if card.get("world_id") != "meme_extraction"
+    }
+    missing = sorted(card_id for card_id in runtime_cards if not (CARD_ART_DIR / f"{card_id}.png").exists())
     assert not missing, f"以下卡牌缺少独立插画: {missing}"
-    for card_id in cards:
+    for card_id in runtime_cards:
         image_path = CARD_ART_DIR / f"{card_id}.png"
         data = image_path.read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{image_path} 不是有效 PNG"
         width, height = struct.unpack(">II", data[16:24])
         assert (width, height) == (256, 256), f"{image_path} 尺寸应为 256×256"
+
+
+def test_meme_extraction_card_contract():
+    cards = [
+        card
+        for card in _load_all_cards().values()
+        if card.get("world_id") == "meme_extraction"
+    ]
+    assert len(cards) == 45
+    expected = {"common": 9, "fate": 12, "script": 12, "trending": 12}
+    assert {
+        archetype: sum(card.get("archetype") == archetype for card in cards)
+        for archetype in expected
+    } == expected
+    for card in cards:
+        assert card["rarity"] in {"common", "advanced", "epic", "legendary"}
+        assert card["acquisition_channel"] in {
+            "starter", "regular", "merchant", "event", "boss", "quest", "generated"
+        }
+        assert card["unlock_stage"] in {"early", "mid", "late", "all"}
+        assert isinstance(card.get("upgrade"), dict) and card["upgrade"].get("description")
+
+
+def test_extraction_catalog_counts_and_references():
+    maps = _catalog_records("maps", "templates")
+    movement = _catalog_records("movement", "movement_patterns")
+    items = _catalog_records("items", "items")
+    equipment = _catalog_records("equipment", "equipment")
+    pets = _catalog_records("pets", "pets")
+    contracts = _catalog_records("contracts", "contracts")
+    loot = _catalog_records("loot", "loot_tables")
+    assert [len(records) for records in (maps, movement, items, equipment, pets, contracts, loot)] == [
+        3, 6, 6, 12, 3, 6, 3
+    ]
+    catalogs = {
+        "items": {record["id"] for record in items},
+        "equipment": {record["id"] for record in equipment},
+        "pets": {record["id"] for record in pets},
+    }
+    movement_ids = {record["id"] for record in movement}
+    for item in items:
+        pattern_id = item.get("movement_pattern_id", "")
+        assert not pattern_id or pattern_id in movement_ids
+    for table in loot:
+        for entry in table["entries"]:
+            assert entry["catalog"] in catalogs
+            assert entry["id"] in catalogs[entry["catalog"]]

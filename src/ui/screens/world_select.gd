@@ -154,6 +154,8 @@ func _enter_world(world_id: String) -> void:
 	GameState.current_world_id = world_id
 	var world: Resource = Config.get_world(world_id)
 	if world != null and world.availability == "foundation" and _is_foundation_visible(world):
+		if not GameState.has_extraction_run_save() or not GameState.resume_extraction_run():
+			GameState.start_extraction_run()
 		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 		return
 	GameState.change_screen(GameState.Screen.MAJOR_SELECT)

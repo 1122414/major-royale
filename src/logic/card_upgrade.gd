@@ -21,6 +21,11 @@ static func create_upgraded(base_card: Resource) -> Resource:
 	upgraded.archetype = str(base_card.archetype)
 	upgraded.generated = bool(base_card.generated)
 	upgraded.exhausts = bool(base_card.exhausts)
+	upgraded.acquisition_channel = str(base_card.acquisition_channel)
+	upgraded.unlock_stage = str(base_card.unlock_stage)
+	upgraded.rarity_weight = float(base_card.rarity_weight)
+	upgraded.upgrade_data = (base_card.upgrade_data as Dictionary).duplicate(true)
+	upgraded.map_tags.assign(base_card.map_tags)
 	for base_effect in base_card.effects:
 		var effect := CardEffectScript.new()
 		effect.type = str(base_effect.type)
@@ -31,6 +36,18 @@ static func create_upgraded(base_card: Resource) -> Resource:
 		effect.params = (base_effect.params as Dictionary).duplicate(true)
 		upgraded.effects.append(effect)
 	upgraded.name = "%s+" % base_card.name
+	if not base_card.upgrade_data.is_empty():
+		var explicit: Dictionary = base_card.upgrade_data
+		upgraded.cost = clampi(int(explicit.get("cost", base_card.cost)), 0, 99)
+		upgraded.description = str(explicit.get("description", base_card.description))
+		var explicit_effects = explicit.get("effects", [])
+		if explicit_effects is Array and not explicit_effects.is_empty():
+			upgraded.effects.clear()
+			for effect_dict in explicit_effects:
+				if effect_dict is Dictionary:
+					upgraded.effects.append(CardEffectScript.from_dict(effect_dict))
+		upgraded.set_meta("run_upgraded", true)
+		return upgraded
 	var changed := false
 	for effect in upgraded.effects:
 		if int(effect.value) > 0:

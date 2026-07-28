@@ -17,6 +17,11 @@ const CardEffectScript := preload("res://src/resources/card_effect.gd")
 @export var generated: bool = false   ## 战斗内生成牌，不进入常规奖励池
 @export var exhausts: bool = false   ## 本场战斗使用后不进入弃牌堆
 @export var effects: Array[Resource] = []
+@export var acquisition_channel: String = "regular"
+@export var unlock_stage: String = "all"
+@export var rarity_weight: float = 1.0
+@export var upgrade_data: Dictionary = {}
+@export var map_tags: Array[String] = []
 
 
 static func from_dict(data: Dictionary) -> Resource:
@@ -38,7 +43,24 @@ static func from_dict(data: Dictionary) -> Resource:
 		if effect_dict is Dictionary:
 			card.effects.append(CardEffectScript.from_dict(effect_dict))
 	card.archetype = str(data.get("archetype", _infer_archetype(card)))
+	card.acquisition_channel = str(data.get("acquisition_channel", "generated" if card.generated else "regular")).strip_edges()
+	card.unlock_stage = str(data.get("unlock_stage", "all")).strip_edges()
+	card.rarity_weight = maxf(0.0, float(data.get("rarity_weight", 1.0)))
+	var upgrade = data.get("upgrade", {})
+	card.upgrade_data = upgrade.duplicate(true) if upgrade is Dictionary else {}
+	for tag in data.get("map_tags", []):
+		var normalized := str(tag).strip_edges()
+		if not normalized.is_empty() and normalized not in card.map_tags:
+			card.map_tags.append(normalized)
 	return card
+
+
+func get_rarity_tier() -> String:
+	match rarity:
+		"uncommon": return "advanced"
+		"rare": return "epic"
+		"common", "advanced", "epic", "legendary": return rarity
+	return "common"
 
 
 static func _infer_archetype(card: Resource) -> String:

@@ -9,6 +9,9 @@ const PotionCatalog := preload("res://src/logic/potion.gd")
 const CampusRouteScript := preload("res://src/logic/campus_route.gd")
 const CampusExploreScript := preload("res://src/ui/screens/campus_explore.gd")
 const VersionLoopWorldState := preload("res://src/logic/rules/version_loop_world_state.gd")
+const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
+const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
 	Achievements.save_enabled = false
@@ -18,7 +21,7 @@ func _ready() -> void:
 
 	assert(not Config.majors.is_empty(), "专业数据未加载")
 	assert(Config.characters == Config.majors, "角色兼容别名应与专业数据保持一致")
-	assert(Config.majors.size() == 9, "角色档案应包含五个校园专业与版本回环四名角色")
+	assert(Config.majors.size() == 10, "角色档案应包含旧版九名角色与模因远征弥默")
 	for major_id in ["computer", "law", "medicine", "finance", "arts"]:
 		assert(Config.majors.has(major_id), "缺少专业: %s" % major_id)
 
@@ -28,7 +31,7 @@ func _ready() -> void:
 	assert(computer.stats.has("学识"), "计算机专业缺少学识属性")
 
 	assert(not Config.cards.is_empty(), "卡牌数据未加载")
-	assert(Config.cards.size() == 342, "版本回环成熟卡池接入后卡牌数量应为 342")
+	assert(Config.cards.size() == 387, "旧版342张卡与模因远征45张契约卡应同时加载")
 	assert(Config.cards.has("strike"), "缺少通用攻击牌")
 	assert(Config.cards.has("bug_generate"), "缺少计算机专属卡")
 	_test_card_archetype_coverage()
@@ -38,6 +41,9 @@ func _ready() -> void:
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
 	_test_world_package_contract()
+	_test_extraction_catalog_contract()
+	_test_extraction_run_state_contract()
+	_test_extraction_save_store_contract()
 	_test_campus_route_coverage()
 
 	print("TEST: 所有 Godot 数据加载测试通过")
@@ -131,9 +137,76 @@ func _test_world_package_contract() -> void:
 	var extraction: Resource = Config.get_world("meme_extraction")
 	assert(extraction != null and extraction.name == "模因远征", "模因远征基础世界包应被加载")
 	assert(extraction.availability == "foundation" and not extraction.is_playable(), "阶段0入口不得混入正式可玩世界")
-	assert(extraction.character_ids.is_empty(), "基础世界不得提前引用旧弥默角色")
+	assert(extraction.character_ids == ["mimo_extraction"], "模因远征必须引用独立的新弥默角色定义")
 	var extraction_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
 	assert(extraction_scene != null, "模因远征开发场景应可加载")
+
+
+func _test_extraction_catalog_contract() -> void:
+	assert(Config.map_templates.size() == 3, "模因远征应锁定三种地图模板")
+	assert(Config.movement_patterns.size() == 6, "移动目录应包含四种核心步法与两种扩展步法")
+	assert(Config.items.size() == 6, "垂直切片应锁定六种地图道具")
+	assert(Config.equipment.size() == 12, "垂直切片应锁定十二件装备")
+	assert(Config.pets.size() == 3, "垂直切片应锁定三只元精")
+	assert(Config.loot_tables.size() == 3, "模因远征应具备物资、宝藏与Boss掉落表")
+	assert(Config.contracts.size() == 6, "垂直切片应锁定六份合同")
+	var movement := Config.get_catalog_entry("movement", "mx_line_dash")
+	assert(movement.get("path_mode") == "trace" and int(movement.get("max_distance", 0)) == 3, "直线推进契约错误")
+	movement["max_distance"] = 99
+	assert(int(Config.movement_patterns["mx_line_dash"].max_distance) == 3, "目录查询不得泄漏可变原型")
+
+	var extraction_cards := []
+	for card in Config.cards.values():
+		if str(card.world_id) == "meme_extraction":
+			extraction_cards.append(card)
+	assert(extraction_cards.size() == 45, "模因远征卡池必须严格为45张")
+	for card in extraction_cards:
+		assert(not card.upgrade_data.is_empty(), "新卡必须具备显式升级：%s" % card.id)
+		assert(card.get_rarity_tier() in ["common", "advanced", "epic", "legendary"], "新卡稀有度非法：%s" % card.id)
+	var upgraded: Variant = CardUpgradeScript.create_upgraded(Config.cards["mx_barrage"])
+	assert(upgraded.description == "造成9点伤害。", "新卡升级必须读取显式配置")
+	assert(int(upgraded.effects[0].value) == 9, "显式升级效果未生效")
+	var legacy_upgraded: Variant = CardUpgradeScript.create_upgraded(Config.cards["strike"])
+	assert(legacy_upgraded != null and legacy_upgraded.name.ends_with("+"), "旧卡必须继续走兼容升级")
+
+
+func _test_extraction_run_state_contract() -> void:
+	var first: Variant = ExtractionRunStateScript.create(20260728, 1, "record", "mx_contract_samples", "test-a")
+	var second: Variant = ExtractionRunStateScript.create(20260728, 1, "record", "mx_contract_samples", "test-b")
+	assert(first.validate() and second.validate(), "新建搜打撤状态必须有效")
+	assert(first.seed == second.seed and first.to_dict().get("player") == second.to_dict().get("player"), "同种子初始状态必须一致")
+	var rng_a: RandomNumberGenerator = first.make_rng("map_layout", 0)
+	var rng_b: RandomNumberGenerator = second.make_rng("map_layout", 0)
+	for _i in 8:
+		assert(rng_a.randi() == rng_b.randi(), "同名随机流必须可复现")
+	var snapshot: Dictionary = first.to_dict()
+	var restored: Variant = ExtractionRunStateScript.from_dict(snapshot)
+	assert(restored != null and restored.to_dict() == snapshot, "嵌套状态必须无损往返")
+	snapshot["schema_version"] = 999
+	assert(ExtractionRunStateScript.from_dict(snapshot) == null, "未知存档版本必须拒绝加载")
+
+
+func _test_extraction_save_store_contract() -> void:
+	var store := ExtractionSaveStoreScript.new(
+		"user://test_meme_extraction_run.json",
+		"user://test_meme_extraction_run.backup.json",
+		"user://test_meme_extraction_run.tmp.json"
+	)
+	store.clear()
+	assert(store.save_path != GameState.RUN_SAVE_PATH, "搜打撤存档不得复用legacy路径")
+	var state: Variant = ExtractionRunStateScript.create(778899, 0, "pity", "", "save-contract")
+	state.world_tick = 1
+	assert(store.save_state(state), "搜打撤状态首次保存失败")
+	state.world_tick = 2
+	assert(store.save_state(state), "搜打撤状态覆盖保存失败")
+	var primary := FileAccess.open(store.save_path, FileAccess.WRITE)
+	assert(primary != null, "测试主存档应可写")
+	primary.store_string("{broken")
+	primary.close()
+	var recovered: Variant = store.load_state()
+	assert(recovered != null and recovered.world_tick == 1, "主档损坏时必须从备份恢复")
+	store.clear()
+	assert(not store.has_valid_save(), "清理后不得残留测试存档")
 
 
 func _test_meta_currency_profile() -> void:
@@ -389,6 +462,8 @@ func _test_professional_asset_coverage() -> void:
 		unique_enemy_paths[path] = true
 
 	for card_id in Config.cards:
+		if str(Config.cards[card_id].world_id) == "meme_extraction":
+			continue
 		var path := "res://assets/sprites/cards/%s.png" % card_id
 		assert(ResourceLoader.exists(path), "每张卡牌都应具备独立插画: %s" % path)
 	assert(ResourceLoader.exists("res://assets/sprites/bg/battle_finale.png"), "终局战应具备专属背景")

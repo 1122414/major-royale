@@ -1,0 +1,37 @@
+{
+  "templates": [
+    {
+      "id": "mx_double_ring",
+      "name": "双环回收区",
+      "width": 11,
+      "height": 11,
+      "target_active_cells": 28,
+      "layout": "double_ring",
+      "zones": ["outer", "deep", "core"],
+      "minimum_core_entrances": 2,
+      "extraction_candidates": 3
+    },
+    {
+      "id": "mx_three_prongs",
+      "name": "三叉深层",
+      "width": 11,
+      "height": 11,
+      "target_active_cells": 28,
+      "layout": "three_prongs",
+      "zones": ["outer", "deep", "core"],
+      "minimum_core_entrances": 2,
+      "extraction_candidates": 3
+    },
+    {
+      "id": "mx_central_fault",
+      "name": "中央断层",
+      "width": 11,
+      "height": 11,
+      "target_active_cells": 28,
+      "layout": "central_fault",
+      "zones": ["outer", "deep", "core"],
+      "minimum_core_entrances": 2,
+      "extraction_candidates": 3
+    }
+  ]
+}

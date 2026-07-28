@@ -3,6 +3,8 @@ extends Node
 
 const PotionCatalogScript := preload("res://src/logic/potion.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
+const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
 
 enum Screen {
 	MENU,
@@ -151,10 +153,13 @@ var run_started_at: int = 0
 var run_instance_id: String = ""
 var run_seed: int = 1
 var run_difficulty: int = 0
+var extraction_run_state: Variant = null
 
 var _settings_overlay: Control = null
 var _settings_previous_pause_state := false
 var run_save_enabled := true
+var extraction_save_enabled := true
+var _extraction_save_store := ExtractionSaveStoreScript.new()
 
 
 func get_current_world() -> Resource:
@@ -211,6 +216,64 @@ func has_run_save() -> bool:
 	if not _is_run_save_allowed():
 		return false
 	return not _read_valid_run_save().is_empty()
+
+
+func has_extraction_run_save() -> bool:
+	return extraction_save_enabled and _extraction_save_store.has_valid_save()
+
+
+func start_extraction_run(
+	seed_override: int = 0,
+	difficulty: int = 0,
+	protocol_id: String = "pity",
+	contract_id: String = ""
+) -> Variant:
+	current_world_id = "meme_extraction"
+	player_character_id = "mimo_extraction"
+	run_seed = _normalize_run_seed(seed_override)
+	run_difficulty = clampi(difficulty, 0, 2)
+	run_started_at = int(Time.get_unix_time_from_system())
+	run_instance_id = "%d-%d" % [run_started_at, Time.get_ticks_usec()]
+	extraction_run_state = ExtractionRunStateScript.create(
+		run_seed,
+		run_difficulty,
+		protocol_id,
+		contract_id,
+		run_instance_id
+	)
+	current_screen = Screen.EXTRACTION_MAP
+	save_extraction_checkpoint()
+	return extraction_run_state
+
+
+func save_extraction_checkpoint() -> bool:
+	if not extraction_save_enabled or extraction_run_state == null:
+		return false
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path.begins_with("res://tests/"):
+		return false
+	return _extraction_save_store.save_state(extraction_run_state)
+
+
+func resume_extraction_run() -> bool:
+	if not extraction_save_enabled:
+		return false
+	var restored: Variant = _extraction_save_store.load_state()
+	if restored == null:
+		return false
+	extraction_run_state = restored
+	current_world_id = "meme_extraction"
+	player_character_id = "mimo_extraction"
+	run_seed = restored.seed
+	run_difficulty = restored.difficulty
+	run_instance_id = restored.run_id
+	current_screen = Screen.EXTRACTION_MAP
+	return true
+
+
+func clear_extraction_run_save() -> void:
+	extraction_run_state = null
+	_extraction_save_store.clear()
 
 
 func resume_saved_run() -> bool:
@@ -907,6 +970,8 @@ func change_screen(screen: Screen) -> void:
 	if screen == Screen.MENU and current_screen == Screen.RUN_SUMMARY:
 		clear_run_save()
 	current_screen = screen
+	if screen == Screen.EXTRACTION_MAP:
+		save_extraction_checkpoint()
 	if _screen_to_save_name(screen) != "":
 		save_run_checkpoint(screen)
 	var scene_path := _screen_to_path(screen)

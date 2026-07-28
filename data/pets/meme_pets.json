@@ -1,0 +1,25 @@
+{
+  "pets": [
+    {
+      "id": "mx_pet_path_moth",
+      "name": "寻径蛾",
+      "map_active": {"id": "reveal_branch", "cooldown_ticks": 6, "radius": 2},
+      "battle_passive": {"id": "opening_block", "value": 3},
+      "core_cargo_size": 2
+    },
+    {
+      "id": "mx_pet_cache_fox",
+      "name": "缓存狐",
+      "map_active": {"id": "delay_enemy", "cooldown_ticks": 7, "ticks": 1},
+      "battle_passive": {"id": "first_generated_discount", "value": 1},
+      "core_cargo_size": 2
+    },
+    {
+      "id": "mx_pet_echo_jelly",
+      "name": "回声水母",
+      "map_active": {"id": "rewind_safe", "cooldown_ticks": 9},
+      "battle_passive": {"id": "first_cross_archetype_block", "value": 2},
+      "core_cargo_size": 2
+    }
+  ]
+}

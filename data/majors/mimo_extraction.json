@@ -1,0 +1,50 @@
+{
+  "id": "mimo_extraction",
+  "name": "弥默 · 模因回收员",
+  "description": "以命运、脚本与热榜三种协议回收异常模因，并在追猎坍缩前成功带出。",
+  "stats": {
+    "学识": 8,
+    "体能": 6,
+    "专注": 8,
+    "表达": 7,
+    "创造": 8,
+    "社交": 6,
+    "抗压": 7,
+    "资源": 8
+  },
+  "active_skill": {
+    "id": "protocol_translation",
+    "name": "协议转译",
+    "description": "每回合最多两次，将一种协议资源转译为另一流派的启动条件。"
+  },
+  "passive_skill": {
+    "id": "recovery_index",
+    "name": "回收索引",
+    "description": "战斗与地图行动共同记录协议资源、连猎和撤离风险。"
+  },
+  "starter_relic_id": "",
+  "portrait_path": "res://assets/sprites/chars/player_mimo.png",
+  "run_state_schema": {
+    "protocol_id": {
+      "type": "string",
+      "default": "pity",
+      "max_length": 24,
+      "allowed_values": ["pity", "record", "trending"]
+    },
+    "pity": {"type": "int", "default": 0, "min": 0, "max": 10},
+    "script_slots": {"type": "int", "default": 0, "min": 0, "max": 3},
+    "heat": {"type": "int", "default": 0, "min": 0, "max": 20}
+  },
+  "starter_deck": [
+    "mx_barrage",
+    "mx_barrage",
+    "mx_barrage",
+    "mx_barrage",
+    "mx_defense",
+    "mx_defense",
+    "mx_defense",
+    "mx_defense",
+    "mx_memo",
+    "mx_emergency_ration"
+  ]
+}

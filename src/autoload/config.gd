@@ -25,13 +25,22 @@ var events: Dictionary = {}
 var worlds: Dictionary = {}
 ## 通用命名别名；迁移期间与 majors 指向同一份角色字典。
 var characters: Dictionary = {}
+## 搜打撤扩展目录；均保存为不可变原型 Dictionary，运行时必须复制后使用。
+var map_templates: Dictionary = {}
+var movement_patterns: Dictionary = {}
+var items: Dictionary = {}
+var equipment: Dictionary = {}
+var pets: Dictionary = {}
+var loot_tables: Dictionary = {}
+var contracts: Dictionary = {}
 
 
 func _ready() -> void:
 	_load_game_cfg()
 	_load_all_json_data()
-	print("Config loaded. Worlds: %d, Characters: %d, Cards: %d, Enemies: %d, Events: %d" % [
-		worlds.size(), characters.size(), cards.size(), enemies.size(), events.size()
+	print("Config loaded. Worlds: %d, Characters: %d, Cards: %d, Enemies: %d, Events: %d, Extraction catalogs: %d" % [
+		worlds.size(), characters.size(), cards.size(), enemies.size(), events.size(),
+		map_templates.size() + movement_patterns.size() + items.size() + equipment.size() + pets.size() + loot_tables.size() + contracts.size(),
 	])
 
 
@@ -53,7 +62,15 @@ func _load_all_json_data() -> void:
 	enemies = _load_enemy_folder("%s/enemies" % DATA_DIR)
 	events = _load_event_folder("%s/events" % DATA_DIR)
 	worlds = _load_world_folder("%s/worlds" % DATA_DIR)
+	map_templates = _load_catalog_folder("%s/maps" % DATA_DIR, "templates", ["name"])
+	movement_patterns = _load_catalog_folder("%s/movement" % DATA_DIR, "movement_patterns", ["display_name", "path_mode"])
+	items = _load_catalog_folder("%s/items" % DATA_DIR, "items", ["name", "category"])
+	equipment = _load_catalog_folder("%s/equipment" % DATA_DIR, "equipment", ["name", "slot"])
+	pets = _load_catalog_folder("%s/pets" % DATA_DIR, "pets", ["name", "map_active", "battle_passive"])
+	loot_tables = _load_catalog_folder("%s/loot" % DATA_DIR, "loot_tables", ["entries"])
+	contracts = _load_catalog_folder("%s/contracts" % DATA_DIR, "contracts", ["name", "type", "target"])
 	_validate_world_references()
+	_validate_extraction_references()
 
 
 func _load_world_folder(folder_path: String) -> Dictionary:
@@ -91,6 +108,12 @@ func get_character_world_id(character_id: String) -> String:
 		if world.has_character(character_id):
 			return str(world_id)
 	return ""
+
+
+func get_catalog_entry(catalog_name: String, entry_id: String) -> Dictionary:
+	var catalog := _get_catalog(catalog_name)
+	var entry = catalog.get(entry_id, {})
+	return entry.duplicate(true) if entry is Dictionary else {}
 
 
 func _load_major_folder(folder_path: String) -> Dictionary:
@@ -166,6 +189,63 @@ func _load_event_folder(folder_path: String) -> Dictionary:
 				if event.id != "":
 					result[event.id] = event
 	return result
+
+
+func _load_catalog_folder(folder_path: String, collection_key: String, required_fields: Array[String]) -> Dictionary:
+	var result := {}
+	for file_name in _list_json_files(folder_path):
+		var data := _load_json_file("%s/%s" % [folder_path, file_name])
+		var records = data.get(collection_key, [])
+		if records is not Array:
+			push_error("目录 %s 的 %s 必须是数组" % [folder_path, collection_key])
+			continue
+		for raw_record in records:
+			if raw_record is not Dictionary:
+				continue
+			var record: Dictionary = (raw_record as Dictionary).duplicate(true)
+			var entry_id := str(record.get("id", "")).strip_edges()
+			if entry_id.is_empty():
+				push_error("目录 %s 存在缺少 ID 的记录" % folder_path)
+				continue
+			if result.has(entry_id):
+				push_error("目录 %s 存在重复 ID: %s" % [folder_path, entry_id])
+				continue
+			var complete := true
+			for field in required_fields:
+				if not record.has(field):
+					push_error("目录 %s 的 %s 缺少字段 %s" % [folder_path, entry_id, field])
+					complete = false
+			if complete:
+				record["id"] = entry_id
+				result[entry_id] = record
+	return result
+
+
+func _validate_extraction_references() -> void:
+	for item in items.values():
+		var movement_pattern_id := str(item.get("movement_pattern_id", ""))
+		if not movement_pattern_id.is_empty() and not movement_patterns.has(movement_pattern_id):
+			push_error("道具 %s 引用了未知移动方式 %s" % [item.id, movement_pattern_id])
+	for table in loot_tables.values():
+		for raw_entry in table.get("entries", []):
+			if raw_entry is not Dictionary:
+				continue
+			var catalog_name := str(raw_entry.get("catalog", ""))
+			var entry_id := str(raw_entry.get("id", ""))
+			if not _get_catalog(catalog_name).has(entry_id):
+				push_error("掉落表 %s 引用了未知条目 %s/%s" % [table.id, catalog_name, entry_id])
+
+
+func _get_catalog(catalog_name: String) -> Dictionary:
+	match catalog_name:
+		"maps": return map_templates
+		"movement": return movement_patterns
+		"items": return items
+		"equipment": return equipment
+		"pets": return pets
+		"loot": return loot_tables
+		"contracts": return contracts
+	return {}
 
 
 func _list_json_files(folder_path: String) -> Array[String]:

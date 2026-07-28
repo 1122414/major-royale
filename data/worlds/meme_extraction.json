@@ -8,9 +8,9 @@
   "fragment_id": "",
   "fragment_name": "",
   "availability": "foundation",
-  "selection_scene_path": "",
+  "selection_scene_path": "res://src/ui/screens/major_select.tscn",
   "exploration_scene_path": "res://src/ui/screens/extraction_map.tscn",
-  "character_ids": [],
+  "character_ids": ["mimo_extraction"],
   "shared_card_ids": [],
   "run_state_schema": {},
   "rule_catalog": {}
