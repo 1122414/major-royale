@@ -268,6 +268,8 @@ func end_player_turn() -> void:
 func begin_defense_window() -> Dictionary:
 	if state != BattleState.PLAYER_TURN or _defense_window_open:
 		return {"enabled": false}
+	if not _world_rules.uses_defense_window():
+		return {"enabled": false}
 	var intent_id := get_enemy_intent_id()
 	if intent_id not in DEFENSE_WINDOW_ACTIONS:
 		return {"enabled": false}

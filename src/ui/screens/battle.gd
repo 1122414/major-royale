@@ -881,16 +881,24 @@ func _on_battle_ended(victory: bool) -> void:
 	GameState.player_stats["last_enemy_was_ai"] = _is_ai_battle
 	if _battle != null and _battle.player != null:
 		GameState.sync_from_battle_character(_battle.player)
+	var is_extraction_battle := GameState.current_world_id == "meme_extraction"
+	if is_extraction_battle:
+		var remaining_hp := _battle.player.hp if _battle != null and _battle.player != null else 0
+		GameState.complete_extraction_battle(victory, remaining_hp)
 	AudioManager.play_sfx("win" if victory else "lose")
 	if victory:
 		AudioManager.play_bgm_for_phase("victory")
-		var etype := str(_enemy_res.enemy_type) if _enemy_res else "normal"
-		var ename := str(_enemy_res.name) if _enemy_res else _battle.enemy.display_name
-		var eid := str(_enemy_res.id) if _enemy_res else _battle.enemy.id
-		GameState.record_enemy_defeat(eid, ename, etype)
+		if not is_extraction_battle:
+			var etype := str(_enemy_res.enemy_type) if _enemy_res else "normal"
+			var ename := str(_enemy_res.name) if _enemy_res else _battle.enemy.display_name
+			var eid := str(_enemy_res.id) if _enemy_res else _battle.enemy.id
+			GameState.record_enemy_defeat(eid, ename, etype)
 	await get_tree().create_timer(0.35).timeout
 	await battle_stage.play_outcome(victory)
-	GameState.change_screen(GameState.Screen.RESULT)
+	if is_extraction_battle and victory:
+		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+	else:
+		GameState.change_screen(GameState.Screen.RESULT)
 
 
 func _on_settings() -> void:

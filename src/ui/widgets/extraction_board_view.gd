@@ -20,6 +20,7 @@ var board: Variant = null
 var player_coord: Array = []
 var cursor_coord: Array = []
 var movement_preview: Dictionary = {}
+var world_tick: int = 0
 var _hovered_coord: Array = []
 
 
@@ -29,9 +30,10 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
-func set_snapshot(next_board: Variant, next_player_coord: Array) -> void:
+func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick: int = 0) -> void:
 	board = next_board
 	player_coord = next_player_coord.duplicate()
+	world_tick = next_world_tick
 	if cursor_coord.is_empty() or board == null or not board.has_active_coord(cursor_coord):
 		cursor_coord = player_coord.duplicate()
 	queue_redraw()
@@ -100,6 +102,7 @@ func _draw() -> void:
 	_draw_links()
 	_draw_preview()
 	_draw_cells()
+	_draw_entities()
 	_draw_player()
 
 
@@ -192,6 +195,39 @@ func _draw_player() -> void:
 	])
 	draw_colored_polygon(points, COLOR_PLAYER)
 	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color("#0b1826"), 2.0, true)
+
+
+func _draw_entities() -> void:
+	for entity in board.entities:
+		var coord: Array = entity.get("coord", [])
+		var cell: Dictionary = board.get_cell(coord)
+		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
+			continue
+		var position := _coord_to_position(coord)
+		var enemy_id := str(entity.get("enemy_id", ""))
+		var color := Color("#ee5b67")
+		if enemy_id in ["mx_nest_master", "mx_red_executor"]:
+			color = Color("#f0a83a")
+		elif enemy_id == "mx_zero_maintainer":
+			color = Color("#d96bff")
+		var rect := Rect2(position - Vector2(9, 9), Vector2(18, 18))
+		draw_rect(rect, Color("#080b12"), true)
+		draw_rect(rect.grow(-3.0), color, true)
+		var next_coord: Array = entity.get("next_coord", coord)
+		if next_coord.size() == 2 and next_coord != coord:
+			var next_position := _coord_to_position(next_coord)
+			draw_dashed_line(position, next_position, Color(color, 0.78), 2.0, 6.0, true, true)
+			draw_circle(next_position, 7.0, Color(color, 0.24))
+		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
+		draw_string(
+			ThemeDB.fallback_font,
+			position + Vector2(10, -9),
+			str(remaining),
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			11,
+			color
+		)
 
 
 func _coord_at_position(position: Vector2) -> Array:

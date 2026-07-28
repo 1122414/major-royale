@@ -15,6 +15,11 @@ const ExtractionBoardStateScript := preload("res://src/logic/extraction/board_st
 const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
 const ExtractionMovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
 const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const ExtractionDeploymentDirectorScript := preload("res://src/logic/extraction/deployment_director.gd")
+const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map_ai_controller.gd")
+const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
+const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
+const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
@@ -50,6 +55,9 @@ func _ready() -> void:
 	_test_extraction_save_store_contract()
 	_test_extraction_board_generation()
 	_test_extraction_movement_semantics()
+	_test_extraction_enemy_contract()
+	_test_extraction_map_ai_and_deployment()
+	_test_extraction_encounter_roundtrip()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -350,6 +358,284 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
 	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_enemy_contract() -> void:
+	var extraction_enemies: Array[Resource] = []
+	for enemy in Config.enemies.values():
+		if str(enemy.id).begins_with("mx_"):
+			extraction_enemies.append(enemy)
+	assert(extraction_enemies.size() == 9, "模因远征必须加载6普通、2精英和1Boss")
+	var type_counts := {"normal": 0, "elite": 0, "boss": 0}
+	var behaviors := {}
+	for enemy in extraction_enemies:
+		type_counts[str(enemy.enemy_type)] = int(type_counts.get(str(enemy.enemy_type), 0)) + 1
+		behaviors[str(enemy.map_behavior)] = true
+		assert(Config.movement_patterns.has(str(enemy.movement_pattern_id)), "敌人步法引用无效：%s" % enemy.id)
+		assert(Config.loot_tables.has(str(enemy.loot_table_id)), "敌人掉落表引用无效：%s" % enemy.id)
+		assert(int(enemy.run_xp) > 0 and int(enemy.move_interval) >= 1, "敌人地图参数不完整：%s" % enemy.id)
+	assert(type_counts == {"normal": 6, "elite": 2, "boss": 1}, "模因远征敌人类型数量错误")
+	assert(behaviors.keys().all(func(behavior): return behavior in ["guard", "chase", "patrol", "loot"]), "地图行为存在未登记类型")
+	for required_behavior in ["guard", "chase", "patrol", "loot"]:
+		assert(behaviors.has(required_behavior), "缺少地图行为：%s" % required_behavior)
+
+
+func _test_extraction_map_ai_and_deployment() -> void:
+	var generated: Variant = ExtractionRunStateScript.create(31991, 0, "pity", "", "ai-generated")
+	ExtractionBoardGeneratorScript.generate_into_state(generated, Config.map_templates, "mx_double_ring")
+	var initial: Dictionary = ExtractionDeploymentDirectorScript.seed_initial_entities(generated, Config.enemies)
+	assert(int(initial.get("spawned", 0)) == 5, "初始地图应公平部署5只代表怪")
+	assert(generated.board.entities.size() == 5, "初始部署实体数量错误")
+	var turn_orders := {}
+	for entity in generated.board.entities:
+		turn_orders[int(entity.get("turn_order", -1))] = true
+		assert(
+			_extraction_test_distance(entity.get("coord", []), generated.player.get("coord", [])) > 2,
+			"初始怪不得贴脸生成"
+		)
+		var cell: Dictionary = generated.board.get_cell(entity.get("coord", []))
+		assert(str(cell.get("node_type", "")) not in ["start", "exit_candidate", "boss"], "初始怪不得封死关键锚点")
+	assert(turn_orders.size() == 5, "每个地图实体必须拥有唯一持久化turn_order")
+	ExtractionMapAIControllerScript.refresh_ghost_previews(generated, Config.enemies, Config.movement_patterns)
+	var restored: Variant = ExtractionRunStateScript.from_dict(generated.to_dict())
+	assert(restored != null and restored.board.entities == generated.board.entities, "保存恢复后敌人位置、顺序和预告必须一致")
+
+	var chase_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(chase_state, "hound", "mx_cache_hound", [3, 1], 4)
+	chase_state.world_tick = 1
+	var chase_first: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(chase_first.acted == ["hound"], "追击怪必须按稳定turn_order行动")
+	assert(chase_state.board.entities[0].coord == [2, 1], "仓检犬应向玩家移动一格")
+	var repeated_same_tick: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(repeated_same_tick.acted.is_empty(), "同一世界Tick内每个敌人最多行动一次")
+	chase_state.world_tick = 2
+	var chase_contact: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(chase_contact.encounter.get("contact_type") == "pursued", "怪物追上玩家必须创建被追上接战上下文")
+	assert(chase_state.world_tick == 2, "怪物接战不得额外推进地图Tick")
+
+	var guard_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(guard_state, "guard", "mx_vault_guardian", [2, 1], 1)
+	guard_state.world_tick = 2
+	var guard_contact: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		guard_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(guard_contact.encounter.get("contact_type") == "guard_intercept", "守卫进入玩家格必须标记守卫拦截")
+
+	var patrol_state: Variant = _make_extraction_ai_state([1, 2])
+	_add_extraction_test_entity(patrol_state, "patrol", "mx_patrol_orbit", [5, 1], 2)
+	patrol_state.board.entities[0]["patrol_route"] = [[5, 1], [4, 1], [4, 2]]
+	patrol_state.world_tick = 1
+	ExtractionMapAIControllerScript.resolve_world_tick(patrol_state, Config.enemies, Config.movement_patterns)
+	assert(patrol_state.board.entities[0].coord == [4, 1], "巡游体必须沿持久化巡逻路线行动")
+
+	var loot_state: Variant = _make_extraction_ai_state([1, 2])
+	_add_extraction_test_entity(loot_state, "scavenger", "mx_resource_scavenger", [4, 1], 3)
+	var loot_index: int = loot_state.board.get_cell_index([3, 1])
+	loot_state.board.cells[loot_index]["node_type"] = "loot"
+	loot_state.board.cells[loot_index]["reward_state"] = "available"
+	loot_state.board.cells[loot_index]["payload_id"] = "test_supply"
+	loot_state.world_tick = 1
+	var steal_result: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		loot_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(steal_result.stolen.size() == 1, "资源扫荡机抵达物资节点后必须只偷取一次")
+	assert(loot_state.board.cells[loot_index].reward_state == "stolen", "被偷物资必须从节点移除")
+	assert(not loot_state.board.entities[0].carried_loot.is_empty(), "偷取内容必须附着在地图实体上")
+
+	var deployment_state: Variant = ExtractionRunStateScript.create(8088, 0, "pity", "", "deploy")
+	ExtractionBoardGeneratorScript.generate_into_state(deployment_state, Config.map_templates, "mx_double_ring")
+	ExtractionDeploymentDirectorScript.seed_initial_entities(deployment_state, Config.enemies)
+	deployment_state.hunt["deployment_progress"] = 4
+	deployment_state.world_tick = 5
+	var warning: Dictionary = ExtractionDeploymentDirectorScript.resolve_tick(deployment_state, Config.enemies)
+	assert(warning.warnings.size() == 1, "部署前一Tick必须给出方向与落点预告")
+	deployment_state.world_tick = 6
+	var deployed: Dictionary = ExtractionDeploymentDirectorScript.resolve_tick(deployment_state, Config.enemies)
+	assert(deployed.deployed.size() == 1 and deployment_state.board.entities.size() == 6, "潜伏阶段预算应补到6只普通怪上限")
+	var deployed_entity_id := str(deployed.deployed[0])
+	var deployed_entity: Dictionary = _find_extraction_test_entity(deployment_state, deployed_entity_id)
+	assert(_extraction_test_distance(deployed_entity.coord, deployment_state.player.coord) > 1, "动态部署不得在玩家一格范围内生成")
+	assert(ExtractionDeploymentDirectorScript.get_phase_parameters(85) == {"interval": 2, "budget": 6}, "猎杀阶段部署参数错误")
+
+
+func _test_extraction_encounter_roundtrip() -> void:
+	var active_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(active_state, "active-target", "mx_cache_hound", [2, 1], 0)
+	active_state.inventory["movement_items"] = []
+	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var active_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		active_state,
+		walk,
+		[2, 1],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(active_result.encounter.get("contact_type") == "active_engage", "玩家进入敌人格必须标记主动接战")
+	assert(active_state.world_tick == 1, "主动接战移动只推进一次地图Tick")
+	var context: Variant = EncounterContextScript.from_dict(active_state.encounter)
+	assert(context != null and context.to_dict() == active_state.encounter, "EncounterContext必须无损序列化")
+	var battle_result: Variant = ExtractionBattleResultScript.create(
+		context,
+		Config.enemies["mx_cache_hound"],
+		true,
+		61
+	)
+	var restored_result: Variant = ExtractionBattleResultScript.from_dict(battle_result.to_dict())
+	assert(restored_result != null and restored_result.to_dict() == battle_result.to_dict(), "BattleResult必须无损序列化")
+	var tick_before_result: int = int(active_state.world_tick)
+	var first_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
+	assert(bool(first_apply.get("applied", false)), "胜利结果必须成功写回地图")
+	assert(active_state.board.entities.is_empty(), "胜利后必须移除对应地图实体")
+	assert(active_state.defeated_entity_ids == ["active-target"], "击败实体只能登记一次")
+	assert(int(active_state.player.get("run_xp", 0)) == 12, "胜利应发放敌人的局内经验")
+	assert(active_state.world_tick == tick_before_result, "战斗返回不得重复推进世界Tick")
+	var repeated_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
+	assert(bool(repeated_apply.get("already_applied", false)), "同一BattleResult必须幂等拒绝重复结算")
+	assert(int(active_state.player.get("run_xp", 0)) == 12 and active_state.inventory.pending_loot.size() == 1, "经验与掉落职责不得重复发放")
+	var settled_restore: Variant = ExtractionRunStateScript.from_dict(active_state.to_dict())
+	assert(settled_restore != null and settled_restore.to_dict() == active_state.to_dict(), "战斗结算后的幂等键必须随存档恢复")
+
+	var failed_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(failed_state, "failed-target", "mx_vault_guardian", [2, 1], 0)
+	var failed_context_data: Dictionary = ExtractionEncounterBridgeScript.begin_encounter(
+		failed_state,
+		"failed-target",
+		"guard_intercept",
+		"enemy_tick"
+	)
+	var failed_context: Variant = EncounterContextScript.from_dict(failed_context_data)
+	var failed_result: Variant = ExtractionBattleResultScript.create(
+		failed_context,
+		Config.enemies["mx_vault_guardian"],
+		false,
+		0
+	)
+	var failed_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(failed_state, failed_result)
+	assert(bool(failed_apply.get("applied", false)) and failed_state.extraction.status == "failed", "战败必须进入带出失败状态")
+	assert(failed_state.board.entities.size() == 1, "战败不得错误移除地图敌人或结算掉落")
+
+	var previous_world_id := GameState.current_world_id
+	var previous_major_id := GameState.player_major_id
+	var previous_extraction_state: Variant = GameState.extraction_run_state
+	var integrated_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(integrated_state, "integrated-target", "mx_cache_hound", [2, 1], 0)
+	ExtractionEncounterBridgeScript.begin_encounter(
+		integrated_state,
+		"integrated-target",
+		"active_engage",
+		"mx_walk"
+	)
+	GameState.current_world_id = "meme_extraction"
+	GameState.player_major_id = "mimo_extraction"
+	GameState.extraction_run_state = integrated_state
+	var integrated_apply: Dictionary = GameState.complete_extraction_battle(true, 55)
+	assert(bool(integrated_apply.get("applied", false)), "GameState必须把战斗结果接回ExtractionRunState")
+	assert(integrated_state.board.entities.is_empty() and int(integrated_state.player.hp) == 55, "GameState战斗往返应同步生命并移除实体")
+	assert(integrated_state.world_tick == 0, "GameState接回战斗结果不得推进地图Tick")
+	GameState.extraction_run_state = failed_state
+	GameState.run_max_hp = 72
+	GameState.run_hp = 72
+	GameState.run_max_spirit = 100
+	GameState.run_spirit = 100
+	GameState.deck_card_ids.assign(Config.majors["mimo_extraction"].starter_deck)
+	GameState.run_upgraded_card_indices.clear()
+	GameState.run_relic_ids.clear()
+	GameState.run_potion_ids.clear()
+	GameState.permanent_stats.clear()
+	GameState.run_meta_effects.clear()
+	var extraction_battle := Battle.new(GameState.create_battle_player(), Config.enemies["mx_cache_hound"])
+	assert(extraction_battle.get_rule_set_id() == "meme_extraction", "搜打撤战斗必须使用独立规则集")
+	assert(not bool(extraction_battle.begin_defense_window().get("enabled", true)), "新模式必须完全排除旧答辩窗口")
+	GameState.current_world_id = previous_world_id
+	GameState.player_major_id = previous_major_id
+	GameState.extraction_run_state = previous_extraction_state
+
+
+func _make_extraction_ai_state(player_coord: Array) -> Variant:
+	var state: Variant = ExtractionRunStateScript.create(9911, 0, "pity", "", "ai-test")
+	state.board = ExtractionBoardStateScript.create_empty(11, 11)
+	state.board.template_id = "ai_test"
+	for y in range(1, 3):
+		for x in range(1, 6):
+			state.board.cells.append({
+				"coord": [x, y],
+				"active": true,
+				"zone": "outer",
+				"terrain_tags": ["normal"],
+				"node_type": "empty",
+				"revealed": true,
+				"visited": [x, y] == player_coord,
+				"occupied_entity_id": "",
+				"blocked": false,
+				"reward_state": "hidden",
+				"payload_id": "",
+			})
+	state.player["coord"] = player_coord.duplicate()
+	state.player["last_safe_coord"] = player_coord.duplicate()
+	return state
+
+
+func _add_extraction_test_entity(
+	state: Variant,
+	entity_id: String,
+	enemy_id: String,
+	coord: Array,
+	turn_order: int
+) -> void:
+	var enemy: Resource = Config.enemies[enemy_id]
+	var entity := {
+		"id": entity_id,
+		"enemy_id": enemy_id,
+		"coord": coord.duplicate(),
+		"turn_order": turn_order,
+		"behavior": str(enemy.map_behavior),
+		"state": "guard" if str(enemy.map_behavior) == "guard" else "patrol" if str(enemy.map_behavior) == "patrol" else "steal" if str(enemy.map_behavior) == "loot" else "idle",
+		"move_interval": int(enemy.move_interval),
+		"vision_range": int(enemy.vision_range),
+		"map_on_contact": str(enemy.map_on_contact),
+		"guard_coord": coord.duplicate(),
+		"last_known_coord": [],
+		"memory_expire_tick": -1,
+		"patrol_route": [coord.duplicate()],
+		"patrol_index": 0,
+		"carried_loot": {},
+		"spawned_at_tick": 0,
+		"last_acted_tick": -1,
+		"next_action_tick": 0,
+		"next_coord": coord.duplicate(),
+		"hidden": false,
+	}
+	state.board.entities.append(entity)
+	var cell_index: int = state.board.get_cell_index(coord)
+	state.board.cells[cell_index]["occupied_entity_id"] = entity_id
+
+
+func _find_extraction_test_entity(state: Variant, entity_id: String) -> Dictionary:
+	for entity in state.board.entities:
+		if str(entity.get("id", "")) == entity_id:
+			return entity
+	return {}
+
+
+func _extraction_test_distance(first: Array, second: Array) -> int:
+	return maxi(absi(int(first[0]) - int(second[0])), absi(int(first[1]) - int(second[1])))
 
 
 func _test_meta_currency_profile() -> void:

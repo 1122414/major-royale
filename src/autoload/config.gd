@@ -222,6 +222,15 @@ func _load_catalog_folder(folder_path: String, collection_key: String, required_
 
 
 func _validate_extraction_references() -> void:
+	for enemy in enemies.values():
+		if not str(enemy.id).begins_with("mx_"):
+			continue
+		if str(enemy.map_behavior) not in ["guard", "chase", "patrol", "loot"]:
+			push_error("模因远征敌人 %s 的地图行为非法: %s" % [enemy.id, enemy.map_behavior])
+		if not movement_patterns.has(str(enemy.movement_pattern_id)):
+			push_error("模因远征敌人 %s 引用了未知移动方式 %s" % [enemy.id, enemy.movement_pattern_id])
+		if not loot_tables.has(str(enemy.loot_table_id)):
+			push_error("模因远征敌人 %s 引用了未知掉落表 %s" % [enemy.id, enemy.loot_table_id])
 	for item in items.values():
 		var movement_pattern_id := str(item.get("movement_pattern_id", ""))
 		if not movement_pattern_id.is_empty() and not movement_patterns.has(movement_pattern_id):

@@ -6,6 +6,10 @@ func get_id() -> String:
 	return "default"
 
 
+func uses_defense_window() -> bool:
+	return true
+
+
 func get_starting_energy_bonus(_battle) -> int:
 	return 0
 

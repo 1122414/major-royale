@@ -48,6 +48,17 @@ func _ready() -> void:
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
 	_refresh_all()
+	if not state.encounter.is_empty():
+		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
+		call_deferred("_resume_pending_encounter")
+		return
+	var last_apply = GameState.player_stats.get("last_extraction_apply", {})
+	if last_apply is Dictionary and bool(last_apply.get("applied", false)):
+		action_feedback.text = "战斗返回：移除 %s，获得 %d 局内经验；地图 Tick 未额外推进。" % [
+			str(last_apply.get("removed_entity_id", "")),
+			int(last_apply.get("run_xp", 0)),
+		]
+		GameState.player_stats.erase("last_extraction_apply")
 	board_view.grab_focus()
 	_preview_target(board_view.cursor_coord)
 
@@ -79,11 +90,20 @@ func _preview_target(coord: Array) -> void:
 	board_view.set_preview(current_preview)
 	var cell: Dictionary = state.board.get_cell(coord)
 	var reveal_text := "已揭示" if bool(cell.get("revealed", false)) else "迷雾"
-	target_info.text = "坐标 %d,%d · %s · %s\n%s" % [
+	var entity: Dictionary = state.board.get_entity_at(coord)
+	var entity_text := ""
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))):
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		entity_text = " · 敌人：%s [%s]" % [
+			str(enemy.name) if enemy != null else str(entity.get("enemy_id", "")),
+			str(entity.get("state", "idle")),
+		]
+	target_info.text = "坐标 %d,%d · %s · %s%s\n%s" % [
 		int(coord[0]),
 		int(coord[1]),
 		_zone_name(str(cell.get("zone", "outer"))),
 		reveal_text,
+		entity_text,
 		str(current_preview.get("reason", "可执行")) if not bool(current_preview.get("valid", false)) else "路线合法",
 	]
 	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s" % [
@@ -107,18 +127,37 @@ func _select_target(coord: Array) -> void:
 		state,
 		Config.get_catalog_entry("movement", selected_movement_id),
 		coord,
-		consumable_id
+		consumable_id,
+		Config.enemies,
+		Config.movement_patterns
 	)
 	if not bool(result.get("success", false)):
 		action_feedback.text = "行动失败：%s" % result.get("reason", "未知错误")
 		return
 	GameState.save_extraction_checkpoint()
+	var encounter: Dictionary = result.get("encounter", {})
+	if not encounter.is_empty():
+		action_feedback.text = "接战：%s；地图已结算且不会因战斗再推进 Tick。" % encounter.get("contact_type", "active_engage")
+		GameState.begin_extraction_encounter(encounter)
+		return
+	var ai_result: Dictionary = result.get("ai", {})
+	var deployment_result: Dictionary = result.get("deployment", {})
+	var moved_count := (ai_result.get("moved", []) as Array).size()
+	var deployed_count := (deployment_result.get("deployed", []) as Array).size()
 	action_feedback.text = "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
 		str(current_preview.get("movement_name", "移动")),
 		int(result.destination[0]),
 		int(result.destination[1]),
 		int(result.get("tick_advanced", 0)),
 	]
+	if moved_count > 0 or deployed_count > 0:
+		action_feedback.text += "\n敌人行动 %d；新部署 %d。" % [moved_count, deployed_count]
+	var warnings: Array = state.hunt.get("deployment_warnings", [])
+	if not warnings.is_empty():
+		action_feedback.text += "\n部署预告：%s方向，Tick %d抵达。" % [
+			str(warnings[0].get("direction", "未知")),
+			int(warnings[0].get("arrives_at_tick", state.world_tick + 1)),
+		]
 	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
 		selected_movement_id = "mx_walk"
 	_refresh_all()
@@ -130,16 +169,17 @@ func _select_target(coord: Array) -> void:
 func _refresh_all() -> void:
 	if state == null:
 		return
-	board_view.set_snapshot(state.board, state.player.get("coord", []))
+	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
 	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
 	template_label.text = "%s · 11×11 / %d 活跃格" % [
 		str(template.get("name", state.board.template_id)),
 		state.board.cells.size(),
 	]
-	state_label.text = "Tick %d　AP %d/%d　种子 %d" % [
+	state_label.text = "Tick %d　AP %d/%d　敌人 %d　种子 %d" % [
 		state.world_tick,
 		int(state.player.get("action_points", 0)),
 		int(state.player.get("max_action_points", 18)),
+		state.board.entities.size(),
 		state.seed,
 	]
 	_refresh_movement_buttons()
@@ -185,6 +225,11 @@ func _return_to_world_select() -> void:
 	GameState.save_extraction_checkpoint()
 	GameState.current_world_id = GameState.DEFAULT_WORLD_ID
 	GameState.change_screen(GameState.Screen.WORLD_SELECT)
+
+
+func _resume_pending_encounter() -> void:
+	if state != null and not state.encounter.is_empty():
+		GameState.begin_extraction_encounter(state.encounter)
 
 
 func _unhandled_input(event: InputEvent) -> void:

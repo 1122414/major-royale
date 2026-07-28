@@ -6,6 +6,11 @@ const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
 const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
+const ExtractionDeploymentDirectorScript := preload("res://src/logic/extraction/deployment_director.gd")
+const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map_ai_controller.gd")
+const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
+const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
+const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
 
 enum Screen {
 	MENU,
@@ -261,13 +266,94 @@ func start_extraction_run(
 func ensure_extraction_board(template_id: String = "") -> Dictionary:
 	if extraction_run_state == null:
 		return {"valid": false, "reason": "缺少模因远征一局状态"}
+	var generation: Dictionary
 	if not extraction_run_state.board.cells.is_empty():
-		return ExtractionBoardGeneratorScript.validate_board(extraction_run_state.board)
-	return ExtractionBoardGeneratorScript.generate_into_state(
-		extraction_run_state,
-		Config.map_templates,
-		template_id
+		generation = ExtractionBoardGeneratorScript.validate_board(extraction_run_state.board)
+	else:
+		generation = ExtractionBoardGeneratorScript.generate_into_state(
+			extraction_run_state,
+			Config.map_templates,
+			template_id
+		)
+	if (
+		bool(generation.get("valid", false))
+		and extraction_run_state.board.entities.is_empty()
+		and extraction_run_state.defeated_entity_ids.is_empty()
+		and extraction_run_state.encounter.is_empty()
+	):
+		var initial_deployment := ExtractionDeploymentDirectorScript.seed_initial_entities(
+			extraction_run_state,
+			Config.enemies
+		)
+		ExtractionMapAIControllerScript.refresh_ghost_previews(
+			extraction_run_state,
+			Config.enemies,
+			Config.movement_patterns
+		)
+		generation["initial_deployment"] = initial_deployment
+	return generation
+
+
+func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
+	if extraction_run_state == null:
+		return false
+	var source: Dictionary = (
+		context_data
+		if not context_data.is_empty()
+		else extraction_run_state.encounter
 	)
+	var context: Variant = EncounterContextScript.from_dict(source)
+	if context == null:
+		return false
+	extraction_run_state.encounter = context.to_dict()
+	extraction_run_state.encounter["state"] = "in_battle"
+	run_hp = int(extraction_run_state.player.get("hp", 1))
+	run_max_hp = int(extraction_run_state.player.get("max_hp", 1))
+	run_spirit = 100
+	run_max_spirit = 100
+	deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
+	run_upgraded_card_indices.assign(extraction_run_state.inventory.get("upgraded_indices", []))
+	run_relic_ids.assign(extraction_run_state.inventory.get("relic_ids", []))
+	run_potion_ids.clear()
+	permanent_stats.clear()
+	pending_buffs.clear()
+	run_meta_effects.clear()
+	run_meta_talent_ids.clear()
+	run_meta_equipment.clear()
+	run_seed = extraction_run_state.seed
+	run_difficulty = extraction_run_state.difficulty
+	run_instance_id = extraction_run_state.run_id
+	player_stats["current_enemy_id"] = context.enemy_id
+	player_stats["extraction_encounter_id"] = context.encounter_id
+	player_stats["last_enemy_was_ai"] = false
+	save_extraction_checkpoint()
+	change_screen(Screen.BATTLE)
+	return true
+
+
+func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
+	if extraction_run_state == null:
+		return {"applied": false, "reason": "缺少模因远征一局状态"}
+	var context: Variant = EncounterContextScript.from_dict(extraction_run_state.encounter)
+	if context == null:
+		return {"applied": false, "reason": "缺少有效接战上下文"}
+	var enemy: Resource = Config.enemies.get(str(context.enemy_id)) as Resource
+	var battle_result: Variant = ExtractionBattleResultScript.create(
+		context,
+		enemy,
+		victory,
+		remaining_hp
+	)
+	var applied := ExtractionEncounterBridgeScript.apply_battle_result(
+		extraction_run_state,
+		battle_result
+	)
+	player_stats["last_extraction_battle_result"] = battle_result.to_dict()
+	player_stats["last_extraction_apply"] = applied.duplicate(true)
+	player_stats["last_battle_victory"] = victory
+	run_hp = remaining_hp
+	save_extraction_checkpoint()
+	return applied
 
 
 func save_extraction_checkpoint() -> bool:
@@ -994,9 +1080,9 @@ func change_screen(screen: Screen) -> void:
 	if screen == Screen.MENU and current_screen == Screen.RUN_SUMMARY:
 		clear_run_save()
 	current_screen = screen
-	if screen == Screen.EXTRACTION_MAP:
+	if current_world_id == "meme_extraction":
 		save_extraction_checkpoint()
-	if _screen_to_save_name(screen) != "":
+	elif _screen_to_save_name(screen) != "":
 		save_run_checkpoint(screen)
 	var scene_path := _screen_to_path(screen)
 	get_tree().change_scene_to_file(scene_path)

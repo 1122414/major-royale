@@ -48,7 +48,7 @@ def test_content_baseline():
     assert len(_json_files("worlds")) == 3
     assert len(_json_files("majors")) == 10
     assert len(_load_all_cards()) == 387
-    assert len(_load_all_enemies()) == 34
+    assert len(_load_all_enemies()) == 43
     assert sum(1 for _ in _all_records("events", "events")) == 19
 
 
@@ -116,6 +116,30 @@ def test_enemies_loadable():
             assert "name" in enemy
             assert "hp" in enemy
             assert enemy["type"] in {"normal", "elite", "boss", "ai_native"}
+
+
+def test_meme_extraction_enemy_contract():
+    enemies = {
+        enemy_id: enemy
+        for enemy_id, enemy in _load_all_enemies().items()
+        if enemy_id.startswith("mx_")
+    }
+    assert len(enemies) == 9
+    assert sum(enemy["type"] == "normal" for enemy in enemies.values()) == 6
+    assert sum(enemy["type"] == "elite" for enemy in enemies.values()) == 2
+    assert sum(enemy["type"] == "boss" for enemy in enemies.values()) == 1
+    movement_ids = {
+        record["id"] for record in _catalog_records("movement", "movement_patterns")
+    }
+    loot_ids = {record["id"] for record in _catalog_records("loot", "loot_tables")}
+    for enemy in enemies.values():
+        assert enemy["map_behavior"] in {"guard", "chase", "patrol", "loot"}
+        assert enemy["movement_pattern_id"] in movement_ids
+        assert enemy["loot_table_id"] in loot_ids
+        assert enemy["move_interval"] >= 1
+        assert enemy["vision_range"] >= 0
+        assert enemy["spawn_cost"] >= 0
+        assert enemy["run_xp"] > 0
 
 
 def test_events_loadable():

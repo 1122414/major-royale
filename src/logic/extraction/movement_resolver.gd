@@ -69,6 +69,8 @@ static func preview(
 
 	var destination: Array = result.get("destination", target_coord)
 	var destination_entity: Dictionary = board.get_entity_at(destination)
+	if not destination_entity.is_empty():
+		result["intercepted_entity_id"] = str(destination_entity.get("id", ""))
 	if (
 		not destination_entity.is_empty()
 		and not bool(pattern.get("can_land_on_enemy", false))

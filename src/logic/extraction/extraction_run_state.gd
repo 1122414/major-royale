@@ -21,8 +21,10 @@ var hunt: Dictionary = {}
 var inventory: Dictionary = {}
 var extraction: Dictionary = {}
 var contract: Dictionary = {}
+var encounter: Dictionary = {}
 var defeated_entity_ids: Array[String] = []
 var processed_event_ids: Array[String] = []
+var processed_battle_result_ids: Array[String] = []
 
 
 static func create(
@@ -39,8 +41,8 @@ static func create(
 	state.protocol_id = _sanitize_protocol(starting_protocol_id)
 	state.board = BoardStateScript.create_empty()
 	state.player = {
-			"coord": [0, 0],
-			"last_safe_coord": [0, 0],
+		"coord": [0, 0],
+		"last_safe_coord": [0, 0],
 		"hp": DEFAULT_MAX_HP,
 		"max_hp": DEFAULT_MAX_HP,
 		"action_points": DEFAULT_ACTION_POINTS,
@@ -49,18 +51,23 @@ static func create(
 		"run_xp": 0,
 		"run_level": 1,
 		"next_xp": 30,
+		"last_noise": 0,
+		"last_noise_coord": [0, 0],
 	}
 	state.hunt = {
 		"global": 0,
 		"combo": 0,
 		"combo_expire_tick": -1,
 		"deployment_progress": 0,
+		"deployment_warnings": [],
+		"next_entity_serial": 1,
 	}
 	state.inventory = {
 		"deck": [],
 		"upgraded_indices": [],
 		"relic_ids": [],
 		"movement_items": [],
+		"pending_loot": [],
 		"local_gold": 0,
 		"cargo_capacity": DEFAULT_CARGO_SLOTS,
 		"cargo_items": [],
@@ -80,6 +87,7 @@ static func create(
 		"completed": false,
 		"failed": false,
 	}
+	state.encounter = {}
 	return state
 
 
@@ -104,8 +112,10 @@ static func from_dict(value: Variant) -> Variant:
 	state.inventory = _sanitize_inventory(source.get("inventory", {}))
 	state.extraction = _sanitize_extraction(source.get("extraction", {}))
 	state.contract = _sanitize_contract(source.get("contract", {}))
+	state.encounter = _sanitize_encounter(source.get("encounter", {}))
 	state.defeated_entity_ids = _sanitize_id_array(source.get("defeated_entity_ids", []))
 	state.processed_event_ids = _sanitize_id_array(source.get("processed_event_ids", []))
+	state.processed_battle_result_ids = _sanitize_id_array(source.get("processed_battle_result_ids", []))
 	return state if state.validate() else null
 
 
@@ -123,8 +133,10 @@ func to_dict() -> Dictionary:
 		"inventory": inventory.duplicate(true),
 		"extraction": extraction.duplicate(true),
 		"contract": contract.duplicate(true),
+		"encounter": encounter.duplicate(true),
 		"defeated_entity_ids": defeated_entity_ids.duplicate(),
 		"processed_event_ids": processed_event_ids.duplicate(),
+		"processed_battle_result_ids": processed_battle_result_ids.duplicate(),
 	}
 
 
@@ -178,6 +190,12 @@ static func _sanitize_player(value: Variant) -> Dictionary:
 		"run_xp": clampi(int(source.get("run_xp", 0)), 0, 999999),
 		"run_level": clampi(int(source.get("run_level", 1)), 1, 99),
 		"next_xp": clampi(int(source.get("next_xp", 30)), 1, 999999),
+		"last_noise": clampi(int(source.get("last_noise", 0)), 0, 99),
+		"last_noise_coord": BoardStateScript._sanitize_coord(
+			source.get("last_noise_coord", source.get("coord", [0, 0])),
+			64,
+			64
+		),
 	}
 
 
@@ -188,6 +206,8 @@ static func _sanitize_hunt(value: Variant) -> Dictionary:
 		"combo": clampi(int(source.get("combo", 0)), 0, 5),
 		"combo_expire_tick": clampi(int(source.get("combo_expire_tick", -1)), -1, 1000000),
 		"deployment_progress": clampi(int(source.get("deployment_progress", 0)), 0, 1000000),
+		"deployment_warnings": _sanitize_dict_array(source.get("deployment_warnings", [])),
+		"next_entity_serial": clampi(int(source.get("next_entity_serial", 1)), 1, 1000000),
 	}
 
 
@@ -199,6 +219,7 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 		"upgraded_indices": _sanitize_int_array(source.get("upgraded_indices", []), 0, 999),
 		"relic_ids": _sanitize_id_array(source.get("relic_ids", [])),
 		"movement_items": _sanitize_id_array(source.get("movement_items", [])),
+		"pending_loot": _sanitize_dict_array(source.get("pending_loot", [])),
 		"local_gold": clampi(int(source.get("local_gold", 0)), 0, 9999999),
 		"cargo_capacity": clampi(int(source.get("cargo_capacity", DEFAULT_CARGO_SLOTS)), 1, 12),
 		"cargo_items": _sanitize_dict_array(source.get("cargo_items", [])),
@@ -230,6 +251,10 @@ static func _sanitize_contract(value: Variant) -> Dictionary:
 		"completed": bool(source.get("completed", false)),
 		"failed": bool(source.get("failed", false)),
 	}
+
+
+static func _sanitize_encounter(value: Variant) -> Dictionary:
+	return (value as Dictionary).duplicate(true) if value is Dictionary else {}
 
 
 static func _sanitize_id_array(value: Variant) -> Array[String]:
