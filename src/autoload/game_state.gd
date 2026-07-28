@@ -10,6 +10,7 @@ enum Screen {
 	WORLD_SELECT,
 	CAMPUS_EXPLORE,
 	VERSION_LOOP_EXPLORE,
+	EXTRACTION_MAP,
 	BATTLE,
 	REWARD,
 	SETTINGS,
@@ -960,6 +961,7 @@ func _screen_to_path(screen: Screen) -> String:
 		Screen.WORLD_SELECT: return "res://src/ui/screens/world_select.tscn"
 		Screen.CAMPUS_EXPLORE: return "res://src/ui/screens/campus_explore.tscn"
 		Screen.VERSION_LOOP_EXPLORE: return "res://src/ui/screens/version_loop_explore.tscn"
+		Screen.EXTRACTION_MAP: return "res://src/ui/screens/extraction_map.tscn"
 		Screen.BATTLE: return "res://src/ui/screens/battle.tscn"
 		Screen.REWARD: return "res://src/ui/screens/reward.tscn"
 		Screen.SETTINGS: return "res://src/ui/screens/settings.tscn"

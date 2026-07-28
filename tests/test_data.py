@@ -41,7 +41,7 @@ def _all_records(folder: str, collection_key: str):
 
 
 def test_content_baseline():
-    assert len(_json_files("worlds")) == 2
+    assert len(_json_files("worlds")) == 3
     assert len(_json_files("majors")) == 9
     assert len(_load_all_cards()) == 342
     assert len(_load_all_enemies()) == 34
@@ -72,6 +72,14 @@ def test_world_packages_reference_existing_content():
         assert set(world["character_ids"]) <= character_ids, f"{world_id} 引用了未知角色"
         assert set(world.get("shared_card_ids", [])) <= cards.keys(), f"{world_id} 引用了未知共享卡牌"
         assert isinstance(world.get("run_state_schema", {}), dict)
+
+
+def test_meme_extraction_foundation_is_isolated():
+    world = json.loads((DATA_DIR / "worlds" / "meme_extraction.json").read_text(encoding="utf-8"))
+    assert world["availability"] == "foundation"
+    assert world["character_ids"] == []
+    assert world["selection_scene_path"] == ""
+    assert world["exploration_scene_path"] == "res://src/ui/screens/extraction_map.tscn"
 
 
 def test_majors_have_required_fields():

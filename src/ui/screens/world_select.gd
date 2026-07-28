@@ -1,7 +1,11 @@
 extends Control
 ## 中枢世界选择：只展示已发现且已具备完整入口的世界，不提前暴露空内容。
 
-const WORLD_ORDER := ["campus", "version_loop"]
+const PRIMARY_WORLD_ORDER := ["meme_extraction"]
+const LEGACY_WORLD_ORDER := ["campus", "version_loop"]
+
+var _legacy_entries: HBoxContainer
+var _archive_button: Button
 
 
 func _ready() -> void:
@@ -59,17 +63,36 @@ func _build_selector() -> void:
 	entries.add_theme_constant_override("separation", 20)
 	entries.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(entries)
-	for world_id in WORLD_ORDER:
+	for world_id in PRIMARY_WORLD_ORDER:
+		var world: Resource = Config.get_world(world_id)
+		if world == null:
+			continue
+		if world.is_playable() or _is_foundation_visible(world):
+			entries.add_child(_make_world_card(world))
+	if entries.get_child_count() == 0:
+		var empty := Label.new()
+		empty.text = "模因远征正在稳定，正式构建暂不开放。"
+		entries.add_child(empty)
+
+	_archive_button = Button.new()
+	_archive_button.text = "▸ 旧版档案"
+	_archive_button.custom_minimum_size = Vector2(190, 38)
+	_archive_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_archive_button.pressed.connect(_toggle_legacy_archive)
+	column.add_child(_archive_button)
+
+	_legacy_entries = HBoxContainer.new()
+	_legacy_entries.visible = false
+	_legacy_entries.add_theme_constant_override("separation", 12)
+	_legacy_entries.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(_legacy_entries)
+	for world_id in LEGACY_WORLD_ORDER:
 		if not MetaProgression.is_world_unlocked(world_id):
 			continue
 		var world: Resource = Config.get_world(world_id)
-		if world == null or not world.is_playable():
-			continue
-		entries.add_child(_make_world_card(world))
-	if entries.get_child_count() == 0:
-		var empty := Label.new()
-		empty.text = "中枢正在同步世界档案。"
-		entries.add_child(empty)
+		if world != null and world.is_playable():
+			_legacy_entries.add_child(_make_world_card(world, true))
+
 	var back := Button.new()
 	back.text = "返回中枢"
 	back.custom_minimum_size = Vector2(190, 46)
@@ -78,9 +101,9 @@ func _build_selector() -> void:
 	column.add_child(back)
 
 
-func _make_world_card(world: Resource) -> Control:
+func _make_world_card(world: Resource, compact: bool = false) -> Control:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(390, 350)
+	card.custom_minimum_size = Vector2(300 if compact else 430, 190 if compact else 260)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.025, 0.075, 0.11, 0.94)
 	style.set_border_width_all(3 if world.id == GameState.current_world_id else 2)
@@ -119,7 +142,7 @@ func _make_world_card(world: Resource) -> Control:
 	fragment.add_theme_color_override("font_color", UIColors.ACCENT_GOLD)
 	column.add_child(fragment)
 	var enter := Button.new()
-	enter.text = "进入 %s ▶" % world.name
+	enter.text = "进入开发灰盒 ▶" if world.availability == "foundation" else "进入 %s ▶" % world.name
 	enter.custom_minimum_size = Vector2(0, 48)
 	enter.pressed.connect(_enter_world.bind(world.id))
 	column.add_child(enter)
@@ -129,4 +152,21 @@ func _make_world_card(world: Resource) -> Control:
 func _enter_world(world_id: String) -> void:
 	AudioManager.play_sfx("click")
 	GameState.current_world_id = world_id
+	var world: Resource = Config.get_world(world_id)
+	if world != null and world.availability == "foundation" and _is_foundation_visible(world):
+		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+		return
 	GameState.change_screen(GameState.Screen.MAJOR_SELECT)
+
+
+func _is_foundation_visible(world: Resource) -> bool:
+	return (
+		world.availability == "foundation"
+		and OS.is_debug_build()
+		and bool(Config.get_game_value("features", "meme_extraction_development", false))
+	)
+
+
+func _toggle_legacy_archive() -> void:
+	_legacy_entries.visible = not _legacy_entries.visible
+	_archive_button.text = ("▾" if _legacy_entries.visible else "▸") + " 旧版档案"

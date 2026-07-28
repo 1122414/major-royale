@@ -106,7 +106,7 @@ func _ready() -> void:
 
 
 func _test_world_package_contract() -> void:
-	assert(Config.worlds.size() == 2 and Config.worlds.has("campus"), "校园和版本回环世界包应被加载")
+	assert(Config.worlds.size() == 3 and Config.worlds.has("campus"), "校园、版本回环和模因远征世界包应被加载")
 	var campus: Resource = Config.get_world("campus")
 	assert(campus != null and campus.name == "校园世界", "校园世界定义缺失")
 	assert(campus.character_ids == ["computer", "law", "medicine", "finance", "arts"], "校园角色顺序错误")
@@ -128,6 +128,12 @@ func _test_world_package_contract() -> void:
 	assert(version_state.get("compensation_tickets") == 0, "补偿券不得为负数")
 	assert(version_loop.get_rule_catalog_entries("patch_notices").size() == 3, "版本回环首轮应配置三条公告")
 	assert(Config.get_character_world_id("qixu") == "version_loop" and Config.get_character_world_id("mimo") == "version_loop", "祈序、绯澜、循迹与弥默应归属版本回环世界")
+	var extraction: Resource = Config.get_world("meme_extraction")
+	assert(extraction != null and extraction.name == "模因远征", "模因远征基础世界包应被加载")
+	assert(extraction.availability == "foundation" and not extraction.is_playable(), "阶段0入口不得混入正式可玩世界")
+	assert(extraction.character_ids.is_empty(), "基础世界不得提前引用旧弥默角色")
+	var extraction_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	assert(extraction_scene != null, "模因远征开发场景应可加载")
 
 
 func _test_meta_currency_profile() -> void:
