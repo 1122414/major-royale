@@ -39,7 +39,8 @@ static func create(
 	state.protocol_id = _sanitize_protocol(starting_protocol_id)
 	state.board = BoardStateScript.create_empty()
 	state.player = {
-		"coord": [0, 0],
+			"coord": [0, 0],
+			"last_safe_coord": [0, 0],
 		"hp": DEFAULT_MAX_HP,
 		"max_hp": DEFAULT_MAX_HP,
 		"action_points": DEFAULT_ACTION_POINTS,
@@ -134,8 +135,9 @@ func validate() -> bool:
 		and difficulty >= 0
 		and difficulty <= 2
 		and protocol_id in ["pity", "record", "trending"]
-		and board != null
-		and board.validate()
+			and board != null
+			and board.validate()
+			and (board.cells.is_empty() or board.has_active_coord(player.get("coord", [])))
 		and int(player.get("max_hp", 0)) > 0
 		and int(player.get("hp", -1)) >= 0
 		and int(player.get("hp", 0)) <= int(player.get("max_hp", 0))
@@ -163,6 +165,11 @@ static func _sanitize_player(value: Variant) -> Dictionary:
 	var max_ap := clampi(int(source.get("max_action_points", DEFAULT_ACTION_POINTS)), 1, 99)
 	return {
 		"coord": BoardStateScript._sanitize_coord(source.get("coord", [0, 0]), 64, 64),
+		"last_safe_coord": BoardStateScript._sanitize_coord(
+			source.get("last_safe_coord", source.get("coord", [0, 0])),
+			64,
+			64
+		),
 		"hp": clampi(int(source.get("hp", max_hp)), 0, max_hp),
 		"max_hp": max_hp,
 		"action_points": clampi(int(source.get("action_points", max_ap)), 0, max_ap),

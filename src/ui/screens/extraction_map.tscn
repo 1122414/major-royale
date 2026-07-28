@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -20,51 +21,139 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.008, 0.024, 0.042, 1)
+color = Color(0.006, 0.018, 0.031, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 20
 
-[node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(620, 330)
+[node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
+theme_override_constants/separation = 14
 
-[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+[node name="Header" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 32
-theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 32
+theme_override_constants/separation = 18
 
-[node name="VBox" type="VBoxContainer" parent="Center/Panel/Margin"]
+[node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 1
+theme_override_font_sizes/font_size = 30
+text = "模因远征"
 
-[node name="Title" type="Label" parent="Center/Panel/Margin/VBox"]
+[node name="RunState" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "模因远征 · 开发灰盒"
-horizontal_alignment = 1
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.42, 0.83, 0.92, 1)
+theme_override_font_sizes/font_size = 18
+text = "Tick 0 · AP 18/18"
+vertical_alignment = 1
 
-[node name="State" type="Label" parent="Center/Panel/Margin/VBox"]
+[node name="BackButton" type="Button" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(130, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "独立世界入口已建立"
-horizontal_alignment = 1
-
-[node name="Description" type="Label" parent="Center/Panel/Margin/VBox"]
-layout_mode = 2
-text = "棋盘、追猎、撤离和带出状态将在后续阶段逐步接通。\n当前场景不会读取或覆盖旧校园与版本回环存档。"
-horizontal_alignment = 1
-
-[node name="BackButton" type="Button" parent="Center/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 52)
-layout_mode = 2
-size_flags_horizontal = 4
 text = "返回中枢"
+
+[node name="Content" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(770, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
+custom_minimum_size = Vector2(720, 560)
+layout_mode = 2
+mouse_filter = 0
+script = ExtResource("3_board")
+
+[node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="SideMargin" type="MarginContainer" parent="Margin/VBox/Content/SidePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="SideVBox" type="VBoxContainer" parent="Margin/VBox/Content/SidePanel/SideMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Template" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.68, 0.29, 1)
+theme_override_font_sizes/font_size = 20
+text = "地图模板"
+
+[node name="MovementTitle" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "移动方式"
+
+[node name="WalkButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+toggle_mode = true
+text = "1  八邻步行"
+
+[node name="DashButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+toggle_mode = true
+text = "2  直线推进"
+
+[node name="JumpButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+toggle_mode = true
+text = "3  相位跳跃"
+
+[node name="TeleportButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+toggle_mode = true
+text = "4  锚点传送"
+
+[node name="Separator" type="HSeparator" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+layout_mode = 2
+
+[node name="TargetInfo" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+text = "选择一个节点预览路线。"
+autowrap_mode = 2
+
+[node name="CostPreview" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
+text = "AP — · Tick — · 噪声 —"
+autowrap_mode = 2
+
+[node name="ActionFeedback" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.95, 0.81, 0.39, 1)
+text = "鼠标悬停预览，单击行动。"
+autowrap_mode = 2
+
+[node name="Help" type="Label" parent="Margin/VBox/Content/SidePanel/SideMargin/SideVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.65, 0.72, 1)
+theme_override_font_sizes/font_size = 13
+text = "键盘/手柄：方向键移动游标，确认键行动\n数字 1—4 切换移动；Esc 返回"
+autowrap_mode = 2

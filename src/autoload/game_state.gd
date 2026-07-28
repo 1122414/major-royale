@@ -5,6 +5,7 @@ const PotionCatalogScript := preload("res://src/logic/potion.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
+const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
 
 enum Screen {
 	MENU,
@@ -241,9 +242,32 @@ func start_extraction_run(
 		contract_id,
 		run_instance_id
 	)
+	var extraction_major: Resource = Config.majors.get("mimo_extraction") as Resource
+	if extraction_major != null:
+		extraction_run_state.inventory["deck"] = extraction_major.starter_deck.duplicate()
+	extraction_run_state.inventory["movement_items"] = [
+		"mx_acceleration_ticket",
+		"mx_phase_key",
+		"mx_teleport_beacon",
+	]
+	var generation := ensure_extraction_board()
+	if not bool(generation.get("valid", false)):
+		push_error("模因远征棋盘生成失败: %s" % generation.get("reason", "未知错误"))
 	current_screen = Screen.EXTRACTION_MAP
 	save_extraction_checkpoint()
 	return extraction_run_state
+
+
+func ensure_extraction_board(template_id: String = "") -> Dictionary:
+	if extraction_run_state == null:
+		return {"valid": false, "reason": "缺少模因远征一局状态"}
+	if not extraction_run_state.board.cells.is_empty():
+		return ExtractionBoardGeneratorScript.validate_board(extraction_run_state.board)
+	return ExtractionBoardGeneratorScript.generate_into_state(
+		extraction_run_state,
+		Config.map_templates,
+		template_id
+	)
 
 
 func save_extraction_checkpoint() -> bool:

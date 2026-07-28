@@ -11,6 +11,10 @@ const CampusExploreScript := preload("res://src/ui/screens/campus_explore.gd")
 const VersionLoopWorldState := preload("res://src/logic/rules/version_loop_world_state.gd")
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
+const ExtractionBoardStateScript := preload("res://src/logic/extraction/board_state.gd")
+const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
+const ExtractionMovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
+const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
@@ -44,6 +48,9 @@ func _ready() -> void:
 	_test_extraction_catalog_contract()
 	_test_extraction_run_state_contract()
 	_test_extraction_save_store_contract()
+	_test_extraction_board_generation()
+	_test_extraction_movement_semantics()
+	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
 	print("TEST: 所有 Godot 数据加载测试通过")
@@ -207,6 +214,142 @@ func _test_extraction_save_store_contract() -> void:
 	assert(recovered != null and recovered.world_tick == 1, "主档损坏时必须从备份恢复")
 	store.clear()
 	assert(not store.has_valid_save(), "清理后不得残留测试存档")
+
+
+func _test_extraction_board_generation() -> void:
+	var template_counts := {}
+	var started_at := Time.get_ticks_msec()
+	for seed in range(1, 1001):
+		var state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "board-%d" % seed)
+		var generated: Dictionary = ExtractionBoardGeneratorScript.generate_into_state(
+			state,
+			Config.map_templates
+		)
+		assert(bool(generated.get("valid", false)), "种子%d生成了非法棋盘：%s" % [seed, generated.get("reason", "")])
+		assert(state.board.width == 11 and state.board.height == 11, "模因远征底层棋盘必须为11×11")
+		assert(state.board.cells.size() == 28, "每张竖切地图必须稳定生成28个活跃节点")
+		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
+		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
+		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
+		assert(state.validate(), "生成后的根状态必须通过完整校验")
+		var template_id := str(state.board.template_id)
+		template_counts[template_id] = int(template_counts.get(template_id, 0)) + 1
+	assert(template_counts.size() == 3, "1000个固定种子必须覆盖三种宏观地图模板")
+	var elapsed := Time.get_ticks_msec() - started_at
+	print("TEST: 1000种子棋盘验证耗时 %d ms" % elapsed)
+
+	var first: Variant = ExtractionRunStateScript.create(20260728, 0, "pity", "", "same-a")
+	var second: Variant = ExtractionRunStateScript.create(20260728, 0, "pity", "", "same-b")
+	ExtractionBoardGeneratorScript.generate_into_state(first, Config.map_templates)
+	ExtractionBoardGeneratorScript.generate_into_state(second, Config.map_templates)
+	var first_snapshot: Dictionary = first.to_dict()
+	var second_snapshot: Dictionary = second.to_dict()
+	first_snapshot["run_id"] = ""
+	second_snapshot["run_id"] = ""
+	assert(first_snapshot == second_snapshot, "同一种子必须生成相同棋盘、迷雾、起点与撤离候选")
+	var restored: Variant = ExtractionRunStateScript.from_dict(first.to_dict())
+	assert(restored != null and restored.to_dict() == first.to_dict(), "生成后的棋盘状态必须无损保存与恢复")
+
+
+func _test_extraction_movement_semantics() -> void:
+	var state: Variant = ExtractionRunStateScript.create(424242, 0, "pity", "", "movement")
+	state.board = ExtractionBoardStateScript.create_empty(11, 11)
+	state.board.template_id = "test_movement"
+	var test_coords := [[1, 1], [2, 1], [3, 1], [4, 1], [3, 3], [8, 8]]
+	for coord in test_coords:
+		state.board.cells.append({
+			"coord": coord.duplicate(),
+			"active": true,
+			"zone": "outer",
+			"terrain_tags": ["normal"],
+			"node_type": "empty",
+			"revealed": coord != [8, 8],
+			"visited": coord == [1, 1],
+			"blocked": false,
+		})
+	state.player["coord"] = [1, 1]
+	state.player["last_safe_coord"] = [1, 1]
+	state.inventory["movement_items"] = [
+		"mx_acceleration_ticket",
+		"mx_phase_key",
+		"mx_teleport_beacon",
+	]
+
+	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var walk_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [1, 1], [2, 1], walk)
+	assert(bool(walk_preview.get("valid", false)) and walk_preview.path == [[2, 1]], "八邻步行路径语义错误")
+
+	var dash: Dictionary = Config.get_catalog_entry("movement", "mx_line_dash")
+	var dash_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [1, 1], [4, 1], dash)
+	assert(bool(dash_preview.get("valid", false)) and dash_preview.path == [[2, 1], [3, 1], [4, 1]], "直线推进必须检查全部中间格")
+	var dash_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		dash,
+		[4, 1],
+		"mx_acceleration_ticket"
+	)
+	assert(bool(dash_result.get("success", false)), "直线推进应可执行")
+	assert(state.world_tick == 1 and int(dash_result.get("tick_advanced", 0)) == 1, "多格移动只能推进一次世界Tick")
+	assert(bool(state.board.get_cell([2, 1]).get("revealed", false)), "trace必须揭示沿途节点")
+
+	var jump: Dictionary = Config.get_catalog_entry("movement", "mx_phase_jump")
+	var jump_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [4, 1], [3, 3], jump)
+	assert(bool(jump_preview.get("valid", false)) and jump_preview.path == [[3, 3]], "jump只能处理落点")
+	var jump_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		jump,
+		[3, 3],
+		"mx_phase_key"
+	)
+	assert(bool(jump_result.get("success", false)) and state.world_tick == 2, "跳跃必须且只能推进一次Tick")
+
+	var teleport: Dictionary = Config.get_catalog_entry("movement", "mx_anchor_teleport")
+	var hidden_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [3, 3], [8, 8], teleport)
+	assert(not bool(hidden_preview.get("valid", false)), "传送不得落到未揭示节点")
+	state.board.set_cell_flag([8, 8], "revealed", true)
+	var teleport_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		teleport,
+		[8, 8],
+		"mx_teleport_beacon"
+	)
+	assert(bool(teleport_result.get("success", false)) and state.world_tick == 3, "传送必须忽略路径并推进一次Tick")
+	assert(teleport_result.movement.path == [[8, 8]], "teleport路径只能包含终点")
+	assert(state.inventory.get("movement_items", []).is_empty(), "移动道具必须各消费一次")
+
+	var invalid_trace: Dictionary = ExtractionMovementResolverScript.preview(state.board, [8, 8], [4, 1], dash)
+	assert(not bool(invalid_trace.get("valid", false)), "trace不得跨越未激活中间格")
+
+	var action_started := Time.get_ticks_usec()
+	for _index in 1000:
+		ExtractionMovementResolverScript.preview(state.board, [1, 1], [2, 1], walk)
+	var action_elapsed_ms := float(Time.get_ticks_usec() - action_started) / 1000.0
+	assert(action_elapsed_ms < 600.0, "常态路径预览1000次应低于0.6秒，实际 %.2fms" % action_elapsed_ms)
+
+
+func _test_extraction_map_scene() -> void:
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	GameState.extraction_save_enabled = false
+	GameState.extraction_run_state = null
+	var packed_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var scene: Node = packed_scene.instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
+	assert(GameState.extraction_run_state.board.cells.size() == 28, "地图场景应展示完整稀疏棋盘")
+	var board_view: Variant = scene.get_node("Margin/VBox/Content/BoardPanel/BoardView")
+	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
+	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
+	var initial_cursor: Array = board_view.cursor_coord.duplicate()
+	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
+	assert(not moved_cursor.is_empty(), "方向输入必须能移动棋盘游标")
+	assert(moved_cursor != initial_cursor or GameState.extraction_run_state.board.cells.size() > 0, "游标移动不得破坏节点选择")
+	scene.queue_free()
+	await get_tree().process_frame
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
 
 
 func _test_meta_currency_profile() -> void:

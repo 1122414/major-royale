@@ -1,25 +1,188 @@
 extends Control
-## 模因远征开发入口。阶段 0 只验证独立路由，不承载正式一局状态。
+## 模因远征棋盘灰盒。所有行动先经 WorldTurnResolver 修改数据，再刷新表现。
 
-@onready var back_button: Button = $Center/Panel/Margin/VBox/BackButton
-@onready var state_label: Label = $Center/Panel/Margin/VBox/State
-@onready var description_label: Label = $Center/Panel/Margin/VBox/Description
+const MovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
+const WorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+
+const MOVEMENT_IDS := [
+	"mx_walk",
+	"mx_line_dash",
+	"mx_phase_jump",
+	"mx_anchor_teleport",
+]
+const MOVEMENT_ITEM_IDS := {
+	"mx_line_dash": "mx_acceleration_ticket",
+	"mx_phase_jump": "mx_phase_key",
+	"mx_anchor_teleport": "mx_teleport_beacon",
+}
+
+@onready var back_button: Button = $Margin/VBox/Header/BackButton
+@onready var state_label: Label = $Margin/VBox/Header/RunState
+@onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
+@onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/Template
+@onready var target_info: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/TargetInfo
+@onready var cost_preview: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/CostPreview
+@onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/ActionFeedback
+@onready var movement_buttons: Array[Button] = [
+	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/WalkButton,
+	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/DashButton,
+	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/JumpButton,
+	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/TeleportButton,
+]
+
+var state: Variant = null
+var selected_movement_id := "mx_walk"
+var current_preview: Dictionary = {}
 
 
 func _ready() -> void:
 	if GameState.extraction_run_state == null:
 		GameState.start_extraction_run()
-	var state: Variant = GameState.extraction_run_state
-	state_label.text = "独立一局状态已建立 · 种子 %d" % state.seed
-	description_label.text = (
-		"存档：meme_extraction_run.json（与旧模式隔离）\n"
-		+ "状态版本：%d　协议：%s　世界 Tick：%d"
-	) % [state.schema_version, state.protocol_id, state.world_tick]
+	state = GameState.extraction_run_state
+	var generation := GameState.ensure_extraction_board()
+	if not bool(generation.get("valid", false)):
+		action_feedback.text = "地图生成失败：%s" % generation.get("reason", "未知错误")
 	back_button.pressed.connect(_return_to_world_select)
-	back_button.grab_focus()
+	board_view.target_hovered.connect(_preview_target)
+	board_view.target_selected.connect(_select_target)
+	for index in movement_buttons.size():
+		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
+	_refresh_all()
+	board_view.grab_focus()
+	_preview_target(board_view.cursor_coord)
+
+
+func _select_movement(movement_id: String) -> void:
+	if not Config.movement_patterns.has(movement_id):
+		return
+	selected_movement_id = movement_id
+	_refresh_movement_buttons()
+	_preview_target(board_view.cursor_coord)
+	board_view.grab_focus()
+
+
+func _preview_target(coord: Array) -> void:
+	if coord.is_empty() or state == null:
+		current_preview = {}
+		board_view.set_preview({})
+		target_info.text = "选择一个节点预览路线。"
+		cost_preview.text = "AP — · Tick — · 噪声 —"
+		return
+	var pattern := Config.get_catalog_entry("movement", selected_movement_id)
+	current_preview = MovementResolverScript.preview(
+		state.board,
+		state.player.get("coord", []),
+		coord,
+		pattern
+	)
+	board_view.set_cursor_coord(coord)
+	board_view.set_preview(current_preview)
+	var cell: Dictionary = state.board.get_cell(coord)
+	var reveal_text := "已揭示" if bool(cell.get("revealed", false)) else "迷雾"
+	target_info.text = "坐标 %d,%d · %s · %s\n%s" % [
+		int(coord[0]),
+		int(coord[1]),
+		_zone_name(str(cell.get("zone", "outer"))),
+		reveal_text,
+		str(current_preview.get("reason", "可执行")) if not bool(current_preview.get("valid", false)) else "路线合法",
+	]
+	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s" % [
+		int(current_preview.get("ap_cost", 0)),
+		int(current_preview.get("world_ticks", 0)),
+		int(current_preview.get("noise", 0)),
+		str(current_preview.get("risk", "未知")),
+		_path_mode_name(str(current_preview.get("path_mode", "trace"))),
+	]
+
+
+func _select_target(coord: Array) -> void:
+	if state == null or coord.is_empty():
+		return
+	_preview_target(coord)
+	if not bool(current_preview.get("valid", false)):
+		action_feedback.text = "无法行动：%s" % current_preview.get("reason", "目标无效")
+		return
+	var consumable_id := str(MOVEMENT_ITEM_IDS.get(selected_movement_id, ""))
+	var result: Dictionary = WorldTurnResolverScript.resolve_action(
+		state,
+		Config.get_catalog_entry("movement", selected_movement_id),
+		coord,
+		consumable_id
+	)
+	if not bool(result.get("success", false)):
+		action_feedback.text = "行动失败：%s" % result.get("reason", "未知错误")
+		return
+	GameState.save_extraction_checkpoint()
+	action_feedback.text = "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
+		str(current_preview.get("movement_name", "移动")),
+		int(result.destination[0]),
+		int(result.destination[1]),
+		int(result.get("tick_advanced", 0)),
+	]
+	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
+		selected_movement_id = "mx_walk"
+	_refresh_all()
+	board_view.modulate = Color("#bdefff")
+	var tween := create_tween()
+	tween.tween_property(board_view, "modulate", Color.WHITE, 0.16)
+
+
+func _refresh_all() -> void:
+	if state == null:
+		return
+	board_view.set_snapshot(state.board, state.player.get("coord", []))
+	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
+	template_label.text = "%s · 11×11 / %d 活跃格" % [
+		str(template.get("name", state.board.template_id)),
+		state.board.cells.size(),
+	]
+	state_label.text = "Tick %d　AP %d/%d　种子 %d" % [
+		state.world_tick,
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
+		state.seed,
+	]
+	_refresh_movement_buttons()
+	_preview_target(board_view.cursor_coord)
+
+
+func _refresh_movement_buttons() -> void:
+	for index in movement_buttons.size():
+		var movement_id := str(MOVEMENT_IDS[index])
+		var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
+		var charges := _movement_item_count(movement_id)
+		var suffix := ""
+		if bool(pattern.get("consumes_item", false)):
+			suffix = " ×%d" % charges
+		movement_buttons[index].text = "%d  %s%s" % [
+			index + 1,
+			str(pattern.get("display_name", movement_id)),
+			suffix,
+		]
+		movement_buttons[index].disabled = (
+			bool(pattern.get("consumes_item", false))
+			and charges <= 0
+		)
+		movement_buttons[index].button_pressed = movement_id == selected_movement_id
+
+
+func _movement_item_count(movement_id: String) -> int:
+	var item_id := str(MOVEMENT_ITEM_IDS.get(movement_id, ""))
+	if item_id.is_empty() or state == null:
+		return 0
+	var count := 0
+	for carried_id in state.inventory.get("movement_items", []):
+		if str(carried_id) == item_id:
+			count += 1
+	return count
+
+
+func _has_movement_item(movement_id: String) -> bool:
+	return _movement_item_count(movement_id) > 0
 
 
 func _return_to_world_select() -> void:
+	GameState.save_extraction_checkpoint()
 	GameState.current_world_id = GameState.DEFAULT_WORLD_ID
 	GameState.change_screen(GameState.Screen.WORLD_SELECT)
 
@@ -28,3 +191,44 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_return_to_world_select()
+		return
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			match key_event.keycode:
+				KEY_1: _select_movement(MOVEMENT_IDS[0])
+				KEY_2: _select_movement(MOVEMENT_IDS[1])
+				KEY_3: _select_movement(MOVEMENT_IDS[2])
+				KEY_4: _select_movement(MOVEMENT_IDS[3])
+	if event.is_action_pressed("move_left"):
+		_move_cursor(Vector2i.LEFT)
+	elif event.is_action_pressed("move_right"):
+		_move_cursor(Vector2i.RIGHT)
+	elif event.is_action_pressed("move_up"):
+		_move_cursor(Vector2i.UP)
+	elif event.is_action_pressed("move_down"):
+		_move_cursor(Vector2i.DOWN)
+	elif event.is_action_pressed("ui_accept") and board_view.has_focus():
+		_select_target(board_view.cursor_coord)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _move_cursor(direction: Vector2i) -> void:
+	var coord: Array = board_view.move_cursor(direction)
+	_preview_target(coord)
+
+
+func _zone_name(zone: String) -> String:
+	match zone:
+		"core": return "核心"
+		"deep": return "深层"
+	return "外缘"
+
+
+func _path_mode_name(path_mode: String) -> String:
+	match path_mode:
+		"jump": return "跳跃（只处理落点）"
+		"teleport": return "传送（忽略路径）"
+	return "经过（检查并揭示沿途）"

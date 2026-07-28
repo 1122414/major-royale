@@ -63,6 +63,104 @@ func validate() -> bool:
 	return true
 
 
+func get_cell(coord: Array) -> Dictionary:
+	var index := get_cell_index(coord)
+	return cells[index] if index >= 0 else {}
+
+
+func get_cell_index(coord: Array) -> int:
+	if coord.size() != 2:
+		return -1
+	var target_x := int(coord[0])
+	var target_y := int(coord[1])
+	for index in cells.size():
+		var cell_coord: Array = cells[index].get("coord", [])
+		if cell_coord.size() == 2 and int(cell_coord[0]) == target_x and int(cell_coord[1]) == target_y:
+			return index
+	return -1
+
+
+func has_active_coord(coord: Array) -> bool:
+	var cell := get_cell(coord)
+	return not cell.is_empty() and bool(cell.get("active", false))
+
+
+func get_active_coords() -> Array[Array]:
+	var output: Array[Array] = []
+	for cell in cells:
+		if bool(cell.get("active", false)):
+			output.append((cell.get("coord", []) as Array).duplicate())
+	return output
+
+
+func get_coords_by_node_type(node_type: String) -> Array[Array]:
+	var output: Array[Array] = []
+	for cell in cells:
+		if bool(cell.get("active", false)) and str(cell.get("node_type", "")) == node_type:
+			output.append((cell.get("coord", []) as Array).duplicate())
+	return output
+
+
+func get_neighbor_coords(coord: Array, include_diagonal: bool = true) -> Array[Array]:
+	var output: Array[Array] = []
+	if coord.size() != 2:
+		return output
+	for offset_y in range(-1, 2):
+		for offset_x in range(-1, 2):
+			if offset_x == 0 and offset_y == 0:
+				continue
+			if not include_diagonal and offset_x != 0 and offset_y != 0:
+				continue
+			var candidate: Array = [int(coord[0]) + offset_x, int(coord[1]) + offset_y]
+			if has_active_coord(candidate):
+				output.append(candidate)
+	return output
+
+
+func set_cell_flag(coord: Array, flag_name: String, value: bool) -> bool:
+	var index := get_cell_index(coord)
+	if index < 0:
+		return false
+	cells[index][flag_name] = value
+	return true
+
+
+func reveal_around(coord: Array, radius: int = 1) -> Array[Array]:
+	var revealed_coords: Array[Array] = []
+	if coord.size() != 2:
+		return revealed_coords
+	for index in cells.size():
+		var cell_coord: Array = cells[index].get("coord", [])
+		if cell_coord.size() != 2:
+			continue
+		var distance := maxi(
+			absi(int(cell_coord[0]) - int(coord[0])),
+			absi(int(cell_coord[1]) - int(coord[1]))
+		)
+		if distance <= maxi(0, radius) and not bool(cells[index].get("revealed", false)):
+			cells[index]["revealed"] = true
+			revealed_coords.append(cell_coord.duplicate())
+	return revealed_coords
+
+
+func get_entity_at(coord: Array) -> Dictionary:
+	if coord.size() != 2:
+		return {}
+	for entity in entities:
+		var entity_coord: Array = entity.get("coord", [])
+		if (
+			entity_coord.size() == 2
+			and int(entity_coord[0]) == int(coord[0])
+			and int(entity_coord[1]) == int(coord[1])
+		):
+			return entity
+	return {}
+
+
+static func coord_key(coord: Array) -> String:
+	return "%d:%d" % [int(coord[0]), int(coord[1])] if coord.size() == 2 else ""
+
+
 static func _sanitize_records(
 	value: Variant,
 	board_width: int,
