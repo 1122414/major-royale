@@ -15,6 +15,7 @@ const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/ru
 const ExtractionContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const ExtractionSupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 enum Screen {
 	MENU,
@@ -23,7 +24,9 @@ enum Screen {
 	CAMPUS_EXPLORE,
 	VERSION_LOOP_EXPLORE,
 	EXTRACTION_PREP,
+	EXTRACTION_ARMORY,
 	EXTRACTION_MAP,
+	EXTRACTION_SUMMARY,
 	BATTLE,
 	REWARD,
 	SETTINGS,
@@ -271,9 +274,18 @@ func start_extraction_run(
 		"mx_phase_key",
 		"mx_teleport_beacon",
 	]
+	extraction_run_state.inventory["battle_potion_ids"] = ["emergency_bandage"]
+	ExtractionSupportSystemScript.apply_profile_loadout(
+		extraction_run_state,
+		MetaProgression.get_extraction_run_loadout()
+	)
 	var generation := ensure_extraction_board()
 	if not bool(generation.get("valid", false)):
 		push_error("模因远征棋盘生成失败: %s" % generation.get("reason", "未知错误"))
+	else:
+		generation["loadout_map_effects"] = (
+			ExtractionSupportSystemScript.apply_starting_map_effects(extraction_run_state)
+		)
 	current_screen = Screen.EXTRACTION_MAP
 	save_extraction_checkpoint()
 	return extraction_run_state
@@ -362,7 +374,7 @@ func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
 	deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
 	run_upgraded_card_indices.assign(extraction_run_state.inventory.get("upgraded_indices", []))
 	run_relic_ids.assign(extraction_run_state.inventory.get("relic_ids", []))
-	run_potion_ids.clear()
+	run_potion_ids.assign(extraction_run_state.inventory.get("battle_potion_ids", []))
 	permanent_stats.clear()
 	pending_buffs.clear()
 	run_meta_effects.clear()
@@ -396,6 +408,7 @@ func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
 		extraction_run_state,
 		battle_result
 	)
+	extraction_run_state.inventory["battle_potion_ids"] = run_potion_ids.duplicate()
 	player_stats["last_extraction_battle_result"] = battle_result.to_dict()
 	player_stats["last_extraction_apply"] = applied.duplicate(true)
 	player_stats["last_battle_victory"] = victory
@@ -498,6 +511,39 @@ func use_extraction_node_teleport(target_coord: Array) -> Dictionary:
 		var encounter: Dictionary = result.get("encounter", {})
 		if not encounter.is_empty():
 			begin_extraction_encounter(encounter)
+	return result
+
+
+func use_extraction_map_item(item_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"used": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.use_map_item(
+		extraction_run_state,
+		item_id
+	)
+	if bool(result.get("used", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func use_extraction_pet_active() -> Dictionary:
+	if extraction_run_state == null:
+		return {"used": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.use_pet_active(extraction_run_state)
+	if bool(result.get("used", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func equip_extraction_cargo_at_safe_house(cargo_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"equipped": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.temporary_equip_from_cargo(
+		extraction_run_state,
+		cargo_id
+	)
+	if bool(result.get("equipped", false)):
+		save_extraction_checkpoint()
 	return result
 
 
@@ -1285,7 +1331,9 @@ func _screen_to_path(screen: Screen) -> String:
 		Screen.CAMPUS_EXPLORE: return "res://src/ui/screens/campus_explore.tscn"
 		Screen.VERSION_LOOP_EXPLORE: return "res://src/ui/screens/version_loop_explore.tscn"
 		Screen.EXTRACTION_PREP: return "res://src/ui/screens/extraction_prep.tscn"
+		Screen.EXTRACTION_ARMORY: return "res://src/ui/screens/extraction_armory.tscn"
 		Screen.EXTRACTION_MAP: return "res://src/ui/screens/extraction_map.tscn"
+		Screen.EXTRACTION_SUMMARY: return "res://src/ui/screens/extraction_summary.tscn"
 		Screen.BATTLE: return "res://src/ui/screens/battle.tscn"
 		Screen.REWARD: return "res://src/ui/screens/reward.tscn"
 		Screen.SETTINGS: return "res://src/ui/screens/settings.tscn"

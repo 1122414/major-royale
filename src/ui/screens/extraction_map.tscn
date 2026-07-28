@@ -191,8 +191,13 @@ theme_override_colors/font_color = Color(0.82, 0.72, 0.98, 1)
 text = "合同：样本回收 0/3"
 vertical_alignment = 1
 
+[node name="SupportButton" type="Button" parent="Margin/VBox/Footer"]
+custom_minimum_size = Vector2(175, 48)
+layout_mode = 2
+text = "支援 0 · 无元精"
+
 [node name="NodeActionButton" type="Button" parent="Margin/VBox/Footer"]
-custom_minimum_size = Vector2(220, 48)
+custom_minimum_size = Vector2(205, 48)
 layout_mode = 2
 text = "当前节点"
 

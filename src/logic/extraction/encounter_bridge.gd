@@ -8,6 +8,7 @@ const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 
 static func begin_encounter(
@@ -50,6 +51,7 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 	var contract_result: Dictionary = {}
 	var extraction_result: Dictionary = {}
 	var node_result: Dictionary = {}
+	var drop_result: Dictionary = {}
 	if result.victory:
 		if not removed_entity.is_empty():
 			var raw_carried = removed_entity.get("carried_loot", {})
@@ -76,6 +78,18 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 				"recovered_loot": recovered_loot,
 			})
 			state.inventory["pending_loot"] = pending_loot
+			drop_result = NodeEconomyScript.grant_enemy_drop(
+				state,
+				result.result_id,
+				result.loot_table_id,
+				Config.items,
+				Config.equipment,
+				Config.pets,
+				Config.loot_tables
+			)
+		var receipt_gold := SupportSystemScript.get_relic_effect(state, "kill_gold")
+		if receipt_gold > 0:
+			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + receipt_gold
 		if enemy != null and str(enemy.enemy_type) == "boss":
 			extraction_result = ExtractionSystemScript.activate_core_site(state)
 		ExtractionSystemScript.refresh_sites(state)
@@ -106,6 +120,7 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 		"contract": contract_result,
 		"extraction": extraction_result,
 		"node": node_result,
+		"drop": drop_result,
 		"loot_table_id": result.loot_table_id,
 		"recovered_loot": recovered_loot,
 	}

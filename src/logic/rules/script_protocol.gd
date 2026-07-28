@@ -34,6 +34,12 @@ func on_card_played(battle, card: Resource) -> void:
 	if bool(state.get("record_armed", false)) and str(card.id) != "mx_record" and not payload.is_empty():
 		state["record_armed"] = false
 		state["script_payload"] = payload.duplicate(true)
+		if (
+			int(state.get("preserve_first_script", 0)) > 0
+			and not bool(state.get("preserve_first_script_used", false))
+		):
+			state["preserve_first_script_used"] = true
+			state["preserve_script"] = true
 		battle.notify_world_rule_feedback("录制完成：%s进入脚本槽" % payload.get("label", "动作"))
 	if not payload.is_empty():
 		state["last_replayable_payload"] = payload.duplicate(true)

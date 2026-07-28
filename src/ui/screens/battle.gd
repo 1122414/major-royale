@@ -951,8 +951,12 @@ func _on_battle_ended(victory: bool) -> void:
 			GameState.record_enemy_defeat(eid, ename, etype)
 	await get_tree().create_timer(0.35).timeout
 	await battle_stage.play_outcome(victory)
-	if is_extraction_battle and victory:
-		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+	if is_extraction_battle:
+		GameState.change_screen(
+			GameState.Screen.EXTRACTION_MAP
+			if victory
+			else GameState.Screen.EXTRACTION_SUMMARY
+		)
 	else:
 		GameState.change_screen(GameState.Screen.RESULT)
 

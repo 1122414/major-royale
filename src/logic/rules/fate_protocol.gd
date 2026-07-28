@@ -136,7 +136,12 @@ func _roll_value(battle, minimum: int, maximum: int) -> int:
 		else:
 			battle.notify_world_rule_feedback("出货：随机结果为高档")
 	else:
-		add_pity(battle, 1 + int(state.get("fate_power", 0)))
+		add_pity(
+			battle,
+			1
+			+ int(state.get("fate_power", 0))
+			+ int(state.get("gear_pity_on_miss", 0))
+		)
 		battle.notify_world_rule_feedback("歪了：低档结果转化为保底")
 	battle.notify_character_resource_updated()
 	return value

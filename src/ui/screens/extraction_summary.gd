@@ -1,0 +1,136 @@
+extends Control
+## 模因远征独立结算页。奖励以 run_id 幂等写入，重复打开只重放同一份结果。
+
+@onready var outcome_label: Label = $Margin/VBox/Header/Outcome
+@onready var run_label: Label = $Margin/VBox/Header/RunInfo
+@onready var gain_label: Label = $Margin/VBox/GainPanel/Margin/VBox/Gains
+@onready var cargo_label: Label = $Margin/VBox/DetailRow/CargoPanel/Margin/VBox/Content
+@onready var gear_label: Label = $Margin/VBox/DetailRow/GearPanel/Margin/VBox/Content
+@onready var contract_label: Label = $Margin/VBox/Contract
+@onready var notice_label: Label = $Margin/VBox/Notice
+@onready var continue_button: Button = $Margin/VBox/Actions/ContinueButton
+@onready var armory_button: Button = $Margin/VBox/Actions/ArmoryButton
+
+var state: Variant = null
+var settlement: Dictionary = {}
+
+
+func _ready() -> void:
+	state = GameState.extraction_run_state
+	continue_button.pressed.connect(_continue_to_prep)
+	armory_button.pressed.connect(_open_armory)
+	if state == null:
+		outcome_label.text = "没有可结算的远征"
+		run_label.text = "独立远征存档为空"
+		gain_label.text = "没有写入任何局外奖励。"
+		cargo_label.text = "—"
+		gear_label.text = "—"
+		contract_label.text = "请返回行前整备开始新远征。"
+		notice_label.text = ""
+		armory_button.disabled = true
+		continue_button.grab_focus()
+		return
+	var success := str(state.extraction.get("status", "")) == "complete"
+	settlement = MetaProgression.settle_extraction_run(state, success)
+	_render(success)
+	continue_button.grab_focus()
+
+
+func _render(success: bool) -> void:
+	if not bool(settlement.get("settled", false)):
+		outcome_label.text = "结算失败"
+		run_label.text = str(settlement.get("reason", "未知错误"))
+		gain_label.text = "局外档案未发生变化。"
+		cargo_label.text = "—"
+		gear_label.text = "—"
+		contract_label.text = "保留独立存档，可重新进入本页重试。"
+		notice_label.text = ""
+		return
+	outcome_label.text = "成功带出" if success else "带出失败"
+	outcome_label.add_theme_color_override(
+		"font_color",
+		Color(0.42, 0.9, 0.98) if success else Color(0.96, 0.38, 0.42)
+	)
+	run_label.text = "Run %s · Tick %d · 难度 %d · %s" % [
+		str(state.run_id),
+		int(state.world_tick),
+		int(state.difficulty) + 1,
+		_method_name(str(settlement.get("method", ""))) if success else "队伍失联",
+	]
+	gain_label.text = (
+		"回收信用 +%d　模因样本 +%d　账号经验 +%d\n"
+		+ "当前余额：信用 %d　样本 %d　账号 Lv.%d"
+	) % [
+		int(settlement.get("credits_gain", 0)),
+		int(settlement.get("samples_gain", 0)),
+		int(settlement.get("account_xp_gain", 0)),
+		int(settlement.get("credits_balance", 0)),
+		int(settlement.get("samples_balance", 0)),
+		int(settlement.get("account_level", 1)),
+	]
+	cargo_label.text = _format_list(
+		settlement.get("extracted_names", []) if success else settlement.get("lost_names", []),
+		"没有带出货物。" if success else "没有新货物可丢失。"
+	)
+	var gear_lines: Array[String] = []
+	for entry in settlement.get("new_instances", []):
+		var equipment_id := str(entry.get("equipment_id", ""))
+		gear_lines.append("入库：%s" % Config.equipment.get(equipment_id, {}).get("name", equipment_id))
+	for damage in settlement.get("damaged_instances", []):
+		gear_lines.append("耐久：%d → %d" % [
+			int(damage.get("before", 0)),
+			int(damage.get("after", 0)),
+		])
+	for _instance_id in settlement.get("insured_instances", []):
+		gear_lines.append("保险生效：免除本次耐久损耗")
+	for blueprint_id in settlement.get("new_blueprint_ids", []):
+		gear_lines.append("解锁蓝图：%s" % Config.equipment.get(str(blueprint_id), {}).get("name", blueprint_id))
+	for pet_id in settlement.get("new_pet_ids", []):
+		gear_lines.append("获得元精：%s" % Config.pets.get(str(pet_id), {}).get("name", pet_id))
+	gear_label.text = _format_list(gear_lines, "装备仓库没有变化。")
+	var contract_name := str(Config.contracts.get(str(state.contract.get("id", "")), {}).get(
+		"name",
+		"未选择合同"
+	))
+	contract_label.text = "合同：%s · %s" % [
+		contract_name,
+		"完成并计入奖励" if bool(state.contract.get("completed", false)) else "未完成，不影响撤离判定",
+	]
+	notice_label.text = (
+		"该 run_id 已结算；本页仅重放结果，不会重复发奖。"
+		if bool(settlement.get("already_settled", false))
+		else (
+			"成功结算已写入独立局外档案。"
+			if success
+			else "新货物已丢失；带入装备按规则损失耐久，仍获得少量账号经验。"
+		)
+	)
+
+
+func _continue_to_prep() -> void:
+	GameState.clear_extraction_run_save()
+	GameState.current_world_id = "meme_extraction"
+	GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
+
+
+func _open_armory() -> void:
+	GameState.change_screen(GameState.Screen.EXTRACTION_ARMORY)
+
+
+func _format_list(value: Variant, empty_text: String) -> String:
+	var lines: Array[String] = []
+	if value is Array:
+		for raw_value in value:
+			var text := str(raw_value).strip_edges()
+			if not text.is_empty():
+				lines.append("• %s" % text)
+	return "\n".join(lines) if not lines.is_empty() else empty_text
+
+
+func _method_name(method: String) -> String:
+	match method:
+		"fast":
+			return "快速撤离"
+		"core":
+			return "核心撤离"
+	return "稳定撤离"

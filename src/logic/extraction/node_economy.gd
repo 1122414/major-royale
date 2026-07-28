@@ -5,6 +5,7 @@ extends RefCounted
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 const MEME_RELICS := [
 	{"id": "mx_discarded_index", "name": "废弃索引"},
@@ -194,9 +195,21 @@ static func ensure_shop(
 		{"id": "heal", "name": "缓存修复", "price": 24},
 		{"id": "recover_ap", "name": "行动充能", "price": 28},
 		{"id": "reduce_hunt", "name": "追猎清洗", "price": 32},
+		{"id": "potion:calming_capsule", "name": "镇静胶囊", "price": 22},
+		{"id": "potion:energy_drink", "name": "浓缩能量饮", "price": 22},
+		{"id": "potion:defense_notes", "name": "模拟答辩提纲", "price": 26},
+		{"id": "potion:bug_injector", "name": "故障注入剂", "price": 26},
+		{"id": "potion:emergency_bandage", "name": "紧急绷带", "price": 22},
 	]
 	var service: Dictionary = services[rng.randi_range(0, services.size() - 1)]
 	offers.append(_make_offer("service", str(service.id), str(service.name), int(service.price), offers.size()))
+	var merchant_discount := SupportSystemScript.get_relic_effect(state, "merchant_discount")
+	if merchant_discount > 0:
+		for offer_index in offers.size():
+			offers[offer_index]["price"] = maxi(
+				0,
+				int(offers[offer_index].get("price", 0)) - merchant_discount
+			)
 	var shop := {
 		"id": "shop:%s" % shop_key,
 		"coord": coord.duplicate(),
@@ -255,7 +268,8 @@ static func purchase(
 				utility_items.append(content_id)
 				state.inventory["utility_items"] = utility_items
 		"service":
-			_apply_service(state, content_id)
+			if not _apply_service(state, content_id):
+				return {"purchased": false, "reason": "当前无法使用该服务"}
 		_:
 			return {"purchased": false, "reason": "商品类型无效"}
 	state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) - price
@@ -327,6 +341,81 @@ static func get_teleport_target(state: Variant, coord: Array) -> Array:
 		if str(cell.get("node_type", "")) == "teleport" and cell.get("coord", []) != coord:
 			return (cell.get("coord", []) as Array).duplicate()
 	return []
+
+
+static func grant_enemy_drop(
+	state: Variant,
+	result_id: String,
+	loot_table_id: String,
+	item_catalog: Dictionary,
+	equipment_catalog: Dictionary,
+	pet_catalog: Dictionary,
+	loot_catalog: Dictionary
+) -> Dictionary:
+	if state == null or result_id.is_empty() or loot_table_id.is_empty():
+		return {"granted": false}
+	var table: Dictionary = loot_catalog.get(loot_table_id, {})
+	var entries: Array = table.get("entries", [])
+	if entries.is_empty():
+		return {"granted": false, "reason": "掉落表为空"}
+	var total_weight := 0
+	for entry in entries:
+		total_weight += maxi(0, int(entry.get("weight", 0)))
+	if total_weight <= 0:
+		return {"granted": false, "reason": "掉落权重无效"}
+	var rng: RandomNumberGenerator = state.make_rng("enemy_drop:%s" % result_id, 0)
+	var roll := rng.randi_range(1, total_weight)
+	var selected: Dictionary = entries.back()
+	for entry in entries:
+		roll -= maxi(0, int(entry.get("weight", 0)))
+		if roll <= 0:
+			selected = entry
+			break
+	var catalog := str(selected.get("catalog", ""))
+	var content_id := str(selected.get("id", ""))
+	if catalog == "items":
+		var item: Dictionary = item_catalog.get(content_id, {})
+		var target_key := "movement_items" if str(item.get("category", "")) == "movement" else "utility_items"
+		var items: Array = state.inventory.get(target_key, [])
+		items.append(content_id)
+		state.inventory[target_key] = items
+		return {
+			"granted": true,
+			"catalog": catalog,
+			"content_id": content_id,
+			"name": str(item.get("name", content_id)),
+		}
+	var definition: Dictionary = (
+		equipment_catalog.get(content_id, {})
+		if catalog == "equipment"
+		else pet_catalog.get(content_id, {})
+	)
+	if definition.is_empty():
+		return {"granted": false, "reason": "掉落目录引用无效"}
+	var reward := {
+		"catalog": catalog,
+		"content_id": content_id,
+		"name": str(definition.get("name", content_id)),
+		"quantity": 1,
+		"stack_limit": 1,
+		"slots": 1 if catalog == "equipment" else maxi(1, int(definition.get("core_cargo_size", 2))),
+		"value": 80 if catalog == "pets" else 60,
+		"source": "enemy_drop",
+	}
+	var cargo_result := CargoSystemScript.add_reward(state, reward)
+	if not bool(cargo_result.get("added", false)):
+		state.inventory["pending_node_reward"] = {
+			"coord": (state.player.get("coord", []) as Array).duplicate(),
+			"reward": reward,
+		}
+	return {
+		"granted": bool(cargo_result.get("added", false)),
+		"pending": not bool(cargo_result.get("added", false)),
+		"catalog": catalog,
+		"content_id": content_id,
+		"name": str(definition.get("name", content_id)),
+		"cargo": cargo_result,
+	}
 
 
 static func seed_boss_entity(state: Variant, enemy_catalog: Dictionary) -> Dictionary:
@@ -580,7 +669,15 @@ static func _card_price(rarity: String) -> int:
 	return 24
 
 
-static func _apply_service(state: Variant, service_id: String) -> void:
+static func _apply_service(state: Variant, service_id: String) -> bool:
+	if service_id.begins_with("potion:"):
+		var potion_id := service_id.trim_prefix("potion:")
+		var potions: Array = state.inventory.get("battle_potion_ids", [])
+		if potions.size() >= 3:
+			return false
+		potions.append(potion_id)
+		state.inventory["battle_potion_ids"] = potions
+		return true
 	match service_id:
 		"heal":
 			state.player["hp"] = mini(int(state.player.max_hp), int(state.player.hp) + 24)
@@ -588,3 +685,6 @@ static func _apply_service(state: Variant, service_id: String) -> void:
 			PressureSystemScript.restore_action_points(state, 6)
 		"reduce_hunt":
 			state.hunt["global"] = maxi(0, int(state.hunt.get("global", 0)) - 10)
+		_:
+			return false
+	return true

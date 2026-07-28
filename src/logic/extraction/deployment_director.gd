@@ -2,6 +2,8 @@ class_name ExtractionDeploymentDirector
 extends RefCounted
 ## 根据追猎、Tick 与活跃上限做确定性部署，并提前一 Tick 写入方向预告。
 
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+
 const MAX_NORMAL := 6
 const MAX_ELITE := 2
 const MAX_HUNTER := 1
@@ -46,6 +48,16 @@ static func resolve_tick(state: Variant, enemy_catalog: Dictionary) -> Dictionar
 		"interval": 0,
 	}
 	if state == null or not state.encounter.is_empty():
+		return result
+	var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
+	var has_first_delay := (
+		SupportSystemScript.get_equipment_effect(state, "first_deployment_delay") > 0
+		or SupportSystemScript.has_relic(state, "mx_deployment_clock")
+	)
+	if has_first_delay and not bool(effect_flags.get("deployment_delay_used", false)):
+		effect_flags["deployment_delay_used"] = true
+		state.inventory["run_effect_flags"] = effect_flags
+		result["delayed_by_loadout"] = true
 		return result
 	var parameters := get_phase_parameters(int(state.hunt.get("global", 0)))
 	var interval := int(parameters.interval)

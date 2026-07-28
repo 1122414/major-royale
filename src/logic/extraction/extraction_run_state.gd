@@ -11,6 +11,7 @@ const BoardStateScript := preload("res://src/logic/extraction/board_state.gd")
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
 const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 var schema_version: int = SCHEMA_VERSION
 var run_id: String = ""
@@ -73,6 +74,7 @@ static func create(
 		"relic_ids": [],
 		"movement_items": [],
 		"utility_items": [],
+		"battle_potion_ids": [],
 		"pending_loot": [],
 		"local_gold": 0,
 		"cargo_capacity": DEFAULT_CARGO_SLOTS,
@@ -82,6 +84,8 @@ static func create(
 		"pending_node_reward": {},
 		"equipped_run_gear": {},
 		"active_pet_id": "",
+		"pet_cooldown_until_tick": 0,
+		"run_effect_flags": {},
 	}
 	state.extraction = {
 		"sites": [],
@@ -250,6 +254,7 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 		"relic_ids": _sanitize_id_array(source.get("relic_ids", [])),
 		"movement_items": _sanitize_id_array(source.get("movement_items", [])),
 		"utility_items": _sanitize_id_array(source.get("utility_items", [])),
+		"battle_potion_ids": _sanitize_id_array(source.get("battle_potion_ids", [])).slice(0, 3),
 		"pending_loot": _sanitize_dict_array(source.get("pending_loot", [])),
 		"local_gold": clampi(int(source.get("local_gold", 0)), 0, 9999999),
 		"cargo_capacity": cargo_capacity,
@@ -261,8 +266,18 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 			if pending_node_reward is Dictionary
 			else {}
 		),
-		"equipped_run_gear": equipped.duplicate(true) if equipped is Dictionary else {},
+		"equipped_run_gear": SupportSystemScript.sanitize_run_gear(equipped),
 		"active_pet_id": _sanitize_id(source.get("active_pet_id", ""), 64),
+		"pet_cooldown_until_tick": clampi(
+			int(source.get("pet_cooldown_until_tick", 0)),
+			0,
+			1000000
+		),
+		"run_effect_flags": (
+			(source.get("run_effect_flags", {}) as Dictionary).duplicate(true)
+			if source.get("run_effect_flags", {}) is Dictionary
+			else {}
+		),
 	}
 
 

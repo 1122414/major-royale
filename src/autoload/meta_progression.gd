@@ -1,9 +1,11 @@
 extends Node
 ## 局外成长档案：保存永久金币，并负责一局结束后的幂等奖励结算。
 
+const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
+
 signal profile_changed
 
-const PROFILE_SAVE_VERSION := 4
+const PROFILE_SAVE_VERSION := 5
 const MIN_SUPPORTED_PROFILE_SAVE_VERSION := 1
 const PROFILE_SAVE_PATH := "user://meta_progression.json"
 const PROFILE_SAVE_BACKUP_PATH := "user://meta_progression.backup.json"
@@ -206,6 +208,7 @@ var equipped_talent_ids: Array[String] = []
 var owned_equipment_ids: Array[String] = []
 var equipped_equipment: Dictionary = {}  ## slot_id -> equipment_id
 var upgrade_levels: Dictionary = {}  ## upgrade_id -> level
+var extraction_profile: Dictionary = ExtractionMetaProfileScript.create_profile()
 var save_enabled := true
 
 
@@ -626,6 +629,111 @@ func settle_current_run(is_clear: bool) -> Dictionary:
 	}
 
 
+func get_extraction_profile_snapshot() -> Dictionary:
+	return extraction_profile.duplicate(true)
+
+
+func get_extraction_recovery_credits() -> int:
+	return maxi(0, int(extraction_profile.get("recovery_credits", 0)))
+
+
+func get_extraction_meme_samples() -> int:
+	return maxi(0, int(extraction_profile.get("meme_samples", 0)))
+
+
+func get_extraction_account_xp() -> int:
+	return maxi(0, int(extraction_profile.get("account_xp", 0)))
+
+
+func get_extraction_account_level() -> int:
+	return maxi(1, int(extraction_profile.get("account_level", 1)))
+
+
+func get_extraction_run_loadout() -> Dictionary:
+	return ExtractionMetaProfileScript.create_run_loadout(
+		extraction_profile,
+		Config.equipment,
+		Config.pets
+	)
+
+
+func equip_extraction_instance(instance_id: String) -> Dictionary:
+	var result := ExtractionMetaProfileScript.equip_instance(
+		extraction_profile,
+		instance_id,
+		Config.equipment
+	)
+	if bool(result.get("equipped", false)):
+		save_profile()
+		profile_changed.emit()
+	return result
+
+
+func unequip_extraction_slot(slot_id: String) -> bool:
+	if not ExtractionMetaProfileScript.unequip_slot(extraction_profile, slot_id):
+		return false
+	save_profile()
+	profile_changed.emit()
+	return true
+
+
+func select_extraction_pet(pet_id: String) -> bool:
+	if not ExtractionMetaProfileScript.select_pet(extraction_profile, pet_id, Config.pets):
+		return false
+	save_profile()
+	profile_changed.emit()
+	return true
+
+
+func repair_extraction_instance(instance_id: String) -> Dictionary:
+	var result := ExtractionMetaProfileScript.repair_instance(
+		extraction_profile,
+		instance_id,
+		Config.equipment
+	)
+	if bool(result.get("repaired", false)):
+		save_profile()
+		profile_changed.emit()
+	return result
+
+
+func insure_extraction_instance(instance_id: String) -> Dictionary:
+	var result := ExtractionMetaProfileScript.insure_instance(
+		extraction_profile,
+		instance_id
+	)
+	if bool(result.get("insured", false)):
+		save_profile()
+		profile_changed.emit()
+	return result
+
+
+func craft_extraction_equipment(equipment_id: String) -> Dictionary:
+	var result := ExtractionMetaProfileScript.craft_equipment(
+		extraction_profile,
+		equipment_id,
+		Config.equipment
+	)
+	if bool(result.get("crafted", false)):
+		save_profile()
+		profile_changed.emit()
+	return result
+
+
+func settle_extraction_run(state: Variant, succeeded: bool) -> Dictionary:
+	var result := ExtractionMetaProfileScript.settle_run(
+		extraction_profile,
+		state,
+		succeeded,
+		Config.equipment,
+		Config.pets
+	)
+	if bool(result.get("settled", false)) and not bool(result.get("already_settled", false)):
+		save_profile()
+		profile_changed.emit()
+	return result
+
+
 func create_profile_snapshot() -> Dictionary:
 	return {
 		"version": PROFILE_SAVE_VERSION,
@@ -643,6 +751,7 @@ func create_profile_snapshot() -> Dictionary:
 		"owned_equipment_ids": owned_equipment_ids.duplicate(),
 		"equipped_equipment": equipped_equipment.duplicate(),
 		"upgrade_levels": upgrade_levels.duplicate(),
+		"extraction_profile": extraction_profile.duplicate(true),
 	}
 
 
@@ -699,6 +808,11 @@ func restore_profile_snapshot(data: Dictionary) -> bool:
 				0,
 				int(UPGRADES[upgrade_id].get("max_level", 0)),
 			)
+	extraction_profile = ExtractionMetaProfileScript.sanitize_profile(
+		data.get("extraction_profile", {}),
+		Config.equipment,
+		Config.pets
+	)
 	_trim_settled_runs()
 	_trim_recorded_world_clears()
 	profile_changed.emit()
@@ -720,6 +834,7 @@ func reset_profile() -> void:
 	owned_equipment_ids.clear()
 	equipped_equipment.clear()
 	upgrade_levels.clear()
+	extraction_profile = ExtractionMetaProfileScript.create_profile()
 	profile_changed.emit()
 
 

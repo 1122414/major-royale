@@ -9,6 +9,7 @@ const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 const MOVEMENT_IDS := [
 	"mx_walk",
@@ -32,6 +33,7 @@ const MOVEMENT_ITEM_IDS := {
 @onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ActionFeedback
 @onready var economy_state: Label = $Margin/VBox/Footer/EconomyState
 @onready var contract_state: Label = $Margin/VBox/Footer/ContractState
+@onready var support_button: Button = $Margin/VBox/Footer/SupportButton
 @onready var node_action_button: Button = $Margin/VBox/Footer/NodeActionButton
 @onready var movement_buttons: Array[Button] = [
 	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/WalkButton,
@@ -83,6 +85,7 @@ func _ready() -> void:
 		upgrade_buttons[index].pressed.connect(_select_upgrade.bind(index))
 	for index in interaction_buttons.size():
 		interaction_buttons[index].pressed.connect(_select_interaction.bind(index))
+	support_button.pressed.connect(_show_support_actions)
 	node_action_button.pressed.connect(_open_current_node)
 	interaction_close_button.pressed.connect(_close_interaction)
 	_refresh_all()
@@ -293,6 +296,7 @@ func _refresh_all() -> void:
 		int(state.inventory.get("local_gold", 0)),
 	]
 	contract_state.text = "合同：%s" % ContractSystemScript.summary(state, Config.contracts)
+	_refresh_support_button()
 	_refresh_node_action()
 	_refresh_movement_buttons()
 	_preview_target(board_view.cursor_coord)
@@ -370,6 +374,17 @@ func _refresh_node_action() -> void:
 	]
 
 
+func _refresh_support_button() -> void:
+	if state == null:
+		support_button.disabled = true
+		return
+	var item_count: int = state.inventory.get("utility_items", []).size()
+	var pet_id := str(state.inventory.get("active_pet_id", ""))
+	var pet_name := str(Config.pets.get(pet_id, {}).get("name", "无元精"))
+	support_button.text = "支援 %d · %s" % [item_count, pet_name]
+	support_button.disabled = item_count <= 0 and pet_id.is_empty()
+
+
 func _open_current_node() -> void:
 	if state == null or upgrade_panel.visible:
 		return
@@ -387,14 +402,7 @@ func _open_current_node() -> void:
 		"merchant":
 			_show_shop()
 		"safe_house":
-			if str(cell.get("reward_state", "")) != "available":
-				_show_interaction("安全屋已使用", "本局不能再次使用这处安全屋。", [])
-			else:
-				_show_interaction("安全屋", "进入节点已支付世界 Tick；在三种服务中选择一项。", [
-					{"kind": "node", "action": "heal", "text": "修复生命\n回复18点生命"},
-					{"kind": "node", "action": "recover_ap", "text": "行动充能\n恢复6 AP并清过载"},
-					{"kind": "node", "action": "delay", "text": "部署干扰\n部署进度后退3"},
-				])
+			_show_safe_house_actions(cell)
 		"upgrade":
 			if str(cell.get("reward_state", "")) != "available":
 				_show_interaction("升级节点已使用", "这处确定性升级节点已经耗尽。", [])
@@ -429,6 +437,73 @@ func _open_current_node() -> void:
 			)
 		"boss":
 			_show_interaction("核心节点", "零号维护者锁定此处。击败 Boss 后将开放核心撤离。", [])
+
+
+func _show_safe_house_actions(cell: Dictionary) -> void:
+	var actions: Array[Dictionary] = []
+	var service_available := str(cell.get("reward_state", "")) == "available"
+	if service_available:
+		actions.append({"kind": "node", "action": "heal", "text": "修复生命\n回复18点生命"})
+		actions.append({"kind": "node", "action": "recover_ap", "text": "行动充能\n恢复6 AP并清过载"})
+		actions.append({"kind": "node", "action": "delay", "text": "部署干扰\n部署进度后退3"})
+	for cargo in state.inventory.get("cargo_items", []):
+		if str(cargo.get("catalog", "")) != "equipment":
+			continue
+		var equipment_id := str(cargo.get("content_id", ""))
+		var equipment: Dictionary = Config.equipment.get(equipment_id, {})
+		actions.append({
+			"kind": "temp_equip",
+			"cargo_id": str(cargo.get("cargo_id", "")),
+			"text": "临时换装「%s」\n%s · 撤离成功后入库" % [
+				str(equipment.get("name", equipment_id)),
+				str(equipment.get("slot", "")),
+			],
+		})
+	var detail := (
+		"进入节点已支付世界 Tick；选择一项安全屋服务。"
+		if service_available
+		else "此处服务已使用；仍可管理本局找到的装备。"
+	)
+	if actions.is_empty():
+		detail += "\n货物栏中没有可换装的新装备。"
+	_show_interaction("安全屋", detail, actions)
+
+
+func _show_support_actions() -> void:
+	if state == null:
+		return
+	var actions: Array[Dictionary] = []
+	var counts := {}
+	for raw_item_id in state.inventory.get("utility_items", []):
+		var item_id := str(raw_item_id)
+		counts[item_id] = int(counts.get(item_id, 0)) + 1
+	for item_id in counts:
+		var item: Dictionary = Config.items.get(str(item_id), {})
+		actions.append({
+			"kind": "map_item",
+			"item_id": str(item_id),
+			"text": "%s ×%d\n不推进世界 Tick" % [
+				str(item.get("name", item_id)),
+				int(counts[item_id]),
+			],
+		})
+	var pet := SupportSystemScript.get_active_pet(state)
+	if not pet.is_empty():
+		var cooldown_until := int(state.inventory.get("pet_cooldown_until_tick", 0))
+		var cooling := int(state.world_tick) < cooldown_until
+		actions.append({
+			"kind": "pet_active",
+			"text": "%s · 地图主动\n%s" % [
+				str(pet.get("name", "元精")),
+				"冷却至 Tick %d" % cooldown_until if cooling else "立即使用，不推进世界 Tick",
+			],
+			"disabled": cooling,
+		})
+	_show_interaction(
+		"地图支援",
+		"地图道具与元精主动不会额外推进 Tick；移动类道具请通过右侧移动按钮使用。",
+		actions
+	)
 
 
 func _show_shop() -> void:
@@ -581,6 +656,8 @@ func _select_interaction(index: int) -> void:
 			var countdown: Dictionary = extraction_result.get("countdown", {})
 			if bool(extraction_result.get("extraction", {}).get("completed", false)):
 				action_feedback.text = "撤离成功：货物与合同将进入带出结算。"
+				GameState.change_screen(GameState.Screen.EXTRACTION_SUMMARY)
+				return
 			elif not countdown.is_empty():
 				action_feedback.text = "撤离倒计时继续：剩余 %d Tick%s。" % [
 					int(countdown.get("remaining_ticks", 0)),
@@ -606,6 +683,39 @@ func _select_interaction(index: int) -> void:
 		"teleport":
 			var teleported := GameState.use_extraction_node_teleport(action.get("target", []))
 			action_feedback.text = "传送中继完成，世界推进1 Tick。" if bool(teleported.get("success", false)) else "传送失败：%s" % teleported.get("reason", "")
+			_close_interaction()
+			_refresh_all()
+		"map_item":
+			var item_result := GameState.use_extraction_map_item(str(action.get("item_id", "")))
+			action_feedback.text = (
+				str(item_result.get("message", "地图道具已使用。"))
+				if bool(item_result.get("used", false))
+				else "道具使用失败：%s" % item_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+		"pet_active":
+			var pet_result := GameState.use_extraction_pet_active()
+			action_feedback.text = (
+				str(pet_result.get("message", "元精主动已使用。"))
+				if bool(pet_result.get("used", false))
+				else "元精使用失败：%s" % pet_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+		"temp_equip":
+			var equip_result := GameState.equip_extraction_cargo_at_safe_house(
+				str(action.get("cargo_id", ""))
+			)
+			action_feedback.text = (
+				"安全屋换装完成：%s。原有仓库装备归属不变。"
+				% Config.equipment.get(
+					str(equip_result.get("equipment_id", "")),
+					{}
+				).get("name", "临时装备")
+				if bool(equip_result.get("equipped", false))
+				else "换装失败：%s" % equip_result.get("reason", "未知错误")
+			)
 			_close_interaction()
 			_refresh_all()
 

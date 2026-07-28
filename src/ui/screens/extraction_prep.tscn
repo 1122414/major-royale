@@ -61,6 +61,12 @@ theme_override_font_sizes/font_size = 15
 text = "协议决定第一张模块卡、每战主动与地图被动，但不会锁定后续构筑。"
 horizontal_alignment = 1
 
+[node name="ProfileSummary" type="Label" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
+text = "账号 Lv.1 · XP 0 · 回收信用 0 · 模因样本 0"
+horizontal_alignment = 1
+
 [node name="ProtocolRow" type="HBoxContainer" parent="Center/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
@@ -121,23 +127,42 @@ custom_minimum_size = Vector2(240, 46)
 layout_mode = 2
 placeholder_text = "留空则随机"
 
+[node name="ContractConfig" type="HBoxContainer" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="ContractLabel" type="Label" parent="Center/Margin/VBox/ContractConfig"]
+layout_mode = 2
+text = "可选合同"
+vertical_alignment = 1
+
+[node name="Contract" type="OptionButton" parent="Center/Margin/VBox/ContractConfig"]
+custom_minimum_size = Vector2(520, 44)
+layout_mode = 2
+
 [node name="Actions" type="HBoxContainer" parent="Center/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
 [node name="BackButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(180, 52)
+custom_minimum_size = Vector2(160, 52)
 layout_mode = 2
 text = "返回世界选择"
 
+[node name="ArmoryButton" type="Button" parent="Center/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "仓库 / 装备"
+
 [node name="ResumeButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(220, 52)
+custom_minimum_size = Vector2(190, 52)
 layout_mode = 2
 text = "继续现有远征"
 
 [node name="StartButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(240, 52)
+custom_minimum_size = Vector2(210, 52)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "开始新远征"

@@ -1,0 +1,172 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/extraction_armory.gd" id="1_script"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+
+[node name="ExtractionArmoryScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.006, 0.018, 0.031, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 22
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Margin/VBox/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.9, 0.98, 1)
+theme_override_font_sizes/font_size = 30
+text = "远征仓库"
+
+[node name="Summary" type="Label" parent="Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 17
+text = "账号 Lv.1 · XP 0 · 回收信用 0 · 模因样本 0"
+vertical_alignment = 1
+
+[node name="BackButton" type="Button" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(170, 46)
+layout_mode = 2
+text = "返回行前整备"
+
+[node name="Content" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LoadoutPanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(350, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Content/LoadoutPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "三槽整备 / 元精"
+
+[node name="LoadoutScroll" type="ScrollContainer" parent="Margin/VBox/Content/LoadoutPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="LoadoutList" type="VBoxContainer" parent="Margin/VBox/Content/LoadoutPanel/Margin/VBox/LoadoutScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="WarehousePanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(510, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/WarehousePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Content/WarehousePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/WarehousePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "装备仓库 · 固定效果 / 耐久 / 保险"
+
+[node name="WarehouseScroll" type="ScrollContainer" parent="Margin/VBox/Content/WarehousePanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="WarehouseList" type="VBoxContainer" parent="Margin/VBox/Content/WarehousePanel/Margin/VBox/WarehouseScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="BlueprintPanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/BlueprintPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Content/BlueprintPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/BlueprintPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 21
+text = "蓝图制造"
+
+[node name="Hint" type="Label" parent="Margin/VBox/Content/BlueprintPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.7, 0.76, 1)
+text = "消耗回收信用与模因样本制造满耐久装备。"
+autowrap_mode = 2
+
+[node name="BlueprintScroll" type="ScrollContainer" parent="Margin/VBox/Content/BlueprintPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BlueprintList" type="VBoxContainer" parent="Margin/VBox/Content/BlueprintPanel/Margin/VBox/BlueprintScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Feedback" type="Label" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.81, 0.39, 1)
+text = "装备不会提高基础能量或基础抽牌；标准难度可无装备完成。"
+vertical_alignment = 1
+autowrap_mode = 2

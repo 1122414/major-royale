@@ -2,6 +2,8 @@ class_name ExtractionProtocolMapRules
 extends RefCounted
 ## 三开局协议在地图层的横向差异；不处理战斗内资源。
 
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+
 const PROTOCOL_NAMES := {
 	"pity": "垫池",
 	"record": "录制",
@@ -25,7 +27,18 @@ static func get_kill_hunt_bonus(state: Variant) -> int:
 
 
 static func should_consume_movement_item(state: Variant, consumable_id: String, destination: Array) -> Dictionary:
-	if state == null or consumable_id.is_empty() or state.protocol_id != "record":
+	if state == null or consumable_id.is_empty():
+		return {"consume": true, "reason": ""}
+	var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
+	if (
+		consumable_id == "mx_acceleration_ticket"
+		and SupportSystemScript.get_equipment_effect(state, "first_line_dash_free_item") > 0
+		and not bool(effect_flags.get("route_compressor_used", false))
+	):
+		effect_flags["route_compressor_used"] = true
+		state.inventory["run_effect_flags"] = effect_flags
+		return {"consume": false, "reason": "路线压缩器：本局首次直线推进不消耗加速券"}
+	if state.protocol_id != "record":
 		return {"consume": true, "reason": ""}
 	var cell: Dictionary = state.board.get_cell(destination)
 	var zone := str(cell.get("zone", "outer"))

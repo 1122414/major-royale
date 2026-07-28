@@ -3,6 +3,7 @@ extends RefCounted
 ## 地图风险核心：全局追猎、连猎、行动力和过载。
 
 const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 const HUNT_PHASES := [
 	{"id": "latent", "name": "潜伏", "minimum": 0, "maximum": 19},
@@ -26,12 +27,24 @@ static func preview_action_cost(state: Variant, ap_cost: int) -> Dictionary:
 	var ap := int(state.player.get("action_points", 0)) if state != null else 0
 	var overload := ap_cost > ap and ap_cost > 0
 	var next_stack := int(state.player.get("overload_stacks", 0)) + 1 if overload else int(state.player.get("overload_stacks", 0))
+	var damage_reduction := SupportSystemScript.get_equipment_effect(
+		state,
+		"overload_damage_reduction"
+	)
+	var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
+	if (
+		overload
+		and not bool(effect_flags.get("overload_fuse_used", false))
+		and SupportSystemScript.has_relic(state, "mx_overload_fuse")
+	):
+		damage_reduction += 1
 	return {
 		"overload": overload,
-		"damage": next_stack + 2 if overload else 0,
+		"damage": maxi(1, next_stack + 2 - damage_reduction) if overload else 0,
 		"hunt_gain": 1 + maxi(0, next_stack - 2) if overload else 0,
 		"deployment_gain": 1 if overload and next_stack >= 3 else 0,
 		"next_stack": next_stack,
+		"damage_reduction": damage_reduction,
 	}
 
 
@@ -42,6 +55,13 @@ static func apply_action_cost(state: Variant, ap_cost: int) -> Dictionary:
 		return preview
 	state.player["action_points"] = 0
 	state.player["overload_stacks"] = int(preview.next_stack)
+	if (
+		SupportSystemScript.has_relic(state, "mx_overload_fuse")
+		and not bool(state.inventory.get("run_effect_flags", {}).get("overload_fuse_used", false))
+	):
+		var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
+		effect_flags["overload_fuse_used"] = true
+		state.inventory["run_effect_flags"] = effect_flags
 	state.player["hp"] = maxi(0, int(state.player.get("hp", 0)) - int(preview.damage))
 	add_global_hunt(state, int(preview.hunt_gain))
 	state.hunt["deployment_progress"] = (

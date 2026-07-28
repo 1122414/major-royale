@@ -31,11 +31,15 @@ const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
 @onready var protocol_detail: Label = $Center/Margin/VBox/ProtocolDetail
 @onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
 @onready var seed_edit: LineEdit = $Center/Margin/VBox/RunConfig/Seed
+@onready var contract_option: OptionButton = $Center/Margin/VBox/ContractConfig/Contract
+@onready var profile_summary: Label = $Center/Margin/VBox/ProfileSummary
 @onready var resume_button: Button = $Center/Margin/VBox/Actions/ResumeButton
 @onready var start_button: Button = $Center/Margin/VBox/Actions/StartButton
 @onready var back_button: Button = $Center/Margin/VBox/Actions/BackButton
+@onready var armory_button: Button = $Center/Margin/VBox/Actions/ArmoryButton
 
 var selected_protocol_id := "pity"
+var contract_ids: Array[String] = []
 
 
 func _ready() -> void:
@@ -43,10 +47,31 @@ func _ready() -> void:
 		protocol_buttons[index].pressed.connect(_select_protocol.bind(str(PROTOCOLS[index].id)))
 	for difficulty_name in DIFFICULTY_NAMES:
 		difficulty_option.add_item(difficulty_name)
+	for raw_contract_id in Config.contracts.keys():
+		contract_ids.append(str(raw_contract_id))
+	contract_ids.sort()
+	for contract_id in contract_ids:
+		var contract: Dictionary = Config.contracts.get(contract_id, {})
+		contract_option.add_item("%s · %s %d" % [
+			str(contract.get("name", contract_id)),
+			str(contract.get("type", "")),
+			int(contract.get("target", 0)),
+		])
+		if contract_id == "mx_contract_samples":
+			contract_option.select(contract_ids.find(contract_id))
 	seed_edit.text = str(int(Time.get_unix_time_from_system()))
+	profile_summary.text = "账号 Lv.%d · XP %d · 回收信用 %d · 模因样本 %d" % [
+		MetaProgression.get_extraction_account_level(),
+		MetaProgression.get_extraction_account_xp(),
+		MetaProgression.get_extraction_recovery_credits(),
+		MetaProgression.get_extraction_meme_samples(),
+	]
 	resume_button.visible = GameState.has_extraction_run_save()
 	resume_button.pressed.connect(_resume_run)
 	start_button.pressed.connect(_start_run)
+	armory_button.pressed.connect(
+		func(): GameState.change_screen(GameState.Screen.EXTRACTION_ARMORY)
+	)
 	back_button.pressed.connect(func(): GameState.change_screen(GameState.Screen.WORLD_SELECT))
 	_select_protocol("pity")
 
@@ -69,7 +94,12 @@ func _start_run() -> void:
 	GameState.start_extraction_run(
 		seed,
 		clampi(difficulty_option.selected, 0, 2),
-		selected_protocol_id
+		selected_protocol_id,
+		(
+			contract_ids[contract_option.selected]
+			if contract_option.selected >= 0 and contract_option.selected < contract_ids.size()
+			else "mx_contract_samples"
+		)
 	)
 	GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 

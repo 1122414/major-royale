@@ -11,6 +11,7 @@ const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 
 static func resolve_action(
@@ -75,7 +76,20 @@ static func resolve_action(
 	var tick_advanced := maxi(0, int(movement_preview.get("world_ticks", 1)))
 	state.world_tick += tick_advanced
 	var combo_decay := PressureSystemScript.advance_combo_decay(state)
-	state.player["last_noise"] = int(movement_preview.get("noise", 0))
+	var applied_noise := int(movement_preview.get("noise", 0))
+	var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
+	if (
+		applied_noise > 0
+		and SupportSystemScript.get_equipment_effect(state, "first_noise_reduction") > 0
+		and not bool(effect_flags.get("trace_dampener_used", false))
+	):
+		applied_noise = maxi(
+			0,
+			applied_noise - SupportSystemScript.get_equipment_effect(state, "first_noise_reduction")
+		)
+		effect_flags["trace_dampener_used"] = true
+		state.inventory["run_effect_flags"] = effect_flags
+	state.player["last_noise"] = applied_noise
 	state.player["last_noise_coord"] = destination.duplicate()
 	var encounter: Dictionary = {}
 	var contacted_entity_id := str(movement_preview.get("intercepted_entity_id", ""))
@@ -125,7 +139,7 @@ static func resolve_action(
 		"combo_decay": combo_decay,
 		"item_consumed": bool(movement_preview.get("consumes_item", false)) and bool(item_rule.consume),
 		"item_rule_reason": str(item_rule.reason),
-		"noise": int(movement_preview.get("noise", 0)),
+		"noise": applied_noise,
 		"encounter_entity_id": str(encounter.get("entity_id", contacted_entity_id)),
 		"encounter": encounter,
 		"ai": ai_result,

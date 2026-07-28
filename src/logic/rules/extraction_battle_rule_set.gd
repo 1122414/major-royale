@@ -7,6 +7,7 @@ const FateProtocolScript := preload("res://src/logic/rules/fate_protocol.gd")
 const ScriptProtocolScript := preload("res://src/logic/rules/script_protocol.gd")
 const TrendingProtocolScript := preload("res://src/logic/rules/trending_protocol.gd")
 const CrossProtocolScript := preload("res://src/logic/rules/cross_protocol.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 var _protocol_state: Dictionary = {}
 var _fate := FateProtocolScript.new()
@@ -15,6 +16,9 @@ var _trending := TrendingProtocolScript.new()
 var _cross := CrossProtocolScript.new()
 var _first_card_discount_ready := false
 var _combo_draw_ready := false
+var _generated_discount_ready := false
+var _generated_discount_value := 0
+var _topic_amplifier_ready := false
 
 
 func get_id() -> String:
@@ -38,8 +42,55 @@ func on_battle_started(battle) -> void:
 	var combo := int(run_state.hunt.get("combo", 0))
 	_combo_draw_ready = combo >= 2
 	_first_card_discount_ready = combo >= 5
+	_generated_discount_value = int(
+		SupportSystemScript.get_active_pet(run_state).get("battle_passive", {}).get("value", 0)
+		if str(run_state.inventory.get("active_pet_id", "")) == "mx_pet_cache_fox"
+		else 0
+	)
+	_generated_discount_ready = _generated_discount_value > 0
+	_topic_amplifier_ready = (
+		SupportSystemScript.get_equipment_effect(run_state, "heat_on_first_skill") > 0
+	)
+	_protocol_state["gear_pity_on_miss"] = SupportSystemScript.get_equipment_effect(
+		run_state,
+		"pity_on_miss"
+	)
+	_protocol_state["preserve_first_script"] = (
+		SupportSystemScript.get_equipment_effect(run_state, "first_record_limit")
+		+ SupportSystemScript.get_relic_effect(run_state, "preserve_first_script")
+	)
+	_protocol_state["cross_archetype_limit_bonus"] = (
+		SupportSystemScript.get_equipment_effect(run_state, "cross_archetype_limit")
+		+ SupportSystemScript.get_relic_effect(run_state, "cross_archetype_limit")
+	)
+	_protocol_state["first_cross_block_bonus"] = (
+		int(SupportSystemScript.get_active_pet(run_state).get("battle_passive", {}).get("value", 0))
+		if str(run_state.inventory.get("active_pet_id", "")) == "mx_pet_echo_jelly"
+		else 0
+	)
+	_protocol_state["pity"] = mini(
+		int(_protocol_state.get("pity_cap", 6)),
+		int(_protocol_state.get("pity", 0))
+		+ SupportSystemScript.get_relic_effect(run_state, "opening_pity")
+	)
+	_protocol_state["heat"] = mini(
+		int(_protocol_state.get("heat_cap", 10)),
+		int(_protocol_state.get("heat", 0))
+		+ SupportSystemScript.get_relic_effect(run_state, "opening_heat")
+	)
 	if combo >= 1:
 		battle.player.gain_shield(3)
+	var active_pet: Dictionary = SupportSystemScript.get_active_pet(run_state)
+	if str(active_pet.get("id", "")) == "mx_pet_path_moth":
+		battle.player.gain_shield(
+			maxi(0, int(active_pet.get("battle_passive", {}).get("value", 0)))
+		)
+	var low_hp_shield := SupportSystemScript.get_equipment_effect(
+		run_state,
+		"low_hp_shield"
+	)
+	if low_hp_shield > 0 and battle.player.hp * 2 <= battle.player.max_hp:
+		battle.player.gain_shield(low_hp_shield)
 	if int(run_state.player.get("overload_stacks", 0)) > 0:
 		battle.player.add_status(
 			"pressure",
@@ -64,6 +115,8 @@ func modify_player_draw(battle, draw_amount: int, has_draw_override: bool) -> in
 
 func get_card_cost(_battle, card: Resource, base_cost: int) -> int:
 	var result := _trending.get_card_cost(card, base_cost)
+	if card != null and bool(card.generated) and _generated_discount_ready:
+		result -= _generated_discount_value
 	if _first_card_discount_ready:
 		result = 0
 	return maxi(0, result)
@@ -71,6 +124,18 @@ func get_card_cost(_battle, card: Resource, base_cost: int) -> int:
 
 func on_card_played(battle, card: Resource, _shield_before_card: int) -> void:
 	_first_card_discount_ready = false
+	if card != null and bool(card.generated):
+		_generated_discount_ready = false
+	if card != null and str(card.type) == "skill" and _topic_amplifier_ready:
+		_topic_amplifier_ready = false
+		_trending.change_heat(
+			battle,
+			SupportSystemScript.get_equipment_effect(
+				GameState.extraction_run_state,
+				"heat_on_first_skill"
+			)
+		)
+		battle.notify_world_rule_feedback("话题增幅器：首张技能牌转化为热度")
 	_script.on_card_played(battle, card)
 	_trending.on_card_played(battle, card)
 	_cross.on_card_played(battle, card)
@@ -119,6 +184,20 @@ func on_player_damaged(battle) -> void:
 	_trending.on_player_damaged(battle)
 
 
+func modify_card_damage(battle, _card: Resource, caster, target, amount: int) -> int:
+	if (
+		caster == battle.player
+		and target == battle.enemy
+		and battle.enemy_resource != null
+		and str(battle.enemy_resource.enemy_type) == "boss"
+	):
+		return amount + SupportSystemScript.get_relic_effect(
+			GameState.extraction_run_state,
+			"boss_damage"
+		)
+	return amount
+
+
 func get_resource_snapshot(_battle) -> Dictionary:
 	var script_payload: Dictionary = _protocol_state.get("script_payload", {})
 	return {
@@ -150,4 +229,13 @@ func _apply_contact_modifier(battle) -> void:
 			battle.notify_world_rule_feedback("被追上：开场承受1层压力")
 		"extraction_contest":
 			battle.enemy.gain_shield(8)
-			battle.notify_world_rule_feedback("撤离争夺：敌人获得8点封锁护盾")
+			var contest_block := SupportSystemScript.get_equipment_effect(
+				GameState.extraction_run_state,
+				"extraction_contest_block"
+			)
+			if contest_block > 0:
+				battle.player.gain_shield(contest_block)
+			battle.notify_world_rule_feedback(
+				"撤离争夺：敌人获得8点封锁护盾%s"
+				% ("；镀层提供%d格挡" % contest_block if contest_block > 0 else "")
+			)

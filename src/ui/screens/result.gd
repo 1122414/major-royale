@@ -111,9 +111,7 @@ func _ending_text(flag: String) -> String:
 func _on_continue(is_run_end: bool) -> void:
 	AudioManager.play_sfx("click")
 	if GameState.current_world_id == "meme_extraction":
-		GameState.save_extraction_checkpoint()
-		GameState.current_world_id = GameState.DEFAULT_WORLD_ID
-		GameState.change_screen(GameState.Screen.WORLD_SELECT)
+		GameState.change_screen(GameState.Screen.EXTRACTION_SUMMARY)
 		return
 	if is_run_end:
 		GameState.change_screen(GameState.Screen.RUN_SUMMARY)
