@@ -1,0 +1,143 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/extraction_prep.gd" id="1_script"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+
+[node name="ExtractionPrepScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.006, 0.018, 0.031, 1)
+
+[node name="Center" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -500.0
+offset_top = -300.0
+offset_right = 500.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Center/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.9, 0.98, 1)
+theme_override_font_sizes/font_size = 34
+text = "模因远征 · 行前整备"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.7, 0.76, 1)
+theme_override_font_sizes/font_size = 15
+text = "协议决定第一张模块卡、每战主动与地图被动，但不会锁定后续构筑。"
+horizontal_alignment = 1
+
+[node name="ProtocolRow" type="HBoxContainer" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PityButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
+custom_minimum_size = Vector2(270, 86)
+layout_mode = 2
+toggle_mode = true
+text = "垫池协议\n命运 / 奖励重抽"
+
+[node name="RecordButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
+custom_minimum_size = Vector2(270, 86)
+layout_mode = 2
+toggle_mode = true
+text = "录制协议\n脚本 / 移动复写"
+
+[node name="TrendingButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
+custom_minimum_size = Vector2(270, 86)
+layout_mode = 2
+toggle_mode = true
+text = "嗯呢协议\n热榜 / 连猎续航"
+
+[node name="ProtocolDetail" type="Label" parent="Center/Margin/VBox"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 16
+text = "协议说明"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Rule" type="HSeparator" parent="Center/Margin/VBox"]
+layout_mode = 2
+
+[node name="RunConfig" type="HBoxContainer" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="DifficultyLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+layout_mode = 2
+text = "难度"
+vertical_alignment = 1
+
+[node name="Difficulty" type="OptionButton" parent="Center/Margin/VBox/RunConfig"]
+custom_minimum_size = Vector2(220, 46)
+layout_mode = 2
+
+[node name="SeedLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+layout_mode = 2
+text = "世界种子"
+vertical_alignment = 1
+
+[node name="Seed" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+placeholder_text = "留空则随机"
+
+[node name="Actions" type="HBoxContainer" parent="Center/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="BackButton" type="Button" parent="Center/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "返回世界选择"
+
+[node name="ResumeButton" type="Button" parent="Center/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(220, 52)
+layout_mode = 2
+text = "继续现有远征"
+
+[node name="StartButton" type="Button" parent="Center/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(240, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "开始新远征"

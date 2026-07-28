@@ -8,6 +8,8 @@ const DEFAULT_MAX_HP := 72
 const DEFAULT_ACTION_POINTS := 18
 const DEFAULT_CARGO_SLOTS := 6
 const BoardStateScript := preload("res://src/logic/extraction/board_state.gd")
+const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
+const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 
 var schema_version: int = SCHEMA_VERSION
 var run_id: String = ""
@@ -22,6 +24,8 @@ var inventory: Dictionary = {}
 var extraction: Dictionary = {}
 var contract: Dictionary = {}
 var encounter: Dictionary = {}
+var protocol: Dictionary = {}
+var progression: Dictionary = {}
 var defeated_entity_ids: Array[String] = []
 var processed_event_ids: Array[String] = []
 var processed_battle_result_ids: Array[String] = []
@@ -88,6 +92,11 @@ static func create(
 		"failed": false,
 	}
 	state.encounter = {}
+	state.protocol = MimoProtocolStateScript.create(state.protocol_id)
+	state.progression = RunUpgradeSystemScript.create_state()
+	if state.protocol_id == "trending":
+		state.hunt["combo"] = 1
+		state.hunt["combo_expire_tick"] = 4
 	return state
 
 
@@ -113,6 +122,8 @@ static func from_dict(value: Variant) -> Variant:
 	state.extraction = _sanitize_extraction(source.get("extraction", {}))
 	state.contract = _sanitize_contract(source.get("contract", {}))
 	state.encounter = _sanitize_encounter(source.get("encounter", {}))
+	state.protocol = MimoProtocolStateScript.sanitize(source.get("protocol", {}), state.protocol_id)
+	state.progression = RunUpgradeSystemScript.sanitize(source.get("progression", {}))
 	state.defeated_entity_ids = _sanitize_id_array(source.get("defeated_entity_ids", []))
 	state.processed_event_ids = _sanitize_id_array(source.get("processed_event_ids", []))
 	state.processed_battle_result_ids = _sanitize_id_array(source.get("processed_battle_result_ids", []))
@@ -134,6 +145,8 @@ func to_dict() -> Dictionary:
 		"extraction": extraction.duplicate(true),
 		"contract": contract.duplicate(true),
 		"encounter": encounter.duplicate(true),
+		"protocol": protocol.duplicate(true),
+		"progression": progression.duplicate(true),
 		"defeated_entity_ids": defeated_entity_ids.duplicate(),
 		"processed_event_ids": processed_event_ids.duplicate(),
 		"processed_battle_result_ids": processed_battle_result_ids.duplicate(),
@@ -157,8 +170,10 @@ func validate() -> bool:
 		and int(hunt.get("global", -1)) >= 0
 		and int(hunt.get("global", 101)) <= 100
 		and int(hunt.get("combo", -1)) >= 0
-		and int(hunt.get("combo", 6)) <= 5
-		and int(inventory.get("cargo_capacity", 0)) >= 1
+			and int(hunt.get("combo", 6)) <= 5
+			and int(inventory.get("cargo_capacity", 0)) >= 1
+			and protocol is Dictionary
+			and progression is Dictionary
 	)
 
 

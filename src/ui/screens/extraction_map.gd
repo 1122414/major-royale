@@ -3,6 +3,8 @@ extends Control
 
 const MovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
 const WorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
 
 const MOVEMENT_IDS := [
 	"mx_walk",
@@ -20,6 +22,7 @@ const MOVEMENT_ITEM_IDS := {
 @onready var state_label: Label = $Margin/VBox/Header/RunState
 @onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/Template
+@onready var pressure_state: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/PressureState
 @onready var target_info: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/TargetInfo
 @onready var cost_preview: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/CostPreview
 @onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideMargin/SideVBox/ActionFeedback
@@ -28,6 +31,13 @@ const MOVEMENT_ITEM_IDS := {
 	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/DashButton,
 	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/JumpButton,
 	$Margin/VBox/Content/SidePanel/SideMargin/SideVBox/TeleportButton,
+]
+@onready var upgrade_panel: PanelContainer = $UpgradePanel
+@onready var upgrade_title: Label = $UpgradePanel/Margin/VBox/Title
+@onready var upgrade_buttons: Array[Button] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1,
+	$UpgradePanel/Margin/VBox/Choices/Choice2,
+	$UpgradePanel/Margin/VBox/Choices/Choice3,
 ]
 
 var state: Variant = null
@@ -47,6 +57,8 @@ func _ready() -> void:
 	board_view.target_selected.connect(_select_target)
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
+	for index in upgrade_buttons.size():
+		upgrade_buttons[index].pressed.connect(_select_upgrade.bind(index))
 	_refresh_all()
 	if not state.encounter.is_empty():
 		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
@@ -59,6 +71,7 @@ func _ready() -> void:
 			int(last_apply.get("run_xp", 0)),
 		]
 		GameState.player_stats.erase("last_extraction_apply")
+	_show_pending_upgrade()
 	board_view.grab_focus()
 	_preview_target(board_view.cursor_coord)
 
@@ -88,6 +101,10 @@ func _preview_target(coord: Array) -> void:
 	)
 	board_view.set_cursor_coord(coord)
 	board_view.set_preview(current_preview)
+	var pressure_preview := PressureSystemScript.preview_action_cost(
+		state,
+		int(current_preview.get("ap_cost", 0))
+	)
 	var cell: Dictionary = state.board.get_cell(coord)
 	var reveal_text := "已揭示" if bool(cell.get("revealed", false)) else "迷雾"
 	var entity: Dictionary = state.board.get_entity_at(coord)
@@ -106,17 +123,26 @@ func _preview_target(coord: Array) -> void:
 		entity_text,
 		str(current_preview.get("reason", "可执行")) if not bool(current_preview.get("valid", false)) else "路线合法",
 	]
-	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s" % [
+	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s%s" % [
 		int(current_preview.get("ap_cost", 0)),
 		int(current_preview.get("world_ticks", 0)),
 		int(current_preview.get("noise", 0)),
 		str(current_preview.get("risk", "未知")),
 		_path_mode_name(str(current_preview.get("path_mode", "trace"))),
+		(
+			"\n过载预览：生命-%d，追猎+%d"
+			% [int(pressure_preview.damage), int(pressure_preview.hunt_gain)]
+			if bool(pressure_preview.overload)
+			else ""
+		),
 	]
 
 
 func _select_target(coord: Array) -> void:
 	if state == null or coord.is_empty():
+		return
+	if upgrade_panel.visible:
+		action_feedback.text = "请先完成本次局内升级。"
 		return
 	_preview_target(coord)
 	if not bool(current_preview.get("valid", false)):
@@ -152,6 +178,21 @@ func _select_target(coord: Array) -> void:
 	]
 	if moved_count > 0 or deployed_count > 0:
 		action_feedback.text += "\n敌人行动 %d；新部署 %d。" % [moved_count, deployed_count]
+	var pressure_result: Dictionary = result.get("pressure", {})
+	if bool(pressure_result.get("overload", false)):
+		action_feedback.text += "\n过载%d层：生命-%d，追猎+%d。" % [
+			int(pressure_result.get("next_stack", 0)),
+			int(pressure_result.get("damage", 0)),
+			int(pressure_result.get("hunt_gain", 0)),
+		]
+	if not str(result.get("item_rule_reason", "")).is_empty():
+		action_feedback.text += "\n%s。" % str(result.item_rule_reason)
+	var combo_decay: Dictionary = result.get("combo_decay", {})
+	if bool(combo_decay.get("decayed", false)):
+		action_feedback.text += "\n连猎衰减：%d → %d。" % [
+			int(combo_decay.get("before", 0)),
+			int(combo_decay.get("after", 0)),
+		]
 	var warnings: Array = state.hunt.get("deployment_warnings", [])
 	if not warnings.is_empty():
 		action_feedback.text += "\n部署预告：%s方向，Tick %d抵达。" % [
@@ -161,6 +202,7 @@ func _select_target(coord: Array) -> void:
 	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
 		selected_movement_id = "mx_walk"
 	_refresh_all()
+	_show_pending_upgrade()
 	board_view.modulate = Color("#bdefff")
 	var tween := create_tween()
 	tween.tween_property(board_view, "modulate", Color.WHITE, 0.16)
@@ -175,12 +217,38 @@ func _refresh_all() -> void:
 		str(template.get("name", state.board.template_id)),
 		state.board.cells.size(),
 	]
-	state_label.text = "Tick %d　AP %d/%d　敌人 %d　种子 %d" % [
+	var phase := PressureSystemScript.get_hunt_phase(int(state.hunt.get("global", 0)))
+	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
+	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
+	state_label.text = "Tick %d　生命 %d/%d　等级 %d　敌人 %d　种子 %d" % [
 		state.world_tick,
-		int(state.player.get("action_points", 0)),
-		int(state.player.get("max_action_points", 18)),
+		int(state.player.get("hp", 0)),
+		int(state.player.get("max_hp", 72)),
+		int(state.player.get("run_level", 1)),
 		state.board.entities.size(),
 		state.seed,
+	]
+	pressure_state.text = (
+		"%s协议　XP %d/%d\n"
+		+ "AP %d/%d　过载 %d（下次-%d生命）\n"
+		+ "全局追猎 %d/100 · %s\n"
+		+ "连猎 %d/5 · %s"
+	) % [
+		protocol_name,
+		int(state.player.get("run_xp", 0)),
+		int(state.player.get("next_xp", 30)),
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
+		int(state.player.get("overload_stacks", 0)),
+		int(state.player.get("overload_stacks", 0)) + 3,
+		int(state.hunt.get("global", 0)),
+		str(phase.get("name", "潜伏")),
+		int(state.hunt.get("combo", 0)),
+		(
+			"Tick %d前续杀" % combo_expire
+			if int(state.hunt.get("combo", 0)) > 0
+			else "未激活"
+		),
 	]
 	_refresh_movement_buttons()
 	_preview_target(board_view.cursor_coord)
@@ -232,8 +300,46 @@ func _resume_pending_encounter() -> void:
 		GameState.begin_extraction_encounter(state.encounter)
 
 
+func _show_pending_upgrade() -> void:
+	if state == null:
+		upgrade_panel.visible = false
+		return
+	var choices: Array = state.progression.get("pending_choices", [])
+	upgrade_panel.visible = not choices.is_empty()
+	if choices.is_empty():
+		return
+	upgrade_title.text = "局内升级 · 等级 %d（三选一）" % int(state.player.get("run_level", 1))
+	for index in upgrade_buttons.size():
+		var button := upgrade_buttons[index]
+		if index >= choices.size():
+			button.visible = false
+			continue
+		button.visible = true
+		var choice: Dictionary = choices[index]
+		button.text = "%s\n%s" % [
+			str(choice.get("name", "成长")),
+			str(choice.get("description", "")),
+		]
+	upgrade_buttons[0].grab_focus()
+
+
+func _select_upgrade(index: int) -> void:
+	var choices: Array = state.progression.get("pending_choices", []) if state != null else []
+	if index < 0 or index >= choices.size():
+		return
+	var result := GameState.apply_extraction_upgrade(str(choices[index].get("id", "")))
+	if not bool(result.get("applied", false)):
+		action_feedback.text = "升级失败：%s" % result.get("reason", "未知错误")
+		return
+	action_feedback.text = "升级完成：%s" % choices[index].get("name", "成长")
+	_refresh_all()
+	_show_pending_upgrade()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if upgrade_panel.visible:
+			return
 		get_viewport().set_input_as_handled()
 		_return_to_world_select()
 		return

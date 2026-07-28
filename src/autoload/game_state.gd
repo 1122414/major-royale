@@ -11,6 +11,7 @@ const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map
 const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
 const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
 const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
+const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 
 enum Screen {
 	MENU,
@@ -18,6 +19,7 @@ enum Screen {
 	WORLD_SELECT,
 	CAMPUS_EXPLORE,
 	VERSION_LOOP_EXPLORE,
+	EXTRACTION_PREP,
 	EXTRACTION_MAP,
 	BATTLE,
 	REWARD,
@@ -250,6 +252,16 @@ func start_extraction_run(
 	var extraction_major: Resource = Config.majors.get("mimo_extraction") as Resource
 	if extraction_major != null:
 		extraction_run_state.inventory["deck"] = extraction_major.starter_deck.duplicate()
+		var module_cards := {
+			"pity": "mx_missed",
+			"record": "mx_record",
+			"trending": "mx_en_ne",
+		}
+		var barrage_index: int = extraction_run_state.inventory.deck.find("mx_barrage")
+		if barrage_index >= 0:
+			extraction_run_state.inventory.deck[barrage_index] = str(
+				module_cards.get(extraction_run_state.protocol_id, "mx_missed")
+			)
 	extraction_run_state.inventory["movement_items"] = [
 		"mx_acceleration_ticket",
 		"mx_phase_key",
@@ -354,6 +366,23 @@ func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
 	run_hp = remaining_hp
 	save_extraction_checkpoint()
 	return applied
+
+
+func apply_extraction_upgrade(choice_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"applied": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionRunUpgradeSystemScript.apply_choice(
+		extraction_run_state,
+		choice_id,
+		Config.cards
+	)
+	if bool(result.get("applied", false)):
+		deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
+		run_upgraded_card_indices.assign(
+			extraction_run_state.inventory.get("upgraded_indices", [])
+		)
+		save_extraction_checkpoint()
+	return result
 
 
 func save_extraction_checkpoint() -> bool:
@@ -1136,6 +1165,7 @@ func _screen_to_path(screen: Screen) -> String:
 		Screen.WORLD_SELECT: return "res://src/ui/screens/world_select.tscn"
 		Screen.CAMPUS_EXPLORE: return "res://src/ui/screens/campus_explore.tscn"
 		Screen.VERSION_LOOP_EXPLORE: return "res://src/ui/screens/version_loop_explore.tscn"
+		Screen.EXTRACTION_PREP: return "res://src/ui/screens/extraction_prep.tscn"
 		Screen.EXTRACTION_MAP: return "res://src/ui/screens/extraction_map.tscn"
 		Screen.BATTLE: return "res://src/ui/screens/battle.tscn"
 		Screen.REWARD: return "res://src/ui/screens/reward.tscn"

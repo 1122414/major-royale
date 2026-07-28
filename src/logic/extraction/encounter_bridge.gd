@@ -3,6 +3,8 @@ extends RefCounted
 ## 创建接战上下文并将 BattleResult 幂等写回地图状态。
 
 const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
+const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 
 
 static func begin_encounter(
@@ -40,6 +42,8 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 	state.player["hp"] = clampi(result.player_hp, 0, int(state.player.get("max_hp", 1)))
 	var removed_entity: Dictionary = _find_entity(state.board.entities, result.entity_id)
 	var recovered_loot: Dictionary = {}
+	var pressure_result: Dictionary = {}
+	var progression_result: Dictionary = {}
 	if result.victory:
 		if not removed_entity.is_empty():
 			var raw_carried = removed_entity.get("carried_loot", {})
@@ -49,7 +53,13 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 			_remove_entity(state.board.entities, result.entity_id)
 		if result.entity_id not in state.defeated_entity_ids:
 			state.defeated_entity_ids.append(result.entity_id)
-		state.player["run_xp"] = int(state.player.get("run_xp", 0)) + result.run_xp
+		var enemy: Resource = Config.enemies.get(result.enemy_id) as Resource
+		pressure_result = PressureSystemScript.register_effective_kill(state, enemy)
+		progression_result = RunUpgradeSystemScript.grant_xp(
+			state,
+			result.run_xp,
+			Config.cards
+		)
 		if not result.loot_table_id.is_empty():
 			var pending_loot: Array = state.inventory.get("pending_loot", [])
 			pending_loot.append({
@@ -69,6 +79,8 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 		"victory": result.victory,
 		"removed_entity_id": result.entity_id if result.victory else "",
 		"run_xp": result.run_xp,
+		"pressure": pressure_result,
+		"progression": progression_result,
 		"loot_table_id": result.loot_table_id,
 		"recovered_loot": recovered_loot,
 	}

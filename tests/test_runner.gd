@@ -20,6 +20,10 @@ const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map
 const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
 const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
 const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
+const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
+const ExtractionProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
+const ExtractionPressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
@@ -58,6 +62,7 @@ func _ready() -> void:
 	_test_extraction_enemy_contract()
 	_test_extraction_map_ai_and_deployment()
 	_test_extraction_encounter_roundtrip()
+	_test_extraction_protocol_pressure_and_growth()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -566,6 +571,185 @@ func _test_extraction_encounter_roundtrip() -> void:
 	GameState.current_world_id = previous_world_id
 	GameState.player_major_id = previous_major_id
 	GameState.extraction_run_state = previous_extraction_state
+
+
+func _test_extraction_protocol_pressure_and_growth() -> void:
+	var previous_world_id := GameState.current_world_id
+	var previous_major_id := GameState.player_major_id
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	GameState.extraction_save_enabled = false
+
+	var module_cards := {
+		"pity": "mx_missed",
+		"record": "mx_record",
+		"trending": "mx_en_ne",
+	}
+	for protocol_id in module_cards:
+		var started: Variant = GameState.start_extraction_run(
+			20260728,
+			0,
+			str(protocol_id)
+		)
+		assert(started.inventory.deck.size() == 10, "三协议起始牌组必须保持10张")
+		assert(started.inventory.deck.count(module_cards[protocol_id]) == 1, "协议模块牌必须且只能替换一张弹幕")
+		assert(started.inventory.deck.count("mx_barrage") == 3, "协议选择不得改变基础牌组规模")
+		assert(started.protocol.get("protocol_id") == protocol_id, "协议状态与一局选择必须一致")
+
+	GameState.start_extraction_run(81001, 0, "pity")
+	var pity_battle := _make_extraction_protocol_battle()
+	pity_battle.player.hand = [Config.cards["mx_missed"]]
+	pity_battle.energy = 9
+	assert(pity_battle.play_card(0), "垫池协议模块牌应可结算")
+	assert(int(pity_battle.get_world_resource_snapshot().get("pity", -1)) == 3, "垫池应以1点开局并获得2点保底")
+	GameState.extraction_run_state.protocol["pity"] = 6
+	pity_battle.player.hand = [Config.cards["mx_single_pull"]]
+	pity_battle.energy = 9
+	assert(pity_battle.play_card(0), "满保底随机牌应可结算")
+	var pity_snapshot := pity_battle.get_world_resource_snapshot()
+	assert(pity_snapshot.get("last_fate_outcome") == "hit" and int(pity_snapshot.get("pity", -1)) == 0, "6点保底必须强制高档并显式清零")
+
+	GameState.start_extraction_run(81002, 0, "record")
+	var record_battle := _make_extraction_protocol_battle()
+	record_battle.player.hand = [Config.cards["mx_record"], Config.cards["mx_barrage"]]
+	record_battle.energy = 9
+	assert(record_battle.play_card(0) and record_battle.play_card(0), "录制协议应先武装再记录直接伤害")
+	var recorded := record_battle.get_world_resource_snapshot()
+	assert(recorded.get("script_label") == "弹幕", "脚本槽必须记录下一张白名单动作")
+	var hp_before_replay: int = int(record_battle.enemy.hp)
+	assert(record_battle.use_active_skill(), "脚本槽非空时应可执行协议主动")
+	assert(int(record_battle.enemy.hp) < hp_before_replay, "60%复演必须产生实际效果")
+	assert(int(record_battle.get_world_resource_snapshot().get("translation", -1)) <= 2, "自动复演不得形成无限跨流派触发")
+
+	GameState.start_extraction_run(81003, 0, "trending")
+	var trending_battle := _make_extraction_protocol_battle()
+	trending_battle.player.hand = [Config.cards["mx_en_ne"]]
+	trending_battle.energy = 9
+	assert(trending_battle.play_card(0), "嗯呢协议模块牌应可结算")
+	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 5, "嗯呢应建立5点热度阈值")
+	assert(trending_battle.use_active_skill(), "达到5热度后必须可引爆话题")
+	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 0, "话题引爆必须消费5热度")
+
+	var translation_battle := _make_extraction_protocol_battle()
+	translation_battle.player.hand = [
+		Config.cards["mx_single_pull"],
+		Config.cards["mx_record"],
+		Config.cards["mx_en_ne"],
+	]
+	translation_battle.energy = 9
+	assert(translation_battle.play_card(0), "命运牌应可作为转译起点")
+	assert(translation_battle.play_card(0), "脚本牌应触发第一次跨流派转译")
+	assert(translation_battle.play_card(0), "热榜牌应触发第二次跨流派转译")
+	assert(int(translation_battle.get_world_resource_snapshot().get("translation", -1)) == 2, "跨流派转译每回合最多触发两次")
+	assert(int(translation_battle.player.shield) >= 4, "两次转译应提供至少4点格挡")
+
+	var pressure_state: Variant = ExtractionRunStateScript.create(82001, 0, "pity", "", "pressure")
+	pressure_state.player["action_points"] = 0
+	var overload_damages: Array[int] = []
+	for _index in 4:
+		var overload: Dictionary = ExtractionPressureSystemScript.apply_action_cost(pressure_state, 1)
+		overload_damages.append(int(overload.get("damage", 0)))
+	assert(overload_damages == [3, 4, 5, 6], "过载伤害必须按3/4/5/6…递增")
+	assert(int(pressure_state.player.get("overload_stacks", 0)) == 4, "连续过载层数必须保留")
+	pressure_state.player["hp"] = mini(
+		int(pressure_state.player.max_hp),
+		int(pressure_state.player.hp) + 5
+	)
+	assert(int(pressure_state.player.get("overload_stacks", 0)) == 4, "治疗不得清除过载")
+	assert(ExtractionPressureSystemScript.restore_action_points(pressure_state, 1) == 1, "行动补给应恢复行动力")
+	assert(int(pressure_state.player.get("overload_stacks", -1)) == 0, "恢复行动力后才可清除过载")
+
+	var phase_expectations := {
+		0: "latent", 19: "latent", 20: "alert", 39: "alert",
+		40: "search", 59: "search", 60: "siege", 79: "siege",
+		80: "kill", 99: "kill", 100: "collapse",
+	}
+	for hunt_value in phase_expectations:
+		assert(
+			ExtractionPressureSystemScript.get_hunt_phase(int(hunt_value)).get("id")
+			== phase_expectations[hunt_value],
+			"全局追猎阶段边界错误：%s" % hunt_value
+		)
+
+	var combo_state: Variant = ExtractionRunStateScript.create(82002, 0, "pity", "", "combo")
+	var kill_result := ExtractionPressureSystemScript.register_effective_kill(
+		combo_state,
+		Config.enemies["mx_cache_hound"]
+	)
+	assert(kill_result.get("combo_after") == 1 and kill_result.get("combo_expire_tick") == 3, "基础续杀窗口必须为3 Tick")
+	combo_state.hunt["combo"] = 3
+	combo_state.hunt["combo_expire_tick"] = 0
+	combo_state.world_tick = 1
+	assert(ExtractionPressureSystemScript.advance_combo_decay(combo_state).get("after") == 2, "连猎过期时每Tick只能衰减一层")
+	assert(not bool(ExtractionPressureSystemScript.advance_combo_decay(combo_state).get("decayed")), "同一Tick不得重复衰减连猎")
+	var trending_state: Variant = ExtractionRunStateScript.create(82003, 0, "trending", "", "trending-combo")
+	assert(ExtractionProtocolMapRulesScript.get_combo_window(trending_state) == 4, "嗯呢协议续杀窗口必须比基础多1 Tick")
+
+	var record_map_state: Variant = _make_extraction_ai_state([1, 1])
+	record_map_state.protocol_id = "record"
+	record_map_state.protocol = MimoProtocolStateScript.create("record")
+	var first_item_use := ExtractionProtocolMapRulesScript.should_consume_movement_item(
+		record_map_state,
+		"mx_phase_key",
+		[2, 1]
+	)
+	var second_item_use := ExtractionProtocolMapRulesScript.should_consume_movement_item(
+		record_map_state,
+		"mx_phase_key",
+		[3, 1]
+	)
+	assert(not bool(first_item_use.get("consume")) and bool(second_item_use.get("consume")), "录制协议每区只能免除第一次移动道具消耗")
+	var pity_map_state: Variant = ExtractionRunStateScript.create(82004, 0, "pity", "", "pity-map")
+	assert(ExtractionProtocolMapRulesScript.mark_reward_reroll(pity_map_state, "outer"), "垫池每区应允许一次奖励重抽")
+	assert(not ExtractionProtocolMapRulesScript.mark_reward_reroll(pity_map_state, "outer"), "同一区域奖励不得重复重抽")
+
+	var standard_route_xp := 0
+	for enemy_id in [
+		"mx_vault_guardian", "mx_cache_hound", "mx_jump_hunter",
+		"mx_patrol_orbit", "mx_ambush_barrage", "mx_resource_scavenger",
+		"mx_nest_master", "mx_red_executor", "mx_zero_maintainer",
+	]:
+		standard_route_xp += int(Config.enemies[enemy_id].run_xp)
+	for seed in range(1, 11):
+		var growth_state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "growth-%d" % seed)
+		growth_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+		var growth_result := ExtractionRunUpgradeSystemScript.grant_xp(
+			growth_state,
+			standard_route_xp,
+			Config.cards
+		)
+		assert(int(growth_result.get("level_ups", 0)) >= 5 and int(growth_result.get("level_ups", 0)) <= 8, "标准路线应产生5—8次局内升级")
+		var expected_choices: Array = growth_state.progression.pending_choices.duplicate(true)
+		var duplicate_state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "growth-copy-%d" % seed)
+		duplicate_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+		ExtractionRunUpgradeSystemScript.grant_xp(duplicate_state, standard_route_xp, Config.cards)
+		assert(duplicate_state.progression.pending_choices == expected_choices, "同种子成长三选一必须可复现")
+		var guard := 0
+		while int(growth_state.progression.get("queued_level_ups", 0)) > 0:
+			var choices: Array = growth_state.progression.get("pending_choices", [])
+			assert(choices.size() == 3 and choices[0].get("type") == "card_upgrade", "每次成长必须提供三选一并至少包含一个显式卡牌升级")
+			var choice_index := 0 if guard % 2 == 0 else 1
+			var applied := ExtractionRunUpgradeSystemScript.apply_choice(
+				growth_state,
+				str(choices[choice_index].id),
+				Config.cards
+			)
+			assert(bool(applied.get("applied", false)), "固定种子成长选择必须可结算")
+			guard += 1
+			assert(guard <= 8, "局内升级队列不得失控")
+		assert(int(growth_state.progression.get("upgrade_count", 0)) == int(growth_result.level_ups), "每次升级只能结算一次")
+	print("TEST: 10个固定种子协议、追猎与成长模拟通过")
+
+	GameState.current_world_id = previous_world_id
+	GameState.player_major_id = previous_major_id
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _make_extraction_protocol_battle() -> Battle:
+	var player := Character.new("mimo-extraction-test", "弥默", 72, true)
+	player.major_id = "mimo_extraction"
+	return Battle.new(player, Config.enemies["mx_zero_maintainer"])
 
 
 func _make_extraction_ai_state(player_coord: Array) -> Variant:

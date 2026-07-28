@@ -46,6 +46,10 @@ func on_player_turn_started(_battle) -> void:
 	pass
 
 
+func on_player_hand_drawn(_battle) -> void:
+	pass
+
+
 func on_player_turn_ended(_battle) -> void:
 	pass
 
@@ -80,3 +84,7 @@ func after_heal(_battle, _caster, _target, _actual_healed: int, _requested_heal:
 
 func on_player_damaged(_battle) -> void:
 	pass
+
+
+func get_resource_snapshot(_battle) -> Dictionary:
+	return {}

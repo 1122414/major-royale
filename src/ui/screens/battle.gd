@@ -6,6 +6,7 @@ const STATUS_ICON_SCENE := preload("res://src/ui/widgets/status_icon.tscn")
 const BattleHandLayout := preload("res://src/ui/widgets/battle_hand_layout.gd")
 const RelicCatalog := preload("res://src/logic/relic.gd")
 const PotionCatalog := preload("res://src/logic/potion.gd")
+const ExtractionPressureSystem := preload("res://src/logic/extraction/pressure_system.gd")
 
 @onready var enemy_name_label: Label = $EnemyPanel/VBoxContainer/EnemyNameLabel
 @onready var enemy_hp_label: Label = $EnemyPanel/VBoxContainer/EnemyHPLabel
@@ -112,6 +113,20 @@ func _ready() -> void:
 	var major: MajorResource = Config.majors[GameState.player_major_id]
 	skill_button.text = major.active_skill.get("name", "技能")
 	skill_button.tooltip_text = str(major.active_skill.get("description", ""))
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
+		var active_skills := {
+			"pity": ["概率校准", "消耗2保底；下一次随机必定出货。每战一次。"],
+			"record": ["执行脚本", "以当前复演强度执行脚本槽。每战一次。"],
+			"trending": ["话题引爆", "消耗5热度；造成18伤害并获得6格挡。每战一次。"],
+		}
+		var active_info: Array = active_skills.get(
+			GameState.extraction_run_state.protocol_id,
+			active_skills.pity
+		)
+		skill_button.text = str(active_info[0])
+		skill_button.tooltip_text = str(active_info[1])
+		player_spirit_label.visible = false
+		$PlayerPanel.offset_bottom = 476.0
 	player_title.text = "%s新生" % major.name
 	battle_title.text = "战斗"
 	_setup_ai_native_ui(enemy_id, enemy_res)
@@ -381,7 +396,47 @@ func _update_ui() -> void:
 	player_hp_label.text = "♥ 生命 %d/%d　护盾 %d" % [_battle.player.hp, _battle.player.max_hp, _battle.player.shield]
 	player_spirit_label.text = "◆ 精神 %d/%d" % [_battle.player.spirit, _battle.player.max_spirit]
 	energy_label.text = "⚡ 能量 %d/%d" % [_battle.energy, _battle.max_energy]
-	if GameState.current_world_id == "version_loop":
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
+		var run_state = GameState.extraction_run_state
+		var resource := _battle.get_world_resource_snapshot()
+		var phase := ExtractionPressureSystem.get_hunt_phase(
+			int(run_state.hunt.get("global", 0))
+		)
+		battle_title.text = "模因远征 · %s协议" % {
+			"pity": "垫池",
+			"record": "录制",
+			"trending": "嗯呢",
+		}.get(run_state.protocol_id, "垫池")
+		player_title.text = "弥默 · 模因回收员"
+		turn_label.text = "战斗回合 %d　连猎 %d/5" % [
+			_battle.turn_count,
+			int(run_state.hunt.get("combo", 0)),
+		]
+		pressure_label.text = "追猎 %d · %s" % [
+			int(run_state.hunt.get("global", 0)),
+			str(phase.get("name", "潜伏")),
+		]
+		character_resource_label.visible = true
+		var script_label := str(resource.get("script_label", "空槽"))
+		character_resource_label.text = (
+			"◆ 保底 %d/%d　最近 %s\n"
+			+ "▣ 脚本 %s　复演 %d%%\n"
+			+ "● 热度 %d/%d　%s　短评 %d\n"
+			+ "↔ 协议转译 %d/2"
+		) % [
+			int(resource.get("pity", 0)),
+			int(resource.get("pity_cap", 6)),
+			{"miss": "歪", "hit": "出货"}.get(str(resource.get("last_fate_outcome", "")), "—"),
+			script_label,
+			int(resource.get("script_strength", 60)),
+			int(resource.get("heat", 0)),
+			int(resource.get("heat_cap", 10)),
+			"热榜" if int(resource.get("heat", 0)) >= int(resource.get("heat_threshold", 5)) else "蓄势",
+			int(resource.get("comments", 0)),
+			int(resource.get("translation", 0)),
+		]
+		character_resource_label.add_theme_color_override("font_color", UIColors.BORDER_CYAN_BRIGHT)
+	elif GameState.current_world_id == "version_loop":
 		var act_index := int(GameState.get_world_run_state_value("act_index", 1))
 		var act_name := "版本坟场" if act_index == 3 else ("活动高峰" if act_index == 2 else "新服预热")
 		battle_title.text = "版本回环 · %s" % act_name
@@ -413,6 +468,7 @@ func _update_ui() -> void:
 			character_resource_label.text = "◉ 保底 %d/6　最近：%s" % [pity, result_text]
 			character_resource_label.add_theme_color_override("font_color", UIColors.ACCENT_GOLD if pity >= 6 else UIColors.BORDER_CYAN_BRIGHT)
 	else:
+		player_spirit_label.visible = true
 		turn_label.text = "第%d天 第%d回合" % [GameState.day_count, _battle.turn_count]
 		pressure_label.text = "压力等级 %d" % maxi(1, GameState.run_progress + 1)
 		character_resource_label.visible = false
@@ -759,7 +815,7 @@ func _on_skill() -> void:
 		AudioManager.play_sfx("heal")
 		_update_ui()
 	else:
-		message_label.text = "本战斗已使用过技能"
+		message_label.text = "主动技能不可用：资源不足或本战已使用"
 
 
 func _on_turn_changed(is_player_turn: bool) -> void:
