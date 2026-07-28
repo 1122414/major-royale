@@ -19,3 +19,24 @@
 - 底部手牌 UI 区域为低亮、低对比、低细节；
 - 顶部生命与意图 UI 区域没有关键构图；
 - 下载文件为 ChatGPT Image 2 原始 PNG，不含网页按钮或截图边框。
+
+## 角色与敌人参考
+
+- `mimo_character_bible_v1.png`：弥默正式角色设定；
+- `mimo_portrait_v1.png`：弥默正式半身主视觉；
+- `mimo_protocol_beacons_v1.png`：三协议装置参考；
+- `enemy_family_silhouettes_v1.png`：敌人家族轮廓参考；
+- `enemy_cache_hound_v1.png`：仓检犬正式参考。
+
+这些文件用于锁定后续资产的角色身份、服装、材质和轮廓，不是已经拆分完成的运行时精灵。
+
+## 首批卡牌插画
+
+`cards/` 中已保存 12 张经视觉审查通过的无文字纯插画：
+
+- 共通：`card_emergency_ration_v1.png`、`card_version_adaptation_v1.png`、`card_compensation_mail_v1.png`；
+- 命运：`card_ten_pull_v1.png`、`card_reverse_track_v1.png`、`card_soul_hit_v1.png`；
+- 脚本：`card_record_v1.png`、`card_storm_rollback_v1.png`、`card_one_click_clear_v1.png`；
+- 热榜：`card_en_ne_v1.png`、`card_flame_marketing_v1.png`、`card_global_comeback_v1.png`。
+
+卡牌原图均为 Image 2 返回的 `1254×1254` RGB PNG。接入游戏前统一缩放到目标尺寸，并由卡牌组件叠加名称、费用、规则文本、协议色和稀有度；不要把文字重新烘焙进插画。
