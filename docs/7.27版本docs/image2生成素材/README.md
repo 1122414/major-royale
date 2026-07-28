@@ -30,6 +30,16 @@
 
 这些文件用于锁定后续资产的角色身份、服装、材质和轮廓，不是已经拆分完成的运行时精灵。
 
+`generated_phase7/` 保存阶段 7 补齐的三张生产源图：
+
+- `mimo_expressions_source_v1.png`：弥默 4 表情；
+- `mimo_key_poses_source_v1.png`：弥默 6 个关键姿势；
+- `enemy_battle_atlas_source_v1.png`：按内容清单固定顺序排列的 9 类敌人。
+
+运行时文件由 `.venv/bin/python tools/standardize_meme_assets.py` 重建，
+全局索引登记在 `assets/art_manifest.json`，新模式的详细清单登记在
+`assets/meme_extraction_art_manifest.json`。脚本只写入运行时目录，不覆盖或删除本目录源图。
+
 ## 首批卡牌插画
 
 `cards/` 中已保存 12 张经视觉审查通过的无文字纯插画：

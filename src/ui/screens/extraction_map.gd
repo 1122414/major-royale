@@ -10,6 +10,8 @@ const ContractSystemScript := preload("res://src/logic/extraction/contract_syste
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const TutorialSystemScript := preload("res://src/logic/extraction/tutorial_system.gd")
+const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 const MOVEMENT_IDS := [
 	"mx_walk",
@@ -27,6 +29,8 @@ const MOVEMENT_ITEM_IDS := {
 @onready var state_label: Label = $Margin/VBox/Header/RunState
 @onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
+@onready var protocol_badge: PanelContainer = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge
+@onready var protocol_badge_text: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge/BadgeText
 @onready var pressure_state: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/PressureState
 @onready var target_info: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/TargetInfo
 @onready var cost_preview: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/CostPreview
@@ -62,11 +66,17 @@ const MOVEMENT_ITEM_IDS := {
 	$InteractionPanel/Margin/VBox/Actions/Action8,
 ]
 @onready var interaction_close_button: Button = $InteractionPanel/Margin/VBox/CloseButton
+@onready var tutorial_panel: PanelContainer = $TutorialPanel
+@onready var tutorial_title: Label = $TutorialPanel/Margin/VBox/Title
+@onready var tutorial_body: Label = $TutorialPanel/Margin/VBox/Body
+@onready var tutorial_ack_button: Button = $TutorialPanel/Margin/VBox/Actions/AckButton
+@onready var tutorial_skip_button: Button = $TutorialPanel/Margin/VBox/Actions/SkipButton
 
 var state: Variant = null
 var selected_movement_id := "mx_walk"
 var current_preview: Dictionary = {}
 var interaction_actions: Array[Dictionary] = []
+var pending_tutorial_triggers: Array[String] = []
 
 
 func _ready() -> void:
@@ -88,7 +98,10 @@ func _ready() -> void:
 	support_button.pressed.connect(_show_support_actions)
 	node_action_button.pressed.connect(_open_current_node)
 	interaction_close_button.pressed.connect(_close_interaction)
+	tutorial_ack_button.pressed.connect(_close_tutorial)
+	tutorial_skip_button.pressed.connect(_skip_tutorial)
 	_refresh_all()
+	_show_tutorial("map_enter")
 	if not state.encounter.is_empty():
 		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
 		call_deferred("_resume_pending_encounter")
@@ -175,7 +188,7 @@ func _preview_target(coord: Array) -> void:
 func _select_target(coord: Array) -> void:
 	if state == null or coord.is_empty():
 		return
-	if upgrade_panel.visible or interaction_panel.visible:
+	if upgrade_panel.visible or interaction_panel.visible or tutorial_panel.visible:
 		action_feedback.text = "请先完成当前选择。"
 		return
 	_preview_target(coord)
@@ -194,12 +207,14 @@ func _select_target(coord: Array) -> void:
 	if not bool(result.get("success", false)):
 		action_feedback.text = "行动失败：%s" % result.get("reason", "未知错误")
 		return
+	BehaviorLogScript.record_movement(state, selected_movement_id, result)
 	GameState.save_extraction_checkpoint()
 	var encounter: Dictionary = result.get("encounter", {})
 	if not encounter.is_empty():
 		action_feedback.text = "接战：%s；地图已结算且不会因战斗再推进 Tick。" % encounter.get("contact_type", "active_engage")
 		GameState.begin_extraction_encounter(encounter)
 		return
+	_show_tutorial("first_move")
 	var ai_result: Dictionary = result.get("ai", {})
 	var deployment_result: Dictionary = result.get("deployment", {})
 	var moved_count := (ai_result.get("moved", []) as Array).size()
@@ -258,6 +273,7 @@ func _refresh_all() -> void:
 	]
 	var phase := PressureSystemScript.get_hunt_phase(int(state.hunt.get("global", 0)))
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
+	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
 	state_label.text = "Tick %d　生命 %d/%d　等级 %d　敌人 %d　种子 %d" % [
 		state.world_tick,
@@ -300,6 +316,28 @@ func _refresh_all() -> void:
 	_refresh_node_action()
 	_refresh_movement_buttons()
 	_preview_target(board_view.cursor_coord)
+	_maybe_show_extraction_tutorial()
+
+
+func _refresh_protocol_badge(protocol_name: String) -> void:
+	var colors := {
+		"pity": Color("#F0A83A"),
+		"record": Color("#36C7D8"),
+		"trending": Color("#D660E8"),
+	}
+	var accent: Color = colors.get(str(state.protocol_id), Color("#36C7D8"))
+	protocol_badge_text.text = "◆ %s协议" % protocol_name
+	protocol_badge_text.add_theme_color_override("font_color", accent)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(accent, 0.12)
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	protocol_badge.add_theme_stylebox_override("panel", style)
 
 
 func _refresh_movement_buttons() -> void:
@@ -386,7 +424,7 @@ func _refresh_support_button() -> void:
 
 
 func _open_current_node() -> void:
-	if state == null or upgrade_panel.visible:
+	if state == null or upgrade_panel.visible or tutorial_panel.visible:
 		return
 	if not state.inventory.get("pending_node_reward", {}).is_empty():
 		_show_cargo_resolution()
@@ -420,10 +458,29 @@ func _open_current_node() -> void:
 			if str(cell.get("reward_state", "")) != "available":
 				_show_interaction("事件已处理", "这个异常节点已经稳定。", [])
 			else:
-				_show_interaction("异常事件", "选择稳定处理，或承担追猎换取更多局内金币。", [
-					{"kind": "node", "action": "safe", "text": "稳定处理\nAP+2，金币+12"},
-					{"kind": "node", "action": "risk", "text": "冒险处理\n追猎+6，金币+28"},
-				])
+				var event_view := NodeEconomyScript.get_event_view(
+					str(cell.get("payload_id", ""))
+				)
+				var actions: Array[Dictionary] = []
+				for choice in event_view.get("choices", []):
+					var required_gold := 0
+					for effect in choice.get("effects", []):
+						if str(effect.get("type", "")) == "local_gold":
+							required_gold = maxi(required_gold, -int(effect.get("value", 0)))
+					actions.append({
+						"kind": "node",
+						"action": str(choice.get("id", "")),
+						"text": "%s\n%s" % [
+							str(choice.get("label", "处理")),
+							str(choice.get("description", "")),
+						],
+						"disabled": int(state.inventory.get("local_gold", 0)) < required_gold,
+					})
+				_show_interaction(
+					str(event_view.get("name", "异常事件")),
+					str(event_view.get("description", "选择处理方式。")),
+					actions
+				)
 		"teleport":
 			var target := NodeEconomyScript.get_teleport_target(state, coord)
 			_show_interaction("传送中继", "使用节点传送会推进1个世界 Tick，但不消耗锚点信标。", [
@@ -643,6 +700,8 @@ func _select_interaction(index: int) -> void:
 			)
 			_close_interaction()
 			_refresh_all()
+			if bool(node_result.get("applied", false)):
+				_show_tutorial("node_resolved")
 		"extraction":
 			var extraction_result := GameState.resolve_extraction_action(
 				str(action.get("action", "")),
@@ -724,6 +783,54 @@ func _close_interaction() -> void:
 	interaction_panel.visible = false
 	interaction_actions.clear()
 	board_view.grab_focus()
+
+
+func _show_tutorial(trigger: String) -> void:
+	if state == null:
+		return
+	if tutorial_panel.visible or upgrade_panel.visible or interaction_panel.visible:
+		if trigger not in pending_tutorial_triggers:
+			pending_tutorial_triggers.append(trigger)
+		return
+	var step := TutorialSystemScript.claim_step(state, trigger)
+	if step.is_empty():
+		return
+	tutorial_title.text = str(step.get("title", "远征提示"))
+	tutorial_body.text = str(step.get("body", ""))
+	var progress := TutorialSystemScript.progress(state)
+	tutorial_ack_button.text = "知道了（%d/%d）" % [
+		int(progress.get("seen", 0)),
+		int(progress.get("total", 0)),
+	]
+	tutorial_panel.visible = true
+	tutorial_ack_button.grab_focus()
+	GameState.save_extraction_checkpoint()
+
+
+func _close_tutorial() -> void:
+	tutorial_panel.visible = false
+	if not pending_tutorial_triggers.is_empty():
+		var next_trigger: String = str(pending_tutorial_triggers.pop_front())
+		call_deferred("_show_tutorial", next_trigger)
+	else:
+		board_view.grab_focus()
+
+
+func _skip_tutorial() -> void:
+	TutorialSystemScript.dismiss(state)
+	pending_tutorial_triggers.clear()
+	tutorial_panel.visible = false
+	GameState.save_extraction_checkpoint()
+	board_view.grab_focus()
+
+
+func _maybe_show_extraction_tutorial() -> void:
+	if state == null:
+		return
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) != "hidden":
+			_show_tutorial("extraction_revealed")
+			return
 
 
 func _describe_node_result(node_result: Dictionary) -> String:
@@ -829,6 +936,10 @@ func _select_upgrade(index: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		if tutorial_panel.visible:
+			_close_tutorial()
+			get_viewport().set_input_as_handled()
+			return
 		if upgrade_panel.visible:
 			return
 		if interaction_panel.visible:

@@ -33,13 +33,30 @@ func _ready() -> void:
 	MetaProgression.profile_changed.connect(_refresh_meta_progress)
 	AudioManager.play_bgm_for_phase("menu")
 	start_button.grab_focus()
+	if "--release-smoke-test" in OS.get_cmdline_user_args():
+		call_deferred("_run_release_smoke_test")
+
+
+func _run_release_smoke_test() -> void:
+	await get_tree().process_frame
+	print("RELEASE_SMOKE_OK worlds=%d cards=%d enemies=%d events=%d" % [
+		Config.worlds.size(),
+		Config.cards.size(),
+		Config.enemies.size(),
+		Config.events.size(),
+	])
+	AudioManager.request_application_quit()
 
 
 func _on_start_pressed() -> void:
 	AudioManager.play_sfx("click")
+	if GameState.has_extraction_run_save() and GameState.resume_extraction_run():
+		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+		return
 	if GameState.has_run_save() and GameState.resume_saved_run():
 		return
-	GameState.change_screen(GameState.Screen.WORLD_SELECT)
+	GameState.current_world_id = "meme_extraction"
+	GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
 
 
 func _on_new_run_pressed() -> void:
@@ -79,14 +96,20 @@ func _refresh_bgm_button(name_str: String = "") -> void:
 
 
 func _refresh_run_buttons() -> void:
-	var has_save := GameState.has_run_save()
-	start_button.text = "▶  继续当前生存" if has_save else "▶  进入中枢"
-	major_button.text = "◈  新开一局 / 选择世界" if has_save else "◈  选择世界与角色"
-	major_button.tooltip_text = "选择世界与角色后会覆盖当前一局进度" if has_save else "选择本局世界与战斗角色"
+	var has_extraction_save := GameState.has_extraction_run_save()
+	var has_legacy_save := GameState.has_run_save()
+	if has_extraction_save:
+		start_button.text = "▶  继续模因远征"
+	elif has_legacy_save:
+		start_button.text = "▶  继续旧版档案"
+	else:
+		start_button.text = "▶  开始模因远征"
+	major_button.text = "◈  选择世界 / 旧版档案"
+	major_button.tooltip_text = "模因远征为默认入口；校园与版本回环保留在旧版档案。"
 	footer_tip.text = (
-		"Enter 继续　M 新开一局　S 设置\n进度会在安全节点自动保存"
-		if has_save
-		else "Enter 中枢　M 世界　S 设置\n世界规则将在开局后持续生效"
+		"Enter 继续远征　M 选择世界　S 设置\n远征进度使用独立存档"
+		if has_extraction_save
+		else "Enter 开始远征　M 选择世界　S 设置\n校园与版本回环仍可从旧版档案进入"
 	)
 
 
@@ -96,24 +119,15 @@ func _refresh_meta_gold() -> void:
 
 func _refresh_meta_progress() -> void:
 	_refresh_meta_gold()
-	world_title.text = "中枢档案"
-	world_status.text = "当前入口：校园世界\n通关记录：%d　·　规则碎片：%d / 4" % [
-		MetaProgression.get_world_clear_count("campus"),
-		MetaProgression.get_collected_fragment_ids().size(),
+	world_title.text = "模因远征"
+	world_status.text = "默认入口：模因远征 · 弥默搜打撤\n账号 Lv.%d　·　回收信用 %d　·　模因样本 %d" % [
+		MetaProgression.get_extraction_account_level(),
+		MetaProgression.get_extraction_recovery_credits(),
+		MetaProgression.get_extraction_meme_samples(),
 	]
-	if MetaProgression.is_world_unlocked("version_loop"):
-		world_portal.text = "异常下载：版本回环"
-		var version_loop: Resource = Config.get_world("version_loop")
-		if version_loop != null and version_loop.is_playable():
-			world_portal_state.text = "入口稳定"
-			world_hint.text = "已取得「筛选许可」。版本公告、维护时钟与祈序档案现已可进入中枢查看。"
-		else:
-			world_portal_state.text = "正在稳定"
-			world_hint.text = "已取得「筛选许可」。入口正在载入新的世界规则，当前不可进入。"
-	else:
-		world_portal.text = "未发现其他世界"
-		world_portal_state.text = "校园入口稳定"
-		world_hint.text = "通过终极答辩后，中枢将记录你的第一枚世界规则碎片。"
+	world_portal.text = "旧版档案：校园世界 / 版本回环"
+	world_portal_state.text = "独立存档 · 随时可返回"
+	world_hint.text = "新模式不含答辩窗口；旧校园与旧版本回环的代码、数据和进度均保留。"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

@@ -16,6 +16,7 @@ const ExtractionContractSystemScript := preload("res://src/logic/extraction/cont
 const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
 const ExtractionSupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const ExtractionBehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 enum Screen {
 	MENU,
@@ -240,7 +241,8 @@ func start_extraction_run(
 	seed_override: int = 0,
 	difficulty: int = 0,
 	protocol_id: String = "pity",
-	contract_id: String = ""
+	contract_id: String = "",
+	tester_id: String = ""
 ) -> Variant:
 	current_world_id = "meme_extraction"
 	player_character_id = "mimo_extraction"
@@ -255,6 +257,7 @@ func start_extraction_run(
 		contract_id if not contract_id.is_empty() else "mx_contract_samples",
 		run_instance_id
 	)
+	ExtractionBehaviorLogScript.set_tester_id(extraction_run_state, tester_id)
 	ExtractionContractSystemScript.initialize(extraction_run_state, Config.contracts)
 	var extraction_major: Resource = Config.majors.get("mimo_extraction") as Resource
 	if extraction_major != null:
@@ -287,6 +290,7 @@ func start_extraction_run(
 			ExtractionSupportSystemScript.apply_starting_map_effects(extraction_run_state)
 		)
 	current_screen = Screen.EXTRACTION_MAP
+	ExtractionBehaviorLogScript.start_run(extraction_run_state)
 	save_extraction_checkpoint()
 	return extraction_run_state
 
@@ -365,8 +369,17 @@ func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
 	var context: Variant = EncounterContextScript.from_dict(source)
 	if context == null:
 		return false
+	var resuming_same_encounter := (
+		str(extraction_run_state.encounter.get("encounter_id", "")) == str(context.encounter_id)
+		and str(extraction_run_state.encounter.get("state", "")) == "in_battle"
+	)
 	extraction_run_state.encounter = context.to_dict()
 	extraction_run_state.encounter["state"] = "in_battle"
+	if not resuming_same_encounter:
+		ExtractionBehaviorLogScript.record_battle_started(
+			extraction_run_state,
+			extraction_run_state.encounter
+		)
 	run_hp = int(extraction_run_state.player.get("hp", 1))
 	run_max_hp = int(extraction_run_state.player.get("max_hp", 1))
 	run_spirit = 100
@@ -413,6 +426,12 @@ func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
 	player_stats["last_extraction_apply"] = applied.duplicate(true)
 	player_stats["last_battle_victory"] = victory
 	run_hp = remaining_hp
+	if bool(applied.get("applied", false)):
+		ExtractionBehaviorLogScript.record_battle_result(
+			extraction_run_state,
+			victory,
+			battle_result.to_dict()
+		)
 	save_extraction_checkpoint()
 	return applied
 
@@ -445,6 +464,11 @@ func resolve_extraction_action(action_id: String, site_id: String = "") -> Dicti
 		Config.movement_patterns
 	)
 	if bool(result.get("success", false)):
+		ExtractionBehaviorLogScript.record_extraction_action(
+			extraction_run_state,
+			action_id,
+			result
+		)
 		save_extraction_checkpoint()
 		var encounter: Dictionary = result.get("encounter", {})
 		if not encounter.is_empty():
@@ -462,6 +486,11 @@ func interact_extraction_node(action_id: String) -> Dictionary:
 		Config.cards
 	)
 	if bool(result.get("applied", false)):
+		ExtractionBehaviorLogScript.record_node(
+			extraction_run_state,
+			action_id,
+			result
+		)
 		save_extraction_checkpoint()
 	return result
 
@@ -507,6 +536,11 @@ func use_extraction_node_teleport(target_coord: Array) -> Dictionary:
 		Config.movement_patterns
 	)
 	if bool(result.get("success", false)):
+		ExtractionBehaviorLogScript.record_movement(
+			extraction_run_state,
+			"mx_node_teleport",
+			result
+		)
 		save_extraction_checkpoint()
 		var encounter: Dictionary = result.get("encounter", {})
 		if not encounter.is_empty():

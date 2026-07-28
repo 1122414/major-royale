@@ -6,6 +6,7 @@ const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
 const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 
 const MEME_RELICS := [
 	{"id": "mx_discarded_index", "name": "废弃索引"},
@@ -601,20 +602,140 @@ static func _resolve_treasure(
 
 
 static func _resolve_event(state: Variant, event_id: String, action_id: String) -> Dictionary:
-	match action_id:
-		"safe":
-			PressureSystemScript.restore_action_points(state, 2)
-			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + 12
-			if event_id == "mx_event_core_echo":
-				ContractSystemScript.add_progress(state, "resolve_core_event", 1)
-			return {"applied": true, "kind": "event", "message": "稳定处理：行动力+2，局内金币+12"}
-		"risk":
-			PressureSystemScript.add_global_hunt(state, 6)
-			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + 28
-			if event_id == "mx_event_core_echo":
-				ContractSystemScript.add_progress(state, "resolve_core_event", 1)
-			return {"applied": true, "kind": "event", "message": "冒险处理：追猎+6，局内金币+28"}
-	return {"applied": false, "reason": "事件选项无效"}
+	var event: Resource = Config.events.get(event_id) as Resource
+	if event == null or str(event.area) != "meme_extraction":
+		return {"applied": false, "reason": "事件定义不存在"}
+	var choice := _find_event_choice(event, action_id)
+	if choice.is_empty():
+		return {"applied": false, "reason": "事件选项无效"}
+	for raw_effect in choice.get("effects", []):
+		if raw_effect is not Dictionary:
+			continue
+		var effect: Dictionary = raw_effect
+		if str(effect.get("type", "")) == "local_gold":
+			var delta := int(effect.get("value", 0))
+			if delta < 0 and int(state.inventory.get("local_gold", 0)) < -delta:
+				return {"applied": false, "reason": "局内金币不足"}
+	var applied_effects: Array[String] = []
+	for raw_effect in choice.get("effects", []):
+		if raw_effect is Dictionary:
+			var effect_result := _apply_event_effect(state, raw_effect)
+			if not effect_result.is_empty():
+				applied_effects.append(effect_result)
+	return {
+		"applied": true,
+		"kind": "event",
+		"event_id": event_id,
+		"choice_id": action_id,
+		"message": "%s：%s" % [
+			str(choice.get("label", event.name)),
+			str(choice.get("description", "事件已结算")),
+		],
+		"effects": applied_effects,
+	}
+
+
+static func get_event_view(event_id: String) -> Dictionary:
+	var event: Resource = Config.events.get(event_id) as Resource
+	if event == null or str(event.area) != "meme_extraction":
+		return {}
+	var choices: Array[Dictionary] = []
+	for raw_choice in event.choices:
+		if raw_choice is not Dictionary:
+			continue
+		var choice: Dictionary = raw_choice
+		choices.append({
+			"id": str(choice.get("id", "")),
+			"label": str(choice.get("label", "处理")),
+			"description": str(choice.get("description", "")),
+			"effects": (choice.get("effects", []) as Array).duplicate(true),
+		})
+	return {
+		"id": str(event.id),
+		"name": str(event.name),
+		"description": str(event.description),
+		"choices": choices,
+	}
+
+
+static func _find_event_choice(event: Resource, action_id: String) -> Dictionary:
+	for raw_choice in event.choices:
+		if raw_choice is Dictionary and str(raw_choice.get("id", "")) == action_id:
+			return (raw_choice as Dictionary).duplicate(true)
+	return {}
+
+
+static func _apply_event_effect(state: Variant, effect: Dictionary) -> String:
+	var effect_type := str(effect.get("type", ""))
+	var value := int(effect.get("value", 0))
+	var content_id := str(effect.get("id", ""))
+	match effect_type:
+		"action_points":
+			var before := int(state.player.get("action_points", 0))
+			if value >= 0:
+				PressureSystemScript.restore_action_points(state, value)
+			else:
+				state.player["action_points"] = maxi(0, before + value)
+			return "AP %s%d" % ["+" if value >= 0 else "", int(state.player.action_points) - before]
+		"local_gold":
+			state.inventory["local_gold"] = maxi(
+				0,
+				int(state.inventory.get("local_gold", 0)) + value
+			)
+			return "金币 %s%d" % ["+" if value >= 0 else "", value]
+		"global_hunt":
+			var before := int(state.hunt.get("global", 0))
+			if value >= 0:
+				PressureSystemScript.add_global_hunt(state, value)
+			else:
+				state.hunt["global"] = clampi(before + value, 0, 100)
+			return "追猎 %s%d" % ["+" if value >= 0 else "", int(state.hunt.global) - before]
+		"deployment_progress":
+			var before := int(state.hunt.get("deployment_progress", 0))
+			state.hunt["deployment_progress"] = maxi(0, before + value)
+			return "部署 %s%d" % ["+" if value >= 0 else "", int(state.hunt.deployment_progress) - before]
+		"hit_points":
+			var before := int(state.player.get("hp", 0))
+			state.player["hp"] = clampi(
+				before + value,
+				0,
+				int(state.player.get("max_hp", 72))
+			)
+			return "生命 %s%d" % ["+" if value >= 0 else "", int(state.player.hp) - before]
+		"reveal_radius":
+			var revealed: Array = state.board.reveal_around(
+				state.player.get("coord", []),
+				maxi(0, value)
+			)
+			return "揭示 %d 格" % revealed.size()
+		"utility_item":
+			if Config.items.has(content_id):
+				var items: Array = state.inventory.get("utility_items", [])
+				for _index in maxi(1, value):
+					items.append(content_id)
+				state.inventory["utility_items"] = items
+				return "获得%s" % Config.items.get(content_id, {}).get("name", content_id)
+		"add_card":
+			if Config.cards.has(content_id):
+				var deck: Array = state.inventory.get("deck", [])
+				for _index in maxi(1, value):
+					deck.append(content_id)
+				state.inventory["deck"] = deck
+				return "牌组加入「%s」" % Config.cards[content_id].name
+		"add_relic":
+			if MEME_RELICS.any(func(entry: Dictionary) -> bool: return str(entry.id) == content_id):
+				var relics: Array = state.inventory.get("relic_ids", [])
+				if content_id not in relics:
+					relics.append(content_id)
+					state.inventory["relic_ids"] = relics
+				return "获得遗物"
+		"reveal_extraction":
+			var revealed := ExtractionSystemScript.reveal_next_sites(state, maxi(1, value))
+			return "揭示 %d 个撤离点" % (revealed.get("revealed", []) as Array).size()
+		"contract_core_event":
+			ContractSystemScript.add_progress(state, "resolve_core_event", maxi(1, value))
+			return "核心事件合同推进"
+	return ""
 
 
 static func _roll_loot_entry(

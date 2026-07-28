@@ -22,6 +22,14 @@ const PROTOCOLS := [
 	},
 ]
 const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
+const CONTRACT_OBJECTIVES := {
+	"collect_samples": "带出 %d 份样本",
+	"defeat_elite": "击败 %d 名精英",
+	"reveal_percent": "揭示 %d%% 棋盘",
+	"open_treasure": "开启 %d 个宝藏",
+	"resolve_core_event": "解决 %d 次核心异常",
+	"defeat_boss": "击败 %d 名首领",
+}
 
 @onready var protocol_buttons: Array[Button] = [
 	$Center/Margin/VBox/ProtocolRow/PityButton,
@@ -31,6 +39,7 @@ const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
 @onready var protocol_detail: Label = $Center/Margin/VBox/ProtocolDetail
 @onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
 @onready var seed_edit: LineEdit = $Center/Margin/VBox/RunConfig/Seed
+@onready var tester_edit: LineEdit = $Center/Margin/VBox/RunConfig/Tester
 @onready var contract_option: OptionButton = $Center/Margin/VBox/ContractConfig/Contract
 @onready var profile_summary: Label = $Center/Margin/VBox/ProfileSummary
 @onready var resume_button: Button = $Center/Margin/VBox/Actions/ResumeButton
@@ -52,10 +61,12 @@ func _ready() -> void:
 	contract_ids.sort()
 	for contract_id in contract_ids:
 		var contract: Dictionary = Config.contracts.get(contract_id, {})
-		contract_option.add_item("%s · %s %d" % [
+		var objective_template := str(
+			CONTRACT_OBJECTIVES.get(str(contract.get("type", "")), "完成 %d 项目标")
+		)
+		contract_option.add_item("%s · %s" % [
 			str(contract.get("name", contract_id)),
-			str(contract.get("type", "")),
-			int(contract.get("target", 0)),
+			objective_template % int(contract.get("target", 0)),
 		])
 		if contract_id == "mx_contract_samples":
 			contract_option.select(contract_ids.find(contract_id))
@@ -99,7 +110,8 @@ func _start_run() -> void:
 			contract_ids[contract_option.selected]
 			if contract_option.selected >= 0 and contract_option.selected < contract_ids.size()
 			else "mx_contract_samples"
-		)
+		),
+		tester_edit.text
 	)
 	GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 

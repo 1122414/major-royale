@@ -12,6 +12,8 @@ const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
 const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const TutorialSystemScript := preload("res://src/logic/extraction/tutorial_system.gd")
+const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 var schema_version: int = SCHEMA_VERSION
 var run_id: String = ""
@@ -86,6 +88,8 @@ static func create(
 		"active_pet_id": "",
 		"pet_cooldown_until_tick": 0,
 		"run_effect_flags": {},
+		"tutorial": TutorialSystemScript.create_state(),
+		"run_metrics": BehaviorLogScript.create_metrics(),
 	}
 	state.extraction = {
 		"sites": [],
@@ -278,6 +282,8 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 			if source.get("run_effect_flags", {}) is Dictionary
 			else {}
 		),
+		"tutorial": TutorialSystemScript.sanitize(source.get("tutorial", {})),
+		"run_metrics": BehaviorLogScript.sanitize_metrics(source.get("run_metrics", {})),
 	}
 
 

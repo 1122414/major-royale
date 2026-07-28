@@ -141,6 +141,13 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.72, 0.98, 1)
 text = "合同：—"
 
+[node name="RunSummary" type="Label" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
+text = "路线与构筑摘要"
+autowrap_mode = 2
+
 [node name="Notice" type="Label" parent="Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2

@@ -45,6 +45,10 @@ const MAJOR_NAMES := {
 	"finance": "金融",
 	"arts": "艺术",
 	"qixu": "祈序",
+	"mimo": "弥默",
+	"mimo_extraction": "弥默",
+	"xunji": "寻迹",
+	"feilan": "斐澜",
 }
 
 const MAJOR_COLORS := {
@@ -54,17 +58,27 @@ const MAJOR_COLORS := {
 	"finance": Color("#FFD36A"),
 	"arts": Color("#C78BFF"),
 	"qixu": Color("#F4B84A"),
+	"mimo": Color("#D86BFF"),
+	"mimo_extraction": Color("#D86BFF"),
+	"xunji": Color("#68E0D2"),
+	"feilan": Color("#FF668C"),
 }
 
 const RARITY_NAMES := {
 	"common": "普通",
+	"advanced": "进阶",
+	"epic": "史诗",
+	"legendary": "传说",
 	"uncommon": "进阶",
-	"rare": "稀有",
+	"rare": "史诗",
 }
 
 const RARITY_COLORS := {
 	"common": Color("#8A9AA8"),
-	"uncommon": Color("#E8A838"),
+	"advanced": Color("#42C7D8"),
+	"epic": Color("#B67CFF"),
+	"legendary": Color("#E8A838"),
+	"uncommon": Color("#42C7D8"),
 	"rare": Color("#B67CFF"),
 }
 
@@ -128,7 +142,7 @@ func _refresh() -> void:
 	var major_name := str(MAJOR_NAMES.get(major_id, "通用"))
 	major_label.text = "%s · %s" % [major_name, _card.archetype] if not str(_card.archetype).is_empty() else major_name
 	major_label.add_theme_color_override("font_color", MAJOR_COLORS.get(major_id, UIColors.TEXT_MUTED))
-	var rarity := str(_card.rarity)
+	var rarity := str(_card.get_rarity_tier())
 	rarity_label.text = RARITY_NAMES.get(rarity, rarity)
 	rarity_label.add_theme_color_override("font_color", RARITY_COLORS.get(rarity, UIColors.TEXT_MUTED))
 	icon_label.text = ""
@@ -188,10 +202,12 @@ func _apply_frame(accent: Color) -> void:
 
 
 func _frame_color(card_type: String, rarity: String) -> Color:
-	if rarity == "rare":
-		return RARITY_COLORS.rare
-	if rarity == "uncommon":
-		return RARITY_COLORS.uncommon
+	if rarity == "legendary":
+		return RARITY_COLORS.legendary
+	if rarity == "epic":
+		return RARITY_COLORS.epic
+	if rarity == "advanced":
+		return RARITY_COLORS.advanced
 	return _type_colors.get(card_type, UIColors.BORDER_CYAN)
 
 

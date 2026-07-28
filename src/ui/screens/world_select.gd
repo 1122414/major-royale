@@ -140,6 +140,7 @@ func _make_world_card(world: Resource, compact: bool = false) -> Control:
 	var fragment := Label.new()
 	fragment.text = "规则碎片：%s" % (world.fragment_name if MetaProgression.has_fragment(world.fragment_id) else "未取得")
 	fragment.add_theme_color_override("font_color", UIColors.ACCENT_GOLD)
+	fragment.visible = not world.fragment_id.is_empty()
 	column.add_child(fragment)
 	var enter := Button.new()
 	enter.text = "进入开发灰盒 ▶" if world.availability == "foundation" else "进入 %s ▶" % world.name
@@ -153,7 +154,7 @@ func _enter_world(world_id: String) -> void:
 	AudioManager.play_sfx("click")
 	GameState.current_world_id = world_id
 	var world: Resource = Config.get_world(world_id)
-	if world != null and world.availability == "foundation" and _is_foundation_visible(world):
+	if world != null and world.id == "meme_extraction":
 		GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
 		return
 	GameState.change_screen(GameState.Screen.MAJOR_SELECT)

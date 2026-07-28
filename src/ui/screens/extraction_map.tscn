@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_map.png" id="4_bg"]
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -22,6 +23,19 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
+
+[node name="WorldTexture" type="TextureRect" parent="."]
+modulate = Color(0.55, 0.72, 0.82, 0.42)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_bg")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -104,6 +118,16 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.68, 0.29, 1)
 theme_override_font_sizes/font_size = 20
 text = "地图模板"
+
+[node name="ProtocolBadge" type="PanelContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+
+[node name="BadgeText" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge"]
+layout_mode = 2
+text = "◆ 垫池协议"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="PressureState" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 custom_minimum_size = Vector2(0, 100)
@@ -355,3 +379,54 @@ custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "暂不处理"
+
+[node name="TutorialPanel" type="PanelContainer" parent="."]
+visible = false
+z_index = 40
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 300.0
+offset_top = 24.0
+offset_right = -300.0
+offset_bottom = 210.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="TutorialPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="TutorialPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.77, 0.3, 1)
+theme_override_font_sizes/font_size = 22
+text = "远征提示"
+
+[node name="Body" type="Label" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.76, 0.84, 0.9, 1)
+text = "教学正文"
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="SkipButton" type="Button" parent="TutorialPanel/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(150, 38)
+layout_mode = 2
+text = "跳过本局教学"
+
+[node name="AckButton" type="Button" parent="TutorialPanel/Margin/VBox/Actions"]
+custom_minimum_size = Vector2(150, 38)
+layout_mode = 2
+text = "知道了"

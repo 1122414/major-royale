@@ -77,6 +77,27 @@ static func refresh_sites(state: Variant) -> Dictionary:
 	return {"revealed": revealed}
 
 
+static func reveal_next_sites(state: Variant, count: int = 1) -> Dictionary:
+	if state == null:
+		return {"revealed": []}
+	var revealed: Array[String] = []
+	var sites: Array = state.extraction.get("sites", [])
+	for index in sites.size():
+		if revealed.size() >= maxi(0, count):
+			break
+		var site: Dictionary = sites[index]
+		if str(site.get("status", "hidden")) != "hidden":
+			continue
+		site["status"] = "revealed"
+		sites[index] = site
+		revealed.append(str(site.get("id", "")))
+	state.extraction["sites"] = sites
+	if not revealed.is_empty() and str(state.extraction.get("status", "inactive")) == "inactive":
+		state.extraction["status"] = "revealed"
+	_sync_site_cells(state)
+	return {"revealed": revealed}
+
+
 static func activate_core_site(state: Variant) -> Dictionary:
 	if state == null:
 		return {}

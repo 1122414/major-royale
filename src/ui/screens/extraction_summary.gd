@@ -1,18 +1,22 @@
 extends Control
 ## 模因远征独立结算页。奖励以 run_id 幂等写入，重复打开只重放同一份结果。
 
+const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
+
 @onready var outcome_label: Label = $Margin/VBox/Header/Outcome
 @onready var run_label: Label = $Margin/VBox/Header/RunInfo
 @onready var gain_label: Label = $Margin/VBox/GainPanel/Margin/VBox/Gains
 @onready var cargo_label: Label = $Margin/VBox/DetailRow/CargoPanel/Margin/VBox/Content
 @onready var gear_label: Label = $Margin/VBox/DetailRow/GearPanel/Margin/VBox/Content
 @onready var contract_label: Label = $Margin/VBox/Contract
+@onready var run_summary_label: Label = $Margin/VBox/RunSummary
 @onready var notice_label: Label = $Margin/VBox/Notice
 @onready var continue_button: Button = $Margin/VBox/Actions/ContinueButton
 @onready var armory_button: Button = $Margin/VBox/Actions/ArmoryButton
 
 var state: Variant = null
 var settlement: Dictionary = {}
+var run_summary: Dictionary = {}
 
 
 func _ready() -> void:
@@ -26,12 +30,15 @@ func _ready() -> void:
 		cargo_label.text = "—"
 		gear_label.text = "—"
 		contract_label.text = "请返回行前整备开始新远征。"
+		run_summary_label.text = "没有可生成的路线或构筑摘要。"
 		notice_label.text = ""
 		armory_button.disabled = true
 		continue_button.grab_focus()
 		return
 	var success := str(state.extraction.get("status", "")) == "complete"
 	settlement = MetaProgression.settle_extraction_run(state, success)
+	run_summary = BehaviorLogScript.finalize(state, success, settlement)
+	GameState.save_extraction_checkpoint()
 	_render(success)
 	continue_button.grab_focus()
 
@@ -44,6 +51,7 @@ func _render(success: bool) -> void:
 		cargo_label.text = "—"
 		gear_label.text = "—"
 		contract_label.text = "保留独立存档，可重新进入本页重试。"
+		run_summary_label.text = "结算成功后才会封存本局摘要。"
 		notice_label.text = ""
 		return
 	outcome_label.text = "成功带出" if success else "带出失败"
@@ -96,6 +104,25 @@ func _render(success: bool) -> void:
 		contract_name,
 		"完成并计入奖励" if bool(state.contract.get("completed", false)) else "未完成，不影响撤离判定",
 	]
+	run_summary_label.text = (
+		"路线：%d 步 / %d 节点 / 最深%s　战斗：%d/%d 胜　撤离判断：%d 次\n"
+		+ "构筑：%d 张牌 / %d 次显式升级 / %d 遗物%s"
+	) % [
+		int(run_summary.get("route_steps", 0)),
+		int(run_summary.get("unique_nodes", 0)),
+		_zone_name(str(run_summary.get("deepest_zone", "outer"))),
+		int(run_summary.get("battles_won", 0)),
+		int(run_summary.get("battles_started", 0)),
+		int(run_summary.get("extraction_decisions", 0)),
+		(run_summary.get("deck_ids", []) as Array).size(),
+		(run_summary.get("upgraded_card_ids", []) as Array).size(),
+		(run_summary.get("relic_ids", []) as Array).size(),
+		(
+			"　失联对象：%s" % str(run_summary.get("death_enemy_id", ""))
+			if not success and not str(run_summary.get("death_enemy_id", "")).is_empty()
+			else ""
+		),
+	]
 	notice_label.text = (
 		"该 run_id 已结算；本页仅重放结果，不会重复发奖。"
 		if bool(settlement.get("already_settled", false))
@@ -134,3 +161,10 @@ func _method_name(method: String) -> String:
 		"core":
 			return "核心撤离"
 	return "稳定撤离"
+
+
+func _zone_name(zone: String) -> String:
+	match zone:
+		"core": return "核心区"
+		"deep": return "深层区"
+	return "外缘区"

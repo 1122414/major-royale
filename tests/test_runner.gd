@@ -30,6 +30,8 @@ const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_s
 const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
 const ExtractionSupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const ExtractionTutorialSystemScript := preload("res://src/logic/extraction/tutorial_system.gd")
+const ExtractionBehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
@@ -71,6 +73,7 @@ func _ready() -> void:
 	_test_extraction_protocol_pressure_and_growth()
 	_test_extraction_node_economy_and_escape()
 	_test_extraction_meta_growth_and_support()
+	_test_extraction_delivery_content()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -163,8 +166,8 @@ func _test_world_package_contract() -> void:
 	assert(version_loop.get_rule_catalog_entries("patch_notices").size() == 3, "版本回环首轮应配置三条公告")
 	assert(Config.get_character_world_id("qixu") == "version_loop" and Config.get_character_world_id("mimo") == "version_loop", "祈序、绯澜、循迹与弥默应归属版本回环世界")
 	var extraction: Resource = Config.get_world("meme_extraction")
-	assert(extraction != null and extraction.name == "模因远征", "模因远征基础世界包应被加载")
-	assert(extraction.availability == "foundation" and not extraction.is_playable(), "阶段0入口不得混入正式可玩世界")
+	assert(extraction != null and extraction.name == "模因远征", "模因远征世界包应被加载")
+	assert(extraction.availability == "available" and extraction.is_playable(), "阶段7外测入口必须进入发布构建")
 	assert(extraction.character_ids == ["mimo_extraction"], "模因远征必须引用独立的新弥默角色定义")
 	var extraction_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
 	assert(extraction_scene != null, "模因远征开发场景应可加载")
@@ -1452,6 +1455,114 @@ func _test_extraction_meta_growth_and_support() -> void:
 	print("TEST: 仓库、装备耐久、元精、支援与幂等局外结算通过")
 
 
+func _test_extraction_delivery_content() -> void:
+	var extraction_events: Array[Resource] = []
+	for event in Config.events.values():
+		if str(event.area) == "meme_extraction":
+			extraction_events.append(event)
+	assert(Config.events.size() == 29, "事件池应包含19个旧事件与10个模因远征事件")
+	assert(extraction_events.size() == 10, "模因远征必须锁定10个独立事件")
+	for event_id in ExtractionNodeEconomyScript.EVENT_IDS:
+		var event_view := ExtractionNodeEconomyScript.get_event_view(str(event_id))
+		assert(not event_view.is_empty(), "内容清单事件必须可加载: %s" % event_id)
+		assert((event_view.choices as Array).size() == 2, "每个远征事件必须提供两个明确选项")
+
+	var event_state: Variant = ExtractionRunStateScript.create(
+		85001,
+		0,
+		"pity",
+		"mx_contract_core",
+		"delivery-event"
+	)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(event_state, Config.map_templates).valid), "事件测试地图生成失败")
+	event_state.inventory["local_gold"] = 999
+	var event_coord: Array = event_state.board.get_coords_by_node_type("event")[0]
+	var event_index: int = int(event_state.board.get_cell_index(event_coord))
+	for event_id in ExtractionNodeEconomyScript.EVENT_IDS:
+		event_state.board.cells[event_index]["payload_id"] = str(event_id)
+		event_state.board.cells[event_index]["reward_state"] = "available"
+		var hunt_before := int(event_state.hunt.get("global", 0))
+		var result := ExtractionNodeEconomyScript.interact_node(
+			event_state,
+			event_coord,
+			"risk",
+			Config.cards
+		)
+		assert(bool(result.applied), "远征事件风险选项必须可结算: %s" % event_id)
+		assert(int(event_state.hunt.global) == mini(100, hunt_before + 6), "风险事件必须明确增加6追猎")
+
+	var tutorial_state: Variant = ExtractionRunStateScript.create(
+		85002,
+		0,
+		"record",
+		"",
+		"delivery-tutorial"
+	)
+	ExtractionBehaviorLogScript.set_tester_id(tutorial_state, "T01")
+	assert(
+		str(tutorial_state.inventory.run_metrics.tester_id) == "T01",
+		"外测编号必须保留数字字符"
+	)
+	assert(
+		ExtractionBehaviorLogScript._safe_filename("1785000000-123456") == "1785000000-123456",
+		"行为日志文件名必须保留数字型run_id"
+	)
+	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "首次进入地图应显示渐进教学")
+	assert(ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "同一教学步骤不得重复弹出")
+	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move").is_empty(), "首次移动应解释双层追猎与过载")
+	var restored_tutorial: Variant = ExtractionRunStateScript.from_dict(tutorial_state.to_dict())
+	assert(restored_tutorial != null, "教学与日志状态必须进入独立存档")
+	assert(ExtractionTutorialSystemScript.claim_step(restored_tutorial, "first_move").is_empty(), "恢复后教学进度不得倒退")
+
+	ExtractionBehaviorLogScript.start_run(tutorial_state)
+	ExtractionBehaviorLogScript.record_movement(tutorial_state, "mx_walk", {
+		"success": true,
+		"destination": [1, 1],
+		"tick_advanced": 1,
+	})
+	ExtractionBehaviorLogScript.record_battle_started(tutorial_state, {
+		"enemy_id": "mx_cache_hound",
+		"contact_type": "pursued",
+	})
+	ExtractionBehaviorLogScript.record_battle_result(tutorial_state, true, {
+		"enemy_id": "mx_cache_hound",
+	})
+	var summary := ExtractionBehaviorLogScript.build_summary(tutorial_state, true)
+	assert(int(summary.route_steps) == 1 and int(summary.unique_nodes) >= 1, "路线摘要必须记录移动与唯一节点")
+	assert(int(summary.battles_started) == 1 and int(summary.battles_won) == 1, "战斗摘要必须区分开战与胜利")
+	assert((summary.deck_ids as Array).is_empty(), "纯状态测试不得发明构筑内容")
+
+	var required_art_paths := [
+		"res://assets/sprites/bg/meme_extraction_map.png",
+		"res://assets/sprites/bg/meme_extraction_battle_corridor.png",
+		"res://assets/sprites/bg/meme_extraction_battle_treasure.png",
+		"res://assets/sprites/bg/meme_extraction_battle_extraction.png",
+		"res://assets/sprites/chars/player_mimo_extraction.png",
+		"res://assets/sprites/chars/mimo/portrait_neutral.png",
+		"res://assets/sprites/map/mimo/mimo_south.png",
+		"res://assets/sprites/map/mimo/mimo_west.png",
+		"res://assets/sprites/map/mimo/mimo_north.png",
+		"res://assets/sprites/map/mimo/mimo_east.png",
+	]
+	for path in required_art_paths:
+		assert(ResourceLoader.exists(path), "阶段7运行时素材缺失: %s" % path)
+	for enemy_id in [
+		"mx_vault_guardian", "mx_cache_hound", "mx_jump_hunter",
+		"mx_patrol_orbit", "mx_ambush_barrage", "mx_resource_scavenger",
+		"mx_nest_master", "mx_red_executor", "mx_zero_maintainer",
+	]:
+		assert(ResourceLoader.exists("res://assets/sprites/chars/enemies/%s.png" % enemy_id), "敌人战斗图缺失: %s" % enemy_id)
+		assert(ResourceLoader.exists("res://assets/sprites/map/enemies/%s.png" % enemy_id), "敌人地图图标缺失: %s" % enemy_id)
+	for card_id in [
+		"mx_emergency_ration", "mx_version_adaptation", "mx_compensation_mail",
+		"mx_ten_pull", "mx_reverse_track", "mx_soul_hit",
+		"mx_record", "mx_storm_rollback", "mx_one_click_clear",
+		"mx_en_ne", "mx_flame_marketing", "mx_global_comeback",
+	]:
+		assert(ResourceLoader.exists("res://assets/sprites/cards/%s.png" % card_id), "首批远征卡图缺失: %s" % card_id)
+	print("TEST: 10事件、渐进教学、本地摘要与阶段7运行时美术通过")
+
+
 func _make_extraction_support_battle() -> Battle:
 	var player := Character.new("mimo-support-test", "弥默", 72, true)
 	player.major_id = "mimo_extraction"
@@ -2452,7 +2563,7 @@ func _test_scaled_finishers() -> void:
 
 
 func _test_event_chains_and_relic_synergies() -> void:
-	assert(Config.events.size() == 19, "事件池应包含 14 个校园事件与 5 个版本回环异闻")
+	assert(Config.events.size() == 29, "事件池应包含14个校园事件、5个版本回环异闻与10个模因远征事件")
 	GameState.start_run("computer")
 	var handler := EventHandler.new(GameState.player_stats)
 	handler.apply_event(Config.events["pop_quiz"], 0)
@@ -3258,8 +3369,8 @@ func _test_delivery_screen_flow() -> void:
 	assert(menu.get_node("MenuSidebar/Margin/VBox/StartButton") is Button, "主菜单应提供开始游戏入口")
 	assert(menu.get_node("MenuSidebar/Margin/VBox/AchievementsButton") is Button, "主菜单应提供成就入口")
 	assert(menu.get_node("MenuSidebar/Margin/VBox/ProgressionButton") is Button, "主菜单应提供局外成长入口")
-	assert("校园世界" in menu.get_node("MajorCallout/Margin/VBox/Stats").text, "中枢档案应展示唯一初始世界")
-	assert("未发现其他世界" in menu.get_node("MajorCallout/Margin/VBox/Survivors").text, "首次进入不得展示空世界入口")
+	assert("模因远征" in menu.get_node("MajorCallout/Margin/VBox/Stats").text, "主菜单应展示模因远征默认入口")
+	assert("旧版档案" in menu.get_node("MajorCallout/Margin/VBox/Survivors").text, "主菜单应保留校园与版本回环入口")
 	menu.queue_free()
 	await get_tree().process_frame
 

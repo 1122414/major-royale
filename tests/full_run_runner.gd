@@ -25,7 +25,8 @@ func _run_full_game() -> void:
 	get_tree().root.add_child(menu)
 	get_tree().current_scene = menu
 	await get_tree().process_frame
-	menu.get_node("MenuSidebar/Margin/VBox/StartButton").pressed.emit()
+	# 默认开始键现进入模因远征；旧校园整局回归从“旧版档案”入口启动。
+	menu.get_node("MenuSidebar/Margin/VBox/MajorButton").pressed.emit()
 
 	var world_select = await _wait_for_scene("WorldSelectScreen")
 	world_select._enter_world("campus")

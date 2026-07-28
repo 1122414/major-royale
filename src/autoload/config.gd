@@ -222,6 +222,22 @@ func _load_catalog_folder(folder_path: String, collection_key: String, required_
 
 
 func _validate_extraction_references() -> void:
+	var extraction_event_count := 0
+	for event in events.values():
+		if str(event.area) != "meme_extraction":
+			continue
+		extraction_event_count += 1
+		if event.choices.size() != 2:
+			push_error("模因远征事件 %s 必须提供两个明确选项" % event.id)
+		for choice in event.choices:
+			if (
+				str(choice.get("id", "")).is_empty()
+				or str(choice.get("label", "")).is_empty()
+				or choice.get("effects", []) is not Array
+			):
+				push_error("模因远征事件 %s 的选项契约不完整" % event.id)
+	if extraction_event_count != 10:
+		push_error("模因远征事件数量必须为10，当前为%d" % extraction_event_count)
 	for enemy in enemies.values():
 		if not str(enemy.id).begins_with("mx_"):
 			continue

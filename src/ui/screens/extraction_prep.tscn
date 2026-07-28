@@ -123,9 +123,20 @@ text = "世界种子"
 vertical_alignment = 1
 
 [node name="Seed" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
-custom_minimum_size = Vector2(240, 46)
+custom_minimum_size = Vector2(190, 46)
 layout_mode = 2
 placeholder_text = "留空则随机"
+
+[node name="TesterLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+layout_mode = 2
+text = "外测编号"
+vertical_alignment = 1
+
+[node name="Tester" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
+custom_minimum_size = Vector2(150, 46)
+layout_mode = 2
+placeholder_text = "如 T01（可空）"
+max_length = 32
 
 [node name="ContractConfig" type="HBoxContainer" parent="Center/Margin/VBox"]
 layout_mode = 2

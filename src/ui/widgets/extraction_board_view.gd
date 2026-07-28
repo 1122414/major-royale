@@ -5,7 +5,7 @@ extends Control
 signal target_hovered(coord: Array)
 signal target_selected(coord: Array)
 
-const COLOR_BG := Color("#07111c")
+const COLOR_BG := Color(0.027, 0.067, 0.11, 0.9)
 const COLOR_LINK_HIDDEN := Color("#152337")
 const COLOR_LINK_REVEALED := Color("#28536a")
 const COLOR_OUTER := Color("#2fc3d5")
@@ -22,6 +22,7 @@ var cursor_coord: Array = []
 var movement_preview: Dictionary = {}
 var world_tick: int = 0
 var _hovered_coord: Array = []
+var _enemy_icon_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -210,24 +211,71 @@ func _draw_entities() -> void:
 			color = Color("#f0a83a")
 		elif enemy_id == "mx_zero_maintainer":
 			color = Color("#d96bff")
-		var rect := Rect2(position - Vector2(9, 9), Vector2(18, 18))
-		draw_rect(rect, Color("#080b12"), true)
-		draw_rect(rect.grow(-3.0), color, true)
+		var icon := _get_enemy_icon(enemy_id)
+		if icon != null:
+			var icon_rect := Rect2(position - Vector2(15, 15), Vector2(30, 30))
+			draw_texture_rect(icon, icon_rect, false, Color.WHITE)
+		else:
+			var rect := Rect2(position - Vector2(9, 9), Vector2(18, 18))
+			draw_rect(rect, Color("#080b12"), true)
+			draw_rect(rect.grow(-3.0), color, true)
+		_draw_intent_icon(position + Vector2(-15, -15), str(entity.get("behavior", "")), color)
 		var next_coord: Array = entity.get("next_coord", coord)
 		if next_coord.size() == 2 and next_coord != coord:
 			var next_position := _coord_to_position(next_coord)
 			draw_dashed_line(position, next_position, Color(color, 0.78), 2.0, 6.0, true, true)
 			draw_circle(next_position, 7.0, Color(color, 0.24))
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
-		draw_string(
-			ThemeDB.fallback_font,
-			position + Vector2(10, -9),
-			str(remaining),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			11,
-			color
-		)
+		if remaining <= 9:
+			draw_string(
+				ThemeDB.fallback_font,
+				position + Vector2(10, -9),
+				str(remaining),
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				11,
+				color
+			)
+
+
+func _get_enemy_icon(enemy_id: String) -> Texture2D:
+	if _enemy_icon_cache.has(enemy_id):
+		return _enemy_icon_cache[enemy_id] as Texture2D
+	var path := "res://assets/sprites/map/enemies/%s.png" % enemy_id
+	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_enemy_icon_cache[enemy_id] = texture
+	return texture
+
+
+func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
+	draw_circle(position, 7.0, Color("#07111c"))
+	match behavior:
+		"guard":
+			draw_arc(position, 4.5, PI, TAU, 8, color, 2.0, true)
+			draw_line(position + Vector2(-4, 0), position + Vector2(0, 5), color, 2.0, true)
+			draw_line(position + Vector2(4, 0), position + Vector2(0, 5), color, 2.0, true)
+		"chase":
+			draw_polyline(PackedVector2Array([
+				position + Vector2(-4, -4),
+				position + Vector2(2, 0),
+				position + Vector2(-4, 4),
+			]), color, 2.2, true)
+		"patrol":
+			draw_arc(position, 4.5, 0.25, TAU - 0.55, 10, color, 2.0, true)
+			draw_colored_polygon(PackedVector2Array([
+				position + Vector2(4, -3),
+				position + Vector2(6, 1),
+				position + Vector2(1, 0),
+			]), color)
+		"loot":
+			draw_colored_polygon(PackedVector2Array([
+				position + Vector2(0, -5),
+				position + Vector2(5, 0),
+				position + Vector2(0, 5),
+				position + Vector2(-5, 0),
+			]), color)
+		_:
+			draw_circle(position, 2.5, color)
 
 
 func _coord_at_position(position: Vector2) -> Array:

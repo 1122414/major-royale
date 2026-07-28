@@ -37,3 +37,5 @@ env/
 # Tools
 tools/Godot.app/
 tools/*.zip
+/build/*
+!/build/.gdignore

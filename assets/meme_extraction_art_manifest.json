@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "world_id": "meme_extraction",
+  "source_policy": "源图只读保留；运行时资产由 tools/standardize_meme_assets.py 生成。",
+  "backgrounds": {
+    "map": "res://assets/sprites/bg/meme_extraction_map.png",
+    "battle_corridor": "res://assets/sprites/bg/meme_extraction_battle_corridor.png",
+    "battle_treasure": "res://assets/sprites/bg/meme_extraction_battle_treasure.png",
+    "battle_extraction": "res://assets/sprites/bg/meme_extraction_battle_extraction.png"
+  },
+  "card_art": {
+    "mx_emergency_ration": "res://assets/sprites/cards/mx_emergency_ration.png",
+    "mx_version_adaptation": "res://assets/sprites/cards/mx_version_adaptation.png",
+    "mx_compensation_mail": "res://assets/sprites/cards/mx_compensation_mail.png",
+    "mx_ten_pull": "res://assets/sprites/cards/mx_ten_pull.png",
+    "mx_reverse_track": "res://assets/sprites/cards/mx_reverse_track.png",
+    "mx_soul_hit": "res://assets/sprites/cards/mx_soul_hit.png",
+    "mx_record": "res://assets/sprites/cards/mx_record.png",
+    "mx_storm_rollback": "res://assets/sprites/cards/mx_storm_rollback.png",
+    "mx_one_click_clear": "res://assets/sprites/cards/mx_one_click_clear.png",
+    "mx_en_ne": "res://assets/sprites/cards/mx_en_ne.png",
+    "mx_flame_marketing": "res://assets/sprites/cards/mx_flame_marketing.png",
+    "mx_global_comeback": "res://assets/sprites/cards/mx_global_comeback.png"
+  },
+  "mimo": {
+    "battle": "res://assets/sprites/chars/player_mimo_extraction.png",
+    "portrait": "res://assets/sprites/chars/mimo/portrait_neutral.png",
+    "directions": {
+      "south": "res://assets/sprites/map/mimo/mimo_south.png",
+      "west": "res://assets/sprites/map/mimo/mimo_west.png",
+      "north": "res://assets/sprites/map/mimo/mimo_north.png",
+      "east": "res://assets/sprites/map/mimo/mimo_east.png"
+    },
+    "expressions": {
+      "neutral": "res://assets/sprites/chars/mimo/portrait_neutral.png",
+      "alert": "res://assets/sprites/chars/mimo/portrait_alert.png",
+      "determined": "res://assets/sprites/chars/mimo/portrait_determined.png",
+      "relieved": "res://assets/sprites/chars/mimo/portrait_relieved.png"
+    },
+    "poses": {
+      "ready": "res://assets/sprites/chars/mimo/pose_ready.png",
+      "walk": "res://assets/sprites/chars/mimo/pose_walk.png",
+      "cast": "res://assets/sprites/chars/mimo/pose_cast.png",
+      "defend": "res://assets/sprites/chars/mimo/pose_defend.png",
+      "recover": "res://assets/sprites/chars/mimo/pose_recover.png",
+      "extract": "res://assets/sprites/chars/mimo/pose_extract.png"
+    }
+  },
+  "enemies": {
+    "mx_vault_guardian": {
+      "battle": "res://assets/sprites/chars/enemies/mx_vault_guardian.png",
+      "map": "res://assets/sprites/map/enemies/mx_vault_guardian.png"
+    },
+    "mx_cache_hound": {
+      "battle": "res://assets/sprites/chars/enemies/mx_cache_hound.png",
+      "map": "res://assets/sprites/map/enemies/mx_cache_hound.png"
+    },
+    "mx_jump_hunter": {
+      "battle": "res://assets/sprites/chars/enemies/mx_jump_hunter.png",
+      "map": "res://assets/sprites/map/enemies/mx_jump_hunter.png"
+    },
+    "mx_patrol_orbit": {
+      "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
+      "map": "res://assets/sprites/map/enemies/mx_patrol_orbit.png"
+    },
+    "mx_ambush_barrage": {
+      "battle": "res://assets/sprites/chars/enemies/mx_ambush_barrage.png",
+      "map": "res://assets/sprites/map/enemies/mx_ambush_barrage.png"
+    },
+    "mx_resource_scavenger": {
+      "battle": "res://assets/sprites/chars/enemies/mx_resource_scavenger.png",
+      "map": "res://assets/sprites/map/enemies/mx_resource_scavenger.png"
+    },
+    "mx_nest_master": {
+      "battle": "res://assets/sprites/chars/enemies/mx_nest_master.png",
+      "map": "res://assets/sprites/map/enemies/mx_nest_master.png"
+    },
+    "mx_red_executor": {
+      "battle": "res://assets/sprites/chars/enemies/mx_red_executor.png",
+      "map": "res://assets/sprites/map/enemies/mx_red_executor.png"
+    },
+    "mx_zero_maintainer": {
+      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer.png",
+      "map": "res://assets/sprites/map/enemies/mx_zero_maintainer.png"
+    }
+  },
+  "procedural_ui": [
+    "board_nodes",
+    "board_paths",
+    "enemy_intents",
+    "status_frames",
+    "card_frames",
+    "protocol_badges"
+  ],
+  "generated_sources": {
+    "mimo_expressions": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_expressions_source_v1.png",
+    "mimo_key_poses": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_key_poses_source_v1.png",
+    "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png"
+  }
+}

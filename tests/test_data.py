@@ -6,6 +6,7 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 CARD_ART_DIR = Path(__file__).parent.parent / "assets" / "sprites" / "cards"
+ROOT = Path(__file__).parent.parent
 
 
 def _json_files(folder: str):
@@ -49,7 +50,7 @@ def test_content_baseline():
     assert len(_json_files("majors")) == 10
     assert len(_load_all_cards()) == 387
     assert len(_load_all_enemies()) == 43
-    assert sum(1 for _ in _all_records("events", "events")) == 19
+    assert sum(1 for _ in _all_records("events", "events")) == 29
 
 
 def test_world_packages_reference_existing_content():
@@ -78,9 +79,9 @@ def test_world_packages_reference_existing_content():
         assert isinstance(world.get("run_state_schema", {}), dict)
 
 
-def test_meme_extraction_foundation_is_isolated():
+def test_meme_extraction_is_primary_playable_world():
     world = json.loads((DATA_DIR / "worlds" / "meme_extraction.json").read_text(encoding="utf-8"))
-    assert world["availability"] == "foundation"
+    assert world["availability"] == "available"
     assert world["character_ids"] == ["mimo_extraction"]
     assert world["selection_scene_path"] == "res://src/ui/screens/major_select.tscn"
     assert world["exploration_scene_path"] == "res://src/ui/screens/extraction_map.tscn"
@@ -149,6 +150,81 @@ def test_events_loadable():
             assert "id" in event
             assert "name" in event
             assert "description" in event
+
+
+def test_meme_extraction_event_contract():
+    events = [
+        event
+        for _file, event in _all_records("events", "events")
+        if event.get("area") == "meme_extraction"
+    ]
+    expected_ids = {
+        "mx_event_broken_index",
+        "mx_event_gray_site",
+        "mx_event_trend_sink",
+        "mx_event_bug_bounty",
+        "mx_event_abandoned_cache",
+        "mx_event_false_extraction",
+        "mx_event_protocol_fork",
+        "mx_event_ownerless_vault",
+        "mx_event_maintenance_broadcast",
+        "mx_event_core_echo",
+    }
+    assert {event["id"] for event in events} == expected_ids
+    for event in events:
+        assert len(event["choices"]) == 2
+        assert {choice["id"] for choice in event["choices"]} == {"safe", "risk"}
+        for choice in event["choices"]:
+            assert choice["label"]
+            assert choice["description"]
+            assert isinstance(choice["effects"], list) and choice["effects"]
+
+
+def test_meme_extraction_runtime_art_manifest():
+    global_manifest = json.loads(
+        (ROOT / "assets" / "art_manifest.json").read_text(encoding="utf-8")
+    )
+    assert (
+        global_manifest["meme_extraction"]["manifest"]
+        == "meme_extraction_art_manifest.json"
+    )
+
+    manifest_path = ROOT / "assets" / "meme_extraction_art_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["world_id"] == "meme_extraction"
+    assert len(manifest["backgrounds"]) == 4
+    assert len(manifest["card_art"]) == 12
+    assert len(manifest["mimo"]["directions"]) == 4
+    assert len(manifest["mimo"]["expressions"]) == 4
+    assert len(manifest["mimo"]["poses"]) == 6
+    assert len(manifest["enemies"]) == 9
+
+    def resolve(resource_path: str) -> Path:
+        assert resource_path.startswith("res://")
+        return ROOT / resource_path.removeprefix("res://")
+
+    runtime_paths = list(manifest["backgrounds"].values())
+    runtime_paths += list(manifest["card_art"].values())
+    runtime_paths += [manifest["mimo"]["battle"], manifest["mimo"]["portrait"]]
+    runtime_paths += list(manifest["mimo"]["directions"].values())
+    runtime_paths += list(manifest["mimo"]["expressions"].values())
+    runtime_paths += list(manifest["mimo"]["poses"].values())
+    for enemy in manifest["enemies"].values():
+        runtime_paths += [enemy["battle"], enemy["map"]]
+    for resource_path in runtime_paths:
+        image_path = resolve(resource_path)
+        assert image_path.exists(), f"运行时美术缺失: {resource_path}"
+        data = image_path.read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+
+    for resource_path in manifest["backgrounds"].values():
+        data = resolve(resource_path).read_bytes()
+        assert struct.unpack(">II", data[16:24]) == (2560, 1440)
+    for resource_path in manifest["card_art"].values():
+        data = resolve(resource_path).read_bytes()
+        assert struct.unpack(">II", data[16:24]) == (512, 512)
+    for source_path in manifest["generated_sources"].values():
+        assert resolve(source_path).exists()
 
 
 def test_major_starter_deck_cards_exist():
