@@ -127,7 +127,7 @@ func _refresh_meta_progress() -> void:
 	]
 	world_portal.text = "旧版档案：校园世界 / 版本回环"
 	world_portal_state.text = "独立存档 · 随时可返回"
-	world_hint.text = "新模式不含答辩窗口；旧校园与旧版本回环的代码、数据和进度均保留。"
+	world_hint.text = "进入漂移数据海，规划路线、回收模因，并在追猎升级前完成撤离。旧世界可从「旧版档案」进入。"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

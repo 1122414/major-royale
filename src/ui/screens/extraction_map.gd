@@ -153,18 +153,19 @@ func _preview_target(coord: Array) -> void:
 		int(current_preview.get("ap_cost", 0))
 	)
 	var cell: Dictionary = state.board.get_cell(coord)
-	var reveal_text := "已揭示" if bool(cell.get("revealed", false)) else "迷雾"
+	var revealed := bool(cell.get("revealed", false))
+	var reveal_text := "情报已确认" if revealed else "迷雾信号"
+	var node_name := _node_name(str(cell.get("node_type", "empty"))) if revealed else "未知节点"
 	var entity: Dictionary = state.board.get_entity_at(coord)
 	var entity_text := ""
-	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))):
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or revealed):
 		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
-		entity_text = " · 敌人：%s [%s]" % [
+		entity_text = "\n敌方信号：%s · %s" % [
 			str(enemy.name) if enemy != null else str(entity.get("enemy_id", "")),
-			str(entity.get("state", "idle")),
+			_behavior_name(str(entity.get("behavior", ""))),
 		]
-	target_info.text = "坐标 %d,%d · %s · %s%s\n%s" % [
-		int(coord[0]),
-		int(coord[1]),
+	target_info.text = "%s · %s\n%s%s\n%s" % [
+		node_name,
 		_zone_name(str(cell.get("zone", "outer"))),
 		reveal_text,
 		entity_text,
@@ -267,7 +268,7 @@ func _refresh_all() -> void:
 		return
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
 	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
-	template_label.text = "%s · 11×11 / %d 活跃格" % [
+	template_label.text = "%s\n%d个信号节点 · 三层污染疆域" % [
 		str(template.get("name", state.board.template_id)),
 		state.board.cells.size(),
 	]
@@ -275,14 +276,14 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "Tick %d　生命 %d/%d　等级 %d　敌人 %d　种子 %d" % [
+	state_label.text = "TICK %02d　生命 %d/%d　协议等级 %d　敌方信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
 		int(state.player.get("run_level", 1)),
 		state.board.entities.size(),
-		state.seed,
 	]
+	state_label.tooltip_text = "本局种子：%d" % state.seed
 	pressure_state.text = (
 		"%s协议　XP %d/%d\n"
 		+ "AP %d/%d　过载 %d（下次-%d生命）\n"
@@ -864,20 +865,20 @@ func _describe_node_result(node_result: Dictionary) -> String:
 
 func _node_name(node_type: String) -> String:
 	match node_type:
-		"start": return "起点"
-		"battle": return "战斗节点"
-		"elite": return "精英节点"
-		"loot": return "物资点"
-		"treasure": return "宝藏房"
-		"merchant": return "游商"
+		"start": return "投放信标"
+		"battle": return "冲突信号"
+		"elite": return "高危目标"
+		"loot": return "物资缓存"
+		"treasure": return "失落秘藏"
+		"merchant": return "灰域商人"
 		"safe_house": return "安全屋"
-		"upgrade": return "升级节点"
-		"event": return "异常事件"
-		"teleport": return "传送中继"
-		"exit_candidate": return "撤离候选"
-		"boss": return "核心 Boss"
-		"core": return "核心区"
-	return "空节点"
+		"upgrade": return "协议升格"
+		"event": return "未知事件"
+		"teleport": return "跃迁锚点"
+		"exit_candidate": return "撤离锚点"
+		"boss": return "污染核心"
+		"core": return "核心信号"
+	return "漂移信号"
 
 
 func _extraction_kind_name(kind: String) -> String:
@@ -979,9 +980,18 @@ func _move_cursor(direction: Vector2i) -> void:
 
 func _zone_name(zone: String) -> String:
 	match zone:
-		"core": return "核心"
-		"deep": return "深层"
-	return "外缘"
+		"core": return "核心污染区"
+		"deep": return "深层噪声带"
+	return "外缘回收带"
+
+
+func _behavior_name(behavior: String) -> String:
+	match behavior:
+		"guard": return "封锁"
+		"chase": return "追击"
+		"patrol": return "巡逻"
+		"loot": return "抢夺"
+	return "待机"
 
 
 func _path_mode_name(path_mode: String) -> String:

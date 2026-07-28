@@ -376,6 +376,18 @@ func _test_extraction_map_scene() -> void:
 	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
 	assert(not moved_cursor.is_empty(), "方向输入必须能移动棋盘游标")
 	assert(moved_cursor != initial_cursor or GameState.extraction_run_state.board.cells.size() > 0, "游标移动不得破坏节点选择")
+	var projected_positions: Array[Vector2] = []
+	for coord in GameState.extraction_run_state.board.get_active_coords():
+		projected_positions.append(board_view._coord_to_position(coord))
+	var projected_bounds := Rect2(projected_positions[0], Vector2.ZERO)
+	for position in projected_positions:
+		projected_bounds = projected_bounds.expand(position)
+	assert(projected_bounds.size.x >= board_view.size.x * 0.78, "活跃路线必须铺满地图主画布宽度")
+	assert(projected_bounds.size.y >= board_view.size.y * 0.68, "活跃路线必须铺满地图主画布高度")
+	var tutorial_panel := scene.get_node("TutorialPanel") as Control
+	var board_rect: Rect2 = board_view.get_global_rect()
+	var tutorial_overlap: Rect2 = board_rect.intersection(tutorial_panel.get_global_rect())
+	assert(tutorial_overlap.size.x <= 4.0, "教学卡不得遮挡主地图路线")
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
@@ -585,6 +597,15 @@ func _test_extraction_encounter_roundtrip() -> void:
 	var extraction_battle := Battle.new(GameState.create_battle_player(), Config.enemies["mx_cache_hound"])
 	assert(extraction_battle.get_rule_set_id() == "meme_extraction", "搜打撤战斗必须使用独立规则集")
 	assert(not bool(extraction_battle.begin_defense_window().get("enabled", true)), "新模式必须完全排除旧答辩窗口")
+	var extraction_elite := Battle.new(GameState.create_battle_player(), Config.enemies["mx_red_executor"])
+	assert(extraction_elite.get_elite_affix_id().is_empty(), "新模式精英不得继承校园时代词缀")
+	assert(extraction_elite.get_elite_affix_text().is_empty(), "新模式战斗界面不得显示旧精英词缀文案")
+	var extraction_potion_info := PotionCatalog.get_info("defense_notes")
+	assert(extraction_potion_info.name == "信号偏转膜", "新模式必须使用独立药水主题文案")
+	var shield_before_potion := extraction_elite.player.shield
+	var extraction_potion_message := PotionCatalog.apply("defense_notes", extraction_elite)
+	assert(extraction_elite.player.shield == shield_before_potion + 14, "新模式信号偏转膜应提供14点护盾")
+	assert("答辩" not in extraction_potion_message, "新模式药水反馈不得泄漏旧答辩文案")
 	GameState.current_world_id = previous_world_id
 	GameState.player_major_id = previous_major_id
 	GameState.extraction_run_state = previous_extraction_state

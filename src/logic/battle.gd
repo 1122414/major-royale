@@ -906,6 +906,9 @@ func _get_current_world_rule_set_id() -> String:
 func _select_and_apply_elite_affix() -> void:
 	if str(enemy_resource.enemy_type) != "elite":
 		return
+	# 校园精英词缀属于旧世界规则，不能泄漏进模因远征的独立战斗规则集。
+	if get_rule_set_id() == "meme_extraction":
+		return
 	var affix_ids: Array = ELITE_AFFIXES.keys()
 	affix_ids.sort()
 	var affix_rng := GameState.make_run_rng("elite_affix:%s:%s" % [enemy.id, GameState.player_major_id], GameState.run_battles_won)

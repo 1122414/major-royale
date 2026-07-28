@@ -37,6 +37,13 @@ const POTIONS := {
 
 
 static func get_info(potion_id: String) -> Dictionary:
+	if potion_id == "defense_notes" and GameState.current_world_id == "meme_extraction":
+		return {
+			"name": "信号偏转膜",
+			"icon": "偏",
+			"desc": "立即获得 14 点护盾。",
+			"rarity": "uncommon",
+		}
 	return POTIONS.get(potion_id, {"name": potion_id, "icon": "?", "desc": "未知药水", "rarity": "common"})
 
 
@@ -82,6 +89,9 @@ static func apply(potion_id: String, battle) -> String:
 			battle.energy += 2
 			return "浓缩能量饮：本回合能量 +2"
 		"defense_notes":
+			if battle.get_rule_set_id() == "meme_extraction":
+				battle.player.gain_shield(14)
+				return "信号偏转膜：护盾 +14"
 			battle.boost_next_defense_window()
 			return "模拟答辩提纲：下一次答辩窗口已强化"
 		"bug_injector":

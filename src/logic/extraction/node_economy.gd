@@ -198,7 +198,7 @@ static func ensure_shop(
 		{"id": "reduce_hunt", "name": "追猎清洗", "price": 32},
 		{"id": "potion:calming_capsule", "name": "镇静胶囊", "price": 22},
 		{"id": "potion:energy_drink", "name": "浓缩能量饮", "price": 22},
-		{"id": "potion:defense_notes", "name": "模拟答辩提纲", "price": 26},
+		{"id": "potion:defense_notes", "name": "信号偏转膜", "price": 26},
 		{"id": "potion:bug_injector", "name": "故障注入剂", "price": 26},
 		{"id": "potion:emergency_bandage", "name": "紧急绷带", "price": 22},
 	]

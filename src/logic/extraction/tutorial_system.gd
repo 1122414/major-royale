@@ -16,7 +16,7 @@ const STEPS := {
 	"battle_enter": {
 		"id": "battle",
 		"title": "接战不会再推进地图 Tick",
-		"body": "地图已先完成结算。战斗胜利会移除对应地图实体并结算一次掉落；新模式不会出现答辩窗口。",
+		"body": "地图已先完成结算。战斗胜利会移除对应地图实体并结算一次掉落；战斗只处理卡牌、协议资源与敌方意图。",
 	},
 	"node_resolved": {
 		"id": "node_economy",
