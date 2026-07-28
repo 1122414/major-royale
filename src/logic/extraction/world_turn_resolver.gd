@@ -8,6 +8,9 @@ const DeploymentDirectorScript := preload("res://src/logic/extraction/deployment
 const EncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
 const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
+const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 
 
 static func resolve_action(
@@ -95,6 +98,19 @@ static func resolve_action(
 		if encounter.is_empty():
 			deployment_result = DeploymentDirectorScript.resolve_tick(state, enemy_catalog)
 			MapAIControllerScript.refresh_ghost_previews(state, enemy_catalog, movement_catalog)
+	var contract_result := ContractSystemScript.update_reveal_progress(state)
+	var extraction_refresh := ExtractionSystemScript.refresh_sites(state)
+	var node_result: Dictionary = {}
+	if encounter.is_empty():
+		node_result = NodeEconomyScript.enter_node(
+			state,
+			destination,
+			Config.cards,
+			Config.items,
+			Config.equipment,
+			Config.pets,
+			Config.loot_tables
+		)
 	var result := {
 		"success": true,
 		"reason": "",
@@ -114,8 +130,110 @@ static func resolve_action(
 		"encounter": encounter,
 		"ai": ai_result,
 		"deployment": deployment_result,
+		"contract": contract_result,
+		"extraction_refresh": extraction_refresh,
+		"node": node_result,
 	}
 	return result
+
+
+static func resolve_extraction_action(
+	state: Variant,
+	action_id: String,
+	site_id: String,
+	enemy_catalog: Dictionary,
+	movement_catalog: Dictionary
+) -> Dictionary:
+	if state == null:
+		return {"success": false, "reason": "缺少一局状态", "tick_advanced": 0}
+	ExtractionSystemScript.refresh_sites(state)
+	if action_id == "cancel":
+		var cancelled := ExtractionSystemScript.cancel(state)
+		return {
+			"success": bool(cancelled.get("cancelled", false)),
+			"reason": str(cancelled.get("reason", "")),
+			"tick_advanced": 0,
+			"extraction": cancelled,
+		}
+	if action_id == "confirm":
+		var confirmed := ExtractionSystemScript.confirm(state)
+		return {
+			"success": bool(confirmed.get("completed", false)),
+			"reason": str(confirmed.get("reason", "")),
+			"tick_advanced": 0,
+			"extraction": confirmed,
+		}
+	var started: Dictionary = {}
+	if action_id == "start":
+		started = ExtractionSystemScript.begin(state, site_id)
+		if not bool(started.get("started", false)):
+			return {
+				"success": false,
+				"reason": str(started.get("reason", "无法启动撤离")),
+				"tick_advanced": 0,
+			}
+	elif action_id == "wait":
+		if str(state.extraction.get("status", "")) not in ["charging", "contested"]:
+			return {"success": false, "reason": "当前没有撤离倒计时", "tick_advanced": 0}
+		var active_site := ExtractionSystemScript.get_active_site(state)
+		if active_site.get("coord", []) != state.player.get("coord", []):
+			return {"success": false, "reason": "离开撤离点后无法继续等待", "tick_advanced": 0}
+	else:
+		return {"success": false, "reason": "未知撤离行动", "tick_advanced": 0}
+
+	state.world_tick += 1
+	state.player["last_noise"] = 0
+	state.player["last_noise_coord"] = (state.player.get("coord", []) as Array).duplicate()
+	var combo_decay := PressureSystemScript.advance_combo_decay(state)
+	var ai_result := MapAIControllerScript.resolve_world_tick(
+		state,
+		enemy_catalog,
+		movement_catalog
+	)
+	var encounter: Dictionary = ai_result.get("encounter", {})
+	var deployment_result: Dictionary = {}
+	if encounter.is_empty():
+		deployment_result = DeploymentDirectorScript.resolve_tick(state, enemy_catalog)
+		MapAIControllerScript.refresh_ghost_previews(state, enemy_catalog, movement_catalog)
+	var countdown := ExtractionSystemScript.advance_charging_tick(state, encounter)
+	var extraction_refresh := ExtractionSystemScript.refresh_sites(state)
+	return {
+		"success": true,
+		"reason": "",
+		"tick_advanced": 1,
+		"world_tick": int(state.world_tick),
+		"started": started,
+		"countdown": countdown,
+		"combo_decay": combo_decay,
+		"ai": ai_result,
+		"deployment": deployment_result,
+		"encounter": encounter,
+		"extraction_refresh": extraction_refresh,
+	}
+
+
+static func resolve_node_teleport(
+	state: Variant,
+	target_coord: Array,
+	enemy_catalog: Dictionary,
+	movement_catalog: Dictionary
+) -> Dictionary:
+	if state == null or target_coord.is_empty():
+		return {"success": false, "reason": "传送目标无效", "tick_advanced": 0}
+	state.board.set_cell_flag(target_coord, "revealed", true)
+	var pattern: Dictionary = (
+		movement_catalog.get("mx_anchor_teleport", {}) as Dictionary
+	).duplicate(true)
+	pattern["consumes_item"] = false
+	pattern["requires_revealed_target"] = false
+	return resolve_action(
+		state,
+		pattern,
+		target_coord,
+		"",
+		enemy_catalog,
+		movement_catalog
+	)
 
 
 static func _failure_from_preview(preview: Dictionary, reason_override: String = "") -> Dictionary:

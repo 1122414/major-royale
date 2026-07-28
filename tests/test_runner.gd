@@ -24,6 +24,10 @@ const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protoc
 const ExtractionProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
 const ExtractionPressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
 const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
+const ExtractionCargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
+const ExtractionContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
@@ -63,6 +67,7 @@ func _ready() -> void:
 	_test_extraction_map_ai_and_deployment()
 	_test_extraction_encounter_roundtrip()
 	_test_extraction_protocol_pressure_and_growth()
+	_test_extraction_node_economy_and_escape()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -244,6 +249,12 @@ func _test_extraction_board_generation() -> void:
 		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
 		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
 		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
+		for required_node_type in ["merchant", "safe_house", "upgrade", "loot", "treasure", "event", "teleport", "elite", "boss"]:
+			assert(
+				not state.board.get_coords_by_node_type(required_node_type).is_empty(),
+				"种子%d缺少必需节点：%s" % [seed, required_node_type]
+			)
+		assert(state.extraction.get("sites", []).size() == 3, "每张地图必须预选三个持久化撤离候选")
 		assert(state.validate(), "生成后的根状态必须通过完整校验")
 		var template_id := str(state.board.template_id)
 		template_counts[template_id] = int(template_counts.get(template_id, 0)) + 1
@@ -744,6 +755,421 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 	GameState.player_major_id = previous_major_id
 	GameState.extraction_run_state = previous_state
 	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_node_economy_and_escape() -> void:
+	var cargo_state: Variant = ExtractionRunStateScript.create(83001, 0, "pity", "", "cargo-test")
+	var sample_reward := {
+		"catalog": "samples",
+		"content_id": "mx_meme_sample",
+		"name": "模因样本",
+		"quantity": 1,
+		"stack_limit": 3,
+		"slots": 1,
+		"value": 18,
+		"source": "test",
+	}
+	assert(bool(ExtractionCargoSystemScript.add_reward(cargo_state, sample_reward).added), "第一份样本应进入货物栏")
+	assert(bool(ExtractionCargoSystemScript.add_reward(cargo_state, sample_reward).stacked), "同类样本应堆叠")
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 1, "堆叠样本只能占一格")
+	assert(int(cargo_state.inventory.cargo_items[0].quantity) == 2, "样本堆叠数量错误")
+	for index in 5:
+		var gear_result := ExtractionCargoSystemScript.add_reward(cargo_state, {
+			"catalog": "equipment",
+			"content_id": "test_gear_%d" % index,
+			"name": "测试装备%d" % index,
+			"quantity": 1,
+			"stack_limit": 1,
+			"slots": 1,
+			"value": 40 + index,
+			"source": "test",
+		})
+		assert(bool(gear_result.added), "六格货物栏应能装入第%d件独立货物" % (index + 1))
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 6, "货物栏应恰好占满六格")
+	var overflow := ExtractionCargoSystemScript.add_reward(cargo_state, {
+		"catalog": "equipment",
+		"content_id": "test_overflow",
+		"name": "溢出装备",
+		"slots": 1,
+		"value": 99,
+	})
+	assert(not bool(overflow.added), "满货物栏不得静默吞入新货物")
+	var replaced_cargo_id := str(cargo_state.inventory.cargo_items[1].cargo_id)
+	var replacement := ExtractionCargoSystemScript.replace_reward(cargo_state, replaced_cargo_id, {
+		"catalog": "equipment",
+		"content_id": "test_replacement",
+		"name": "替换装备",
+		"slots": 1,
+		"value": 88,
+	})
+	assert(bool(replacement.replaced), "满货物栏必须支持明确替换")
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 6, "替换不能改变占格总数")
+	var restored_cargo: Variant = ExtractionRunStateScript.from_dict(cargo_state.to_dict())
+	assert(restored_cargo != null and restored_cargo.validate(), "货物状态必须可完整序列化")
+	assert(ExtractionCargoSystemScript.used_slots(restored_cargo) == 6, "恢复后货物占格必须一致")
+
+	var merchant_state: Variant = ExtractionRunStateScript.create(
+		83002,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"merchant-test"
+	)
+	merchant_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+	ExtractionContractSystemScript.initialize(merchant_state, Config.contracts)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(merchant_state, Config.map_templates).valid), "商店测试地图生成失败")
+	var merchant_coord: Array = merchant_state.board.get_coords_by_node_type("merchant")[0]
+	merchant_state.player["coord"] = merchant_coord.duplicate()
+	merchant_state.inventory["local_gold"] = 999
+	var shop := ExtractionNodeEconomyScript.ensure_shop(
+		merchant_state,
+		merchant_coord,
+		Config.cards,
+		Config.items
+	)
+	var repeated_shop := ExtractionNodeEconomyScript.ensure_shop(
+		merchant_state,
+		merchant_coord,
+		Config.cards,
+		Config.items
+	)
+	assert(shop == repeated_shop, "相同种子与坐标的商店库存必须稳定")
+	var offer_counts := {"card": 0, "relic": 0, "item": 0, "service": 0}
+	var first_card_offer := ""
+	for offer in shop.offers:
+		var offer_type := str(offer.get("type", ""))
+		offer_counts[offer_type] = int(offer_counts.get(offer_type, 0)) + 1
+		if offer_type == "card" and first_card_offer.is_empty():
+			first_card_offer = str(offer.get("offer_id", ""))
+	assert(
+		offer_counts == {"card": 2, "relic": 1, "item": 2, "service": 1},
+		"商店必须固定提供2卡、1遗物、2道具、1服务"
+	)
+	var merchant_tick: int = int(merchant_state.world_tick)
+	var deck_size_before: int = merchant_state.inventory.deck.size()
+	var purchase := ExtractionNodeEconomyScript.purchase(
+		merchant_state,
+		merchant_coord,
+		first_card_offer,
+		Config.cards,
+		Config.items
+	)
+	assert(bool(purchase.purchased), "金币充足时应能购买卡牌")
+	assert(merchant_state.world_tick == merchant_tick, "浏览和购买商店不得推进世界Tick")
+	assert(merchant_state.inventory.deck.size() == deck_size_before + 1, "购买卡牌应加入局内牌组")
+	assert(
+		not bool(ExtractionNodeEconomyScript.purchase(
+			merchant_state,
+			merchant_coord,
+			first_card_offer,
+			Config.cards,
+			Config.items
+		).purchased),
+		"同一商品只能结算一次"
+	)
+	assert(
+		not merchant_state.board.get_coords_by_node_type("loot").is_empty()
+		and not merchant_state.board.get_coords_by_node_type("treasure").is_empty()
+		and not merchant_state.board.get_coords_by_node_type("safe_house").is_empty(),
+		"地图必须同时提供非商人补给路线"
+	)
+
+	var sample_state: Variant = ExtractionRunStateScript.create(
+		83003,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"sample-contract-test"
+	)
+	ExtractionContractSystemScript.initialize(sample_state, Config.contracts)
+	ExtractionBoardGeneratorScript.generate_into_state(sample_state, Config.map_templates)
+	for coord in sample_state.board.get_coords_by_node_type("loot"):
+		ExtractionNodeEconomyScript.enter_node(
+			sample_state,
+			coord,
+			Config.cards,
+			Config.items,
+			Config.equipment,
+			Config.pets,
+			Config.loot_tables
+		)
+	assert(bool(sample_state.contract.completed), "三个物资节点应完成样本合同")
+	assert(int(sample_state.inventory.cargo_items[0].quantity) == 3, "三份样本应堆叠在同一货物格")
+	var contract_refresh := ExtractionSystemScript.refresh_sites(sample_state)
+	assert(not contract_refresh.revealed.is_empty(), "完成合同应开放额外撤离点")
+
+	var treasure_state: Variant = ExtractionRunStateScript.create(
+		83004,
+		0,
+		"record",
+		"mx_contract_treasure",
+		"treasure-contract-test"
+	)
+	treasure_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+	ExtractionContractSystemScript.initialize(treasure_state, Config.contracts)
+	ExtractionBoardGeneratorScript.generate_into_state(treasure_state, Config.map_templates)
+	for coord in treasure_state.board.get_coords_by_node_type("treasure"):
+		ExtractionNodeEconomyScript.enter_node(
+			treasure_state,
+			coord,
+			Config.cards,
+			Config.items,
+			Config.equipment,
+			Config.pets,
+			Config.loot_tables
+		)
+	assert(bool(treasure_state.contract.completed), "两个宝藏节点应完成宝藏合同")
+
+	var safe_coord: Array = treasure_state.board.get_coords_by_node_type("safe_house")[0]
+	treasure_state.player["action_points"] = 1
+	treasure_state.player["overload_stacks"] = 3
+	var interaction_tick: int = int(treasure_state.world_tick)
+	var safe_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		safe_coord,
+		"recover_ap",
+		Config.cards
+	)
+	assert(bool(safe_result.applied), "安全屋应能恢复行动力")
+	assert(int(treasure_state.player.action_points) == 7, "安全屋行动力恢复值错误")
+	assert(int(treasure_state.player.overload_stacks) == 0, "安全屋恢复后应清除过载")
+	assert(treasure_state.world_tick == interaction_tick, "节点交互自身不得重复推进Tick")
+	var upgrade_coord: Array = treasure_state.board.get_coords_by_node_type("upgrade")[0]
+	var upgrade_choices := ExtractionNodeEconomyScript.get_upgrade_choices(
+		treasure_state,
+		upgrade_coord,
+		Config.cards
+	)
+	assert(not upgrade_choices.is_empty(), "升级节点必须提供显式卡牌升级")
+	var upgrade_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		upgrade_coord,
+		"upgrade:%d" % int(upgrade_choices[0].deck_index),
+		Config.cards
+	)
+	assert(bool(upgrade_result.applied), "升级节点的固定选项必须可结算")
+	var event_coord: Array = treasure_state.board.get_coords_by_node_type("event")[0]
+	var hunt_before_event := int(treasure_state.hunt.global)
+	var event_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		event_coord,
+		"risk",
+		Config.cards
+	)
+	assert(bool(event_result.applied), "事件风险选项必须可结算")
+	assert(int(treasure_state.hunt.global) == hunt_before_event + 6, "事件风险选项应增加追猎")
+	assert(treasure_state.world_tick == interaction_tick, "安全屋、升级和事件交互均不得额外推进Tick")
+
+	var pending_state: Variant = ExtractionRunStateScript.create(83005, 0, "pity", "", "pending-cargo-test")
+	ExtractionBoardGeneratorScript.generate_into_state(pending_state, Config.map_templates)
+	for index in 6:
+		ExtractionCargoSystemScript.add_reward(pending_state, {
+			"catalog": "equipment",
+			"content_id": "pending_fill_%d" % index,
+			"name": "占位装备%d" % index,
+			"slots": 1,
+			"value": index,
+		})
+	var pending_treasures: Array[Array] = pending_state.board.get_coords_by_node_type("treasure")
+	var pending_result := ExtractionNodeEconomyScript.enter_node(
+		pending_state,
+		pending_treasures[0],
+		Config.cards,
+		Config.items,
+		Config.equipment,
+		Config.pets,
+		Config.loot_tables
+	)
+	assert(not bool(pending_result.claimed), "满货物栏的宝藏必须进入待处理状态")
+	assert(not pending_state.inventory.pending_node_reward.is_empty(), "待替换宝藏不得丢失")
+	var replacement_cargo_id := str(pending_state.inventory.cargo_items[0].cargo_id)
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_pending_reward(
+			pending_state,
+			"replace",
+			replacement_cargo_id
+		).claimed),
+		"待处理宝藏必须支持替换已有货物"
+	)
+	ExtractionNodeEconomyScript.enter_node(
+		pending_state,
+		pending_treasures[1],
+		Config.cards,
+		Config.items,
+		Config.equipment,
+		Config.pets,
+		Config.loot_tables
+	)
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_pending_reward(pending_state, "abandon").claimed),
+		"待处理宝藏必须支持明确放弃"
+	)
+
+	var early_state: Variant = _make_extraction_escape_state(83006, "mx_contract_samples", 8)
+	var stable_site := _find_extraction_site(early_state, "tick")
+	early_state.player["coord"] = (stable_site.coord as Array).duplicate()
+	var early_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"start",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_start.success) and int(early_start.tick_advanced) == 1, "稳定撤离启动应推进一次Tick")
+	assert(int(early_state.extraction.remaining_ticks) == 1, "稳定撤离首个Tick后应剩余一次等待")
+	var early_wait := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"wait",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_wait.success), "稳定撤离第二个Tick应可继续")
+	assert(str(early_state.extraction.status) == "awaiting_confirmation", "倒计时完成后必须等待玩家确认")
+	var confirmation_tick: int = int(early_state.world_tick)
+	var early_confirm := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"confirm",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_confirm.success) and str(early_state.extraction.status) == "complete", "稳定撤离确认后应完成")
+	assert(early_state.world_tick == confirmation_tick, "最终确认不得推进Tick")
+	assert(not bool(early_state.contract.completed), "合同不得成为成功撤离的强制条件")
+
+	var cancel_state: Variant = _make_extraction_escape_state(83007, "mx_contract_samples", 8)
+	var cancel_site := _find_extraction_site(cancel_state, "tick")
+	cancel_state.player["coord"] = (cancel_site.coord as Array).duplicate()
+	ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"start",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	var cancel_tick: int = int(cancel_state.world_tick)
+	var cancel_result := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"cancel",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(cancel_result.success) and cancel_state.world_tick == cancel_tick, "取消撤离不得推进Tick")
+	assert(str(cancel_state.extraction.status) == "revealed", "取消后撤离点应保持开放")
+	ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"start",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(int(cancel_state.extraction.decision_count) == 2, "重复进入撤离应记录为第二次明确判断")
+
+	var fast_state: Variant = _make_extraction_escape_state(83008, "mx_contract_samples", 0)
+	fast_state.hunt["global"] = 60
+	ExtractionSystemScript.refresh_sites(fast_state)
+	var fast_site := _find_extraction_site(fast_state, "risk_or_contract")
+	fast_state.player["coord"] = (fast_site.coord as Array).duplicate()
+	var fast_hunt_before := int(fast_state.hunt.global)
+	var fast_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		fast_state,
+		"start",
+		str(fast_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(fast_start.success), "高追猎状态应能使用快速撤离")
+	assert(int(fast_state.hunt.global) == fast_hunt_before + 8, "快速撤离应附加追猎代价")
+	assert(str(fast_state.extraction.status) == "awaiting_confirmation", "快速撤离应在一个Tick后等待确认")
+
+	var contract_state: Variant = _make_extraction_escape_state(83009, "mx_contract_samples", 0)
+	contract_state.contract["completed"] = true
+	ExtractionSystemScript.refresh_sites(contract_state)
+	var contract_site := _find_extraction_site(contract_state, "contract")
+	assert(not contract_site.is_empty() and str(contract_site.status) == "revealed", "完成合同应揭示合同撤离点")
+
+	var boss_state: Variant = _make_extraction_escape_state(83010, "mx_contract_boss", 0)
+	var core_site := ExtractionSystemScript.activate_core_site(boss_state)
+	boss_state.player["coord"] = (core_site.coord as Array).duplicate()
+	var core_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		boss_state,
+		"start",
+		str(core_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(core_start.success), "Boss核心撤离应可启动")
+	assert(str(boss_state.extraction.status) == "awaiting_confirmation", "Boss核心撤离应在一个Tick后等待确认")
+
+	var contest_state: Variant = _make_extraction_ai_state([1, 1])
+	contest_state.run_id = "contest-extraction-test"
+	ExtractionSystemScript.setup_sites(contest_state, [[1, 1], [5, 1], [5, 2]])
+	contest_state.world_tick = 8
+	ExtractionSystemScript.refresh_sites(contest_state)
+	_add_extraction_test_entity(contest_state, "contest-hound", "mx_cache_hound", [2, 1], 0)
+	var contest_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		contest_state,
+		"start",
+		"exit:00:stable",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(contest_start.success), "争夺撤离应能启动")
+	assert(not contest_start.encounter.is_empty(), "敌人进入活动撤离点必须触发争夺战")
+	assert(str(contest_start.encounter.contact_type) == "extraction_contest", "撤离接战类型必须为extraction_contest")
+	assert(str(contest_state.extraction.status) == "contested", "争夺战期间倒计时状态应保留")
+	assert(int(contest_state.extraction.remaining_ticks) == 1, "争夺战触发时倒计时仍应继续一次")
+	var contest_tick: int = int(contest_state.world_tick)
+	var contest_context: Variant = EncounterContextScript.from_dict(contest_state.encounter)
+	var contest_battle_result: Variant = ExtractionBattleResultScript.create(
+		contest_context,
+		Config.enemies["mx_cache_hound"],
+		true,
+		60
+	)
+	var contest_applied := ExtractionEncounterBridgeScript.apply_battle_result(
+		contest_state,
+		contest_battle_result
+	)
+	assert(bool(contest_applied.applied), "撤离争夺战结果应可回写地图")
+	assert(contest_state.world_tick == contest_tick, "争夺战返回不得重复推进世界Tick")
+	assert(str(contest_state.extraction.status) == "charging", "争夺胜利后应恢复未完成倒计时")
+	var contest_wait := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		contest_state,
+		"wait",
+		"exit:00:stable",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(contest_wait.success), "争夺胜利后应能继续撤离")
+	assert(str(contest_state.extraction.status) == "awaiting_confirmation", "争夺胜利后剩余倒计时应正常完成")
+	print("TEST: 节点经济、六格货物、合同与争夺撤离闭环通过")
+
+
+func _make_extraction_escape_state(run_seed: int, contract_id: String, world_tick: int) -> Variant:
+	var state: Variant = ExtractionRunStateScript.create(
+		run_seed,
+		0,
+		"pity",
+		contract_id,
+		"escape-test-%d" % run_seed
+	)
+	ExtractionContractSystemScript.initialize(state, Config.contracts)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(state, Config.map_templates).valid), "撤离测试地图生成失败")
+	state.world_tick = world_tick
+	state.board.entities.clear()
+	state.hunt["deployment_progress"] = 0
+	ExtractionSystemScript.refresh_sites(state)
+	return state
+
+
+func _find_extraction_site(state: Variant, reveal_rule: String) -> Dictionary:
+	for site in state.extraction.get("sites", []):
+		if str(site.get("reveal_rule", "")) == reveal_rule:
+			return (site as Dictionary).duplicate(true)
+	return {}
 
 
 func _make_extraction_protocol_battle() -> Battle:

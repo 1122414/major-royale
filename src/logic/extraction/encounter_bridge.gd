@@ -5,6 +5,9 @@ extends RefCounted
 const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
 const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
+const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 
 
 static func begin_encounter(
@@ -44,6 +47,9 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 	var recovered_loot: Dictionary = {}
 	var pressure_result: Dictionary = {}
 	var progression_result: Dictionary = {}
+	var contract_result: Dictionary = {}
+	var extraction_result: Dictionary = {}
+	var node_result: Dictionary = {}
 	if result.victory:
 		if not removed_entity.is_empty():
 			var raw_carried = removed_entity.get("carried_loot", {})
@@ -55,6 +61,7 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 			state.defeated_entity_ids.append(result.entity_id)
 		var enemy: Resource = Config.enemies.get(result.enemy_id) as Resource
 		pressure_result = PressureSystemScript.register_effective_kill(state, enemy)
+		contract_result = ContractSystemScript.progress_from_enemy(state, enemy)
 		progression_result = RunUpgradeSystemScript.grant_xp(
 			state,
 			result.run_xp,
@@ -69,6 +76,21 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 				"recovered_loot": recovered_loot,
 			})
 			state.inventory["pending_loot"] = pending_loot
+		if enemy != null and str(enemy.enemy_type) == "boss":
+			extraction_result = ExtractionSystemScript.activate_core_site(state)
+		ExtractionSystemScript.refresh_sites(state)
+		if str(pending.contact_type) == "extraction_contest":
+			extraction_result = ExtractionSystemScript.resume_after_contest(state)
+		else:
+			node_result = NodeEconomyScript.enter_node(
+				state,
+				state.player.get("coord", []),
+				Config.cards,
+				Config.items,
+				Config.equipment,
+				Config.pets,
+				Config.loot_tables
+			)
 	else:
 		state.extraction["status"] = "failed"
 	state.processed_battle_result_ids.append(result.result_id)
@@ -81,6 +103,9 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 		"run_xp": result.run_xp,
 		"pressure": pressure_result,
 		"progression": progression_result,
+		"contract": contract_result,
+		"extraction": extraction_result,
+		"node": node_result,
 		"loot_table_id": result.loot_table_id,
 		"recovered_loot": recovered_loot,
 	}

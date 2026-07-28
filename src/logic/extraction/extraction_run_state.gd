@@ -8,6 +8,7 @@ const DEFAULT_MAX_HP := 72
 const DEFAULT_ACTION_POINTS := 18
 const DEFAULT_CARGO_SLOTS := 6
 const BoardStateScript := preload("res://src/logic/extraction/board_state.gd")
+const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
 const RunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
 
@@ -71,10 +72,14 @@ static func create(
 		"upgraded_indices": [],
 		"relic_ids": [],
 		"movement_items": [],
+		"utility_items": [],
 		"pending_loot": [],
 		"local_gold": 0,
 		"cargo_capacity": DEFAULT_CARGO_SLOTS,
 		"cargo_items": [],
+		"next_cargo_serial": 1,
+		"shop_inventories": {},
+		"pending_node_reward": {},
 		"equipped_run_gear": {},
 		"active_pet_id": "",
 	}
@@ -83,13 +88,19 @@ static func create(
 		"active_site_id": "",
 		"remaining_ticks": 0,
 		"status": "inactive",
+		"method": "",
+		"completed_tick": -1,
+		"decision_count": 0,
+		"history": [],
 	}
 	state.contract = {
 		"id": _sanitize_id(contract_id, 64),
+		"type": "",
 		"progress": 0,
 		"target": 0,
 		"completed": false,
 		"failed": false,
+		"reward": {},
 	}
 	state.encounter = {}
 	state.protocol = MimoProtocolStateScript.create(state.protocol_id)
@@ -172,6 +183,7 @@ func validate() -> bool:
 		and int(hunt.get("combo", -1)) >= 0
 			and int(hunt.get("combo", 6)) <= 5
 			and int(inventory.get("cargo_capacity", 0)) >= 1
+			and CargoSystemScript.used_slots(self) <= int(inventory.get("cargo_capacity", 0))
 			and protocol is Dictionary
 			and progression is Dictionary
 	)
@@ -229,15 +241,26 @@ static func _sanitize_hunt(value: Variant) -> Dictionary:
 static func _sanitize_inventory(value: Variant) -> Dictionary:
 	var source: Dictionary = value if value is Dictionary else {}
 	var equipped = source.get("equipped_run_gear", {})
+	var cargo_capacity := clampi(int(source.get("cargo_capacity", DEFAULT_CARGO_SLOTS)), 1, 12)
+	var shops = source.get("shop_inventories", {})
+	var pending_node_reward = source.get("pending_node_reward", {})
 	return {
 		"deck": _sanitize_id_array(source.get("deck", [])),
 		"upgraded_indices": _sanitize_int_array(source.get("upgraded_indices", []), 0, 999),
 		"relic_ids": _sanitize_id_array(source.get("relic_ids", [])),
 		"movement_items": _sanitize_id_array(source.get("movement_items", [])),
+		"utility_items": _sanitize_id_array(source.get("utility_items", [])),
 		"pending_loot": _sanitize_dict_array(source.get("pending_loot", [])),
 		"local_gold": clampi(int(source.get("local_gold", 0)), 0, 9999999),
-		"cargo_capacity": clampi(int(source.get("cargo_capacity", DEFAULT_CARGO_SLOTS)), 1, 12),
-		"cargo_items": _sanitize_dict_array(source.get("cargo_items", [])),
+		"cargo_capacity": cargo_capacity,
+		"cargo_items": CargoSystemScript.sanitize_items(source.get("cargo_items", []), cargo_capacity),
+		"next_cargo_serial": clampi(int(source.get("next_cargo_serial", 1)), 1, 1000000),
+		"shop_inventories": shops.duplicate(true) if shops is Dictionary else {},
+		"pending_node_reward": (
+			(pending_node_reward as Dictionary).duplicate(true)
+			if pending_node_reward is Dictionary
+			else {}
+		),
 		"equipped_run_gear": equipped.duplicate(true) if equipped is Dictionary else {},
 		"active_pet_id": _sanitize_id(source.get("active_pet_id", ""), 64),
 	}
@@ -246,13 +269,20 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 static func _sanitize_extraction(value: Variant) -> Dictionary:
 	var source: Dictionary = value if value is Dictionary else {}
 	var status := str(source.get("status", "inactive"))
-	if status not in ["inactive", "revealed", "charging", "contested", "complete", "failed"]:
+	if status not in [
+		"inactive", "revealed", "charging", "contested",
+		"awaiting_confirmation", "complete", "failed",
+	]:
 		status = "inactive"
 	return {
 		"sites": _sanitize_dict_array(source.get("sites", [])),
 		"active_site_id": _sanitize_id(source.get("active_site_id", ""), 64),
 		"remaining_ticks": clampi(int(source.get("remaining_ticks", 0)), 0, 99),
 		"status": status,
+		"method": _sanitize_id(source.get("method", ""), 32),
+		"completed_tick": clampi(int(source.get("completed_tick", -1)), -1, 1000000),
+		"decision_count": clampi(int(source.get("decision_count", 0)), 0, 9999),
+		"history": _sanitize_dict_array(source.get("history", [])),
 	}
 
 
@@ -261,10 +291,16 @@ static func _sanitize_contract(value: Variant) -> Dictionary:
 	var target := clampi(int(source.get("target", 0)), 0, 9999)
 	return {
 		"id": _sanitize_id(source.get("id", ""), 64),
+		"type": _sanitize_id(source.get("type", ""), 64),
 		"progress": clampi(int(source.get("progress", 0)), 0, target if target > 0 else 9999),
 		"target": target,
 		"completed": bool(source.get("completed", false)),
 		"failed": bool(source.get("failed", false)),
+		"reward": (
+			(source.get("reward", {}) as Dictionary).duplicate(true)
+			if source.get("reward", {}) is Dictionary
+			else {}
+		),
 	}
 
 

@@ -47,6 +47,8 @@ static func resolve_world_tick(
 		_resolve_loot_contact(state, entity, result)
 		if destination == state.player.get("coord", []):
 			var contact_type := _contact_type(enemy, entity)
+			if _is_extraction_contest(state, destination):
+				contact_type = "extraction_contest"
 			var context := EncounterBridgeScript.begin_encounter(
 				state,
 				str(entity.get("id", "")),
@@ -108,6 +110,8 @@ static func _plan_destination(
 	movement_catalog: Dictionary
 ) -> Array:
 	var current: Array = entity.get("coord", [])
+	if str(enemy.enemy_type) == "boss":
+		return current.duplicate()
 	var target := _select_target(state, entity)
 	if target.is_empty() or target == current:
 		return current.duplicate()
@@ -253,6 +257,16 @@ static func _contact_type(enemy: Resource, entity: Dictionary) -> String:
 	if configured in ["pursued", "guard_intercept", "ambush", "extraction_contest", "core_boss"]:
 		return configured
 	return "guard_intercept" if str(entity.get("behavior", "")) == "guard" else "pursued"
+
+
+static func _is_extraction_contest(state: Variant, coord: Array) -> bool:
+	if state == null or str(state.extraction.get("status", "")) not in ["charging", "contested"]:
+		return false
+	var active_site_id := str(state.extraction.get("active_site_id", ""))
+	for site in state.extraction.get("sites", []):
+		if str(site.get("id", "")) == active_site_id:
+			return site.get("coord", []) == coord
+	return false
 
 
 static func _distance(first: Array, second: Array) -> int:

@@ -147,7 +147,10 @@ static func _spawn_cells(state: Variant, initial: bool = false) -> Array[Array]:
 	for cell in state.board.cells:
 		var coord: Array = cell.get("coord", [])
 		var node_type := str(cell.get("node_type", "empty"))
-		if node_type in ["start", "exit_candidate", "boss"]:
+		if node_type in [
+			"start", "exit_candidate", "boss",
+			"merchant", "safe_house", "upgrade", "teleport", "elite",
+		]:
 			continue
 		if bool(cell.get("blocked", false)) or not state.board.get_entity_at(coord).is_empty():
 			continue

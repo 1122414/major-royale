@@ -2,6 +2,8 @@ class_name ExtractionBoardGenerator
 extends RefCounted
 ## 11×11 稀疏棋盘生成器：固定宏观骨架，种子决定朝向、入口与节点分配。
 
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
 const BOARD_SIZE := 11
 const CENTER := Vector2i(5, 5)
 
@@ -96,6 +98,7 @@ static func generate_into_state(
 			"reward_state": "hidden",
 			"extraction_state": "inactive",
 		})
+	_assign_content_nodes(cells, state.make_rng("map_content", 0))
 
 	state.board.width = int(chosen_template.get("width", BOARD_SIZE))
 	state.board.height = int(chosen_template.get("height", BOARD_SIZE))
@@ -104,6 +107,7 @@ static func generate_into_state(
 	state.board.entities.clear()
 	state.player["coord"] = start_coord.duplicate()
 	state.player["last_safe_coord"] = start_coord.duplicate()
+	ExtractionSystemScript.setup_sites(state, extraction_coords)
 	var validation := validate_board(state.board)
 	return {
 		"valid": bool(validation.get("valid", false)),
@@ -115,6 +119,25 @@ static func generate_into_state(
 		"extraction_coords": extraction_coords.duplicate(true),
 		"active_cells": cells.size(),
 		"core_entrances": int(validation.get("core_entrances", 0)),
+	}
+
+
+static func ensure_runtime_content(state: Variant) -> Dictionary:
+	if state == null or state.board == null or state.board.cells.is_empty():
+		return {"valid": false}
+	var added_nodes := false
+	if state.board.get_coords_by_node_type("merchant").is_empty():
+		_assign_content_nodes(state.board.cells, state.make_rng("map_content", 0))
+		added_nodes = true
+	if state.extraction.get("sites", []).is_empty():
+		ExtractionSystemScript.setup_sites(
+			state,
+			state.board.get_coords_by_node_type("exit_candidate")
+		)
+	return {
+		"valid": true,
+		"added_nodes": added_nodes,
+		"site_count": state.extraction.get("sites", []).size(),
 	}
 
 
@@ -280,6 +303,54 @@ static func _contains_coord(coords: Array[Array], target: Array) -> bool:
 		if coord == target:
 			return true
 	return false
+
+
+static func _assign_content_nodes(cells: Array[Dictionary], rng: RandomNumberGenerator) -> void:
+	var available_indices: Array[int] = []
+	for index in cells.size():
+		if str(cells[index].get("node_type", "")) == "empty":
+			available_indices.append(index)
+	for index in range(available_indices.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var value := available_indices[index]
+		available_indices[index] = available_indices[swap_index]
+		available_indices[swap_index] = value
+	var assignments := [
+		"merchant", "safe_house", "upgrade",
+		"event", "event",
+		"teleport", "teleport",
+		"treasure", "treasure",
+		"loot", "loot", "loot",
+		"elite", "battle", "battle", "battle",
+	]
+	var event_index := rng.randi_range(0, NodeEconomyScript.EVENT_IDS.size() - 1)
+	for node_type in assignments:
+		if available_indices.is_empty():
+			break
+		var cell_index: int = available_indices.pop_back()
+		cells[cell_index]["node_type"] = node_type
+		cells[cell_index]["reward_state"] = "available"
+		cells[cell_index]["terrain_tags"].append(node_type)
+		match node_type:
+			"loot":
+				cells[cell_index]["payload_id"] = "mx_loot_supply"
+			"treasure":
+				cells[cell_index]["payload_id"] = "mx_loot_treasure"
+			"event":
+				cells[cell_index]["payload_id"] = str(
+					NodeEconomyScript.EVENT_IDS[event_index % NodeEconomyScript.EVENT_IDS.size()]
+				)
+				event_index += 1
+			"teleport":
+				cells[cell_index]["payload_id"] = "mx_teleport_pair"
+			"elite":
+				cells[cell_index]["payload_id"] = "mx_nest_master"
+			"merchant":
+				cells[cell_index]["payload_id"] = "shop:%s" % _coord_key(cells[cell_index].coord)
+
+
+static func _coord_key(coord: Array) -> String:
+	return "%d:%d" % [int(coord[0]), int(coord[1])]
 
 
 static func _sort_coords(first: Array, second: Array) -> bool:
