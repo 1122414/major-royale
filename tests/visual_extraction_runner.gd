@@ -1,0 +1,122 @@
+extends Node
+## 阶段7截图运行器：同一入口捕获整备、地图、战斗和结算四个关键界面。
+
+const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+
+var screen_id := "map"
+var output_path := ""
+
+
+func _ready() -> void:
+	Achievements.save_enabled = false
+	MetaProgression.save_enabled = false
+	GameState.run_save_enabled = false
+	GameState.extraction_save_enabled = false
+	_parse_args()
+	var screen := _build_screen(screen_id)
+	assert(screen != null, "未知视觉回归界面: %s" % screen_id)
+	add_child(screen)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.08).timeout
+	_validate_layout(screen)
+	var image := get_viewport().get_texture().get_image()
+	assert(image != null and not image.is_empty(), "无法取得视觉回归截图")
+	if output_path.is_empty():
+		output_path = "user://visual-regression/%s.png" % screen_id
+	var absolute_path := (
+		ProjectSettings.globalize_path(output_path)
+		if output_path.begins_with("user://") or output_path.begins_with("res://")
+		else output_path
+	)
+	DirAccess.make_dir_recursive_absolute(absolute_path.get_base_dir())
+	assert(image.save_png(absolute_path) == OK, "无法保存视觉回归截图: %s" % absolute_path)
+	print("VISUAL_EXTRACTION_OK %s %dx%d %s" % [
+		screen_id,
+		image.get_width(),
+		image.get_height(),
+		absolute_path,
+	])
+	AudioManager.prepare_shutdown()
+	screen.queue_free()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.5, true).timeout
+	get_tree().quit(0)
+
+
+func _parse_args() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--screen="):
+			screen_id = argument.trim_prefix("--screen=")
+		elif argument.begins_with("--output="):
+			output_path = argument.trim_prefix("--output=")
+
+
+func _build_screen(target: String) -> Node:
+	match target:
+		"menu":
+			return (load("res://src/ui/screens/menu.tscn") as PackedScene).instantiate()
+		"world":
+			GameState.current_world_id = "meme_extraction"
+			return (load("res://src/ui/screens/world_select.tscn") as PackedScene).instantiate()
+		"prep":
+			GameState.current_world_id = "meme_extraction"
+			return (load("res://src/ui/screens/extraction_prep.tscn") as PackedScene).instantiate()
+		"map":
+			GameState.start_extraction_run(9272701, 0, "record", "mx_contract_samples", "VISUAL")
+			return (load("res://src/ui/screens/extraction_map.tscn") as PackedScene).instantiate()
+		"battle":
+			GameState.start_extraction_run(9272702, 1, "trending", "mx_contract_elite", "VISUAL")
+			GameState.current_world_id = "meme_extraction"
+			GameState.player_major_id = "mimo_extraction"
+			GameState.player_stats["current_enemy_id"] = "mx_red_executor"
+			GameState.extraction_run_state.encounter = {
+				"schema_version": 1,
+				"encounter_id": "visual-battle",
+				"enemy_entity_id": "visual-red-executor",
+				"enemy_id": "mx_red_executor",
+				"contact_type": "extraction_contest",
+				"source_coord": [5, 5],
+				"player_initiated": false,
+				"world_tick_paid": true,
+				"state": "in_battle",
+				"metadata": {},
+			}
+			return (load("res://src/ui/screens/battle.tscn") as PackedScene).instantiate()
+		"summary":
+			var state: Variant = ExtractionRunStateScript.create(
+				9272703,
+				0,
+				"pity",
+				"mx_contract_samples",
+				"visual-summary"
+			)
+			state.extraction["status"] = "complete"
+			state.extraction["method"] = "stable"
+			state.world_tick = 24
+			state.contract["completed"] = true
+			GameState.current_world_id = "meme_extraction"
+			GameState.extraction_run_state = state
+			return (load("res://src/ui/screens/extraction_summary.tscn") as PackedScene).instantiate()
+	return null
+
+
+func _validate_layout(screen: Node) -> void:
+	var root_control := screen as Control
+	assert(root_control != null, "视觉回归根节点必须是Control")
+	var viewport_size := get_viewport().get_visible_rect().size
+	assert(root_control.size.x >= viewport_size.x - 1.0, "界面未覆盖视口宽度")
+	assert(root_control.size.y >= viewport_size.y - 1.0, "界面未覆盖视口高度")
+	var critical_paths := {
+		"menu": ["MenuSidebar", "MajorCallout"],
+		"prep": ["Center"],
+		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
+		"battle": ["TopBar", "HandContainer", "ActionPanel"],
+		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
+	}
+	for path in critical_paths.get(screen_id, []):
+		var control := screen.get_node_or_null(path) as Control
+		assert(control != null and control.visible, "关键视觉节点缺失: %s/%s" % [screen_id, path])
+		var rect := control.get_global_rect()
+		assert(rect.size.x > 0.0 and rect.size.y > 0.0, "关键视觉节点尺寸为0: %s" % path)
+		assert(rect.position.x < viewport_size.x and rect.position.y < viewport_size.y, "关键视觉节点完全超出视口: %s" % path)

@@ -14,6 +14,19 @@ func _ready() -> void:
 	var was_ai: bool = GameState.player_stats.get("last_enemy_was_ai", false)
 	var ending_flag: String = str(GameState.player_stats.get("last_ending_flag", ""))
 	var enemy_id: String = str(GameState.player_stats.get("current_enemy_id", ""))
+	var is_extraction_failure := (
+		GameState.current_world_id == "meme_extraction"
+		and not victory
+	)
+	if is_extraction_failure:
+		title_label.text = "带出失败"
+		desc_label.text = "你在模因远征中倒下了。本局新货物已标记为丢失，独立存档保留失败状态供结算读取。"
+		continue_button.text = "返回远征中枢 ▶"
+		AudioManager.play_sfx("lose")
+		AudioManager.play_bgm_for_phase("menu")
+		continue_button.pressed.connect(_on_continue.bind(true))
+		continue_button.grab_focus()
+		return
 	var is_version_loop_finale := victory and enemy_id == "vl_zero_maintenance" and GameState.current_world_id == "version_loop"
 	var is_run_end: bool = (not victory) or (enemy_id == "employment_pressure" and GameState.current_world_id == "campus") or is_version_loop_finale
 
@@ -97,6 +110,9 @@ func _ending_text(flag: String) -> String:
 
 func _on_continue(is_run_end: bool) -> void:
 	AudioManager.play_sfx("click")
+	if GameState.current_world_id == "meme_extraction":
+		GameState.change_screen(GameState.Screen.EXTRACTION_SUMMARY)
+		return
 	if is_run_end:
 		GameState.change_screen(GameState.Screen.RUN_SUMMARY)
 	else:

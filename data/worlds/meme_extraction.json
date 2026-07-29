@@ -1,0 +1,17 @@
+{
+  "id": "meme_extraction",
+  "name": "模因远征",
+  "chapter_title": "弥默协议 · 搜打撤垂直切片",
+  "description": "在稀疏数据棋盘中搜集模因、对抗追猎，并选择何时带出。",
+  "theme_id": "meme_extraction",
+  "rule_set_id": "meme_extraction",
+  "fragment_id": "",
+  "fragment_name": "",
+  "availability": "available",
+  "selection_scene_path": "res://src/ui/screens/major_select.tscn",
+  "exploration_scene_path": "res://src/ui/screens/extraction_map.tscn",
+  "character_ids": ["mimo_extraction"],
+  "shared_card_ids": [],
+  "run_state_schema": {},
+  "rule_catalog": {}
+}

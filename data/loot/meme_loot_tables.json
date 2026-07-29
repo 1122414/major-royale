@@ -1,0 +1,30 @@
+{
+  "loot_tables": [
+    {
+      "id": "mx_loot_supply",
+      "entries": [
+        {"catalog": "items", "id": "mx_acceleration_ticket", "weight": 4},
+        {"catalog": "items", "id": "mx_route_scanner", "weight": 3},
+        {"catalog": "items", "id": "mx_coffee_cell", "weight": 3}
+      ]
+    },
+    {
+      "id": "mx_loot_treasure",
+      "entries": [
+        {"catalog": "equipment", "id": "mx_calibration_lens", "weight": 3},
+        {"catalog": "equipment", "id": "mx_buffer_vest", "weight": 3},
+        {"catalog": "equipment", "id": "mx_scanner_array", "weight": 3},
+        {"catalog": "pets", "id": "mx_pet_path_moth", "weight": 1}
+      ]
+    },
+    {
+      "id": "mx_loot_boss",
+      "entries": [
+        {"catalog": "equipment", "id": "mx_translation_bus", "weight": 2},
+        {"catalog": "equipment", "id": "mx_contest_plating", "weight": 2},
+        {"catalog": "equipment", "id": "mx_deployment_scrambler", "weight": 2},
+        {"catalog": "pets", "id": "mx_pet_echo_jelly", "weight": 1}
+      ]
+    }
+  ]
+}

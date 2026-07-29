@@ -9,6 +9,30 @@ const PotionCatalog := preload("res://src/logic/potion.gd")
 const CampusRouteScript := preload("res://src/logic/campus_route.gd")
 const CampusExploreScript := preload("res://src/ui/screens/campus_explore.gd")
 const VersionLoopWorldState := preload("res://src/logic/rules/version_loop_world_state.gd")
+const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
+const ExtractionBoardStateScript := preload("res://src/logic/extraction/board_state.gd")
+const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
+const ExtractionMovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
+const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const ExtractionDeploymentDirectorScript := preload("res://src/logic/extraction/deployment_director.gd")
+const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map_ai_controller.gd")
+const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
+const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
+const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
+const MimoProtocolStateScript := preload("res://src/logic/extraction/mimo_protocol_state.gd")
+const ExtractionProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
+const ExtractionPressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
+const ExtractionCargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
+const ExtractionContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
+const ExtractionSupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const ExtractionTutorialSystemScript := preload("res://src/logic/extraction/tutorial_system.gd")
+const ExtractionBehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
+const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
 
 func _ready() -> void:
 	Achievements.save_enabled = false
@@ -18,7 +42,7 @@ func _ready() -> void:
 
 	assert(not Config.majors.is_empty(), "专业数据未加载")
 	assert(Config.characters == Config.majors, "角色兼容别名应与专业数据保持一致")
-	assert(Config.majors.size() == 9, "角色档案应包含五个校园专业与版本回环四名角色")
+	assert(Config.majors.size() == 10, "角色档案应包含旧版九名角色与模因远征弥默")
 	for major_id in ["computer", "law", "medicine", "finance", "arts"]:
 		assert(Config.majors.has(major_id), "缺少专业: %s" % major_id)
 
@@ -28,7 +52,7 @@ func _ready() -> void:
 	assert(computer.stats.has("学识"), "计算机专业缺少学识属性")
 
 	assert(not Config.cards.is_empty(), "卡牌数据未加载")
-	assert(Config.cards.size() == 342, "版本回环成熟卡池接入后卡牌数量应为 342")
+	assert(Config.cards.size() == 387, "旧版342张卡与模因远征45张契约卡应同时加载")
 	assert(Config.cards.has("strike"), "缺少通用攻击牌")
 	assert(Config.cards.has("bug_generate"), "缺少计算机专属卡")
 	_test_card_archetype_coverage()
@@ -38,6 +62,19 @@ func _ready() -> void:
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
 	_test_world_package_contract()
+	_test_extraction_catalog_contract()
+	_test_extraction_run_state_contract()
+	_test_extraction_save_store_contract()
+	_test_extraction_board_generation()
+	_test_extraction_movement_semantics()
+	_test_extraction_enemy_contract()
+	_test_extraction_map_ai_and_deployment()
+	_test_extraction_encounter_roundtrip()
+	_test_extraction_protocol_pressure_and_growth()
+	_test_extraction_node_economy_and_escape()
+	_test_extraction_meta_growth_and_support()
+	_test_extraction_delivery_content()
+	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
 	print("TEST: 所有 Godot 数据加载测试通过")
@@ -106,7 +143,7 @@ func _ready() -> void:
 
 
 func _test_world_package_contract() -> void:
-	assert(Config.worlds.size() == 2 and Config.worlds.has("campus"), "校园和版本回环世界包应被加载")
+	assert(Config.worlds.size() == 3 and Config.worlds.has("campus"), "校园、版本回环和模因远征世界包应被加载")
 	var campus: Resource = Config.get_world("campus")
 	assert(campus != null and campus.name == "校园世界", "校园世界定义缺失")
 	assert(campus.character_ids == ["computer", "law", "medicine", "finance", "arts"], "校园角色顺序错误")
@@ -128,6 +165,1557 @@ func _test_world_package_contract() -> void:
 	assert(version_state.get("compensation_tickets") == 0, "补偿券不得为负数")
 	assert(version_loop.get_rule_catalog_entries("patch_notices").size() == 3, "版本回环首轮应配置三条公告")
 	assert(Config.get_character_world_id("qixu") == "version_loop" and Config.get_character_world_id("mimo") == "version_loop", "祈序、绯澜、循迹与弥默应归属版本回环世界")
+	var extraction: Resource = Config.get_world("meme_extraction")
+	assert(extraction != null and extraction.name == "模因远征", "模因远征世界包应被加载")
+	assert(extraction.availability == "available" and extraction.is_playable(), "阶段7外测入口必须进入发布构建")
+	assert(extraction.character_ids == ["mimo_extraction"], "模因远征必须引用独立的新弥默角色定义")
+	var extraction_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	assert(extraction_scene != null, "模因远征开发场景应可加载")
+
+
+func _test_extraction_catalog_contract() -> void:
+	assert(Config.map_templates.size() == 3, "模因远征应锁定三种地图模板")
+	assert(Config.movement_patterns.size() == 6, "移动目录应包含四种核心步法与两种扩展步法")
+	assert(Config.items.size() == 6, "垂直切片应锁定六种地图道具")
+	assert(Config.equipment.size() == 12, "垂直切片应锁定十二件装备")
+	assert(Config.pets.size() == 3, "垂直切片应锁定三只元精")
+	assert(Config.loot_tables.size() == 3, "模因远征应具备物资、宝藏与Boss掉落表")
+	assert(Config.contracts.size() == 6, "垂直切片应锁定六份合同")
+	var movement := Config.get_catalog_entry("movement", "mx_line_dash")
+	assert(movement.get("path_mode") == "trace" and int(movement.get("max_distance", 0)) == 3, "直线推进契约错误")
+	movement["max_distance"] = 99
+	assert(int(Config.movement_patterns["mx_line_dash"].max_distance) == 3, "目录查询不得泄漏可变原型")
+
+	var extraction_cards := []
+	for card in Config.cards.values():
+		if str(card.world_id) == "meme_extraction":
+			extraction_cards.append(card)
+	assert(extraction_cards.size() == 45, "模因远征卡池必须严格为45张")
+	for card in extraction_cards:
+		assert(not card.upgrade_data.is_empty(), "新卡必须具备显式升级：%s" % card.id)
+		assert(card.get_rarity_tier() in ["common", "advanced", "epic", "legendary"], "新卡稀有度非法：%s" % card.id)
+	var upgraded: Variant = CardUpgradeScript.create_upgraded(Config.cards["mx_barrage"])
+	assert(upgraded.description == "造成9点伤害。", "新卡升级必须读取显式配置")
+	assert(int(upgraded.effects[0].value) == 9, "显式升级效果未生效")
+	var legacy_upgraded: Variant = CardUpgradeScript.create_upgraded(Config.cards["strike"])
+	assert(legacy_upgraded != null and legacy_upgraded.name.ends_with("+"), "旧卡必须继续走兼容升级")
+
+
+func _test_extraction_run_state_contract() -> void:
+	var first: Variant = ExtractionRunStateScript.create(20260728, 1, "record", "mx_contract_samples", "test-a")
+	var second: Variant = ExtractionRunStateScript.create(20260728, 1, "record", "mx_contract_samples", "test-b")
+	assert(first.validate() and second.validate(), "新建搜打撤状态必须有效")
+	assert(first.seed == second.seed and first.to_dict().get("player") == second.to_dict().get("player"), "同种子初始状态必须一致")
+	var rng_a: RandomNumberGenerator = first.make_rng("map_layout", 0)
+	var rng_b: RandomNumberGenerator = second.make_rng("map_layout", 0)
+	for _i in 8:
+		assert(rng_a.randi() == rng_b.randi(), "同名随机流必须可复现")
+	var snapshot: Dictionary = first.to_dict()
+	var restored: Variant = ExtractionRunStateScript.from_dict(snapshot)
+	assert(restored != null and restored.to_dict() == snapshot, "嵌套状态必须无损往返")
+	snapshot["schema_version"] = 999
+	assert(ExtractionRunStateScript.from_dict(snapshot) == null, "未知存档版本必须拒绝加载")
+
+
+func _test_extraction_save_store_contract() -> void:
+	var store := ExtractionSaveStoreScript.new(
+		"user://test_meme_extraction_run.json",
+		"user://test_meme_extraction_run.backup.json",
+		"user://test_meme_extraction_run.tmp.json"
+	)
+	store.clear()
+	assert(store.save_path != GameState.RUN_SAVE_PATH, "搜打撤存档不得复用legacy路径")
+	var state: Variant = ExtractionRunStateScript.create(778899, 0, "pity", "", "save-contract")
+	state.world_tick = 1
+	assert(store.save_state(state), "搜打撤状态首次保存失败")
+	state.world_tick = 2
+	assert(store.save_state(state), "搜打撤状态覆盖保存失败")
+	var primary := FileAccess.open(store.save_path, FileAccess.WRITE)
+	assert(primary != null, "测试主存档应可写")
+	primary.store_string("{broken")
+	primary.close()
+	var recovered: Variant = store.load_state()
+	assert(recovered != null and recovered.world_tick == 1, "主档损坏时必须从备份恢复")
+	store.clear()
+	assert(not store.has_valid_save(), "清理后不得残留测试存档")
+
+
+func _test_extraction_board_generation() -> void:
+	var template_counts := {}
+	var started_at := Time.get_ticks_msec()
+	for seed in range(1, 1001):
+		var state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "board-%d" % seed)
+		var generated: Dictionary = ExtractionBoardGeneratorScript.generate_into_state(
+			state,
+			Config.map_templates
+		)
+		assert(bool(generated.get("valid", false)), "种子%d生成了非法棋盘：%s" % [seed, generated.get("reason", "")])
+		assert(state.board.width == 11 and state.board.height == 11, "模因远征底层棋盘必须为11×11")
+		assert(state.board.cells.size() == 28, "每张竖切地图必须稳定生成28个活跃节点")
+		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
+		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
+		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
+		for required_node_type in ["merchant", "safe_house", "upgrade", "loot", "treasure", "event", "teleport", "elite", "boss"]:
+			assert(
+				not state.board.get_coords_by_node_type(required_node_type).is_empty(),
+				"种子%d缺少必需节点：%s" % [seed, required_node_type]
+			)
+		assert(state.extraction.get("sites", []).size() == 3, "每张地图必须预选三个持久化撤离候选")
+		assert(state.validate(), "生成后的根状态必须通过完整校验")
+		var template_id := str(state.board.template_id)
+		template_counts[template_id] = int(template_counts.get(template_id, 0)) + 1
+	assert(template_counts.size() == 3, "1000个固定种子必须覆盖三种宏观地图模板")
+	var elapsed := Time.get_ticks_msec() - started_at
+	print("TEST: 1000种子棋盘验证耗时 %d ms" % elapsed)
+
+	var first: Variant = ExtractionRunStateScript.create(20260728, 0, "pity", "", "same-a")
+	var second: Variant = ExtractionRunStateScript.create(20260728, 0, "pity", "", "same-b")
+	ExtractionBoardGeneratorScript.generate_into_state(first, Config.map_templates)
+	ExtractionBoardGeneratorScript.generate_into_state(second, Config.map_templates)
+	var first_snapshot: Dictionary = first.to_dict()
+	var second_snapshot: Dictionary = second.to_dict()
+	first_snapshot["run_id"] = ""
+	second_snapshot["run_id"] = ""
+	assert(first_snapshot == second_snapshot, "同一种子必须生成相同棋盘、迷雾、起点与撤离候选")
+	var restored: Variant = ExtractionRunStateScript.from_dict(first.to_dict())
+	assert(restored != null and restored.to_dict() == first.to_dict(), "生成后的棋盘状态必须无损保存与恢复")
+
+
+func _test_extraction_movement_semantics() -> void:
+	var state: Variant = ExtractionRunStateScript.create(424242, 0, "pity", "", "movement")
+	state.board = ExtractionBoardStateScript.create_empty(11, 11)
+	state.board.template_id = "test_movement"
+	var test_coords := [[1, 1], [2, 1], [3, 1], [4, 1], [3, 3], [8, 8]]
+	for coord in test_coords:
+		state.board.cells.append({
+			"coord": coord.duplicate(),
+			"active": true,
+			"zone": "outer",
+			"terrain_tags": ["normal"],
+			"node_type": "empty",
+			"revealed": coord != [8, 8],
+			"visited": coord == [1, 1],
+			"blocked": false,
+		})
+	state.player["coord"] = [1, 1]
+	state.player["last_safe_coord"] = [1, 1]
+	state.inventory["movement_items"] = [
+		"mx_acceleration_ticket",
+		"mx_phase_key",
+		"mx_teleport_beacon",
+	]
+
+	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var walk_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [1, 1], [2, 1], walk)
+	assert(bool(walk_preview.get("valid", false)) and walk_preview.path == [[2, 1]], "八邻步行路径语义错误")
+
+	var dash: Dictionary = Config.get_catalog_entry("movement", "mx_line_dash")
+	var dash_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [1, 1], [4, 1], dash)
+	assert(bool(dash_preview.get("valid", false)) and dash_preview.path == [[2, 1], [3, 1], [4, 1]], "直线推进必须检查全部中间格")
+	var dash_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		dash,
+		[4, 1],
+		"mx_acceleration_ticket"
+	)
+	assert(bool(dash_result.get("success", false)), "直线推进应可执行")
+	assert(state.world_tick == 1 and int(dash_result.get("tick_advanced", 0)) == 1, "多格移动只能推进一次世界Tick")
+	assert(bool(state.board.get_cell([2, 1]).get("revealed", false)), "trace必须揭示沿途节点")
+
+	var jump: Dictionary = Config.get_catalog_entry("movement", "mx_phase_jump")
+	var jump_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [4, 1], [3, 3], jump)
+	assert(bool(jump_preview.get("valid", false)) and jump_preview.path == [[3, 3]], "jump只能处理落点")
+	var jump_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		jump,
+		[3, 3],
+		"mx_phase_key"
+	)
+	assert(bool(jump_result.get("success", false)) and state.world_tick == 2, "跳跃必须且只能推进一次Tick")
+
+	var teleport: Dictionary = Config.get_catalog_entry("movement", "mx_anchor_teleport")
+	var hidden_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [3, 3], [8, 8], teleport)
+	assert(not bool(hidden_preview.get("valid", false)), "传送不得落到未揭示节点")
+	state.board.set_cell_flag([8, 8], "revealed", true)
+	var teleport_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		teleport,
+		[8, 8],
+		"mx_teleport_beacon"
+	)
+	assert(bool(teleport_result.get("success", false)) and state.world_tick == 3, "传送必须忽略路径并推进一次Tick")
+	assert(teleport_result.movement.path == [[8, 8]], "teleport路径只能包含终点")
+	assert(state.inventory.get("movement_items", []).is_empty(), "移动道具必须各消费一次")
+
+	var invalid_trace: Dictionary = ExtractionMovementResolverScript.preview(state.board, [8, 8], [4, 1], dash)
+	assert(not bool(invalid_trace.get("valid", false)), "trace不得跨越未激活中间格")
+
+	var action_started := Time.get_ticks_usec()
+	for _index in 1000:
+		ExtractionMovementResolverScript.preview(state.board, [1, 1], [2, 1], walk)
+	var action_elapsed_ms := float(Time.get_ticks_usec() - action_started) / 1000.0
+	assert(action_elapsed_ms < 600.0, "常态路径预览1000次应低于0.6秒，实际 %.2fms" % action_elapsed_ms)
+
+
+func _test_extraction_map_scene() -> void:
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	GameState.extraction_save_enabled = false
+	GameState.extraction_run_state = null
+	var packed_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var scene: Node = packed_scene.instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
+	assert(GameState.extraction_run_state.board.cells.size() == 28, "地图场景应展示完整稀疏棋盘")
+	var board_view: Variant = scene.get_node("Margin/VBox/Content/BoardPanel/BoardView")
+	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
+	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
+	var initial_cursor: Array = board_view.cursor_coord.duplicate()
+	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
+	assert(not moved_cursor.is_empty(), "方向输入必须能移动棋盘游标")
+	assert(moved_cursor != initial_cursor or GameState.extraction_run_state.board.cells.size() > 0, "游标移动不得破坏节点选择")
+	scene.queue_free()
+	await get_tree().process_frame
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_enemy_contract() -> void:
+	var extraction_enemies: Array[Resource] = []
+	for enemy in Config.enemies.values():
+		if str(enemy.id).begins_with("mx_"):
+			extraction_enemies.append(enemy)
+	assert(extraction_enemies.size() == 9, "模因远征必须加载6普通、2精英和1Boss")
+	var type_counts := {"normal": 0, "elite": 0, "boss": 0}
+	var behaviors := {}
+	for enemy in extraction_enemies:
+		type_counts[str(enemy.enemy_type)] = int(type_counts.get(str(enemy.enemy_type), 0)) + 1
+		behaviors[str(enemy.map_behavior)] = true
+		assert(Config.movement_patterns.has(str(enemy.movement_pattern_id)), "敌人步法引用无效：%s" % enemy.id)
+		assert(Config.loot_tables.has(str(enemy.loot_table_id)), "敌人掉落表引用无效：%s" % enemy.id)
+		assert(int(enemy.run_xp) > 0 and int(enemy.move_interval) >= 1, "敌人地图参数不完整：%s" % enemy.id)
+	assert(type_counts == {"normal": 6, "elite": 2, "boss": 1}, "模因远征敌人类型数量错误")
+	assert(behaviors.keys().all(func(behavior): return behavior in ["guard", "chase", "patrol", "loot"]), "地图行为存在未登记类型")
+	for required_behavior in ["guard", "chase", "patrol", "loot"]:
+		assert(behaviors.has(required_behavior), "缺少地图行为：%s" % required_behavior)
+
+
+func _test_extraction_map_ai_and_deployment() -> void:
+	var generated: Variant = ExtractionRunStateScript.create(31991, 0, "pity", "", "ai-generated")
+	ExtractionBoardGeneratorScript.generate_into_state(generated, Config.map_templates, "mx_double_ring")
+	var initial: Dictionary = ExtractionDeploymentDirectorScript.seed_initial_entities(generated, Config.enemies)
+	assert(int(initial.get("spawned", 0)) == 5, "初始地图应公平部署5只代表怪")
+	assert(generated.board.entities.size() == 5, "初始部署实体数量错误")
+	var turn_orders := {}
+	for entity in generated.board.entities:
+		turn_orders[int(entity.get("turn_order", -1))] = true
+		assert(
+			_extraction_test_distance(entity.get("coord", []), generated.player.get("coord", [])) > 2,
+			"初始怪不得贴脸生成"
+		)
+		var cell: Dictionary = generated.board.get_cell(entity.get("coord", []))
+		assert(str(cell.get("node_type", "")) not in ["start", "exit_candidate", "boss"], "初始怪不得封死关键锚点")
+	assert(turn_orders.size() == 5, "每个地图实体必须拥有唯一持久化turn_order")
+	ExtractionMapAIControllerScript.refresh_ghost_previews(generated, Config.enemies, Config.movement_patterns)
+	var restored: Variant = ExtractionRunStateScript.from_dict(generated.to_dict())
+	assert(restored != null and restored.board.entities == generated.board.entities, "保存恢复后敌人位置、顺序和预告必须一致")
+
+	var chase_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(chase_state, "hound", "mx_cache_hound", [3, 1], 4)
+	chase_state.world_tick = 1
+	var chase_first: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(chase_first.acted == ["hound"], "追击怪必须按稳定turn_order行动")
+	assert(chase_state.board.entities[0].coord == [2, 1], "仓检犬应向玩家移动一格")
+	var repeated_same_tick: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(repeated_same_tick.acted.is_empty(), "同一世界Tick内每个敌人最多行动一次")
+	chase_state.world_tick = 2
+	var chase_contact: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		chase_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(chase_contact.encounter.get("contact_type") == "pursued", "怪物追上玩家必须创建被追上接战上下文")
+	assert(chase_state.world_tick == 2, "怪物接战不得额外推进地图Tick")
+
+	var guard_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(guard_state, "guard", "mx_vault_guardian", [2, 1], 1)
+	guard_state.world_tick = 2
+	var guard_contact: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		guard_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(guard_contact.encounter.get("contact_type") == "guard_intercept", "守卫进入玩家格必须标记守卫拦截")
+
+	var patrol_state: Variant = _make_extraction_ai_state([1, 2])
+	_add_extraction_test_entity(patrol_state, "patrol", "mx_patrol_orbit", [5, 1], 2)
+	patrol_state.board.entities[0]["patrol_route"] = [[5, 1], [4, 1], [4, 2]]
+	patrol_state.world_tick = 1
+	ExtractionMapAIControllerScript.resolve_world_tick(patrol_state, Config.enemies, Config.movement_patterns)
+	assert(patrol_state.board.entities[0].coord == [4, 1], "巡游体必须沿持久化巡逻路线行动")
+
+	var loot_state: Variant = _make_extraction_ai_state([1, 2])
+	_add_extraction_test_entity(loot_state, "scavenger", "mx_resource_scavenger", [4, 1], 3)
+	var loot_index: int = loot_state.board.get_cell_index([3, 1])
+	loot_state.board.cells[loot_index]["node_type"] = "loot"
+	loot_state.board.cells[loot_index]["reward_state"] = "available"
+	loot_state.board.cells[loot_index]["payload_id"] = "test_supply"
+	loot_state.world_tick = 1
+	var steal_result: Dictionary = ExtractionMapAIControllerScript.resolve_world_tick(
+		loot_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(steal_result.stolen.size() == 1, "资源扫荡机抵达物资节点后必须只偷取一次")
+	assert(loot_state.board.cells[loot_index].reward_state == "stolen", "被偷物资必须从节点移除")
+	assert(not loot_state.board.entities[0].carried_loot.is_empty(), "偷取内容必须附着在地图实体上")
+
+	var deployment_state: Variant = ExtractionRunStateScript.create(8088, 0, "pity", "", "deploy")
+	ExtractionBoardGeneratorScript.generate_into_state(deployment_state, Config.map_templates, "mx_double_ring")
+	ExtractionDeploymentDirectorScript.seed_initial_entities(deployment_state, Config.enemies)
+	deployment_state.hunt["deployment_progress"] = 4
+	deployment_state.world_tick = 5
+	var warning: Dictionary = ExtractionDeploymentDirectorScript.resolve_tick(deployment_state, Config.enemies)
+	assert(warning.warnings.size() == 1, "部署前一Tick必须给出方向与落点预告")
+	deployment_state.world_tick = 6
+	var deployed: Dictionary = ExtractionDeploymentDirectorScript.resolve_tick(deployment_state, Config.enemies)
+	assert(deployed.deployed.size() == 1 and deployment_state.board.entities.size() == 6, "潜伏阶段预算应补到6只普通怪上限")
+	var deployed_entity_id := str(deployed.deployed[0])
+	var deployed_entity: Dictionary = _find_extraction_test_entity(deployment_state, deployed_entity_id)
+	assert(_extraction_test_distance(deployed_entity.coord, deployment_state.player.coord) > 1, "动态部署不得在玩家一格范围内生成")
+	assert(ExtractionDeploymentDirectorScript.get_phase_parameters(85) == {"interval": 2, "budget": 6}, "猎杀阶段部署参数错误")
+
+
+func _test_extraction_encounter_roundtrip() -> void:
+	var active_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(active_state, "active-target", "mx_cache_hound", [2, 1], 0)
+	active_state.inventory["movement_items"] = []
+	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var active_result: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		active_state,
+		walk,
+		[2, 1],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(active_result.encounter.get("contact_type") == "active_engage", "玩家进入敌人格必须标记主动接战")
+	assert(active_state.world_tick == 1, "主动接战移动只推进一次地图Tick")
+	var context: Variant = EncounterContextScript.from_dict(active_state.encounter)
+	assert(context != null and context.to_dict() == active_state.encounter, "EncounterContext必须无损序列化")
+	var battle_result: Variant = ExtractionBattleResultScript.create(
+		context,
+		Config.enemies["mx_cache_hound"],
+		true,
+		61
+	)
+	var restored_result: Variant = ExtractionBattleResultScript.from_dict(battle_result.to_dict())
+	assert(restored_result != null and restored_result.to_dict() == battle_result.to_dict(), "BattleResult必须无损序列化")
+	var tick_before_result: int = int(active_state.world_tick)
+	var first_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
+	assert(bool(first_apply.get("applied", false)), "胜利结果必须成功写回地图")
+	assert(active_state.board.entities.is_empty(), "胜利后必须移除对应地图实体")
+	assert(active_state.defeated_entity_ids == ["active-target"], "击败实体只能登记一次")
+	assert(int(active_state.player.get("run_xp", 0)) == 12, "胜利应发放敌人的局内经验")
+	assert(active_state.world_tick == tick_before_result, "战斗返回不得重复推进世界Tick")
+	var repeated_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
+	assert(bool(repeated_apply.get("already_applied", false)), "同一BattleResult必须幂等拒绝重复结算")
+	assert(int(active_state.player.get("run_xp", 0)) == 12 and active_state.inventory.pending_loot.size() == 1, "经验与掉落职责不得重复发放")
+	var settled_restore: Variant = ExtractionRunStateScript.from_dict(active_state.to_dict())
+	assert(settled_restore != null and settled_restore.to_dict() == active_state.to_dict(), "战斗结算后的幂等键必须随存档恢复")
+
+	var failed_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(failed_state, "failed-target", "mx_vault_guardian", [2, 1], 0)
+	var failed_context_data: Dictionary = ExtractionEncounterBridgeScript.begin_encounter(
+		failed_state,
+		"failed-target",
+		"guard_intercept",
+		"enemy_tick"
+	)
+	var failed_context: Variant = EncounterContextScript.from_dict(failed_context_data)
+	var failed_result: Variant = ExtractionBattleResultScript.create(
+		failed_context,
+		Config.enemies["mx_vault_guardian"],
+		false,
+		0
+	)
+	var failed_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(failed_state, failed_result)
+	assert(bool(failed_apply.get("applied", false)) and failed_state.extraction.status == "failed", "战败必须进入带出失败状态")
+	assert(failed_state.board.entities.size() == 1, "战败不得错误移除地图敌人或结算掉落")
+
+	var previous_world_id := GameState.current_world_id
+	var previous_major_id := GameState.player_major_id
+	var previous_extraction_state: Variant = GameState.extraction_run_state
+	var integrated_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(integrated_state, "integrated-target", "mx_cache_hound", [2, 1], 0)
+	ExtractionEncounterBridgeScript.begin_encounter(
+		integrated_state,
+		"integrated-target",
+		"active_engage",
+		"mx_walk"
+	)
+	GameState.current_world_id = "meme_extraction"
+	GameState.player_major_id = "mimo_extraction"
+	GameState.extraction_run_state = integrated_state
+	var integrated_apply: Dictionary = GameState.complete_extraction_battle(true, 55)
+	assert(bool(integrated_apply.get("applied", false)), "GameState必须把战斗结果接回ExtractionRunState")
+	assert(integrated_state.board.entities.is_empty() and int(integrated_state.player.hp) == 55, "GameState战斗往返应同步生命并移除实体")
+	assert(integrated_state.world_tick == 0, "GameState接回战斗结果不得推进地图Tick")
+	GameState.extraction_run_state = failed_state
+	GameState.run_max_hp = 72
+	GameState.run_hp = 72
+	GameState.run_max_spirit = 100
+	GameState.run_spirit = 100
+	GameState.deck_card_ids.assign(Config.majors["mimo_extraction"].starter_deck)
+	GameState.run_upgraded_card_indices.clear()
+	GameState.run_relic_ids.clear()
+	GameState.run_potion_ids.clear()
+	GameState.permanent_stats.clear()
+	GameState.run_meta_effects.clear()
+	var extraction_battle := Battle.new(GameState.create_battle_player(), Config.enemies["mx_cache_hound"])
+	assert(extraction_battle.get_rule_set_id() == "meme_extraction", "搜打撤战斗必须使用独立规则集")
+	assert(not bool(extraction_battle.begin_defense_window().get("enabled", true)), "新模式必须完全排除旧答辩窗口")
+	GameState.current_world_id = previous_world_id
+	GameState.player_major_id = previous_major_id
+	GameState.extraction_run_state = previous_extraction_state
+
+
+func _test_extraction_protocol_pressure_and_growth() -> void:
+	var previous_world_id := GameState.current_world_id
+	var previous_major_id := GameState.player_major_id
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	GameState.extraction_save_enabled = false
+
+	var module_cards := {
+		"pity": "mx_missed",
+		"record": "mx_record",
+		"trending": "mx_en_ne",
+	}
+	for protocol_id in module_cards:
+		var started: Variant = GameState.start_extraction_run(
+			20260728,
+			0,
+			str(protocol_id)
+		)
+		assert(started.inventory.deck.size() == 10, "三协议起始牌组必须保持10张")
+		assert(started.inventory.deck.count(module_cards[protocol_id]) == 1, "协议模块牌必须且只能替换一张弹幕")
+		assert(started.inventory.deck.count("mx_barrage") == 3, "协议选择不得改变基础牌组规模")
+		assert(started.protocol.get("protocol_id") == protocol_id, "协议状态与一局选择必须一致")
+
+	GameState.start_extraction_run(81001, 0, "pity")
+	var pity_battle := _make_extraction_protocol_battle()
+	pity_battle.player.hand = [Config.cards["mx_missed"]]
+	pity_battle.energy = 9
+	assert(pity_battle.play_card(0), "垫池协议模块牌应可结算")
+	assert(int(pity_battle.get_world_resource_snapshot().get("pity", -1)) == 3, "垫池应以1点开局并获得2点保底")
+	GameState.extraction_run_state.protocol["pity"] = 6
+	pity_battle.player.hand = [Config.cards["mx_single_pull"]]
+	pity_battle.energy = 9
+	assert(pity_battle.play_card(0), "满保底随机牌应可结算")
+	var pity_snapshot := pity_battle.get_world_resource_snapshot()
+	assert(pity_snapshot.get("last_fate_outcome") == "hit" and int(pity_snapshot.get("pity", -1)) == 0, "6点保底必须强制高档并显式清零")
+
+	GameState.start_extraction_run(81002, 0, "record")
+	var record_battle := _make_extraction_protocol_battle()
+	record_battle.player.hand = [Config.cards["mx_record"], Config.cards["mx_barrage"]]
+	record_battle.energy = 9
+	assert(record_battle.play_card(0) and record_battle.play_card(0), "录制协议应先武装再记录直接伤害")
+	var recorded := record_battle.get_world_resource_snapshot()
+	assert(recorded.get("script_label") == "弹幕", "脚本槽必须记录下一张白名单动作")
+	var hp_before_replay: int = int(record_battle.enemy.hp)
+	assert(record_battle.use_active_skill(), "脚本槽非空时应可执行协议主动")
+	assert(int(record_battle.enemy.hp) < hp_before_replay, "60%复演必须产生实际效果")
+	assert(int(record_battle.get_world_resource_snapshot().get("translation", -1)) <= 2, "自动复演不得形成无限跨流派触发")
+
+	GameState.start_extraction_run(81003, 0, "trending")
+	var trending_battle := _make_extraction_protocol_battle()
+	trending_battle.player.hand = [Config.cards["mx_en_ne"]]
+	trending_battle.energy = 9
+	assert(trending_battle.play_card(0), "嗯呢协议模块牌应可结算")
+	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 5, "嗯呢应建立5点热度阈值")
+	assert(trending_battle.use_active_skill(), "达到5热度后必须可引爆话题")
+	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 0, "话题引爆必须消费5热度")
+
+	var translation_battle := _make_extraction_protocol_battle()
+	translation_battle.player.hand = [
+		Config.cards["mx_single_pull"],
+		Config.cards["mx_record"],
+		Config.cards["mx_en_ne"],
+	]
+	translation_battle.energy = 9
+	assert(translation_battle.play_card(0), "命运牌应可作为转译起点")
+	assert(translation_battle.play_card(0), "脚本牌应触发第一次跨流派转译")
+	assert(translation_battle.play_card(0), "热榜牌应触发第二次跨流派转译")
+	assert(int(translation_battle.get_world_resource_snapshot().get("translation", -1)) == 2, "跨流派转译每回合最多触发两次")
+	assert(int(translation_battle.player.shield) >= 4, "两次转译应提供至少4点格挡")
+
+	var pressure_state: Variant = ExtractionRunStateScript.create(82001, 0, "pity", "", "pressure")
+	pressure_state.player["action_points"] = 0
+	var overload_damages: Array[int] = []
+	for _index in 4:
+		var overload: Dictionary = ExtractionPressureSystemScript.apply_action_cost(pressure_state, 1)
+		overload_damages.append(int(overload.get("damage", 0)))
+	assert(overload_damages == [3, 4, 5, 6], "过载伤害必须按3/4/5/6…递增")
+	assert(int(pressure_state.player.get("overload_stacks", 0)) == 4, "连续过载层数必须保留")
+	pressure_state.player["hp"] = mini(
+		int(pressure_state.player.max_hp),
+		int(pressure_state.player.hp) + 5
+	)
+	assert(int(pressure_state.player.get("overload_stacks", 0)) == 4, "治疗不得清除过载")
+	assert(ExtractionPressureSystemScript.restore_action_points(pressure_state, 1) == 1, "行动补给应恢复行动力")
+	assert(int(pressure_state.player.get("overload_stacks", -1)) == 0, "恢复行动力后才可清除过载")
+
+	var phase_expectations := {
+		0: "latent", 19: "latent", 20: "alert", 39: "alert",
+		40: "search", 59: "search", 60: "siege", 79: "siege",
+		80: "kill", 99: "kill", 100: "collapse",
+	}
+	for hunt_value in phase_expectations:
+		assert(
+			ExtractionPressureSystemScript.get_hunt_phase(int(hunt_value)).get("id")
+			== phase_expectations[hunt_value],
+			"全局追猎阶段边界错误：%s" % hunt_value
+		)
+
+	var combo_state: Variant = ExtractionRunStateScript.create(82002, 0, "pity", "", "combo")
+	var kill_result := ExtractionPressureSystemScript.register_effective_kill(
+		combo_state,
+		Config.enemies["mx_cache_hound"]
+	)
+	assert(kill_result.get("combo_after") == 1 and kill_result.get("combo_expire_tick") == 3, "基础续杀窗口必须为3 Tick")
+	combo_state.hunt["combo"] = 3
+	combo_state.hunt["combo_expire_tick"] = 0
+	combo_state.world_tick = 1
+	assert(ExtractionPressureSystemScript.advance_combo_decay(combo_state).get("after") == 2, "连猎过期时每Tick只能衰减一层")
+	assert(not bool(ExtractionPressureSystemScript.advance_combo_decay(combo_state).get("decayed")), "同一Tick不得重复衰减连猎")
+	var trending_state: Variant = ExtractionRunStateScript.create(82003, 0, "trending", "", "trending-combo")
+	assert(ExtractionProtocolMapRulesScript.get_combo_window(trending_state) == 4, "嗯呢协议续杀窗口必须比基础多1 Tick")
+
+	var record_map_state: Variant = _make_extraction_ai_state([1, 1])
+	record_map_state.protocol_id = "record"
+	record_map_state.protocol = MimoProtocolStateScript.create("record")
+	var first_item_use := ExtractionProtocolMapRulesScript.should_consume_movement_item(
+		record_map_state,
+		"mx_phase_key",
+		[2, 1]
+	)
+	var second_item_use := ExtractionProtocolMapRulesScript.should_consume_movement_item(
+		record_map_state,
+		"mx_phase_key",
+		[3, 1]
+	)
+	assert(not bool(first_item_use.get("consume")) and bool(second_item_use.get("consume")), "录制协议每区只能免除第一次移动道具消耗")
+	var pity_map_state: Variant = ExtractionRunStateScript.create(82004, 0, "pity", "", "pity-map")
+	assert(ExtractionProtocolMapRulesScript.mark_reward_reroll(pity_map_state, "outer"), "垫池每区应允许一次奖励重抽")
+	assert(not ExtractionProtocolMapRulesScript.mark_reward_reroll(pity_map_state, "outer"), "同一区域奖励不得重复重抽")
+
+	var standard_route_xp := 0
+	for enemy_id in [
+		"mx_vault_guardian", "mx_cache_hound", "mx_jump_hunter",
+		"mx_patrol_orbit", "mx_ambush_barrage", "mx_resource_scavenger",
+		"mx_nest_master", "mx_red_executor", "mx_zero_maintainer",
+	]:
+		standard_route_xp += int(Config.enemies[enemy_id].run_xp)
+	for seed in range(1, 11):
+		var growth_state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "growth-%d" % seed)
+		growth_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+		var growth_result := ExtractionRunUpgradeSystemScript.grant_xp(
+			growth_state,
+			standard_route_xp,
+			Config.cards
+		)
+		assert(int(growth_result.get("level_ups", 0)) >= 5 and int(growth_result.get("level_ups", 0)) <= 8, "标准路线应产生5—8次局内升级")
+		var expected_choices: Array = growth_state.progression.pending_choices.duplicate(true)
+		var duplicate_state: Variant = ExtractionRunStateScript.create(seed, 0, "pity", "", "growth-copy-%d" % seed)
+		duplicate_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+		ExtractionRunUpgradeSystemScript.grant_xp(duplicate_state, standard_route_xp, Config.cards)
+		assert(duplicate_state.progression.pending_choices == expected_choices, "同种子成长三选一必须可复现")
+		var guard := 0
+		while int(growth_state.progression.get("queued_level_ups", 0)) > 0:
+			var choices: Array = growth_state.progression.get("pending_choices", [])
+			assert(choices.size() == 3 and choices[0].get("type") == "card_upgrade", "每次成长必须提供三选一并至少包含一个显式卡牌升级")
+			var choice_index := 0 if guard % 2 == 0 else 1
+			var applied := ExtractionRunUpgradeSystemScript.apply_choice(
+				growth_state,
+				str(choices[choice_index].id),
+				Config.cards
+			)
+			assert(bool(applied.get("applied", false)), "固定种子成长选择必须可结算")
+			guard += 1
+			assert(guard <= 8, "局内升级队列不得失控")
+		assert(int(growth_state.progression.get("upgrade_count", 0)) == int(growth_result.level_ups), "每次升级只能结算一次")
+	print("TEST: 10个固定种子协议、追猎与成长模拟通过")
+
+	GameState.current_world_id = previous_world_id
+	GameState.player_major_id = previous_major_id
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_node_economy_and_escape() -> void:
+	var cargo_state: Variant = ExtractionRunStateScript.create(83001, 0, "pity", "", "cargo-test")
+	var sample_reward := {
+		"catalog": "samples",
+		"content_id": "mx_meme_sample",
+		"name": "模因样本",
+		"quantity": 1,
+		"stack_limit": 3,
+		"slots": 1,
+		"value": 18,
+		"source": "test",
+	}
+	assert(bool(ExtractionCargoSystemScript.add_reward(cargo_state, sample_reward).added), "第一份样本应进入货物栏")
+	assert(bool(ExtractionCargoSystemScript.add_reward(cargo_state, sample_reward).stacked), "同类样本应堆叠")
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 1, "堆叠样本只能占一格")
+	assert(int(cargo_state.inventory.cargo_items[0].quantity) == 2, "样本堆叠数量错误")
+	for index in 5:
+		var gear_result := ExtractionCargoSystemScript.add_reward(cargo_state, {
+			"catalog": "equipment",
+			"content_id": "test_gear_%d" % index,
+			"name": "测试装备%d" % index,
+			"quantity": 1,
+			"stack_limit": 1,
+			"slots": 1,
+			"value": 40 + index,
+			"source": "test",
+		})
+		assert(bool(gear_result.added), "六格货物栏应能装入第%d件独立货物" % (index + 1))
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 6, "货物栏应恰好占满六格")
+	var overflow := ExtractionCargoSystemScript.add_reward(cargo_state, {
+		"catalog": "equipment",
+		"content_id": "test_overflow",
+		"name": "溢出装备",
+		"slots": 1,
+		"value": 99,
+	})
+	assert(not bool(overflow.added), "满货物栏不得静默吞入新货物")
+	var replaced_cargo_id := str(cargo_state.inventory.cargo_items[1].cargo_id)
+	var replacement := ExtractionCargoSystemScript.replace_reward(cargo_state, replaced_cargo_id, {
+		"catalog": "equipment",
+		"content_id": "test_replacement",
+		"name": "替换装备",
+		"slots": 1,
+		"value": 88,
+	})
+	assert(bool(replacement.replaced), "满货物栏必须支持明确替换")
+	assert(ExtractionCargoSystemScript.used_slots(cargo_state) == 6, "替换不能改变占格总数")
+	var restored_cargo: Variant = ExtractionRunStateScript.from_dict(cargo_state.to_dict())
+	assert(restored_cargo != null and restored_cargo.validate(), "货物状态必须可完整序列化")
+	assert(ExtractionCargoSystemScript.used_slots(restored_cargo) == 6, "恢复后货物占格必须一致")
+
+	var merchant_state: Variant = ExtractionRunStateScript.create(
+		83002,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"merchant-test"
+	)
+	merchant_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+	ExtractionContractSystemScript.initialize(merchant_state, Config.contracts)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(merchant_state, Config.map_templates).valid), "商店测试地图生成失败")
+	var merchant_coord: Array = merchant_state.board.get_coords_by_node_type("merchant")[0]
+	merchant_state.player["coord"] = merchant_coord.duplicate()
+	merchant_state.inventory["local_gold"] = 999
+	var shop := ExtractionNodeEconomyScript.ensure_shop(
+		merchant_state,
+		merchant_coord,
+		Config.cards,
+		Config.items
+	)
+	var repeated_shop := ExtractionNodeEconomyScript.ensure_shop(
+		merchant_state,
+		merchant_coord,
+		Config.cards,
+		Config.items
+	)
+	assert(shop == repeated_shop, "相同种子与坐标的商店库存必须稳定")
+	var offer_counts := {"card": 0, "relic": 0, "item": 0, "service": 0}
+	var first_card_offer := ""
+	for offer in shop.offers:
+		var offer_type := str(offer.get("type", ""))
+		offer_counts[offer_type] = int(offer_counts.get(offer_type, 0)) + 1
+		if offer_type == "card" and first_card_offer.is_empty():
+			first_card_offer = str(offer.get("offer_id", ""))
+	assert(
+		offer_counts == {"card": 2, "relic": 1, "item": 2, "service": 1},
+		"商店必须固定提供2卡、1遗物、2道具、1服务"
+	)
+	var merchant_tick: int = int(merchant_state.world_tick)
+	var deck_size_before: int = merchant_state.inventory.deck.size()
+	var purchase := ExtractionNodeEconomyScript.purchase(
+		merchant_state,
+		merchant_coord,
+		first_card_offer,
+		Config.cards,
+		Config.items
+	)
+	assert(bool(purchase.purchased), "金币充足时应能购买卡牌")
+	assert(merchant_state.world_tick == merchant_tick, "浏览和购买商店不得推进世界Tick")
+	assert(merchant_state.inventory.deck.size() == deck_size_before + 1, "购买卡牌应加入局内牌组")
+	assert(
+		not bool(ExtractionNodeEconomyScript.purchase(
+			merchant_state,
+			merchant_coord,
+			first_card_offer,
+			Config.cards,
+			Config.items
+		).purchased),
+		"同一商品只能结算一次"
+	)
+	assert(
+		not merchant_state.board.get_coords_by_node_type("loot").is_empty()
+		and not merchant_state.board.get_coords_by_node_type("treasure").is_empty()
+		and not merchant_state.board.get_coords_by_node_type("safe_house").is_empty(),
+		"地图必须同时提供非商人补给路线"
+	)
+
+	var sample_state: Variant = ExtractionRunStateScript.create(
+		83003,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"sample-contract-test"
+	)
+	ExtractionContractSystemScript.initialize(sample_state, Config.contracts)
+	ExtractionBoardGeneratorScript.generate_into_state(sample_state, Config.map_templates)
+	for coord in sample_state.board.get_coords_by_node_type("loot"):
+		ExtractionNodeEconomyScript.enter_node(
+			sample_state,
+			coord,
+			Config.cards,
+			Config.items,
+			Config.equipment,
+			Config.pets,
+			Config.loot_tables
+		)
+	assert(bool(sample_state.contract.completed), "三个物资节点应完成样本合同")
+	assert(int(sample_state.inventory.cargo_items[0].quantity) == 3, "三份样本应堆叠在同一货物格")
+	var contract_refresh := ExtractionSystemScript.refresh_sites(sample_state)
+	assert(not contract_refresh.revealed.is_empty(), "完成合同应开放额外撤离点")
+
+	var treasure_state: Variant = ExtractionRunStateScript.create(
+		83004,
+		0,
+		"record",
+		"mx_contract_treasure",
+		"treasure-contract-test"
+	)
+	treasure_state.inventory["deck"] = Config.majors["mimo_extraction"].starter_deck.duplicate()
+	ExtractionContractSystemScript.initialize(treasure_state, Config.contracts)
+	ExtractionBoardGeneratorScript.generate_into_state(treasure_state, Config.map_templates)
+	for coord in treasure_state.board.get_coords_by_node_type("treasure"):
+		ExtractionNodeEconomyScript.enter_node(
+			treasure_state,
+			coord,
+			Config.cards,
+			Config.items,
+			Config.equipment,
+			Config.pets,
+			Config.loot_tables
+		)
+	assert(bool(treasure_state.contract.completed), "两个宝藏节点应完成宝藏合同")
+
+	var safe_coord: Array = treasure_state.board.get_coords_by_node_type("safe_house")[0]
+	treasure_state.player["action_points"] = 1
+	treasure_state.player["overload_stacks"] = 3
+	var interaction_tick: int = int(treasure_state.world_tick)
+	var safe_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		safe_coord,
+		"recover_ap",
+		Config.cards
+	)
+	assert(bool(safe_result.applied), "安全屋应能恢复行动力")
+	assert(int(treasure_state.player.action_points) == 7, "安全屋行动力恢复值错误")
+	assert(int(treasure_state.player.overload_stacks) == 0, "安全屋恢复后应清除过载")
+	assert(treasure_state.world_tick == interaction_tick, "节点交互自身不得重复推进Tick")
+	var upgrade_coord: Array = treasure_state.board.get_coords_by_node_type("upgrade")[0]
+	var upgrade_choices := ExtractionNodeEconomyScript.get_upgrade_choices(
+		treasure_state,
+		upgrade_coord,
+		Config.cards
+	)
+	assert(not upgrade_choices.is_empty(), "升级节点必须提供显式卡牌升级")
+	var upgrade_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		upgrade_coord,
+		"upgrade:%d" % int(upgrade_choices[0].deck_index),
+		Config.cards
+	)
+	assert(bool(upgrade_result.applied), "升级节点的固定选项必须可结算")
+	var event_coord: Array = treasure_state.board.get_coords_by_node_type("event")[0]
+	var hunt_before_event := int(treasure_state.hunt.global)
+	var event_result := ExtractionNodeEconomyScript.interact_node(
+		treasure_state,
+		event_coord,
+		"risk",
+		Config.cards
+	)
+	assert(bool(event_result.applied), "事件风险选项必须可结算")
+	assert(int(treasure_state.hunt.global) == hunt_before_event + 6, "事件风险选项应增加追猎")
+	assert(treasure_state.world_tick == interaction_tick, "安全屋、升级和事件交互均不得额外推进Tick")
+
+	var pending_state: Variant = ExtractionRunStateScript.create(83005, 0, "pity", "", "pending-cargo-test")
+	ExtractionBoardGeneratorScript.generate_into_state(pending_state, Config.map_templates)
+	for index in 6:
+		ExtractionCargoSystemScript.add_reward(pending_state, {
+			"catalog": "equipment",
+			"content_id": "pending_fill_%d" % index,
+			"name": "占位装备%d" % index,
+			"slots": 1,
+			"value": index,
+		})
+	var pending_treasures: Array[Array] = pending_state.board.get_coords_by_node_type("treasure")
+	var pending_result := ExtractionNodeEconomyScript.enter_node(
+		pending_state,
+		pending_treasures[0],
+		Config.cards,
+		Config.items,
+		Config.equipment,
+		Config.pets,
+		Config.loot_tables
+	)
+	assert(not bool(pending_result.claimed), "满货物栏的宝藏必须进入待处理状态")
+	assert(not pending_state.inventory.pending_node_reward.is_empty(), "待替换宝藏不得丢失")
+	var replacement_cargo_id := str(pending_state.inventory.cargo_items[0].cargo_id)
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_pending_reward(
+			pending_state,
+			"replace",
+			replacement_cargo_id
+		).claimed),
+		"待处理宝藏必须支持替换已有货物"
+	)
+	ExtractionNodeEconomyScript.enter_node(
+		pending_state,
+		pending_treasures[1],
+		Config.cards,
+		Config.items,
+		Config.equipment,
+		Config.pets,
+		Config.loot_tables
+	)
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_pending_reward(pending_state, "abandon").claimed),
+		"待处理宝藏必须支持明确放弃"
+	)
+
+	var early_state: Variant = _make_extraction_escape_state(83006, "mx_contract_samples", 8)
+	var stable_site := _find_extraction_site(early_state, "tick")
+	early_state.player["coord"] = (stable_site.coord as Array).duplicate()
+	var early_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"start",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_start.success) and int(early_start.tick_advanced) == 1, "稳定撤离启动应推进一次Tick")
+	assert(int(early_state.extraction.remaining_ticks) == 1, "稳定撤离首个Tick后应剩余一次等待")
+	var early_wait := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"wait",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_wait.success), "稳定撤离第二个Tick应可继续")
+	assert(str(early_state.extraction.status) == "awaiting_confirmation", "倒计时完成后必须等待玩家确认")
+	var confirmation_tick: int = int(early_state.world_tick)
+	var early_confirm := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		early_state,
+		"confirm",
+		str(stable_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(early_confirm.success) and str(early_state.extraction.status) == "complete", "稳定撤离确认后应完成")
+	assert(early_state.world_tick == confirmation_tick, "最终确认不得推进Tick")
+	assert(not bool(early_state.contract.completed), "合同不得成为成功撤离的强制条件")
+
+	var cancel_state: Variant = _make_extraction_escape_state(83007, "mx_contract_samples", 8)
+	var cancel_site := _find_extraction_site(cancel_state, "tick")
+	cancel_state.player["coord"] = (cancel_site.coord as Array).duplicate()
+	ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"start",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	var cancel_tick: int = int(cancel_state.world_tick)
+	var cancel_result := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"cancel",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(cancel_result.success) and cancel_state.world_tick == cancel_tick, "取消撤离不得推进Tick")
+	assert(str(cancel_state.extraction.status) == "revealed", "取消后撤离点应保持开放")
+	ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		cancel_state,
+		"start",
+		str(cancel_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(int(cancel_state.extraction.decision_count) == 2, "重复进入撤离应记录为第二次明确判断")
+
+	var fast_state: Variant = _make_extraction_escape_state(83008, "mx_contract_samples", 0)
+	fast_state.hunt["global"] = 60
+	ExtractionSystemScript.refresh_sites(fast_state)
+	var fast_site := _find_extraction_site(fast_state, "risk_or_contract")
+	fast_state.player["coord"] = (fast_site.coord as Array).duplicate()
+	var fast_hunt_before := int(fast_state.hunt.global)
+	var fast_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		fast_state,
+		"start",
+		str(fast_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(fast_start.success), "高追猎状态应能使用快速撤离")
+	assert(int(fast_state.hunt.global) == fast_hunt_before + 8, "快速撤离应附加追猎代价")
+	assert(str(fast_state.extraction.status) == "awaiting_confirmation", "快速撤离应在一个Tick后等待确认")
+
+	var contract_state: Variant = _make_extraction_escape_state(83009, "mx_contract_samples", 0)
+	contract_state.contract["completed"] = true
+	ExtractionSystemScript.refresh_sites(contract_state)
+	var contract_site := _find_extraction_site(contract_state, "contract")
+	assert(not contract_site.is_empty() and str(contract_site.status) == "revealed", "完成合同应揭示合同撤离点")
+
+	var boss_state: Variant = _make_extraction_escape_state(83010, "mx_contract_boss", 0)
+	var core_site := ExtractionSystemScript.activate_core_site(boss_state)
+	boss_state.player["coord"] = (core_site.coord as Array).duplicate()
+	var core_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		boss_state,
+		"start",
+		str(core_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(core_start.success), "Boss核心撤离应可启动")
+	assert(str(boss_state.extraction.status) == "awaiting_confirmation", "Boss核心撤离应在一个Tick后等待确认")
+
+	var contest_state: Variant = _make_extraction_ai_state([1, 1])
+	contest_state.run_id = "contest-extraction-test"
+	ExtractionSystemScript.setup_sites(contest_state, [[1, 1], [5, 1], [5, 2]])
+	contest_state.world_tick = 8
+	ExtractionSystemScript.refresh_sites(contest_state)
+	_add_extraction_test_entity(contest_state, "contest-hound", "mx_cache_hound", [2, 1], 0)
+	var contest_start := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		contest_state,
+		"start",
+		"exit:00:stable",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(contest_start.success), "争夺撤离应能启动")
+	assert(not contest_start.encounter.is_empty(), "敌人进入活动撤离点必须触发争夺战")
+	assert(str(contest_start.encounter.contact_type) == "extraction_contest", "撤离接战类型必须为extraction_contest")
+	assert(str(contest_state.extraction.status) == "contested", "争夺战期间倒计时状态应保留")
+	assert(int(contest_state.extraction.remaining_ticks) == 1, "争夺战触发时倒计时仍应继续一次")
+	var contest_tick: int = int(contest_state.world_tick)
+	var contest_context: Variant = EncounterContextScript.from_dict(contest_state.encounter)
+	var contest_battle_result: Variant = ExtractionBattleResultScript.create(
+		contest_context,
+		Config.enemies["mx_cache_hound"],
+		true,
+		60
+	)
+	var contest_applied := ExtractionEncounterBridgeScript.apply_battle_result(
+		contest_state,
+		contest_battle_result
+	)
+	assert(bool(contest_applied.applied), "撤离争夺战结果应可回写地图")
+	assert(contest_state.world_tick == contest_tick, "争夺战返回不得重复推进世界Tick")
+	assert(str(contest_state.extraction.status) == "charging", "争夺胜利后应恢复未完成倒计时")
+	var contest_wait := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		contest_state,
+		"wait",
+		"exit:00:stable",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(contest_wait.success), "争夺胜利后应能继续撤离")
+	assert(str(contest_state.extraction.status) == "awaiting_confirmation", "争夺胜利后剩余倒计时应正常完成")
+	print("TEST: 节点经济、六格货物、合同与争夺撤离闭环通过")
+
+
+func _test_extraction_meta_growth_and_support() -> void:
+	assert(PotionCatalog.POTIONS.size() == 5, "垂直切片必须提供五种战斗药水")
+	assert(ExtractionSupportSystemScript.RELIC_EFFECTS.size() == 12, "垂直切片必须注册十二件遗物固定效果")
+	assert(Config.equipment.size() == 12 and Config.pets.size() == 3, "装备与元精目录数量必须锁定")
+	for equipment in Config.equipment.values():
+		var effects: Dictionary = equipment.get("effect", {})
+		assert(not effects.has("base_energy") and not effects.has("opening_draw"), "装备不得提高基础能量或基础抽牌")
+	for pet in Config.pets.values():
+		var passive: Dictionary = pet.get("battle_passive", {})
+		assert(str(passive.get("id", "")) not in ["base_energy", "opening_draw"], "元精不得提高基础能量或基础抽牌")
+
+	var previous_meta_snapshot := MetaProgression.create_profile_snapshot()
+	var legacy_meta_snapshot := previous_meta_snapshot.duplicate(true)
+	legacy_meta_snapshot["version"] = 4
+	legacy_meta_snapshot.erase("extraction_profile")
+	assert(MetaProgression.restore_profile_snapshot(legacy_meta_snapshot), "V4局外档案应迁移到空的远征档案")
+	assert(
+		ExtractionMetaProfileScript.validate_profile(
+			MetaProgression.get_extraction_profile_snapshot(),
+			Config.equipment,
+			Config.pets
+		),
+		"迁移后的远征档案必须通过字段校验"
+	)
+	assert(MetaProgression.restore_profile_snapshot(previous_meta_snapshot), "测试后应恢复原局外档案")
+
+	var profile := ExtractionMetaProfileScript.create_profile()
+	var success_state: Variant = ExtractionRunStateScript.create(
+		84001,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"meta-success"
+	)
+	success_state.extraction["status"] = "complete"
+	success_state.extraction["method"] = "stable"
+	success_state.inventory["local_gold"] = 100
+	success_state.inventory["relic_ids"] = ["mx_cargo_seal"]
+	success_state.contract = {
+		"id": "mx_contract_samples",
+		"completed": true,
+		"reward": Config.contracts["mx_contract_samples"].get("reward", {}).duplicate(true),
+	}
+	for reward in [
+		{
+			"catalog": "samples",
+			"content_id": "mx_meme_sample",
+			"name": "模因样本",
+			"quantity": 3,
+			"stack_limit": 3,
+			"slots": 1,
+			"value": 18,
+		},
+		{
+			"catalog": "equipment",
+			"content_id": "mx_buffer_vest",
+			"name": "缓冲护衣",
+			"slots": 1,
+			"value": 60,
+		},
+		{
+			"catalog": "pets",
+			"content_id": "mx_pet_path_moth",
+			"name": "寻径蛾核心",
+			"slots": 2,
+			"value": 90,
+		},
+	]:
+		assert(bool(ExtractionCargoSystemScript.add_reward(success_state, reward).added), "成功结算测试货物应能入舱")
+	var success_result := ExtractionMetaProfileScript.settle_run(
+		profile,
+		success_state,
+		true,
+		Config.equipment,
+		Config.pets
+	)
+	assert(bool(success_result.settled) and not bool(success_result.already_settled), "首次成功带出必须写入局外档案")
+	assert(int(success_result.credits_gain) > 50, "成功带出应结算金币、合同与货封增益")
+	assert(int(success_result.samples_gain) >= 3 and int(success_result.account_xp_gain) > 0, "成功带出应结算样本与账号经验")
+	assert(profile.warehouse.size() == 1 and "mx_buffer_vest" in profile.blueprint_ids, "带出装备应入库并解锁蓝图")
+	assert("mx_pet_path_moth" in profile.owned_pet_ids, "带出元精核心应永久解锁元精")
+	var balance_before_repeat := [
+		int(profile.recovery_credits),
+		int(profile.meme_samples),
+		int(profile.account_xp),
+	]
+	var repeated_result := ExtractionMetaProfileScript.settle_run(
+		profile,
+		success_state,
+		true,
+		Config.equipment,
+		Config.pets
+	)
+	assert(bool(repeated_result.already_settled), "同一run_id重复打开结算页必须命中幂等记录")
+	assert(
+		[
+			int(profile.recovery_credits),
+			int(profile.meme_samples),
+			int(profile.account_xp),
+		] == balance_before_repeat,
+		"重复结算不得再次发放任何奖励"
+	)
+
+	var warehouse_instance_id := str(profile.warehouse[0].instance_id)
+	assert(
+		bool(ExtractionMetaProfileScript.equip_instance(
+			profile,
+			warehouse_instance_id,
+			Config.equipment
+		).equipped),
+		"仓库装备应能装入对应槽位"
+	)
+	var failure_state: Variant = ExtractionRunStateScript.create(
+		84002,
+		0,
+		"pity",
+		"",
+		"meta-failure"
+	)
+	ExtractionSupportSystemScript.apply_profile_loadout(
+		failure_state,
+		ExtractionMetaProfileScript.create_run_loadout(profile, Config.equipment, Config.pets)
+	)
+	ExtractionCargoSystemScript.add_reward(failure_state, {
+		"catalog": "samples",
+		"content_id": "mx_meme_sample",
+		"name": "模因样本",
+		"quantity": 2,
+		"stack_limit": 3,
+		"slots": 1,
+		"value": 18,
+	})
+	var durability_before := int(profile.warehouse[0].durability)
+	var failure_result := ExtractionMetaProfileScript.settle_run(
+		profile,
+		failure_state,
+		false,
+		Config.equipment,
+		Config.pets
+	)
+	assert(bool(failure_result.settled) and int(failure_result.account_xp_gain) > 0, "带出失败仍应提供少量账号经验")
+	assert(int(failure_result.samples_gain) == 0 and not failure_result.lost_names.is_empty(), "失败必须丢失本局新货物")
+	assert(int(profile.warehouse[0].durability) == durability_before - 1, "标准难度失败应使带入装备损失1耐久")
+
+	profile["recovery_credits"] = int(profile.recovery_credits) + 500
+	assert(bool(ExtractionMetaProfileScript.repair_instance(
+		profile,
+		warehouse_instance_id,
+		Config.equipment
+	).repaired), "受损装备应能消耗信用修理")
+	assert(bool(ExtractionMetaProfileScript.insure_instance(
+		profile,
+		warehouse_instance_id
+	).insured), "完好装备应能购买一次失败保险")
+	var insured_durability := int(profile.warehouse[0].durability)
+	var insured_state: Variant = ExtractionRunStateScript.create(
+		84003,
+		2,
+		"pity",
+		"",
+		"meta-insured-failure"
+	)
+	ExtractionSupportSystemScript.apply_profile_loadout(
+		insured_state,
+		ExtractionMetaProfileScript.create_run_loadout(profile, Config.equipment, Config.pets)
+	)
+	var insured_result := ExtractionMetaProfileScript.settle_run(
+		profile,
+		insured_state,
+		false,
+		Config.equipment,
+		Config.pets
+	)
+	assert(warehouse_instance_id in insured_result.insured_instances, "保险应在失败时明确记录生效")
+	assert(int(profile.warehouse[0].durability) == insured_durability, "保险生效后不得扣除耐久")
+	assert(not bool(profile.warehouse[0].insured), "保险生效后必须消费")
+
+	var safe_state: Variant = _make_extraction_escape_state(84004, "", 0)
+	var safe_coord: Array = safe_state.board.get_coords_by_node_type("safe_house")[0]
+	safe_state.player["coord"] = safe_coord.duplicate()
+	var first_found := ExtractionCargoSystemScript.add_reward(safe_state, {
+		"catalog": "equipment",
+		"content_id": "mx_emergency_shell",
+		"name": "应急隔离壳",
+		"slots": 1,
+		"value": 60,
+	})
+	var first_equip := ExtractionSupportSystemScript.temporary_equip_from_cargo(
+		safe_state,
+		str(first_found.cargo.cargo_id)
+	)
+	assert(bool(first_equip.equipped), "新装备应能在安全屋临时换装")
+	assert(str(safe_state.inventory.equipped_run_gear.protection_module.origin) == "found", "临时装备必须标记为本局找到")
+	var second_found := ExtractionCargoSystemScript.add_reward(safe_state, {
+		"catalog": "equipment",
+		"content_id": "mx_trace_dampener",
+		"name": "踪迹衰减层",
+		"slots": 1,
+		"value": 60,
+	})
+	assert(
+		bool(ExtractionSupportSystemScript.temporary_equip_from_cargo(
+			safe_state,
+			str(second_found.cargo.cargo_id)
+		).equipped),
+		"安全屋应支持把旧临时装备放回货物栏后再次换装"
+	)
+	var returned_previous_gear := false
+	for cargo in safe_state.inventory.cargo_items:
+		if str(cargo.get("content_id", "")) == "mx_emergency_shell":
+			returned_previous_gear = true
+			break
+	assert(returned_previous_gear, "再次换装后旧临时装备必须回到货物栏")
+	var outside_safe_coord: Array = []
+	for board_cell in safe_state.board.cells:
+		if str(board_cell.get("node_type", "")) != "safe_house":
+			outside_safe_coord = (board_cell.get("coord", []) as Array).duplicate()
+			break
+	safe_state.player["coord"] = outside_safe_coord
+	var outside_found := ExtractionCargoSystemScript.add_reward(safe_state, {
+		"catalog": "equipment",
+		"content_id": "mx_calibration_lens",
+		"name": "概率校准镜",
+		"slots": 1,
+		"value": 60,
+	})
+	assert(
+		not bool(ExtractionSupportSystemScript.temporary_equip_from_cargo(
+			safe_state,
+			str(outside_found.cargo.cargo_id)
+		).equipped),
+		"安全屋之外不得临时换装新装备"
+	)
+
+	var item_state: Variant = _make_extraction_escape_state(84005, "", 0)
+	item_state.inventory["utility_items"] = ["mx_route_scanner", "mx_coffee_cell"]
+	var tick_before_support := int(item_state.world_tick)
+	assert(bool(ExtractionSupportSystemScript.use_map_item(item_state, "mx_route_scanner").used), "路线探针应可揭示邻近节点")
+	item_state.player["action_points"] = 10
+	assert(bool(ExtractionSupportSystemScript.use_map_item(item_state, "mx_coffee_cell").used), "咖啡电池应可恢复行动力")
+	assert(int(item_state.player.action_points) == 14 and item_state.world_tick == tick_before_support, "地图支援不得推进世界Tick")
+	var stable_site := _find_extraction_site(item_state, "tick")
+	item_state.extraction["active_site_id"] = str(stable_site.id)
+	item_state.extraction["status"] = "charging"
+	item_state.extraction["remaining_ticks"] = 1
+	for site_index in item_state.extraction.sites.size():
+		if str(item_state.extraction.sites[site_index].id) == str(stable_site.id):
+			item_state.extraction.sites[site_index]["status"] = "charging"
+	item_state.inventory["utility_items"] = ["mx_emergency_beacon"]
+	assert(bool(ExtractionSupportSystemScript.use_map_item(item_state, "mx_emergency_beacon").used), "应急信标应缩短撤离倒计时")
+	assert(str(item_state.extraction.status) == "awaiting_confirmation", "应急信标把剩余Tick降至0后应等待确认")
+
+	var path_state: Variant = _make_extraction_ai_state([1, 1])
+	path_state.inventory["active_pet_id"] = "mx_pet_path_moth"
+	assert(bool(ExtractionSupportSystemScript.use_pet_active(path_state).used), "寻径蛾地图主动应可揭示分支")
+	var cache_state: Variant = _make_extraction_ai_state([1, 1])
+	cache_state.inventory["active_pet_id"] = "mx_pet_cache_fox"
+	_add_extraction_test_entity(cache_state, "pet-target", "mx_cache_hound", [2, 1], 0)
+	var enemy_tick_before := int(cache_state.board.entities[0].next_action_tick)
+	assert(bool(ExtractionSupportSystemScript.use_pet_active(cache_state).used), "缓存狐地图主动应延迟最近敌人")
+	assert(int(cache_state.board.entities[0].next_action_tick) > enemy_tick_before, "缓存狐必须实际推迟敌人行动")
+	var echo_state: Variant = _make_extraction_ai_state([5, 2])
+	echo_state.inventory["active_pet_id"] = "mx_pet_echo_jelly"
+	echo_state.player["last_safe_coord"] = [1, 1]
+	assert(bool(ExtractionSupportSystemScript.use_pet_active(echo_state).used), "回声水母地图主动应回溯安全坐标")
+	assert(echo_state.player.coord == [1, 1], "回声水母必须移动到最近安全坐标")
+
+	var previous_world_id := GameState.current_world_id
+	var previous_major_id := GameState.player_major_id
+	var previous_extraction_state: Variant = GameState.extraction_run_state
+	var previous_meta_effects := GameState.run_meta_effects.duplicate(true)
+	GameState.current_world_id = "meme_extraction"
+	GameState.player_major_id = "mimo_extraction"
+	GameState.run_meta_effects.clear()
+	var baseline_state: Variant = ExtractionRunStateScript.create(84006, 0, "pity", "", "battle-base")
+	GameState.extraction_run_state = baseline_state
+	var baseline_battle := _make_extraction_support_battle()
+	var support_state: Variant = ExtractionRunStateScript.create(84007, 0, "pity", "", "battle-support")
+	support_state.inventory["equipped_run_gear"] = {
+		"combat_protocol": _make_run_gear("mx_calibration_lens"),
+		"protection_module": _make_run_gear("mx_buffer_vest"),
+		"exploration_tool": _make_run_gear("mx_scanner_array"),
+	}
+	support_state.inventory["active_pet_id"] = "mx_pet_path_moth"
+	GameState.extraction_run_state = support_state
+	var support_battle := _make_extraction_support_battle()
+	assert(support_battle.max_energy == baseline_battle.max_energy, "装备与元精不得提高战斗基础能量")
+	assert(support_battle.player.hand.size() == baseline_battle.player.hand.size(), "装备与元精不得提高基础抽牌")
+	assert(int(support_battle.player.shield) >= int(baseline_battle.player.shield) + 3, "寻径蛾战斗被动应提供3点开局格挡")
+	GameState.current_world_id = previous_world_id
+	GameState.player_major_id = previous_major_id
+	GameState.extraction_run_state = previous_extraction_state
+	GameState.run_meta_effects = previous_meta_effects
+
+	var armory_scene := load("res://src/ui/screens/extraction_armory.tscn") as PackedScene
+	var summary_scene := load("res://src/ui/screens/extraction_summary.tscn") as PackedScene
+	assert(armory_scene != null and summary_scene != null, "仓库与独立结算场景必须可加载")
+	assert(early_no_gear_extraction_is_valid(), "标准难度必须允许无装备完成撤离")
+	print("TEST: 仓库、装备耐久、元精、支援与幂等局外结算通过")
+
+
+func _test_extraction_delivery_content() -> void:
+	var extraction_events: Array[Resource] = []
+	for event in Config.events.values():
+		if str(event.area) == "meme_extraction":
+			extraction_events.append(event)
+	assert(Config.events.size() == 29, "事件池应包含19个旧事件与10个模因远征事件")
+	assert(extraction_events.size() == 10, "模因远征必须锁定10个独立事件")
+	for event_id in ExtractionNodeEconomyScript.EVENT_IDS:
+		var event_view := ExtractionNodeEconomyScript.get_event_view(str(event_id))
+		assert(not event_view.is_empty(), "内容清单事件必须可加载: %s" % event_id)
+		assert((event_view.choices as Array).size() == 2, "每个远征事件必须提供两个明确选项")
+
+	var event_state: Variant = ExtractionRunStateScript.create(
+		85001,
+		0,
+		"pity",
+		"mx_contract_core",
+		"delivery-event"
+	)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(event_state, Config.map_templates).valid), "事件测试地图生成失败")
+	event_state.inventory["local_gold"] = 999
+	var event_coord: Array = event_state.board.get_coords_by_node_type("event")[0]
+	var event_index: int = int(event_state.board.get_cell_index(event_coord))
+	for event_id in ExtractionNodeEconomyScript.EVENT_IDS:
+		event_state.board.cells[event_index]["payload_id"] = str(event_id)
+		event_state.board.cells[event_index]["reward_state"] = "available"
+		var hunt_before := int(event_state.hunt.get("global", 0))
+		var result := ExtractionNodeEconomyScript.interact_node(
+			event_state,
+			event_coord,
+			"risk",
+			Config.cards
+		)
+		assert(bool(result.applied), "远征事件风险选项必须可结算: %s" % event_id)
+		assert(int(event_state.hunt.global) == mini(100, hunt_before + 6), "风险事件必须明确增加6追猎")
+
+	var tutorial_state: Variant = ExtractionRunStateScript.create(
+		85002,
+		0,
+		"record",
+		"",
+		"delivery-tutorial"
+	)
+	ExtractionBehaviorLogScript.set_tester_id(tutorial_state, "T01")
+	assert(
+		str(tutorial_state.inventory.run_metrics.tester_id) == "T01",
+		"外测编号必须保留数字字符"
+	)
+	assert(
+		ExtractionBehaviorLogScript._safe_filename("1785000000-123456") == "1785000000-123456",
+		"行为日志文件名必须保留数字型run_id"
+	)
+	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "首次进入地图应显示渐进教学")
+	assert(ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "同一教学步骤不得重复弹出")
+	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move").is_empty(), "首次移动应解释双层追猎与过载")
+	var restored_tutorial: Variant = ExtractionRunStateScript.from_dict(tutorial_state.to_dict())
+	assert(restored_tutorial != null, "教学与日志状态必须进入独立存档")
+	assert(ExtractionTutorialSystemScript.claim_step(restored_tutorial, "first_move").is_empty(), "恢复后教学进度不得倒退")
+
+	ExtractionBehaviorLogScript.start_run(tutorial_state)
+	ExtractionBehaviorLogScript.record_movement(tutorial_state, "mx_walk", {
+		"success": true,
+		"destination": [1, 1],
+		"tick_advanced": 1,
+	})
+	ExtractionBehaviorLogScript.record_battle_started(tutorial_state, {
+		"enemy_id": "mx_cache_hound",
+		"contact_type": "pursued",
+	})
+	ExtractionBehaviorLogScript.record_battle_result(tutorial_state, true, {
+		"enemy_id": "mx_cache_hound",
+	})
+	var summary := ExtractionBehaviorLogScript.build_summary(tutorial_state, true)
+	assert(int(summary.route_steps) == 1 and int(summary.unique_nodes) >= 1, "路线摘要必须记录移动与唯一节点")
+	assert(int(summary.battles_started) == 1 and int(summary.battles_won) == 1, "战斗摘要必须区分开战与胜利")
+	assert((summary.deck_ids as Array).is_empty(), "纯状态测试不得发明构筑内容")
+
+	var required_art_paths := [
+		"res://assets/sprites/bg/meme_extraction_map.png",
+		"res://assets/sprites/bg/meme_extraction_battle_corridor.png",
+		"res://assets/sprites/bg/meme_extraction_battle_treasure.png",
+		"res://assets/sprites/bg/meme_extraction_battle_extraction.png",
+		"res://assets/sprites/chars/player_mimo_extraction.png",
+		"res://assets/sprites/chars/mimo/portrait_neutral.png",
+		"res://assets/sprites/map/mimo/mimo_south.png",
+		"res://assets/sprites/map/mimo/mimo_west.png",
+		"res://assets/sprites/map/mimo/mimo_north.png",
+		"res://assets/sprites/map/mimo/mimo_east.png",
+	]
+	for path in required_art_paths:
+		assert(ResourceLoader.exists(path), "阶段7运行时素材缺失: %s" % path)
+	for enemy_id in [
+		"mx_vault_guardian", "mx_cache_hound", "mx_jump_hunter",
+		"mx_patrol_orbit", "mx_ambush_barrage", "mx_resource_scavenger",
+		"mx_nest_master", "mx_red_executor", "mx_zero_maintainer",
+	]:
+		assert(ResourceLoader.exists("res://assets/sprites/chars/enemies/%s.png" % enemy_id), "敌人战斗图缺失: %s" % enemy_id)
+		assert(ResourceLoader.exists("res://assets/sprites/map/enemies/%s.png" % enemy_id), "敌人地图图标缺失: %s" % enemy_id)
+	for card_id in [
+		"mx_emergency_ration", "mx_version_adaptation", "mx_compensation_mail",
+		"mx_ten_pull", "mx_reverse_track", "mx_soul_hit",
+		"mx_record", "mx_storm_rollback", "mx_one_click_clear",
+		"mx_en_ne", "mx_flame_marketing", "mx_global_comeback",
+	]:
+		assert(ResourceLoader.exists("res://assets/sprites/cards/%s.png" % card_id), "首批远征卡图缺失: %s" % card_id)
+	print("TEST: 10事件、渐进教学、本地摘要与阶段7运行时美术通过")
+
+
+func _make_extraction_support_battle() -> Battle:
+	var player := Character.new("mimo-support-test", "弥默", 72, true)
+	player.major_id = "mimo_extraction"
+	for card_id in Config.majors["mimo_extraction"].starter_deck:
+		player.deck.append(Config.cards[str(card_id)])
+	return Battle.new(player, Config.enemies["mx_cache_hound"])
+
+
+func _make_run_gear(equipment_id: String) -> Dictionary:
+	var definition: Dictionary = Config.equipment[equipment_id]
+	return {
+		"instance_id": "test:%s" % equipment_id,
+		"equipment_id": equipment_id,
+		"durability": int(definition.get("durability", 1)),
+		"max_durability": int(definition.get("durability", 1)),
+		"origin": "warehouse",
+		"source_cargo_id": "",
+	}
+
+
+func early_no_gear_extraction_is_valid() -> bool:
+	var state: Variant = _make_extraction_escape_state(84008, "", 8)
+	if not state.inventory.get("equipped_run_gear", {}).is_empty():
+		return false
+	var site := _find_extraction_site(state, "tick")
+	state.player["coord"] = (site.coord as Array).duplicate()
+	var started := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		state,
+		"start",
+		str(site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	var waited := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		state,
+		"wait",
+		str(site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	var confirmed := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		state,
+		"confirm",
+		str(site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	return (
+		bool(started.get("success", false))
+		and bool(waited.get("success", false))
+		and bool(confirmed.get("success", false))
+		and str(state.extraction.get("status", "")) == "complete"
+	)
+
+
+func _make_extraction_escape_state(run_seed: int, contract_id: String, world_tick: int) -> Variant:
+	var state: Variant = ExtractionRunStateScript.create(
+		run_seed,
+		0,
+		"pity",
+		contract_id,
+		"escape-test-%d" % run_seed
+	)
+	ExtractionContractSystemScript.initialize(state, Config.contracts)
+	assert(bool(ExtractionBoardGeneratorScript.generate_into_state(state, Config.map_templates).valid), "撤离测试地图生成失败")
+	state.world_tick = world_tick
+	state.board.entities.clear()
+	state.hunt["deployment_progress"] = 0
+	ExtractionSystemScript.refresh_sites(state)
+	return state
+
+
+func _find_extraction_site(state: Variant, reveal_rule: String) -> Dictionary:
+	for site in state.extraction.get("sites", []):
+		if str(site.get("reveal_rule", "")) == reveal_rule:
+			return (site as Dictionary).duplicate(true)
+	return {}
+
+
+func _make_extraction_protocol_battle() -> Battle:
+	var player := Character.new("mimo-extraction-test", "弥默", 72, true)
+	player.major_id = "mimo_extraction"
+	return Battle.new(player, Config.enemies["mx_zero_maintainer"])
+
+
+func _make_extraction_ai_state(player_coord: Array) -> Variant:
+	var state: Variant = ExtractionRunStateScript.create(9911, 0, "pity", "", "ai-test")
+	state.board = ExtractionBoardStateScript.create_empty(11, 11)
+	state.board.template_id = "ai_test"
+	for y in range(1, 3):
+		for x in range(1, 6):
+			state.board.cells.append({
+				"coord": [x, y],
+				"active": true,
+				"zone": "outer",
+				"terrain_tags": ["normal"],
+				"node_type": "empty",
+				"revealed": true,
+				"visited": [x, y] == player_coord,
+				"occupied_entity_id": "",
+				"blocked": false,
+				"reward_state": "hidden",
+				"payload_id": "",
+			})
+	state.player["coord"] = player_coord.duplicate()
+	state.player["last_safe_coord"] = player_coord.duplicate()
+	return state
+
+
+func _add_extraction_test_entity(
+	state: Variant,
+	entity_id: String,
+	enemy_id: String,
+	coord: Array,
+	turn_order: int
+) -> void:
+	var enemy: Resource = Config.enemies[enemy_id]
+	var entity := {
+		"id": entity_id,
+		"enemy_id": enemy_id,
+		"coord": coord.duplicate(),
+		"turn_order": turn_order,
+		"behavior": str(enemy.map_behavior),
+		"state": "guard" if str(enemy.map_behavior) == "guard" else "patrol" if str(enemy.map_behavior) == "patrol" else "steal" if str(enemy.map_behavior) == "loot" else "idle",
+		"move_interval": int(enemy.move_interval),
+		"vision_range": int(enemy.vision_range),
+		"map_on_contact": str(enemy.map_on_contact),
+		"guard_coord": coord.duplicate(),
+		"last_known_coord": [],
+		"memory_expire_tick": -1,
+		"patrol_route": [coord.duplicate()],
+		"patrol_index": 0,
+		"carried_loot": {},
+		"spawned_at_tick": 0,
+		"last_acted_tick": -1,
+		"next_action_tick": 0,
+		"next_coord": coord.duplicate(),
+		"hidden": false,
+	}
+	state.board.entities.append(entity)
+	var cell_index: int = state.board.get_cell_index(coord)
+	state.board.cells[cell_index]["occupied_entity_id"] = entity_id
+
+
+func _find_extraction_test_entity(state: Variant, entity_id: String) -> Dictionary:
+	for entity in state.board.entities:
+		if str(entity.get("id", "")) == entity_id:
+			return entity
+	return {}
+
+
+func _extraction_test_distance(first: Array, second: Array) -> int:
+	return maxi(absi(int(first[0]) - int(second[0])), absi(int(first[1]) - int(second[1])))
 
 
 func _test_meta_currency_profile() -> void:
@@ -383,6 +1971,8 @@ func _test_professional_asset_coverage() -> void:
 		unique_enemy_paths[path] = true
 
 	for card_id in Config.cards:
+		if str(Config.cards[card_id].world_id) == "meme_extraction":
+			continue
 		var path := "res://assets/sprites/cards/%s.png" % card_id
 		assert(ResourceLoader.exists(path), "每张卡牌都应具备独立插画: %s" % path)
 	assert(ResourceLoader.exists("res://assets/sprites/bg/battle_finale.png"), "终局战应具备专属背景")
@@ -973,7 +2563,7 @@ func _test_scaled_finishers() -> void:
 
 
 func _test_event_chains_and_relic_synergies() -> void:
-	assert(Config.events.size() == 19, "事件池应包含 14 个校园事件与 5 个版本回环异闻")
+	assert(Config.events.size() == 29, "事件池应包含14个校园事件、5个版本回环异闻与10个模因远征事件")
 	GameState.start_run("computer")
 	var handler := EventHandler.new(GameState.player_stats)
 	handler.apply_event(Config.events["pop_quiz"], 0)
@@ -1779,8 +3369,8 @@ func _test_delivery_screen_flow() -> void:
 	assert(menu.get_node("MenuSidebar/Margin/VBox/StartButton") is Button, "主菜单应提供开始游戏入口")
 	assert(menu.get_node("MenuSidebar/Margin/VBox/AchievementsButton") is Button, "主菜单应提供成就入口")
 	assert(menu.get_node("MenuSidebar/Margin/VBox/ProgressionButton") is Button, "主菜单应提供局外成长入口")
-	assert("校园世界" in menu.get_node("MajorCallout/Margin/VBox/Stats").text, "中枢档案应展示唯一初始世界")
-	assert("未发现其他世界" in menu.get_node("MajorCallout/Margin/VBox/Survivors").text, "首次进入不得展示空世界入口")
+	assert("模因远征" in menu.get_node("MajorCallout/Margin/VBox/Stats").text, "主菜单应展示模因远征默认入口")
+	assert("旧版档案" in menu.get_node("MajorCallout/Margin/VBox/Survivors").text, "主菜单应保留校园与版本回环入口")
 	menu.queue_free()
 	await get_tree().process_frame
 

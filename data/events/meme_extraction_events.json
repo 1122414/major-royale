@@ -1,0 +1,204 @@
+{
+  "events": [
+    {
+      "id": "mx_event_broken_index",
+      "name": "损坏索引",
+      "description": "一段残缺目录仍在重复指向已经消失的高价值缓存。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "逐项校验",
+          "description": "恢复2 AP并获得8局内金币。",
+          "effects": [{"type": "action_points", "value": 2}, {"type": "local_gold", "value": 8}]
+        },
+        {
+          "id": "risk",
+          "label": "强行重建",
+          "description": "追猎+6，获得28局内金币。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "local_gold", "value": 28}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_gray_site",
+      "name": "打灰工地",
+      "description": "临时施工节点可打通附近路线，也可能惊动正在校准的部署队列。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "支付工费",
+          "description": "支付12局内金币，揭示周围2格。",
+          "effects": [{"type": "local_gold", "value": -12}, {"type": "reveal_radius", "value": 2}]
+        },
+        {
+          "id": "risk",
+          "label": "征用设备",
+          "description": "追猎+6，获得1个路线探针。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "utility_item", "id": "mx_route_scanner", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_trend_sink",
+      "name": "热点沉降",
+      "description": "过期话题正在下沉；回收它能降低暴露，也能被重新推上热榜。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "让热度自然消退",
+          "description": "全局追猎-5，部署进度-2。",
+          "effects": [{"type": "global_hunt", "value": -5}, {"type": "deployment_progress", "value": -2}]
+        },
+        {
+          "id": "risk",
+          "label": "二次传播",
+          "description": "追猎+6，将「嗯呢」加入牌组。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "add_card", "id": "mx_en_ne", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_bug_bounty",
+      "name": "漏洞赏金",
+      "description": "维护网络悬赏一个仍在扩散的异常入口。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "提交复现记录",
+          "description": "部署进度-3，获得12局内金币。",
+          "effects": [{"type": "deployment_progress", "value": -3}, {"type": "local_gold", "value": 12}]
+        },
+        {
+          "id": "risk",
+          "label": "保留漏洞",
+          "description": "追猎+6，获得34局内金币。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "local_gold", "value": 34}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_abandoned_cache",
+      "name": "废弃缓存",
+      "description": "一组无人认领的缓存块还留有短暂电量。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "只取稳定电量",
+          "description": "恢复3 AP。",
+          "effects": [{"type": "action_points", "value": 3}]
+        },
+        {
+          "id": "risk",
+          "label": "拆走备用电芯",
+          "description": "追猎+6，获得1个咖啡电池。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "utility_item", "id": "mx_coffee_cell", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_false_extraction",
+      "name": "假撤离信号",
+      "description": "伪造出口正在广播一条过于完美的安全路径。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "反向追踪",
+          "description": "全局追猎-4，揭示周围1格。",
+          "effects": [{"type": "global_hunt", "value": -4}, {"type": "reveal_radius", "value": 1}]
+        },
+        {
+          "id": "risk",
+          "label": "借用广播",
+          "description": "追猎+6，提前揭示一个撤离点。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "reveal_extraction", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_protocol_fork",
+      "name": "协议分叉",
+      "description": "一段兼容层允许弥默临时借用其他协议的表达方式。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "保持当前协议",
+          "description": "恢复2 AP并获得8局内金币。",
+          "effects": [{"type": "action_points", "value": 2}, {"type": "local_gold", "value": 8}]
+        },
+        {
+          "id": "risk",
+          "label": "加载跨协议桥",
+          "description": "追猎+6，获得遗物「跨协议桥」。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "add_relic", "id": "mx_protocol_bridge", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_ownerless_vault",
+      "name": "无主仓库",
+      "description": "仓门已失去所有者签名，里面的内容仍在自动盘点。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "提取公开额度",
+          "description": "回复4生命并获得10局内金币。",
+          "effects": [{"type": "hit_points", "value": 4}, {"type": "local_gold", "value": 10}]
+        },
+        {
+          "id": "risk",
+          "label": "伪造所有权",
+          "description": "追猎+6，获得遗物「废弃索引」。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "add_relic", "id": "mx_discarded_index", "value": 1}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_maintenance_broadcast",
+      "name": "维护广播",
+      "description": "维护者要求所有单位停机校验，频道只会开放数秒。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "伪装维护单位",
+          "description": "部署进度-4。",
+          "effects": [{"type": "deployment_progress", "value": -4}]
+        },
+        {
+          "id": "risk",
+          "label": "吸收维护电量",
+          "description": "追猎+6，恢复6 AP。",
+          "effects": [{"type": "global_hunt", "value": 6}, {"type": "action_points", "value": 6}]
+        }
+      ]
+    },
+    {
+      "id": "mx_event_core_echo",
+      "name": "核心回声",
+      "description": "中央断层回放出零号维护者尚未完成的一次自检。",
+      "area": "meme_extraction",
+      "choices": [
+        {
+          "id": "safe",
+          "label": "记录自检",
+          "description": "推进核心事件合同，恢复2 AP。",
+          "effects": [{"type": "contract_core_event", "value": 1}, {"type": "action_points", "value": 2}]
+        },
+        {
+          "id": "risk",
+          "label": "覆写自检",
+          "description": "推进核心事件合同，追猎+6，获得30局内金币。",
+          "effects": [{"type": "contract_core_event", "value": 1}, {"type": "global_hunt", "value": 6}, {"type": "local_gold", "value": 30}]
+        }
+      ]
+    }
+  ]
+}

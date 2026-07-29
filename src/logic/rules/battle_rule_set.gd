@@ -6,6 +6,10 @@ func get_id() -> String:
 	return "default"
 
 
+func uses_defense_window() -> bool:
+	return true
+
+
 func get_starting_energy_bonus(_battle) -> int:
 	return 0
 
@@ -39,6 +43,10 @@ func use_active_skill(_battle) -> String:
 
 
 func on_player_turn_started(_battle) -> void:
+	pass
+
+
+func on_player_hand_drawn(_battle) -> void:
 	pass
 
 
@@ -76,3 +84,7 @@ func after_heal(_battle, _caster, _target, _actual_healed: int, _requested_heal:
 
 func on_player_damaged(_battle) -> void:
 	pass
+
+
+func get_resource_snapshot(_battle) -> Dictionary:
+	return {}

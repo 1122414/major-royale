@@ -6,6 +6,8 @@ const STATUS_ICON_SCENE := preload("res://src/ui/widgets/status_icon.tscn")
 const BattleHandLayout := preload("res://src/ui/widgets/battle_hand_layout.gd")
 const RelicCatalog := preload("res://src/logic/relic.gd")
 const PotionCatalog := preload("res://src/logic/potion.gd")
+const ExtractionPressureSystem := preload("res://src/logic/extraction/pressure_system.gd")
+const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_system.gd")
 
 @onready var enemy_name_label: Label = $EnemyPanel/VBoxContainer/EnemyNameLabel
 @onready var enemy_hp_label: Label = $EnemyPanel/VBoxContainer/EnemyHPLabel
@@ -112,6 +114,20 @@ func _ready() -> void:
 	var major: MajorResource = Config.majors[GameState.player_major_id]
 	skill_button.text = major.active_skill.get("name", "技能")
 	skill_button.tooltip_text = str(major.active_skill.get("description", ""))
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
+		var active_skills := {
+			"pity": ["概率校准", "消耗2保底；下一次随机必定出货。每战一次。"],
+			"record": ["执行脚本", "以当前复演强度执行脚本槽。每战一次。"],
+			"trending": ["话题引爆", "消耗5热度；造成18伤害并获得6格挡。每战一次。"],
+		}
+		var active_info: Array = active_skills.get(
+			GameState.extraction_run_state.protocol_id,
+			active_skills.pity
+		)
+		skill_button.text = str(active_info[0])
+		skill_button.tooltip_text = str(active_info[1])
+		player_spirit_label.visible = false
+		$PlayerPanel.offset_bottom = 476.0
 	player_title.text = "%s新生" % major.name
 	battle_title.text = "战斗"
 	_setup_ai_native_ui(enemy_id, enemy_res)
@@ -119,6 +135,17 @@ func _ready() -> void:
 	_battle.request_current_ai_decision()
 
 	_update_ui()
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
+		var tutorial_step := ExtractionTutorialSystem.claim_step(
+			GameState.extraction_run_state,
+			"battle_enter"
+		)
+		if not tutorial_step.is_empty():
+			_queue_combat_toast("◇", "%s：%s" % [
+				str(tutorial_step.get("title", "接战提示")),
+				str(tutorial_step.get("body", "")),
+			])
+			GameState.save_extraction_checkpoint()
 	for trigger in _battle.get_relic_trigger_history():
 		_queue_relic_toast(str(trigger.get("relic_id", "")), str(trigger.get("message", "")))
 	if _battle.state == Battle.BattleState.PLAYER_LOST:
@@ -281,7 +308,22 @@ func _refresh_ai_actions(selected_id: String) -> void:
 func _setup_battle_art(enemy_id: String) -> void:
 	var bg: TextureRect = $PixelBackground
 	if bg and bg.has_method("_ready"):
-		if GameState.current_world_id == "version_loop":
+		if GameState.current_world_id == "meme_extraction":
+			var context: Dictionary = (
+				GameState.extraction_run_state.encounter
+				if GameState.extraction_run_state != null
+				else {}
+			)
+			var contact_type := str(context.get("contact_type", ""))
+			if contact_type == "extraction_contest":
+				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_extraction.png"
+			elif enemy_id in ["mx_vault_guardian", "mx_nest_master", "mx_zero_maintainer"]:
+				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_treasure.png"
+			else:
+				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_corridor.png"
+			if ResourceLoader.exists(bg.texture_path):
+				bg.texture = load(bg.texture_path)
+		elif GameState.current_world_id == "version_loop":
 			var act_index := int(GameState.get_world_run_state_value("act_index", 1))
 			if act_index == 3:
 				bg.texture_path = "res://assets/sprites/bg/version_loop_graveyard.png"
@@ -314,6 +356,7 @@ func _setup_battle_art(enemy_id: String) -> void:
 		"feilan": player_path = "res://assets/sprites/chars/player_feilan.png"
 		"xunji": player_path = "res://assets/sprites/chars/player_xunji.png"
 		"mimo": player_path = "res://assets/sprites/chars/player_mimo.png"
+		"mimo_extraction": player_path = "res://assets/sprites/chars/player_mimo_extraction.png"
 	var enemy_paths := {
 		"gpa_anxiety": "res://assets/sprites/chars/enemy_anxiety.png",
 		"seat_grabber": "res://assets/sprites/chars/enemy_seat_grabber.png",
@@ -328,6 +371,15 @@ func _setup_battle_art(enemy_id: String) -> void:
 		"vl_probability_calibrator": "res://assets/sprites/chars/enemy_probability_calibrator.png",
 		"vl_voice_aggregate": "res://assets/sprites/chars/enemy_voice_aggregate.png",
 		"vl_zero_maintenance": "res://assets/sprites/chars/enemy_zero_maintenance.png",
+		"mx_vault_guardian": "res://assets/sprites/chars/enemies/mx_vault_guardian.png",
+		"mx_cache_hound": "res://assets/sprites/chars/enemies/mx_cache_hound.png",
+		"mx_jump_hunter": "res://assets/sprites/chars/enemies/mx_jump_hunter.png",
+		"mx_patrol_orbit": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
+		"mx_ambush_barrage": "res://assets/sprites/chars/enemies/mx_ambush_barrage.png",
+		"mx_resource_scavenger": "res://assets/sprites/chars/enemies/mx_resource_scavenger.png",
+		"mx_nest_master": "res://assets/sprites/chars/enemies/mx_nest_master.png",
+		"mx_red_executor": "res://assets/sprites/chars/enemies/mx_red_executor.png",
+		"mx_zero_maintainer": "res://assets/sprites/chars/enemies/mx_zero_maintainer.png",
 	}
 	var enemy_path: String = enemy_paths.get(enemy_id, "res://assets/sprites/chars/enemy_ai.png" if GameState.current_world_id == "version_loop" else "res://assets/sprites/chars/enemy_anxiety.png")
 	battle_stage.setup_art(player_path, enemy_path)
@@ -381,7 +433,47 @@ func _update_ui() -> void:
 	player_hp_label.text = "♥ 生命 %d/%d　护盾 %d" % [_battle.player.hp, _battle.player.max_hp, _battle.player.shield]
 	player_spirit_label.text = "◆ 精神 %d/%d" % [_battle.player.spirit, _battle.player.max_spirit]
 	energy_label.text = "⚡ 能量 %d/%d" % [_battle.energy, _battle.max_energy]
-	if GameState.current_world_id == "version_loop":
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
+		var run_state = GameState.extraction_run_state
+		var resource := _battle.get_world_resource_snapshot()
+		var phase := ExtractionPressureSystem.get_hunt_phase(
+			int(run_state.hunt.get("global", 0))
+		)
+		battle_title.text = "模因远征 · %s协议" % {
+			"pity": "垫池",
+			"record": "录制",
+			"trending": "嗯呢",
+		}.get(run_state.protocol_id, "垫池")
+		player_title.text = "弥默 · 模因回收员"
+		turn_label.text = "战斗回合 %d　连猎 %d/5" % [
+			_battle.turn_count,
+			int(run_state.hunt.get("combo", 0)),
+		]
+		pressure_label.text = "追猎 %d · %s" % [
+			int(run_state.hunt.get("global", 0)),
+			str(phase.get("name", "潜伏")),
+		]
+		character_resource_label.visible = true
+		var script_label := str(resource.get("script_label", "空槽"))
+		character_resource_label.text = (
+			"◆ 保底 %d/%d　最近 %s\n"
+			+ "▣ 脚本 %s　复演 %d%%\n"
+			+ "● 热度 %d/%d　%s　短评 %d\n"
+			+ "↔ 协议转译 %d/2"
+		) % [
+			int(resource.get("pity", 0)),
+			int(resource.get("pity_cap", 6)),
+			{"miss": "歪", "hit": "出货"}.get(str(resource.get("last_fate_outcome", "")), "—"),
+			script_label,
+			int(resource.get("script_strength", 60)),
+			int(resource.get("heat", 0)),
+			int(resource.get("heat_cap", 10)),
+			"热榜" if int(resource.get("heat", 0)) >= int(resource.get("heat_threshold", 5)) else "蓄势",
+			int(resource.get("comments", 0)),
+			int(resource.get("translation", 0)),
+		]
+		character_resource_label.add_theme_color_override("font_color", UIColors.BORDER_CYAN_BRIGHT)
+	elif GameState.current_world_id == "version_loop":
 		var act_index := int(GameState.get_world_run_state_value("act_index", 1))
 		var act_name := "版本坟场" if act_index == 3 else ("活动高峰" if act_index == 2 else "新服预热")
 		battle_title.text = "版本回环 · %s" % act_name
@@ -413,6 +505,7 @@ func _update_ui() -> void:
 			character_resource_label.text = "◉ 保底 %d/6　最近：%s" % [pity, result_text]
 			character_resource_label.add_theme_color_override("font_color", UIColors.ACCENT_GOLD if pity >= 6 else UIColors.BORDER_CYAN_BRIGHT)
 	else:
+		player_spirit_label.visible = true
 		turn_label.text = "第%d天 第%d回合" % [GameState.day_count, _battle.turn_count]
 		pressure_label.text = "压力等级 %d" % maxi(1, GameState.run_progress + 1)
 		character_resource_label.visible = false
@@ -759,7 +852,7 @@ func _on_skill() -> void:
 		AudioManager.play_sfx("heal")
 		_update_ui()
 	else:
-		message_label.text = "本战斗已使用过技能"
+		message_label.text = "主动技能不可用：资源不足或本战已使用"
 
 
 func _on_turn_changed(is_player_turn: bool) -> void:
@@ -881,16 +974,28 @@ func _on_battle_ended(victory: bool) -> void:
 	GameState.player_stats["last_enemy_was_ai"] = _is_ai_battle
 	if _battle != null and _battle.player != null:
 		GameState.sync_from_battle_character(_battle.player)
+	var is_extraction_battle := GameState.current_world_id == "meme_extraction"
+	if is_extraction_battle:
+		var remaining_hp := _battle.player.hp if _battle != null and _battle.player != null else 0
+		GameState.complete_extraction_battle(victory, remaining_hp)
 	AudioManager.play_sfx("win" if victory else "lose")
 	if victory:
 		AudioManager.play_bgm_for_phase("victory")
-		var etype := str(_enemy_res.enemy_type) if _enemy_res else "normal"
-		var ename := str(_enemy_res.name) if _enemy_res else _battle.enemy.display_name
-		var eid := str(_enemy_res.id) if _enemy_res else _battle.enemy.id
-		GameState.record_enemy_defeat(eid, ename, etype)
+		if not is_extraction_battle:
+			var etype := str(_enemy_res.enemy_type) if _enemy_res else "normal"
+			var ename := str(_enemy_res.name) if _enemy_res else _battle.enemy.display_name
+			var eid := str(_enemy_res.id) if _enemy_res else _battle.enemy.id
+			GameState.record_enemy_defeat(eid, ename, etype)
 	await get_tree().create_timer(0.35).timeout
 	await battle_stage.play_outcome(victory)
-	GameState.change_screen(GameState.Screen.RESULT)
+	if is_extraction_battle:
+		GameState.change_screen(
+			GameState.Screen.EXTRACTION_MAP
+			if victory
+			else GameState.Screen.EXTRACTION_SUMMARY
+		)
+	else:
+		GameState.change_screen(GameState.Screen.RESULT)
 
 
 func _on_settings() -> void:

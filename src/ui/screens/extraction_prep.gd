@@ -1,0 +1,121 @@
+extends Control
+## 模因远征整备：选择三协议、三难度和可分享种子。
+
+const PROTOCOLS := [
+	{
+		"id": "pity",
+		"name": "垫池协议",
+		"summary": "命运起步 · 每区首次高价值奖励可重抽一次",
+		"skill": "概率校准：消耗2保底，下一次随机必定出货",
+	},
+	{
+		"id": "record",
+		"name": "录制协议",
+		"summary": "脚本起步 · 每区首次移动道具不消耗",
+		"skill": "执行脚本：以60%强度复演脚本槽",
+	},
+	{
+		"id": "trending",
+		"name": "嗯呢协议",
+		"summary": "热榜起步 · 连猎窗口+1 Tick，击杀追猎额外+1",
+		"skill": "话题引爆：消耗5热度，造成18伤害并获得6格挡",
+	},
+]
+const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
+const CONTRACT_OBJECTIVES := {
+	"collect_samples": "带出 %d 份样本",
+	"defeat_elite": "击败 %d 名精英",
+	"reveal_percent": "揭示 %d%% 棋盘",
+	"open_treasure": "开启 %d 个宝藏",
+	"resolve_core_event": "解决 %d 次核心异常",
+	"defeat_boss": "击败 %d 名首领",
+}
+
+@onready var protocol_buttons: Array[Button] = [
+	$Center/Margin/VBox/ProtocolRow/PityButton,
+	$Center/Margin/VBox/ProtocolRow/RecordButton,
+	$Center/Margin/VBox/ProtocolRow/TrendingButton,
+]
+@onready var protocol_detail: Label = $Center/Margin/VBox/ProtocolDetail
+@onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
+@onready var seed_edit: LineEdit = $Center/Margin/VBox/RunConfig/Seed
+@onready var tester_edit: LineEdit = $Center/Margin/VBox/RunConfig/Tester
+@onready var contract_option: OptionButton = $Center/Margin/VBox/ContractConfig/Contract
+@onready var profile_summary: Label = $Center/Margin/VBox/ProfileSummary
+@onready var resume_button: Button = $Center/Margin/VBox/Actions/ResumeButton
+@onready var start_button: Button = $Center/Margin/VBox/Actions/StartButton
+@onready var back_button: Button = $Center/Margin/VBox/Actions/BackButton
+@onready var armory_button: Button = $Center/Margin/VBox/Actions/ArmoryButton
+
+var selected_protocol_id := "pity"
+var contract_ids: Array[String] = []
+
+
+func _ready() -> void:
+	for index in protocol_buttons.size():
+		protocol_buttons[index].pressed.connect(_select_protocol.bind(str(PROTOCOLS[index].id)))
+	for difficulty_name in DIFFICULTY_NAMES:
+		difficulty_option.add_item(difficulty_name)
+	for raw_contract_id in Config.contracts.keys():
+		contract_ids.append(str(raw_contract_id))
+	contract_ids.sort()
+	for contract_id in contract_ids:
+		var contract: Dictionary = Config.contracts.get(contract_id, {})
+		var objective_template := str(
+			CONTRACT_OBJECTIVES.get(str(contract.get("type", "")), "完成 %d 项目标")
+		)
+		contract_option.add_item("%s · %s" % [
+			str(contract.get("name", contract_id)),
+			objective_template % int(contract.get("target", 0)),
+		])
+		if contract_id == "mx_contract_samples":
+			contract_option.select(contract_ids.find(contract_id))
+	seed_edit.text = str(int(Time.get_unix_time_from_system()))
+	profile_summary.text = "账号 Lv.%d · XP %d · 回收信用 %d · 模因样本 %d" % [
+		MetaProgression.get_extraction_account_level(),
+		MetaProgression.get_extraction_account_xp(),
+		MetaProgression.get_extraction_recovery_credits(),
+		MetaProgression.get_extraction_meme_samples(),
+	]
+	resume_button.visible = GameState.has_extraction_run_save()
+	resume_button.pressed.connect(_resume_run)
+	start_button.pressed.connect(_start_run)
+	armory_button.pressed.connect(
+		func(): GameState.change_screen(GameState.Screen.EXTRACTION_ARMORY)
+	)
+	back_button.pressed.connect(func(): GameState.change_screen(GameState.Screen.WORLD_SELECT))
+	_select_protocol("pity")
+
+
+func _select_protocol(protocol_id: String) -> void:
+	selected_protocol_id = protocol_id if protocol_id in ["pity", "record", "trending"] else "pity"
+	for index in protocol_buttons.size():
+		protocol_buttons[index].button_pressed = str(PROTOCOLS[index].id) == selected_protocol_id
+	var info: Dictionary = PROTOCOLS[["pity", "record", "trending"].find(selected_protocol_id)]
+	protocol_detail.text = "%s\n%s\n战斗主动：%s" % [
+		str(info.name),
+		str(info.summary),
+		str(info.skill),
+	]
+	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
+
+
+func _start_run() -> void:
+	var seed := int(seed_edit.text) if seed_edit.text.is_valid_int() else 0
+	GameState.start_extraction_run(
+		seed,
+		clampi(difficulty_option.selected, 0, 2),
+		selected_protocol_id,
+		(
+			contract_ids[contract_option.selected]
+			if contract_option.selected >= 0 and contract_option.selected < contract_ids.size()
+			else "mx_contract_samples"
+		),
+		tester_edit.text
+	)
+	GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+
+
+func _resume_run() -> void:
+	if GameState.resume_extraction_run():
+		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)

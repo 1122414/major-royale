@@ -1,0 +1,327 @@
+{
+  "cards": [
+    {
+      "id": "mx_barrage", "name": "弹幕", "type": "attack", "cost": 1, "rarity": "common",
+      "description": "造成6点伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "starter", "unlock_stage": "early", "rarity_weight": 0,
+      "map_tags": [], "effects": [{"type": "damage", "value": 6, "target": "enemy"}],
+      "upgrade": {"cost": 1, "description": "造成9点伤害。", "effects": [{"type": "damage", "value": 9, "target": "enemy"}]}
+    },
+    {
+      "id": "mx_defense", "name": "防守", "type": "defense", "cost": 1, "rarity": "common",
+      "description": "获得5点格挡。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "starter", "unlock_stage": "early", "rarity_weight": 0,
+      "map_tags": [], "effects": [{"type": "shield", "value": 5, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得8点格挡。", "effects": [{"type": "shield", "value": 8, "target": "self"}]}
+    },
+    {
+      "id": "mx_memo", "name": "备忘", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "抽1张牌并获得3点格挡。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "starter", "unlock_stage": "early", "rarity_weight": 0,
+      "map_tags": ["recon"], "effects": [{"type": "draw", "value": 1, "target": "self"}, {"type": "shield", "value": 3, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "抽2张牌并获得3点格挡。", "effects": [{"type": "draw", "value": 2, "target": "self"}, {"type": "shield", "value": 3, "target": "self"}]}
+    },
+    {
+      "id": "mx_emergency_ration", "name": "应急口粮", "type": "heal", "cost": 1, "rarity": "common",
+      "description": "获得5点格挡并回复2点生命。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "starter", "unlock_stage": "early", "rarity_weight": 0,
+      "map_tags": ["survival"], "effects": [{"type": "shield", "value": 5, "target": "self"}, {"type": "heal", "value": 2, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得7点格挡并回复3点生命。", "effects": [{"type": "shield", "value": 7, "target": "self"}, {"type": "heal", "value": 3, "target": "self"}]}
+    },
+    {
+      "id": "mx_clear_cache", "name": "清缓存", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "移除1个负面状态，抽1张牌。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.3,
+      "map_tags": ["safe"], "effects": [{"type": "purge", "value": 1, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "移除2个负面状态，抽1张牌。", "effects": [{"type": "purge", "value": 2, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_temporary_overtime", "name": "临时加班", "type": "skill", "cost": 0, "rarity": "common",
+      "description": "抽2张牌；获得1层压力。消耗。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.1,
+      "map_tags": ["overload"], "exhaust": true,
+      "effects": [{"type": "draw", "value": 2, "target": "self"}, {"type": "debuff", "target": "self", "status_id": "pressure", "status_stacks": 1}],
+      "upgrade": {"cost": 0, "description": "抽3张牌；获得1层压力。消耗。", "effects": [{"type": "draw", "value": 3, "target": "self"}, {"type": "debuff", "target": "self", "status_id": "pressure", "status_stacks": 1}]}
+    },
+    {
+      "id": "mx_coffee_lifeline", "name": "咖啡续命", "type": "heal", "cost": 1, "rarity": "advanced",
+      "description": "回复3点生命并获得1点能量。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["ap", "overload"], "effects": [{"type": "heal", "value": 3, "target": "self"}, {"type": "energy", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "回复5点生命并获得1点能量。", "effects": [{"type": "heal", "value": 5, "target": "self"}, {"type": "energy", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_version_adaptation", "name": "版本适配", "type": "defense", "cost": 1, "rarity": "advanced",
+      "description": "获得7点格挡和1层抗性。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.8,
+      "map_tags": ["hunt"], "effects": [{"type": "shield", "value": 7, "target": "self"}, {"type": "buff", "target": "self", "status_id": "resistance", "status_stacks": 1}],
+      "upgrade": {"cost": 1, "description": "获得10点格挡和1层抗性。", "effects": [{"type": "shield", "value": 10, "target": "self"}, {"type": "buff", "target": "self", "status_id": "resistance", "status_stacks": 1}]}
+    },
+    {
+      "id": "mx_compensation_mail", "name": "补偿邮件", "type": "skill", "cost": 0, "rarity": "epic",
+      "description": "抽1张牌并获得1点能量。消耗。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "common", "acquisition_channel": "event", "unlock_stage": "all", "rarity_weight": 0.35,
+      "map_tags": ["event"], "exhaust": true,
+      "effects": [{"type": "draw", "value": 1, "target": "self"}, {"type": "energy", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "抽2张牌并获得1点能量。消耗。", "effects": [{"type": "draw", "value": 2, "target": "self"}, {"type": "energy", "value": 1, "target": "self"}]}
+    },
+
+    {
+      "id": "mx_single_pull", "name": "单抽", "type": "attack", "cost": 1, "rarity": "common",
+      "description": "造成3至9点伤害；低结果增加保底。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.4,
+      "map_tags": ["loot"], "effects": [{"type": "mx_random_damage", "value": 3, "target": "enemy", "params": {"max": 9, "pity_on_low": 1}}],
+      "upgrade": {"cost": 1, "description": "造成5至11点伤害；低结果增加保底。", "effects": [{"type": "mx_random_damage", "value": 5, "target": "enemy", "params": {"max": 11, "pity_on_low": 1}}]}
+    },
+    {
+      "id": "mx_ten_pull", "name": "十连", "type": "attack", "cost": 2, "rarity": "advanced",
+      "description": "连续结算3次随机伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1,
+      "map_tags": ["treasure"], "effects": [{"type": "mx_random_hits", "value": 3, "target": "enemy", "params": {"min": 2, "max": 5}}],
+      "upgrade": {"cost": 2, "description": "连续结算4次随机伤害。", "effects": [{"type": "mx_random_hits", "value": 4, "target": "enemy", "params": {"min": 2, "max": 5}}]}
+    },
+    {
+      "id": "mx_missed", "name": "歪了", "type": "skill", "cost": 0, "rarity": "common",
+      "description": "获得2点保底，抽1张牌。消耗。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.2,
+      "map_tags": ["risk"], "exhaust": true,
+      "effects": [{"type": "mx_pity_gain", "value": 2, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "获得3点保底，抽1张牌。消耗。", "effects": [{"type": "mx_pity_gain", "value": 3, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_small_pity", "name": "小保底", "type": "defense", "cost": 1, "rarity": "common",
+      "description": "获得6点格挡；若随机结果为低档，再获得1点保底。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.2,
+      "map_tags": ["survival"], "effects": [{"type": "shield", "value": 6, "target": "self"}, {"type": "mx_pity_if_low", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得9点格挡；若随机结果为低档，再获得1点保底。", "effects": [{"type": "shield", "value": 9, "target": "self"}, {"type": "mx_pity_if_low", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_test_pull", "name": "试水", "type": "skill", "cost": 1, "rarity": "advanced",
+      "description": "查看下一次随机结果；获得1点保底。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["recon"], "effects": [{"type": "mx_preview_random", "value": 1, "target": "self"}, {"type": "mx_pity_gain", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "查看下一次随机结果；获得1点保底。", "effects": [{"type": "mx_preview_random", "value": 1, "target": "self"}, {"type": "mx_pity_gain", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_reverse_track", "name": "反向定轨", "type": "skill", "cost": 1, "rarity": "advanced",
+      "description": "反转下一次随机结果的高低档。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.8,
+      "map_tags": ["route"], "effects": [{"type": "mx_reverse_track", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "反转下一次随机结果的高低档。", "effects": [{"type": "mx_reverse_track", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_pity_echo", "name": "保底回响", "type": "attack", "cost": 1, "rarity": "advanced",
+      "description": "造成5点伤害，每点保底额外造成2点。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.8,
+      "map_tags": ["hunt"], "effects": [{"type": "mx_damage_per_pity", "value": 5, "target": "enemy", "params": {"per": 2, "consume": false}}],
+      "upgrade": {"cost": 1, "description": "造成7点伤害，每点保底额外造成2点。", "effects": [{"type": "mx_damage_per_pity", "value": 7, "target": "enemy", "params": {"per": 2, "consume": false}}]}
+    },
+    {
+      "id": "mx_double_gold", "name": "双黄蛋", "type": "attack", "cost": 2, "rarity": "epic",
+      "description": "消耗3点保底，造成两次12点伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.45,
+      "map_tags": ["loot"], "effects": [{"type": "mx_pity_spend_hits", "value": 12, "target": "enemy", "params": {"cost": 3, "hits": 2}}],
+      "upgrade": {"cost": 2, "description": "消耗3点保底，造成两次15点伤害。", "effects": [{"type": "mx_pity_spend_hits", "value": 15, "target": "enemy", "params": {"cost": 3, "hits": 2}}]}
+    },
+    {
+      "id": "mx_bottom_fish", "name": "池底捞", "type": "skill", "cost": 1, "rarity": "epic",
+      "description": "消耗全部保底；每点抽1张牌，最多3张。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "merchant", "unlock_stage": "mid", "rarity_weight": 0.4,
+      "map_tags": ["merchant"], "effects": [{"type": "mx_pity_draw", "value": 3, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "消耗全部保底；每点抽1张牌，最多4张。", "effects": [{"type": "mx_pity_draw", "value": 4, "target": "self"}]}
+    },
+    {
+      "id": "mx_grand_pity", "name": "大保底", "type": "skill", "cost": 2, "rarity": "epic",
+      "description": "获得4点保底；本回合随机结果不会落入最低档。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "late", "rarity_weight": 0.35,
+      "map_tags": ["core"], "effects": [{"type": "mx_pity_gain", "value": 4, "target": "self"}, {"type": "mx_floor_random", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得4点保底；本回合随机结果不会落入最低档。", "effects": [{"type": "mx_pity_gain", "value": 4, "target": "self"}, {"type": "mx_floor_random", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_luck_balance", "name": "欧非守恒", "type": "skill", "cost": 1, "rarity": "epic",
+      "description": "能力：低档结果获得保底，高档结果消耗保底追加格挡。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "regular", "unlock_stage": "late", "rarity_weight": 0.3,
+      "map_tags": ["engine"], "effects": [{"type": "mx_fate_power", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "能力：低档结果获得2点保底，高档结果消耗保底追加格挡。", "effects": [{"type": "mx_fate_power", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_soul_hit", "name": "一发入魂", "type": "finisher", "cost": 3, "rarity": "legendary",
+      "description": "消耗全部保底，造成18点伤害，每点保底额外+5。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "fate", "acquisition_channel": "boss", "unlock_stage": "late", "rarity_weight": 0.1,
+      "map_tags": ["boss", "core"], "effects": [{"type": "mx_damage_per_pity", "value": 18, "target": "enemy", "params": {"per": 5, "consume": true}}],
+      "upgrade": {"cost": 3, "description": "消耗全部保底，造成24点伤害，每点保底额外+6。", "effects": [{"type": "mx_damage_per_pity", "value": 24, "target": "enemy", "params": {"per": 6, "consume": true}}]}
+    },
+
+    {
+      "id": "mx_copy_homework", "name": "抄作业", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "记录上一张非生成牌。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.3,
+      "map_tags": ["record"], "effects": [{"type": "mx_record_previous", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "记录上一张非生成牌。", "effects": [{"type": "mx_record_previous", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_axis_probe", "name": "对轴", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "查看抽牌堆顶3张并按原顺序抽1张。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.2,
+      "map_tags": ["recon"], "effects": [{"type": "mx_inspect_draw", "value": 3, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "查看抽牌堆顶4张并按原顺序抽2张。", "effects": [{"type": "mx_inspect_draw", "value": 4, "target": "self"}, {"type": "draw", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_repeat", "name": "复读", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "复演脚本槽中的第一张牌。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.2,
+      "map_tags": ["replay"], "effects": [{"type": "mx_replay_slot", "value": 0, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "复演脚本槽中的第一张牌。", "effects": [{"type": "mx_replay_slot", "value": 0, "target": "self"}]}
+    },
+    {
+      "id": "mx_grid_step", "name": "走格子", "type": "attack", "cost": 1, "rarity": "common",
+      "description": "造成5点伤害；本回合每张已复演牌额外+3。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.1,
+      "map_tags": ["movement"], "effects": [{"type": "mx_damage_per_replay", "value": 5, "target": "enemy", "params": {"per": 3}}],
+      "upgrade": {"cost": 1, "description": "造成7点伤害；本回合每张已复演牌额外+4。", "effects": [{"type": "mx_damage_per_replay", "value": 7, "target": "enemy", "params": {"per": 4}}]}
+    },
+    {
+      "id": "mx_save", "name": "存档", "type": "defense", "cost": 1, "rarity": "advanced",
+      "description": "获得7点格挡，并保留当前脚本槽至下回合。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["safe"], "effects": [{"type": "shield", "value": 7, "target": "self"}, {"type": "mx_preserve_script", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得10点格挡，并保留当前脚本槽至下回合。", "effects": [{"type": "shield", "value": 10, "target": "self"}, {"type": "mx_preserve_script", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_record", "name": "录制", "type": "skill", "cost": 1, "rarity": "advanced",
+      "description": "接下来打出的第一张非生成牌进入脚本槽。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["record"], "effects": [{"type": "mx_arm_record", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "接下来打出的第一张非生成牌进入脚本槽。", "effects": [{"type": "mx_arm_record", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_axis_stall", "name": "卡轴", "type": "control", "cost": 1, "rarity": "advanced",
+      "description": "延迟敌人1次行动；若脚本槽已满，抽1张牌。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.8,
+      "map_tags": ["hunt"], "effects": [{"type": "delay", "value": 1, "target": "enemy"}, {"type": "mx_draw_if_script_full", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "延迟敌人2次行动；若脚本槽已满，抽1张牌。", "effects": [{"type": "delay", "value": 2, "target": "enemy"}, {"type": "mx_draw_if_script_full", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_merge_cards", "name": "合牌", "type": "skill", "cost": 1, "rarity": "advanced",
+      "description": "合并脚本槽中的两张牌并复演一次。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.7,
+      "map_tags": ["engine"], "effects": [{"type": "mx_merge_script", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "合并脚本槽中的两张牌并复演一次。", "effects": [{"type": "mx_merge_script", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_repeater", "name": "复读机", "type": "skill", "cost": 2, "rarity": "epic",
+      "description": "能力：每回合第一次手动复演后，再复演一次。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.45,
+      "map_tags": ["engine"], "effects": [{"type": "mx_script_power", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "能力：每回合第一次手动复演后，再复演一次。", "effects": [{"type": "mx_script_power", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_perfect_axis", "name": "完美轴", "type": "attack", "cost": 2, "rarity": "epic",
+      "description": "脚本槽按顺序复演并造成10点伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "regular", "unlock_stage": "late", "rarity_weight": 0.35,
+      "map_tags": ["core"], "effects": [{"type": "mx_replay_all", "value": 1, "target": "self"}, {"type": "damage", "value": 10, "target": "enemy"}],
+      "upgrade": {"cost": 2, "description": "脚本槽按顺序复演并造成15点伤害。", "effects": [{"type": "mx_replay_all", "value": 1, "target": "self"}, {"type": "damage", "value": 15, "target": "enemy"}]}
+    },
+    {
+      "id": "mx_storm_rollback", "name": "暴雨回档", "type": "skill", "cost": 2, "rarity": "epic",
+      "description": "恢复至本回合开始时的生命与手牌快照，每战一次。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "event", "unlock_stage": "late", "rarity_weight": 0.25,
+      "map_tags": ["event", "safe"], "exhaust": true,
+      "effects": [{"type": "mx_turn_rollback", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "恢复至本回合开始时的生命与手牌快照，每战一次。", "effects": [{"type": "mx_turn_rollback", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_one_click_clear", "name": "一键通关", "type": "finisher", "cost": 3, "rarity": "legendary",
+      "description": "复演全部脚本，随后每张脚本造成6点额外伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "script", "acquisition_channel": "boss", "unlock_stage": "late", "rarity_weight": 0.1,
+      "map_tags": ["boss", "core"], "effects": [{"type": "mx_script_finisher", "value": 6, "target": "enemy"}],
+      "upgrade": {"cost": 3, "description": "复演全部脚本，随后每张脚本造成9点额外伤害。", "effects": [{"type": "mx_script_finisher", "value": 9, "target": "enemy"}]}
+    },
+
+    {
+      "id": "mx_like", "name": "点赞", "type": "skill", "cost": 0, "rarity": "common",
+      "description": "获得2点热度。消耗。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.4,
+      "map_tags": ["heat"], "exhaust": true,
+      "effects": [{"type": "mx_heat_gain", "value": 2, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "获得3点热度。消耗。", "effects": [{"type": "mx_heat_gain", "value": 3, "target": "self"}]}
+    },
+    {
+      "id": "mx_forward", "name": "转发", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "获得3点热度并抽1张牌。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.3,
+      "map_tags": ["heat"], "effects": [{"type": "mx_heat_gain", "value": 3, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得4点热度并抽1张牌。", "effects": [{"type": "mx_heat_gain", "value": 4, "target": "self"}, {"type": "draw", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_break_defense", "name": "破防", "type": "attack", "cost": 1, "rarity": "common",
+      "description": "造成6点伤害；获得1点热度。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.2,
+      "map_tags": ["hunt"], "effects": [{"type": "damage", "value": 6, "target": "enemy"}, {"type": "mx_heat_gain", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "造成9点伤害；获得1点热度。", "effects": [{"type": "damage", "value": 9, "target": "enemy"}, {"type": "mx_heat_gain", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_launch", "name": "启动", "type": "skill", "cost": 1, "rarity": "common",
+      "description": "获得4点热度；下一张热榜牌费用-1。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 1.1,
+      "map_tags": ["engine"], "effects": [{"type": "mx_heat_gain", "value": 4, "target": "self"}, {"type": "mx_trending_discount", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 0, "description": "获得4点热度；下一张热榜牌费用-1。", "effects": [{"type": "mx_heat_gain", "value": 4, "target": "self"}, {"type": "mx_trending_discount", "value": 1, "target": "self"}]}
+    },
+    {
+      "id": "mx_black_red", "name": "黑红", "type": "defense", "cost": 1, "rarity": "advanced",
+      "description": "获得6点格挡；受击时获得2点热度。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["risk"], "effects": [{"type": "shield", "value": 6, "target": "self"}, {"type": "mx_heat_on_hit", "value": 2, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得9点格挡；受击时获得2点热度。", "effects": [{"type": "shield", "value": 9, "target": "self"}, {"type": "mx_heat_on_hit", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_en_ne", "name": "嗯呢", "type": "skill", "cost": 1, "rarity": "advanced",
+      "description": "获得5点热度，并生成1张短评。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "early", "rarity_weight": 0.9,
+      "map_tags": ["protocol"], "effects": [{"type": "mx_heat_gain", "value": 5, "target": "self"}, {"type": "mx_generate_comment", "value": 1, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "获得6点热度，并生成1张升级短评。", "effects": [{"type": "mx_heat_gain", "value": 6, "target": "self"}, {"type": "mx_generate_comment", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_hot_search", "name": "热搜", "type": "attack", "cost": 2, "rarity": "advanced",
+      "description": "热度至少8时造成18点伤害，否则造成8点。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.8,
+      "map_tags": ["hunt"], "effects": [{"type": "mx_heat_threshold_damage", "value": 8, "target": "enemy", "params": {"threshold": 8, "real_value": 18}}],
+      "upgrade": {"cost": 2, "description": "热度至少8时造成23点伤害，否则造成11点。", "effects": [{"type": "mx_heat_threshold_damage", "value": 11, "target": "enemy", "params": {"threshold": 8, "real_value": 23}}]}
+    },
+    {
+      "id": "mx_ten_pull_silence", "name": "十连封口", "type": "control", "cost": 2, "rarity": "advanced",
+      "description": "消耗6点热度，延迟敌人2次行动。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.7,
+      "map_tags": ["hunt"], "effects": [{"type": "mx_heat_spend_delay", "value": 2, "target": "enemy", "params": {"cost": 6}}],
+      "upgrade": {"cost": 1, "description": "消耗6点热度，延迟敌人2次行动。", "effects": [{"type": "mx_heat_spend_delay", "value": 2, "target": "enemy", "params": {"cost": 6}}]}
+    },
+    {
+      "id": "mx_fan_discharge", "name": "厨力放电", "type": "attack", "cost": 1, "rarity": "epic",
+      "description": "消耗至多10点热度，每点造成2点伤害。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "mid", "rarity_weight": 0.45,
+      "map_tags": ["loot"], "effects": [{"type": "mx_heat_spend_damage", "value": 2, "target": "enemy", "params": {"max_spend": 10}}],
+      "upgrade": {"cost": 1, "description": "消耗至多10点热度，每点造成3点伤害。", "effects": [{"type": "mx_heat_spend_damage", "value": 3, "target": "enemy", "params": {"max_spend": 10}}]}
+    },
+    {
+      "id": "mx_nine_flavors", "name": "九味鉴定", "type": "skill", "cost": 1, "rarity": "epic",
+      "description": "生成2张不同短评，并获得2点热度。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "event", "unlock_stage": "mid", "rarity_weight": 0.4,
+      "map_tags": ["event"], "effects": [{"type": "mx_generate_comment", "value": 2, "target": "self"}, {"type": "mx_heat_gain", "value": 2, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "生成3张不同短评，并获得2点热度。", "effects": [{"type": "mx_generate_comment", "value": 3, "target": "self"}, {"type": "mx_heat_gain", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_flame_marketing", "name": "炎上营销", "type": "skill", "cost": 2, "rarity": "epic",
+      "description": "能力：每回合首次消费热度后返还2点热度。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "regular", "unlock_stage": "late", "rarity_weight": 0.3,
+      "map_tags": ["engine"], "effects": [{"type": "mx_trending_power", "value": 2, "target": "self"}],
+      "upgrade": {"cost": 1, "description": "能力：每回合首次消费热度后返还2点热度。", "effects": [{"type": "mx_trending_power", "value": 2, "target": "self"}]}
+    },
+    {
+      "id": "mx_global_comeback", "name": "全网翻红", "type": "finisher", "cost": 3, "rarity": "legendary",
+      "description": "消耗全部热度，造成16点伤害，每点热度额外+3。", "major_id": "mimo_extraction", "world_id": "meme_extraction",
+      "archetype": "trending", "acquisition_channel": "boss", "unlock_stage": "late", "rarity_weight": 0.1,
+      "map_tags": ["boss", "core"], "effects": [{"type": "mx_heat_spend_damage", "value": 3, "target": "enemy", "params": {"base": 16, "max_spend": 20}}],
+      "upgrade": {"cost": 3, "description": "消耗全部热度，造成22点伤害，每点热度额外+4。", "effects": [{"type": "mx_heat_spend_damage", "value": 4, "target": "enemy", "params": {"base": 22, "max_spend": 20}}]}
+    }
+  ]
+}

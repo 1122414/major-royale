@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GODOT="${ROOT}/tools/Godot.app/Contents/MacOS/Godot"
 TEMPLATE_DIR="${HOME}/Library/Application Support/Godot/export_templates/4.4.1.stable"
+PLAYTEST_GUIDE="${ROOT}/docs/7.27版本docs/2026-07-28_外测执行与验收.md"
 
 if [[ ! -x "$GODOT" ]]; then
   echo "未找到可执行 Godot：$GODOT" >&2
@@ -27,6 +28,8 @@ fi
 mkdir -p "${ROOT}/build/mac/licenses" "${ROOT}/build/win/licenses"
 cp "${ROOT}/THIRD_PARTY_NOTICES.md" "${ROOT}/PRIVACY.md" "${ROOT}/build/mac/"
 cp "${ROOT}/THIRD_PARTY_NOTICES.md" "${ROOT}/PRIVACY.md" "${ROOT}/build/win/"
+cp "${PLAYTEST_GUIDE}" "${ROOT}/build/mac/外测说明.md"
+cp "${PLAYTEST_GUIDE}" "${ROOT}/build/win/外测说明.md"
 cp "${ROOT}/assets/fonts/OFL.txt" "${ROOT}/build/mac/licenses/LXGW_WenKai_OFL.txt"
 cp "${ROOT}/assets/fonts/OFL.txt" "${ROOT}/build/win/licenses/LXGW_WenKai_OFL.txt"
 

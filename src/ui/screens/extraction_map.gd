@@ -1,0 +1,991 @@
+extends Control
+## 模因远征棋盘灰盒。所有行动先经 WorldTurnResolver 修改数据，再刷新表现。
+
+const MovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
+const WorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
+const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
+const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const NodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const TutorialSystemScript := preload("res://src/logic/extraction/tutorial_system.gd")
+const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
+
+const MOVEMENT_IDS := [
+	"mx_walk",
+	"mx_line_dash",
+	"mx_phase_jump",
+	"mx_anchor_teleport",
+]
+const MOVEMENT_ITEM_IDS := {
+	"mx_line_dash": "mx_acceleration_ticket",
+	"mx_phase_jump": "mx_phase_key",
+	"mx_anchor_teleport": "mx_teleport_beacon",
+}
+
+@onready var back_button: Button = $Margin/VBox/Header/BackButton
+@onready var state_label: Label = $Margin/VBox/Header/RunState
+@onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
+@onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
+@onready var protocol_badge: PanelContainer = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge
+@onready var protocol_badge_text: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge/BadgeText
+@onready var pressure_state: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/PressureState
+@onready var target_info: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/TargetInfo
+@onready var cost_preview: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/CostPreview
+@onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ActionFeedback
+@onready var economy_state: Label = $Margin/VBox/Footer/EconomyState
+@onready var contract_state: Label = $Margin/VBox/Footer/ContractState
+@onready var support_button: Button = $Margin/VBox/Footer/SupportButton
+@onready var node_action_button: Button = $Margin/VBox/Footer/NodeActionButton
+@onready var movement_buttons: Array[Button] = [
+	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/WalkButton,
+	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/DashButton,
+	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/JumpButton,
+	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/TeleportButton,
+]
+@onready var upgrade_panel: PanelContainer = $UpgradePanel
+@onready var upgrade_title: Label = $UpgradePanel/Margin/VBox/Title
+@onready var upgrade_buttons: Array[Button] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1,
+	$UpgradePanel/Margin/VBox/Choices/Choice2,
+	$UpgradePanel/Margin/VBox/Choices/Choice3,
+]
+@onready var interaction_panel: PanelContainer = $InteractionPanel
+@onready var interaction_title: Label = $InteractionPanel/Margin/VBox/Title
+@onready var interaction_detail: Label = $InteractionPanel/Margin/VBox/Detail
+@onready var interaction_buttons: Array[Button] = [
+	$InteractionPanel/Margin/VBox/Actions/Action1,
+	$InteractionPanel/Margin/VBox/Actions/Action2,
+	$InteractionPanel/Margin/VBox/Actions/Action3,
+	$InteractionPanel/Margin/VBox/Actions/Action4,
+	$InteractionPanel/Margin/VBox/Actions/Action5,
+	$InteractionPanel/Margin/VBox/Actions/Action6,
+	$InteractionPanel/Margin/VBox/Actions/Action7,
+	$InteractionPanel/Margin/VBox/Actions/Action8,
+]
+@onready var interaction_close_button: Button = $InteractionPanel/Margin/VBox/CloseButton
+@onready var tutorial_panel: PanelContainer = $TutorialPanel
+@onready var tutorial_title: Label = $TutorialPanel/Margin/VBox/Title
+@onready var tutorial_body: Label = $TutorialPanel/Margin/VBox/Body
+@onready var tutorial_ack_button: Button = $TutorialPanel/Margin/VBox/Actions/AckButton
+@onready var tutorial_skip_button: Button = $TutorialPanel/Margin/VBox/Actions/SkipButton
+
+var state: Variant = null
+var selected_movement_id := "mx_walk"
+var current_preview: Dictionary = {}
+var interaction_actions: Array[Dictionary] = []
+var pending_tutorial_triggers: Array[String] = []
+
+
+func _ready() -> void:
+	if GameState.extraction_run_state == null:
+		GameState.start_extraction_run()
+	state = GameState.extraction_run_state
+	var generation := GameState.ensure_extraction_board()
+	if not bool(generation.get("valid", false)):
+		action_feedback.text = "地图生成失败：%s" % generation.get("reason", "未知错误")
+	back_button.pressed.connect(_return_to_world_select)
+	board_view.target_hovered.connect(_preview_target)
+	board_view.target_selected.connect(_select_target)
+	for index in movement_buttons.size():
+		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
+	for index in upgrade_buttons.size():
+		upgrade_buttons[index].pressed.connect(_select_upgrade.bind(index))
+	for index in interaction_buttons.size():
+		interaction_buttons[index].pressed.connect(_select_interaction.bind(index))
+	support_button.pressed.connect(_show_support_actions)
+	node_action_button.pressed.connect(_open_current_node)
+	interaction_close_button.pressed.connect(_close_interaction)
+	tutorial_ack_button.pressed.connect(_close_tutorial)
+	tutorial_skip_button.pressed.connect(_skip_tutorial)
+	_refresh_all()
+	_show_tutorial("map_enter")
+	if not state.encounter.is_empty():
+		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
+		call_deferred("_resume_pending_encounter")
+		return
+	var last_apply = GameState.player_stats.get("last_extraction_apply", {})
+	if last_apply is Dictionary and bool(last_apply.get("applied", false)):
+		action_feedback.text = "战斗返回：移除 %s，获得 %d 局内经验；地图 Tick 未额外推进。" % [
+			str(last_apply.get("removed_entity_id", "")),
+			int(last_apply.get("run_xp", 0)),
+		]
+		GameState.player_stats.erase("last_extraction_apply")
+		var returned_node: Dictionary = last_apply.get("node", {})
+		if str(returned_node.get("kind", "")) in ["loot", "treasure"]:
+			action_feedback.text += "\n%s" % _describe_node_result(returned_node)
+	_show_pending_upgrade()
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		call_deferred("_show_cargo_resolution")
+	board_view.grab_focus()
+	_preview_target(board_view.cursor_coord)
+
+
+func _select_movement(movement_id: String) -> void:
+	if not Config.movement_patterns.has(movement_id):
+		return
+	selected_movement_id = movement_id
+	_refresh_movement_buttons()
+	_preview_target(board_view.cursor_coord)
+	board_view.grab_focus()
+
+
+func _preview_target(coord: Array) -> void:
+	if coord.is_empty() or state == null:
+		current_preview = {}
+		board_view.set_preview({})
+		target_info.text = "选择一个节点预览路线。"
+		cost_preview.text = "AP — · Tick — · 噪声 —"
+		return
+	var pattern := Config.get_catalog_entry("movement", selected_movement_id)
+	current_preview = MovementResolverScript.preview(
+		state.board,
+		state.player.get("coord", []),
+		coord,
+		pattern
+	)
+	board_view.set_cursor_coord(coord)
+	board_view.set_preview(current_preview)
+	var pressure_preview := PressureSystemScript.preview_action_cost(
+		state,
+		int(current_preview.get("ap_cost", 0))
+	)
+	var cell: Dictionary = state.board.get_cell(coord)
+	var reveal_text := "已揭示" if bool(cell.get("revealed", false)) else "迷雾"
+	var entity: Dictionary = state.board.get_entity_at(coord)
+	var entity_text := ""
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))):
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		entity_text = " · 敌人：%s [%s]" % [
+			str(enemy.name) if enemy != null else str(entity.get("enemy_id", "")),
+			str(entity.get("state", "idle")),
+		]
+	target_info.text = "坐标 %d,%d · %s · %s%s\n%s" % [
+		int(coord[0]),
+		int(coord[1]),
+		_zone_name(str(cell.get("zone", "outer"))),
+		reveal_text,
+		entity_text,
+		str(current_preview.get("reason", "可执行")) if not bool(current_preview.get("valid", false)) else "路线合法",
+	]
+	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s%s" % [
+		int(current_preview.get("ap_cost", 0)),
+		int(current_preview.get("world_ticks", 0)),
+		int(current_preview.get("noise", 0)),
+		str(current_preview.get("risk", "未知")),
+		_path_mode_name(str(current_preview.get("path_mode", "trace"))),
+		(
+			"\n过载预览：生命-%d，追猎+%d"
+			% [int(pressure_preview.damage), int(pressure_preview.hunt_gain)]
+			if bool(pressure_preview.overload)
+			else ""
+		),
+	]
+
+
+func _select_target(coord: Array) -> void:
+	if state == null or coord.is_empty():
+		return
+	if upgrade_panel.visible or interaction_panel.visible or tutorial_panel.visible:
+		action_feedback.text = "请先完成当前选择。"
+		return
+	_preview_target(coord)
+	if not bool(current_preview.get("valid", false)):
+		action_feedback.text = "无法行动：%s" % current_preview.get("reason", "目标无效")
+		return
+	var consumable_id := str(MOVEMENT_ITEM_IDS.get(selected_movement_id, ""))
+	var result: Dictionary = WorldTurnResolverScript.resolve_action(
+		state,
+		Config.get_catalog_entry("movement", selected_movement_id),
+		coord,
+		consumable_id,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	if not bool(result.get("success", false)):
+		action_feedback.text = "行动失败：%s" % result.get("reason", "未知错误")
+		return
+	BehaviorLogScript.record_movement(state, selected_movement_id, result)
+	GameState.save_extraction_checkpoint()
+	var encounter: Dictionary = result.get("encounter", {})
+	if not encounter.is_empty():
+		action_feedback.text = "接战：%s；地图已结算且不会因战斗再推进 Tick。" % encounter.get("contact_type", "active_engage")
+		GameState.begin_extraction_encounter(encounter)
+		return
+	_show_tutorial("first_move")
+	var ai_result: Dictionary = result.get("ai", {})
+	var deployment_result: Dictionary = result.get("deployment", {})
+	var moved_count := (ai_result.get("moved", []) as Array).size()
+	var deployed_count := (deployment_result.get("deployed", []) as Array).size()
+	action_feedback.text = "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
+		str(current_preview.get("movement_name", "移动")),
+		int(result.destination[0]),
+		int(result.destination[1]),
+		int(result.get("tick_advanced", 0)),
+	]
+	if moved_count > 0 or deployed_count > 0:
+		action_feedback.text += "\n敌人行动 %d；新部署 %d。" % [moved_count, deployed_count]
+	var pressure_result: Dictionary = result.get("pressure", {})
+	if bool(pressure_result.get("overload", false)):
+		action_feedback.text += "\n过载%d层：生命-%d，追猎+%d。" % [
+			int(pressure_result.get("next_stack", 0)),
+			int(pressure_result.get("damage", 0)),
+			int(pressure_result.get("hunt_gain", 0)),
+		]
+	if not str(result.get("item_rule_reason", "")).is_empty():
+		action_feedback.text += "\n%s。" % str(result.item_rule_reason)
+	var node_result: Dictionary = result.get("node", {})
+	if not node_result.is_empty():
+		action_feedback.text += "\n%s" % _describe_node_result(node_result)
+	var combo_decay: Dictionary = result.get("combo_decay", {})
+	if bool(combo_decay.get("decayed", false)):
+		action_feedback.text += "\n连猎衰减：%d → %d。" % [
+			int(combo_decay.get("before", 0)),
+			int(combo_decay.get("after", 0)),
+		]
+	var warnings: Array = state.hunt.get("deployment_warnings", [])
+	if not warnings.is_empty():
+		action_feedback.text += "\n部署预告：%s方向，Tick %d抵达。" % [
+			str(warnings[0].get("direction", "未知")),
+			int(warnings[0].get("arrives_at_tick", state.world_tick + 1)),
+		]
+	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
+		selected_movement_id = "mx_walk"
+	_refresh_all()
+	_show_pending_upgrade()
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		_show_cargo_resolution()
+	board_view.modulate = Color("#bdefff")
+	var tween := create_tween()
+	tween.tween_property(board_view, "modulate", Color.WHITE, 0.16)
+
+
+func _refresh_all() -> void:
+	if state == null:
+		return
+	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
+	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
+	template_label.text = "%s · 11×11 / %d 活跃格" % [
+		str(template.get("name", state.board.template_id)),
+		state.board.cells.size(),
+	]
+	var phase := PressureSystemScript.get_hunt_phase(int(state.hunt.get("global", 0)))
+	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
+	_refresh_protocol_badge(protocol_name)
+	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
+	state_label.text = "Tick %d　生命 %d/%d　等级 %d　敌人 %d　种子 %d" % [
+		state.world_tick,
+		int(state.player.get("hp", 0)),
+		int(state.player.get("max_hp", 72)),
+		int(state.player.get("run_level", 1)),
+		state.board.entities.size(),
+		state.seed,
+	]
+	pressure_state.text = (
+		"%s协议　XP %d/%d\n"
+		+ "AP %d/%d　过载 %d（下次-%d生命）\n"
+		+ "全局追猎 %d/100 · %s\n"
+		+ "连猎 %d/5 · %s"
+	) % [
+		protocol_name,
+		int(state.player.get("run_xp", 0)),
+		int(state.player.get("next_xp", 30)),
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
+		int(state.player.get("overload_stacks", 0)),
+		int(state.player.get("overload_stacks", 0)) + 3,
+		int(state.hunt.get("global", 0)),
+		str(phase.get("name", "潜伏")),
+		int(state.hunt.get("combo", 0)),
+		(
+			"Tick %d前续杀" % combo_expire
+			if int(state.hunt.get("combo", 0)) > 0
+			else "未激活"
+		),
+	]
+	economy_state.text = "货物 %d/%d · 估值 %d · 局内金币 %d" % [
+		CargoSystemScript.used_slots(state),
+		int(state.inventory.get("cargo_capacity", 6)),
+		CargoSystemScript.total_value(state),
+		int(state.inventory.get("local_gold", 0)),
+	]
+	contract_state.text = "合同：%s" % ContractSystemScript.summary(state, Config.contracts)
+	_refresh_support_button()
+	_refresh_node_action()
+	_refresh_movement_buttons()
+	_preview_target(board_view.cursor_coord)
+	_maybe_show_extraction_tutorial()
+
+
+func _refresh_protocol_badge(protocol_name: String) -> void:
+	var colors := {
+		"pity": Color("#F0A83A"),
+		"record": Color("#36C7D8"),
+		"trending": Color("#D660E8"),
+	}
+	var accent: Color = colors.get(str(state.protocol_id), Color("#36C7D8"))
+	protocol_badge_text.text = "◆ %s协议" % protocol_name
+	protocol_badge_text.add_theme_color_override("font_color", accent)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(accent, 0.12)
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	protocol_badge.add_theme_stylebox_override("panel", style)
+
+
+func _refresh_movement_buttons() -> void:
+	for index in movement_buttons.size():
+		var movement_id := str(MOVEMENT_IDS[index])
+		var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
+		var charges := _movement_item_count(movement_id)
+		var suffix := ""
+		if bool(pattern.get("consumes_item", false)):
+			suffix = " ×%d" % charges
+		movement_buttons[index].text = "%d  %s%s" % [
+			index + 1,
+			str(pattern.get("display_name", movement_id)),
+			suffix,
+		]
+		movement_buttons[index].disabled = (
+			bool(pattern.get("consumes_item", false))
+			and charges <= 0
+		)
+		movement_buttons[index].button_pressed = movement_id == selected_movement_id
+
+
+func _movement_item_count(movement_id: String) -> int:
+	var item_id := str(MOVEMENT_ITEM_IDS.get(movement_id, ""))
+	if item_id.is_empty() or state == null:
+		return 0
+	var count := 0
+	for carried_id in state.inventory.get("movement_items", []):
+		if str(carried_id) == item_id:
+			count += 1
+	return count
+
+
+func _has_movement_item(movement_id: String) -> bool:
+	return _movement_item_count(movement_id) > 0
+
+
+func _refresh_node_action() -> void:
+	if state == null:
+		node_action_button.disabled = true
+		return
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		node_action_button.text = "处理待装货物"
+		node_action_button.disabled = false
+		return
+	var coord: Array = state.player.get("coord", [])
+	var site := ExtractionSystemScript.get_site_at_coord(state, coord)
+	if not site.is_empty():
+		var site_status := str(site.get("status", "hidden"))
+		match site_status:
+			"revealed":
+				node_action_button.text = "启动%s撤离" % _extraction_kind_name(str(site.get("kind", "stable")))
+				node_action_button.disabled = false
+			"charging", "contested":
+				node_action_button.text = "继续撤离（剩%d Tick）" % int(state.extraction.get("remaining_ticks", 0))
+				node_action_button.disabled = false
+			"awaiting_confirmation":
+				node_action_button.text = "确认带出货物"
+				node_action_button.disabled = false
+			"complete":
+				node_action_button.text = "撤离已完成"
+				node_action_button.disabled = true
+			_:
+				node_action_button.text = "撤离信号尚未开放"
+				node_action_button.disabled = true
+		return
+	var cell: Dictionary = state.board.get_cell(coord)
+	var node_type := str(cell.get("node_type", "empty"))
+	node_action_button.text = "当前节点：%s" % _node_name(node_type)
+	node_action_button.disabled = node_type not in [
+		"merchant", "safe_house", "upgrade", "event", "teleport", "loot", "treasure", "boss",
+	]
+
+
+func _refresh_support_button() -> void:
+	if state == null:
+		support_button.disabled = true
+		return
+	var item_count: int = state.inventory.get("utility_items", []).size()
+	var pet_id := str(state.inventory.get("active_pet_id", ""))
+	var pet_name := str(Config.pets.get(pet_id, {}).get("name", "无元精"))
+	support_button.text = "支援 %d · %s" % [item_count, pet_name]
+	support_button.disabled = item_count <= 0 and pet_id.is_empty()
+
+
+func _open_current_node() -> void:
+	if state == null or upgrade_panel.visible or tutorial_panel.visible:
+		return
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		_show_cargo_resolution()
+		return
+	var coord: Array = state.player.get("coord", [])
+	var site := ExtractionSystemScript.get_site_at_coord(state, coord)
+	if not site.is_empty() and str(site.get("status", "hidden")) != "hidden":
+		_show_extraction_actions(site)
+		return
+	var cell: Dictionary = state.board.get_cell(coord)
+	var node_type := str(cell.get("node_type", "empty"))
+	match node_type:
+		"merchant":
+			_show_shop()
+		"safe_house":
+			_show_safe_house_actions(cell)
+		"upgrade":
+			if str(cell.get("reward_state", "")) != "available":
+				_show_interaction("升级节点已使用", "这处确定性升级节点已经耗尽。", [])
+			else:
+				var choices := NodeEconomyScript.get_upgrade_choices(state, coord, Config.cards)
+				var actions: Array[Dictionary] = []
+				for choice in choices:
+					actions.append({
+						"kind": "node",
+						"action": "upgrade:%d" % int(choice.deck_index),
+						"text": "升级「%s」\n确定性强化，不经过三选一" % str(choice.name),
+					})
+				_show_interaction("确定性升级", "选择牌组中一张尚未升级的牌。", actions)
+		"event":
+			if str(cell.get("reward_state", "")) != "available":
+				_show_interaction("事件已处理", "这个异常节点已经稳定。", [])
+			else:
+				var event_view := NodeEconomyScript.get_event_view(
+					str(cell.get("payload_id", ""))
+				)
+				var actions: Array[Dictionary] = []
+				for choice in event_view.get("choices", []):
+					var required_gold := 0
+					for effect in choice.get("effects", []):
+						if str(effect.get("type", "")) == "local_gold":
+							required_gold = maxi(required_gold, -int(effect.get("value", 0)))
+					actions.append({
+						"kind": "node",
+						"action": str(choice.get("id", "")),
+						"text": "%s\n%s" % [
+							str(choice.get("label", "处理")),
+							str(choice.get("description", "")),
+						],
+						"disabled": int(state.inventory.get("local_gold", 0)) < required_gold,
+					})
+				_show_interaction(
+					str(event_view.get("name", "异常事件")),
+					str(event_view.get("description", "选择处理方式。")),
+					actions
+				)
+		"teleport":
+			var target := NodeEconomyScript.get_teleport_target(state, coord)
+			_show_interaction("传送中继", "使用节点传送会推进1个世界 Tick，但不消耗锚点信标。", [
+				{"kind": "teleport", "target": target, "text": "传送到 %d,%d" % [int(target[0]), int(target[1])]} if target.size() == 2 else {},
+			])
+		"loot", "treasure":
+			_show_interaction(
+				_node_name(node_type),
+				"奖励已在抵达时结算；若货舱已满，会要求替换或放弃。",
+				[]
+			)
+		"boss":
+			_show_interaction("核心节点", "零号维护者锁定此处。击败 Boss 后将开放核心撤离。", [])
+
+
+func _show_safe_house_actions(cell: Dictionary) -> void:
+	var actions: Array[Dictionary] = []
+	var service_available := str(cell.get("reward_state", "")) == "available"
+	if service_available:
+		actions.append({"kind": "node", "action": "heal", "text": "修复生命\n回复18点生命"})
+		actions.append({"kind": "node", "action": "recover_ap", "text": "行动充能\n恢复6 AP并清过载"})
+		actions.append({"kind": "node", "action": "delay", "text": "部署干扰\n部署进度后退3"})
+	for cargo in state.inventory.get("cargo_items", []):
+		if str(cargo.get("catalog", "")) != "equipment":
+			continue
+		var equipment_id := str(cargo.get("content_id", ""))
+		var equipment: Dictionary = Config.equipment.get(equipment_id, {})
+		actions.append({
+			"kind": "temp_equip",
+			"cargo_id": str(cargo.get("cargo_id", "")),
+			"text": "临时换装「%s」\n%s · 撤离成功后入库" % [
+				str(equipment.get("name", equipment_id)),
+				str(equipment.get("slot", "")),
+			],
+		})
+	var detail := (
+		"进入节点已支付世界 Tick；选择一项安全屋服务。"
+		if service_available
+		else "此处服务已使用；仍可管理本局找到的装备。"
+	)
+	if actions.is_empty():
+		detail += "\n货物栏中没有可换装的新装备。"
+	_show_interaction("安全屋", detail, actions)
+
+
+func _show_support_actions() -> void:
+	if state == null:
+		return
+	var actions: Array[Dictionary] = []
+	var counts := {}
+	for raw_item_id in state.inventory.get("utility_items", []):
+		var item_id := str(raw_item_id)
+		counts[item_id] = int(counts.get(item_id, 0)) + 1
+	for item_id in counts:
+		var item: Dictionary = Config.items.get(str(item_id), {})
+		actions.append({
+			"kind": "map_item",
+			"item_id": str(item_id),
+			"text": "%s ×%d\n不推进世界 Tick" % [
+				str(item.get("name", item_id)),
+				int(counts[item_id]),
+			],
+		})
+	var pet := SupportSystemScript.get_active_pet(state)
+	if not pet.is_empty():
+		var cooldown_until := int(state.inventory.get("pet_cooldown_until_tick", 0))
+		var cooling := int(state.world_tick) < cooldown_until
+		actions.append({
+			"kind": "pet_active",
+			"text": "%s · 地图主动\n%s" % [
+				str(pet.get("name", "元精")),
+				"冷却至 Tick %d" % cooldown_until if cooling else "立即使用，不推进世界 Tick",
+			],
+			"disabled": cooling,
+		})
+	_show_interaction(
+		"地图支援",
+		"地图道具与元精主动不会额外推进 Tick；移动类道具请通过右侧移动按钮使用。",
+		actions
+	)
+
+
+func _show_shop() -> void:
+	var coord: Array = state.player.get("coord", [])
+	var shop := NodeEconomyScript.ensure_shop(state, coord, Config.cards, Config.items)
+	var actions: Array[Dictionary] = []
+	for offer in shop.get("offers", []):
+		actions.append({
+			"kind": "shop",
+			"offer_id": str(offer.get("offer_id", "")),
+			"text": "%s%s\n%d 金币" % [
+				str(offer.get("name", "商品")),
+				"（已售）" if bool(offer.get("sold", false)) else "",
+				int(offer.get("price", 0)),
+			],
+			"disabled": bool(offer.get("sold", false)),
+		})
+	_show_interaction(
+		"游商终端",
+		"固定库存：2卡、1遗物、2道具、1服务。浏览与购买均不推进 Tick。当前金币 %d。"
+		% int(state.inventory.get("local_gold", 0)),
+		actions
+	)
+
+
+func _show_extraction_actions(site: Dictionary) -> void:
+	var status := str(site.get("status", "hidden"))
+	var detail := "撤离不会在抵达时自动完成。当前货物估值 %d；%s。" % [
+		CargoSystemScript.total_value(state),
+		ContractSystemScript.summary(state, Config.contracts),
+	]
+	var actions: Array[Dictionary] = []
+	match status:
+		"revealed":
+			actions.append({
+				"kind": "extraction",
+				"action": "start",
+				"site_id": str(site.id),
+				"text": "启动%s撤离\n等待 %d Tick%s" % [
+					_extraction_kind_name(str(site.get("kind", "stable"))),
+					int(site.get("base_ticks", 2)),
+					"；追猎+8并加速部署" if str(site.get("kind", "")) == "fast" else "",
+				],
+			})
+		"charging", "contested":
+			actions.append({
+				"kind": "extraction",
+				"action": "wait",
+				"site_id": str(site.id),
+				"text": "继续等待\n剩余 %d Tick" % int(state.extraction.get("remaining_ticks", 0)),
+			})
+			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "取消撤离\n已消耗的 Tick 不返还"})
+		"awaiting_confirmation":
+			actions.append({"kind": "extraction", "action": "confirm", "site_id": str(site.id), "text": "确认带出\n成功结束本局"})
+			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "暂不撤离\n继续深入"})
+	_show_interaction("%s撤离" % _extraction_kind_name(str(site.get("kind", "stable"))), detail, actions)
+
+
+func _show_cargo_resolution() -> void:
+	var pending: Dictionary = state.inventory.get("pending_node_reward", {}) if state != null else {}
+	if pending.is_empty():
+		return
+	var reward: Dictionary = pending.get("reward", {})
+	var actions: Array[Dictionary] = []
+	for cargo in state.inventory.get("cargo_items", []):
+		actions.append({
+			"kind": "cargo_replace",
+			"cargo_id": str(cargo.get("cargo_id", "")),
+			"text": "替换「%s」\n估值 %d，占%d格" % [
+				str(cargo.get("name", "货物")),
+				int(cargo.get("value", 0)) * int(cargo.get("quantity", 1)),
+				int(cargo.get("slots", 1)),
+			],
+		})
+	actions.append({"kind": "cargo_abandon", "text": "放弃新货物\n保留当前货舱"})
+	_show_interaction(
+		"货物栏已满",
+		"新货物「%s」估值 %d，占%d格。选择替换或放弃。" % [
+			str(reward.get("name", "未知货物")),
+			int(reward.get("value", 0)),
+			int(reward.get("slots", 1)),
+		],
+		actions
+	)
+
+
+func _show_interaction(title: String, detail: String, actions: Array) -> void:
+	interaction_title.text = title
+	interaction_detail.text = detail
+	interaction_actions.clear()
+	for raw_action in actions:
+		if raw_action is Dictionary and not (raw_action as Dictionary).is_empty():
+			interaction_actions.append((raw_action as Dictionary).duplicate(true))
+	for index in interaction_buttons.size():
+		var button := interaction_buttons[index]
+		if index >= interaction_actions.size():
+			button.visible = false
+			continue
+		var action: Dictionary = interaction_actions[index]
+		button.visible = true
+		button.text = str(action.get("text", "选择"))
+		button.disabled = bool(action.get("disabled", false))
+	interaction_panel.visible = true
+	if not interaction_actions.is_empty():
+		for button in interaction_buttons:
+			if button.visible and not button.disabled:
+				button.grab_focus()
+				break
+	else:
+		interaction_close_button.grab_focus()
+
+
+func _select_interaction(index: int) -> void:
+	if index < 0 or index >= interaction_actions.size():
+		return
+	var action: Dictionary = interaction_actions[index]
+	var kind := str(action.get("kind", ""))
+	match kind:
+		"shop":
+			var tick_before := int(state.world_tick)
+			var purchase := GameState.purchase_extraction_offer(str(action.get("offer_id", "")))
+			action_feedback.text = (
+				"购买成功：%s；商店交互未推进 Tick。"
+				% purchase.get("offer", {}).get("name", "商品")
+				if bool(purchase.get("purchased", false))
+				else "购买失败：%s" % purchase.get("reason", "未知错误")
+			)
+			assert(int(state.world_tick) == tick_before, "商店浏览和购买不得推进世界Tick")
+			_refresh_all()
+			_show_shop()
+		"node":
+			var node_result := GameState.interact_extraction_node(str(action.get("action", "")))
+			action_feedback.text = (
+				str(node_result.get("message", "节点已处理"))
+				if bool(node_result.get("applied", false))
+				else "节点交互失败：%s" % node_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+			if bool(node_result.get("applied", false)):
+				_show_tutorial("node_resolved")
+		"extraction":
+			var extraction_result := GameState.resolve_extraction_action(
+				str(action.get("action", "")),
+				str(action.get("site_id", ""))
+			)
+			if not bool(extraction_result.get("success", false)):
+				action_feedback.text = "撤离行动失败：%s" % extraction_result.get("reason", "未知错误")
+				return
+			if not state.encounter.is_empty():
+				return
+			var countdown: Dictionary = extraction_result.get("countdown", {})
+			if bool(extraction_result.get("extraction", {}).get("completed", false)):
+				action_feedback.text = "撤离成功：货物与合同将进入带出结算。"
+				GameState.change_screen(GameState.Screen.EXTRACTION_SUMMARY)
+				return
+			elif not countdown.is_empty():
+				action_feedback.text = "撤离倒计时继续：剩余 %d Tick%s。" % [
+					int(countdown.get("remaining_ticks", 0)),
+					"；遭到争夺" if bool(countdown.get("contested", false)) else "",
+				]
+			else:
+				action_feedback.text = "撤离状态已更新。"
+			_close_interaction()
+			_refresh_all()
+		"cargo_replace":
+			var replaced := GameState.claim_extraction_node_reward(
+				"replace",
+				str(action.get("cargo_id", ""))
+			)
+			action_feedback.text = "货物已替换。" if bool(replaced.get("claimed", false)) else "替换失败：%s" % replaced.get("reason", "")
+			_close_interaction()
+			_refresh_all()
+		"cargo_abandon":
+			GameState.claim_extraction_node_reward("abandon")
+			action_feedback.text = "已放弃新货物，保留当前货舱。"
+			_close_interaction()
+			_refresh_all()
+		"teleport":
+			var teleported := GameState.use_extraction_node_teleport(action.get("target", []))
+			action_feedback.text = "传送中继完成，世界推进1 Tick。" if bool(teleported.get("success", false)) else "传送失败：%s" % teleported.get("reason", "")
+			_close_interaction()
+			_refresh_all()
+		"map_item":
+			var item_result := GameState.use_extraction_map_item(str(action.get("item_id", "")))
+			action_feedback.text = (
+				str(item_result.get("message", "地图道具已使用。"))
+				if bool(item_result.get("used", false))
+				else "道具使用失败：%s" % item_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+		"pet_active":
+			var pet_result := GameState.use_extraction_pet_active()
+			action_feedback.text = (
+				str(pet_result.get("message", "元精主动已使用。"))
+				if bool(pet_result.get("used", false))
+				else "元精使用失败：%s" % pet_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+		"temp_equip":
+			var equip_result := GameState.equip_extraction_cargo_at_safe_house(
+				str(action.get("cargo_id", ""))
+			)
+			action_feedback.text = (
+				"安全屋换装完成：%s。原有仓库装备归属不变。"
+				% Config.equipment.get(
+					str(equip_result.get("equipment_id", "")),
+					{}
+				).get("name", "临时装备")
+				if bool(equip_result.get("equipped", false))
+				else "换装失败：%s" % equip_result.get("reason", "未知错误")
+			)
+			_close_interaction()
+			_refresh_all()
+
+
+func _close_interaction() -> void:
+	interaction_panel.visible = false
+	interaction_actions.clear()
+	board_view.grab_focus()
+
+
+func _show_tutorial(trigger: String) -> void:
+	if state == null:
+		return
+	if tutorial_panel.visible or upgrade_panel.visible or interaction_panel.visible:
+		if trigger not in pending_tutorial_triggers:
+			pending_tutorial_triggers.append(trigger)
+		return
+	var step := TutorialSystemScript.claim_step(state, trigger)
+	if step.is_empty():
+		return
+	tutorial_title.text = str(step.get("title", "远征提示"))
+	tutorial_body.text = str(step.get("body", ""))
+	var progress := TutorialSystemScript.progress(state)
+	tutorial_ack_button.text = "知道了（%d/%d）" % [
+		int(progress.get("seen", 0)),
+		int(progress.get("total", 0)),
+	]
+	tutorial_panel.visible = true
+	tutorial_ack_button.grab_focus()
+	GameState.save_extraction_checkpoint()
+
+
+func _close_tutorial() -> void:
+	tutorial_panel.visible = false
+	if not pending_tutorial_triggers.is_empty():
+		var next_trigger: String = str(pending_tutorial_triggers.pop_front())
+		call_deferred("_show_tutorial", next_trigger)
+	else:
+		board_view.grab_focus()
+
+
+func _skip_tutorial() -> void:
+	TutorialSystemScript.dismiss(state)
+	pending_tutorial_triggers.clear()
+	tutorial_panel.visible = false
+	GameState.save_extraction_checkpoint()
+	board_view.grab_focus()
+
+
+func _maybe_show_extraction_tutorial() -> void:
+	if state == null:
+		return
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) != "hidden":
+			_show_tutorial("extraction_revealed")
+			return
+
+
+func _describe_node_result(node_result: Dictionary) -> String:
+	match str(node_result.get("kind", "")):
+		"loot":
+			return "物资搜索：金币+%d，获得%s；%s。" % [
+				int(node_result.get("gold", 0)),
+				str(Config.items.get(str(node_result.get("item_id", "")), {}).get("name", "补给")),
+				"模因样本入舱" if bool(node_result.get("claimed", false)) else "货舱已满，等待处理",
+			]
+		"treasure":
+			var reward: Dictionary = node_result.get("reward", {})
+			return "开启宝藏：%s；追猎+4；%s。" % [
+				str(reward.get("name", "高价值货物")),
+				"已装入货舱" if bool(node_result.get("claimed", false)) else "货舱已满，等待处理",
+			]
+		"merchant":
+			return "发现游商终端；浏览与购买不推进 Tick。"
+		"safe_house":
+			return "抵达安全屋；可选择一次恢复或部署干扰。"
+		"upgrade":
+			return "抵达升级节点；可确定性升级一张牌。"
+		"event":
+			return "发现异常事件；可选择稳定或冒险处理。"
+		"teleport":
+			return "发现传送中继；使用时推进1 Tick。"
+		"exit_candidate":
+			return "抵达撤离候选；抵达不会立即结束。"
+	return "抵达%s。" % _node_name(str(node_result.get("kind", "empty")))
+
+
+func _node_name(node_type: String) -> String:
+	match node_type:
+		"start": return "起点"
+		"battle": return "战斗节点"
+		"elite": return "精英节点"
+		"loot": return "物资点"
+		"treasure": return "宝藏房"
+		"merchant": return "游商"
+		"safe_house": return "安全屋"
+		"upgrade": return "升级节点"
+		"event": return "异常事件"
+		"teleport": return "传送中继"
+		"exit_candidate": return "撤离候选"
+		"boss": return "核心 Boss"
+		"core": return "核心区"
+	return "空节点"
+
+
+func _extraction_kind_name(kind: String) -> String:
+	match kind:
+		"fast": return "快速"
+		"core": return "核心"
+	return "稳定"
+
+
+func _return_to_world_select() -> void:
+	GameState.save_extraction_checkpoint()
+	GameState.current_world_id = GameState.DEFAULT_WORLD_ID
+	GameState.change_screen(GameState.Screen.WORLD_SELECT)
+
+
+func _resume_pending_encounter() -> void:
+	if state != null and not state.encounter.is_empty():
+		GameState.begin_extraction_encounter(state.encounter)
+
+
+func _show_pending_upgrade() -> void:
+	if state == null:
+		upgrade_panel.visible = false
+		return
+	var choices: Array = state.progression.get("pending_choices", [])
+	upgrade_panel.visible = not choices.is_empty()
+	if choices.is_empty():
+		return
+	upgrade_title.text = "局内升级 · 等级 %d（三选一）" % int(state.player.get("run_level", 1))
+	for index in upgrade_buttons.size():
+		var button := upgrade_buttons[index]
+		if index >= choices.size():
+			button.visible = false
+			continue
+		button.visible = true
+		var choice: Dictionary = choices[index]
+		button.text = "%s\n%s" % [
+			str(choice.get("name", "成长")),
+			str(choice.get("description", "")),
+		]
+	upgrade_buttons[0].grab_focus()
+
+
+func _select_upgrade(index: int) -> void:
+	var choices: Array = state.progression.get("pending_choices", []) if state != null else []
+	if index < 0 or index >= choices.size():
+		return
+	var result := GameState.apply_extraction_upgrade(str(choices[index].get("id", "")))
+	if not bool(result.get("applied", false)):
+		action_feedback.text = "升级失败：%s" % result.get("reason", "未知错误")
+		return
+	action_feedback.text = "升级完成：%s" % choices[index].get("name", "成长")
+	_refresh_all()
+	_show_pending_upgrade()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if tutorial_panel.visible:
+			_close_tutorial()
+			get_viewport().set_input_as_handled()
+			return
+		if upgrade_panel.visible:
+			return
+		if interaction_panel.visible:
+			_close_interaction()
+			get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		_return_to_world_select()
+		return
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		if key_event.pressed and not key_event.echo:
+			match key_event.keycode:
+				KEY_1: _select_movement(MOVEMENT_IDS[0])
+				KEY_2: _select_movement(MOVEMENT_IDS[1])
+				KEY_3: _select_movement(MOVEMENT_IDS[2])
+				KEY_4: _select_movement(MOVEMENT_IDS[3])
+	if event.is_action_pressed("move_left"):
+		_move_cursor(Vector2i.LEFT)
+	elif event.is_action_pressed("move_right"):
+		_move_cursor(Vector2i.RIGHT)
+	elif event.is_action_pressed("move_up"):
+		_move_cursor(Vector2i.UP)
+	elif event.is_action_pressed("move_down"):
+		_move_cursor(Vector2i.DOWN)
+	elif event.is_action_pressed("ui_accept") and board_view.has_focus():
+		_select_target(board_view.cursor_coord)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _move_cursor(direction: Vector2i) -> void:
+	var coord: Array = board_view.move_cursor(direction)
+	_preview_target(coord)
+
+
+func _zone_name(zone: String) -> String:
+	match zone:
+		"core": return "核心"
+		"deep": return "深层"
+	return "外缘"
+
+
+func _path_mode_name(path_mode: String) -> String:
+	match path_mode:
+		"jump": return "跳跃（只处理落点）"
+		"teleport": return "传送（忽略路径）"
+	return "经过（检查并揭示沿途）"

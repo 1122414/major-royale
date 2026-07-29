@@ -1,0 +1,46 @@
+{
+  "contracts": [
+    {
+      "id": "mx_contract_samples",
+      "name": "样本回收",
+      "type": "collect_samples",
+      "target": 3,
+      "reward": {"credits": 40, "samples": 2}
+    },
+    {
+      "id": "mx_contract_elite_core",
+      "name": "精英核心",
+      "type": "defeat_elite",
+      "target": 1,
+      "reward": {"credits": 55, "samples": 2}
+    },
+    {
+      "id": "mx_contract_reveal",
+      "name": "全域测绘",
+      "type": "reveal_percent",
+      "target": 70,
+      "reward": {"credits": 45, "samples": 2}
+    },
+    {
+      "id": "mx_contract_treasure",
+      "name": "宝藏校验",
+      "type": "open_treasure",
+      "target": 2,
+      "reward": {"credits": 50, "samples": 2}
+    },
+    {
+      "id": "mx_contract_core_event",
+      "name": "核心异常",
+      "type": "resolve_core_event",
+      "target": 1,
+      "reward": {"credits": 60, "samples": 3}
+    },
+    {
+      "id": "mx_contract_boss",
+      "name": "零号维护",
+      "type": "defeat_boss",
+      "target": 1,
+      "reward": {"credits": 90, "samples": 5}
+    }
+  ]
+}

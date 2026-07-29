@@ -3,6 +3,20 @@ extends Node
 
 const PotionCatalogScript := preload("res://src/logic/potion.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
+const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
+const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
+const ExtractionDeploymentDirectorScript := preload("res://src/logic/extraction/deployment_director.gd")
+const ExtractionMapAIControllerScript := preload("res://src/logic/extraction/map_ai_controller.gd")
+const EncounterContextScript := preload("res://src/logic/extraction/encounter_context.gd")
+const ExtractionBattleResultScript := preload("res://src/logic/extraction/battle_result.gd")
+const ExtractionEncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
+const ExtractionRunUpgradeSystemScript := preload("res://src/logic/extraction/run_upgrade_system.gd")
+const ExtractionContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
+const ExtractionNodeEconomyScript := preload("res://src/logic/extraction/node_economy.gd")
+const ExtractionWorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
+const ExtractionSupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
+const ExtractionBehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 enum Screen {
 	MENU,
@@ -10,6 +24,10 @@ enum Screen {
 	WORLD_SELECT,
 	CAMPUS_EXPLORE,
 	VERSION_LOOP_EXPLORE,
+	EXTRACTION_PREP,
+	EXTRACTION_ARMORY,
+	EXTRACTION_MAP,
+	EXTRACTION_SUMMARY,
 	BATTLE,
 	REWARD,
 	SETTINGS,
@@ -150,10 +168,13 @@ var run_started_at: int = 0
 var run_instance_id: String = ""
 var run_seed: int = 1
 var run_difficulty: int = 0
+var extraction_run_state: Variant = null
 
 var _settings_overlay: Control = null
 var _settings_previous_pause_state := false
 var run_save_enabled := true
+var extraction_save_enabled := true
+var _extraction_save_store := ExtractionSaveStoreScript.new()
 
 
 func get_current_world() -> Resource:
@@ -210,6 +231,387 @@ func has_run_save() -> bool:
 	if not _is_run_save_allowed():
 		return false
 	return not _read_valid_run_save().is_empty()
+
+
+func has_extraction_run_save() -> bool:
+	return extraction_save_enabled and _extraction_save_store.has_valid_save()
+
+
+func start_extraction_run(
+	seed_override: int = 0,
+	difficulty: int = 0,
+	protocol_id: String = "pity",
+	contract_id: String = "",
+	tester_id: String = ""
+) -> Variant:
+	current_world_id = "meme_extraction"
+	player_character_id = "mimo_extraction"
+	run_seed = _normalize_run_seed(seed_override)
+	run_difficulty = clampi(difficulty, 0, 2)
+	run_started_at = int(Time.get_unix_time_from_system())
+	run_instance_id = "%d-%d" % [run_started_at, Time.get_ticks_usec()]
+	extraction_run_state = ExtractionRunStateScript.create(
+		run_seed,
+		run_difficulty,
+		protocol_id,
+		contract_id if not contract_id.is_empty() else "mx_contract_samples",
+		run_instance_id
+	)
+	ExtractionBehaviorLogScript.set_tester_id(extraction_run_state, tester_id)
+	ExtractionContractSystemScript.initialize(extraction_run_state, Config.contracts)
+	var extraction_major: Resource = Config.majors.get("mimo_extraction") as Resource
+	if extraction_major != null:
+		extraction_run_state.inventory["deck"] = extraction_major.starter_deck.duplicate()
+		var module_cards := {
+			"pity": "mx_missed",
+			"record": "mx_record",
+			"trending": "mx_en_ne",
+		}
+		var barrage_index: int = extraction_run_state.inventory.deck.find("mx_barrage")
+		if barrage_index >= 0:
+			extraction_run_state.inventory.deck[barrage_index] = str(
+				module_cards.get(extraction_run_state.protocol_id, "mx_missed")
+			)
+	extraction_run_state.inventory["movement_items"] = [
+		"mx_acceleration_ticket",
+		"mx_phase_key",
+		"mx_teleport_beacon",
+	]
+	extraction_run_state.inventory["battle_potion_ids"] = ["emergency_bandage"]
+	ExtractionSupportSystemScript.apply_profile_loadout(
+		extraction_run_state,
+		MetaProgression.get_extraction_run_loadout()
+	)
+	var generation := ensure_extraction_board()
+	if not bool(generation.get("valid", false)):
+		push_error("模因远征棋盘生成失败: %s" % generation.get("reason", "未知错误"))
+	else:
+		generation["loadout_map_effects"] = (
+			ExtractionSupportSystemScript.apply_starting_map_effects(extraction_run_state)
+		)
+	current_screen = Screen.EXTRACTION_MAP
+	ExtractionBehaviorLogScript.start_run(extraction_run_state)
+	save_extraction_checkpoint()
+	return extraction_run_state
+
+
+func ensure_extraction_board(template_id: String = "") -> Dictionary:
+	if extraction_run_state == null:
+		return {"valid": false, "reason": "缺少模因远征一局状态"}
+	var generation: Dictionary
+	if not extraction_run_state.board.cells.is_empty():
+		generation = ExtractionBoardGeneratorScript.validate_board(extraction_run_state.board)
+	else:
+		generation = ExtractionBoardGeneratorScript.generate_into_state(
+			extraction_run_state,
+			Config.map_templates,
+			template_id
+		)
+	if bool(generation.get("valid", false)):
+		generation["runtime_content"] = ExtractionBoardGeneratorScript.ensure_runtime_content(
+			extraction_run_state
+		)
+	if (
+		bool(generation.get("valid", false))
+		and extraction_run_state.board.entities.is_empty()
+		and extraction_run_state.defeated_entity_ids.is_empty()
+		and extraction_run_state.encounter.is_empty()
+	):
+		var initial_deployment := ExtractionDeploymentDirectorScript.seed_initial_entities(
+			extraction_run_state,
+			Config.enemies
+		)
+		ExtractionMapAIControllerScript.refresh_ghost_previews(
+			extraction_run_state,
+			Config.enemies,
+			Config.movement_patterns
+		)
+		generation["initial_deployment"] = initial_deployment
+	if (
+		bool(generation.get("valid", false))
+		and "enemy:boss:mx_zero_maintainer" not in extraction_run_state.defeated_entity_ids
+	):
+		var boss_entity := ExtractionNodeEconomyScript.seed_boss_entity(
+			extraction_run_state,
+			Config.enemies
+		)
+		generation["boss_entity_id"] = str(boss_entity.get("id", ""))
+		ExtractionMapAIControllerScript.refresh_ghost_previews(
+			extraction_run_state,
+			Config.enemies,
+			Config.movement_patterns
+		)
+	if (
+		bool(generation.get("valid", false))
+		and "enemy:elite:mx_nest_master" not in extraction_run_state.defeated_entity_ids
+	):
+		var elite_entity := ExtractionNodeEconomyScript.seed_elite_guard(
+			extraction_run_state,
+			Config.enemies
+		)
+		generation["elite_entity_id"] = str(elite_entity.get("id", ""))
+		ExtractionMapAIControllerScript.refresh_ghost_previews(
+			extraction_run_state,
+			Config.enemies,
+			Config.movement_patterns
+		)
+	return generation
+
+
+func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
+	if extraction_run_state == null:
+		return false
+	var source: Dictionary = (
+		context_data
+		if not context_data.is_empty()
+		else extraction_run_state.encounter
+	)
+	var context: Variant = EncounterContextScript.from_dict(source)
+	if context == null:
+		return false
+	var resuming_same_encounter := (
+		str(extraction_run_state.encounter.get("encounter_id", "")) == str(context.encounter_id)
+		and str(extraction_run_state.encounter.get("state", "")) == "in_battle"
+	)
+	extraction_run_state.encounter = context.to_dict()
+	extraction_run_state.encounter["state"] = "in_battle"
+	if not resuming_same_encounter:
+		ExtractionBehaviorLogScript.record_battle_started(
+			extraction_run_state,
+			extraction_run_state.encounter
+		)
+	run_hp = int(extraction_run_state.player.get("hp", 1))
+	run_max_hp = int(extraction_run_state.player.get("max_hp", 1))
+	run_spirit = 100
+	run_max_spirit = 100
+	deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
+	run_upgraded_card_indices.assign(extraction_run_state.inventory.get("upgraded_indices", []))
+	run_relic_ids.assign(extraction_run_state.inventory.get("relic_ids", []))
+	run_potion_ids.assign(extraction_run_state.inventory.get("battle_potion_ids", []))
+	permanent_stats.clear()
+	pending_buffs.clear()
+	run_meta_effects.clear()
+	run_meta_talent_ids.clear()
+	run_meta_equipment.clear()
+	run_seed = extraction_run_state.seed
+	run_difficulty = extraction_run_state.difficulty
+	run_instance_id = extraction_run_state.run_id
+	player_stats["current_enemy_id"] = context.enemy_id
+	player_stats["extraction_encounter_id"] = context.encounter_id
+	player_stats["last_enemy_was_ai"] = false
+	save_extraction_checkpoint()
+	change_screen(Screen.BATTLE)
+	return true
+
+
+func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
+	if extraction_run_state == null:
+		return {"applied": false, "reason": "缺少模因远征一局状态"}
+	var context: Variant = EncounterContextScript.from_dict(extraction_run_state.encounter)
+	if context == null:
+		return {"applied": false, "reason": "缺少有效接战上下文"}
+	var enemy: Resource = Config.enemies.get(str(context.enemy_id)) as Resource
+	var battle_result: Variant = ExtractionBattleResultScript.create(
+		context,
+		enemy,
+		victory,
+		remaining_hp
+	)
+	var applied := ExtractionEncounterBridgeScript.apply_battle_result(
+		extraction_run_state,
+		battle_result
+	)
+	extraction_run_state.inventory["battle_potion_ids"] = run_potion_ids.duplicate()
+	player_stats["last_extraction_battle_result"] = battle_result.to_dict()
+	player_stats["last_extraction_apply"] = applied.duplicate(true)
+	player_stats["last_battle_victory"] = victory
+	run_hp = remaining_hp
+	if bool(applied.get("applied", false)):
+		ExtractionBehaviorLogScript.record_battle_result(
+			extraction_run_state,
+			victory,
+			battle_result.to_dict()
+		)
+	save_extraction_checkpoint()
+	return applied
+
+
+func apply_extraction_upgrade(choice_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"applied": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionRunUpgradeSystemScript.apply_choice(
+		extraction_run_state,
+		choice_id,
+		Config.cards
+	)
+	if bool(result.get("applied", false)):
+		deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
+		run_upgraded_card_indices.assign(
+			extraction_run_state.inventory.get("upgraded_indices", [])
+		)
+		save_extraction_checkpoint()
+	return result
+
+
+func resolve_extraction_action(action_id: String, site_id: String = "") -> Dictionary:
+	if extraction_run_state == null:
+		return {"success": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		extraction_run_state,
+		action_id,
+		site_id,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	if bool(result.get("success", false)):
+		ExtractionBehaviorLogScript.record_extraction_action(
+			extraction_run_state,
+			action_id,
+			result
+		)
+		save_extraction_checkpoint()
+		var encounter: Dictionary = result.get("encounter", {})
+		if not encounter.is_empty():
+			begin_extraction_encounter(encounter)
+	return result
+
+
+func interact_extraction_node(action_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"applied": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionNodeEconomyScript.interact_node(
+		extraction_run_state,
+		extraction_run_state.player.get("coord", []),
+		action_id,
+		Config.cards
+	)
+	if bool(result.get("applied", false)):
+		ExtractionBehaviorLogScript.record_node(
+			extraction_run_state,
+			action_id,
+			result
+		)
+		save_extraction_checkpoint()
+	return result
+
+
+func purchase_extraction_offer(offer_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"purchased": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionNodeEconomyScript.purchase(
+		extraction_run_state,
+		extraction_run_state.player.get("coord", []),
+		offer_id,
+		Config.cards,
+		Config.items
+	)
+	if bool(result.get("purchased", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func claim_extraction_node_reward(
+	action_id: String,
+	cargo_id: String = ""
+) -> Dictionary:
+	if extraction_run_state == null:
+		return {"claimed": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionNodeEconomyScript.claim_pending_reward(
+		extraction_run_state,
+		action_id,
+		cargo_id
+	)
+	if bool(result.get("claimed", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func use_extraction_node_teleport(target_coord: Array) -> Dictionary:
+	if extraction_run_state == null:
+		return {"success": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionWorldTurnResolverScript.resolve_node_teleport(
+		extraction_run_state,
+		target_coord,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	if bool(result.get("success", false)):
+		ExtractionBehaviorLogScript.record_movement(
+			extraction_run_state,
+			"mx_node_teleport",
+			result
+		)
+		save_extraction_checkpoint()
+		var encounter: Dictionary = result.get("encounter", {})
+		if not encounter.is_empty():
+			begin_extraction_encounter(encounter)
+	return result
+
+
+func use_extraction_map_item(item_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"used": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.use_map_item(
+		extraction_run_state,
+		item_id
+	)
+	if bool(result.get("used", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func use_extraction_pet_active() -> Dictionary:
+	if extraction_run_state == null:
+		return {"used": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.use_pet_active(extraction_run_state)
+	if bool(result.get("used", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func equip_extraction_cargo_at_safe_house(cargo_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"equipped": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionSupportSystemScript.temporary_equip_from_cargo(
+		extraction_run_state,
+		cargo_id
+	)
+	if bool(result.get("equipped", false)):
+		save_extraction_checkpoint()
+	return result
+
+
+func save_extraction_checkpoint() -> bool:
+	if not extraction_save_enabled or extraction_run_state == null:
+		return false
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path.begins_with("res://tests/"):
+		return false
+	return _extraction_save_store.save_state(extraction_run_state)
+
+
+func resume_extraction_run() -> bool:
+	if not extraction_save_enabled:
+		return false
+	var restored: Variant = _extraction_save_store.load_state()
+	if restored == null:
+		return false
+	extraction_run_state = restored
+	if str(restored.contract.get("type", "")).is_empty():
+		ExtractionContractSystemScript.initialize(restored, Config.contracts)
+	current_world_id = "meme_extraction"
+	player_character_id = "mimo_extraction"
+	run_seed = restored.seed
+	run_difficulty = restored.difficulty
+	run_instance_id = restored.run_id
+	ensure_extraction_board()
+	current_screen = Screen.EXTRACTION_MAP
+	return true
+
+
+func clear_extraction_run_save() -> void:
+	extraction_run_state = null
+	_extraction_save_store.clear()
 
 
 func resume_saved_run() -> bool:
@@ -906,7 +1308,9 @@ func change_screen(screen: Screen) -> void:
 	if screen == Screen.MENU and current_screen == Screen.RUN_SUMMARY:
 		clear_run_save()
 	current_screen = screen
-	if _screen_to_save_name(screen) != "":
+	if current_world_id == "meme_extraction":
+		save_extraction_checkpoint()
+	elif _screen_to_save_name(screen) != "":
 		save_run_checkpoint(screen)
 	var scene_path := _screen_to_path(screen)
 	get_tree().change_scene_to_file(scene_path)
@@ -960,6 +1364,10 @@ func _screen_to_path(screen: Screen) -> String:
 		Screen.WORLD_SELECT: return "res://src/ui/screens/world_select.tscn"
 		Screen.CAMPUS_EXPLORE: return "res://src/ui/screens/campus_explore.tscn"
 		Screen.VERSION_LOOP_EXPLORE: return "res://src/ui/screens/version_loop_explore.tscn"
+		Screen.EXTRACTION_PREP: return "res://src/ui/screens/extraction_prep.tscn"
+		Screen.EXTRACTION_ARMORY: return "res://src/ui/screens/extraction_armory.tscn"
+		Screen.EXTRACTION_MAP: return "res://src/ui/screens/extraction_map.tscn"
+		Screen.EXTRACTION_SUMMARY: return "res://src/ui/screens/extraction_summary.tscn"
 		Screen.BATTLE: return "res://src/ui/screens/battle.tscn"
 		Screen.REWARD: return "res://src/ui/screens/reward.tscn"
 		Screen.SETTINGS: return "res://src/ui/screens/settings.tscn"

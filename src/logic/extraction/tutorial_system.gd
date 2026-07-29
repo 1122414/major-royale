@@ -1,0 +1,85 @@
+class_name ExtractionTutorialSystem
+extends RefCounted
+## 模因远征渐进教学。进度保存在独立一局状态中，不污染旧世界档案。
+
+const STEPS := {
+	"map_enter": {
+		"id": "map_basics",
+		"title": "先看路线，再支付代价",
+		"body": "悬停节点可预览路径、AP、Tick、噪声与风险。一次移动无论跨几格，都只结算一次世界 Tick。",
+	},
+	"first_move": {
+		"id": "pressure",
+		"title": "两层追猎与过载",
+		"body": "全局追猎决定部署阶段；连猎只记录 3 Tick 内的连续击杀。AP 不足仍可行动，但会按 3、4、5、6…递增损失生命。",
+	},
+	"battle_enter": {
+		"id": "battle",
+		"title": "接战不会再推进地图 Tick",
+		"body": "地图已先完成结算。战斗胜利会移除对应地图实体并结算一次掉落；新模式不会出现答辩窗口。",
+	},
+	"node_resolved": {
+		"id": "node_economy",
+		"title": "节点交互不等于移动",
+		"body": "商店浏览、购买、地图道具和元精主动不推进 Tick。货物只有成功撤离后才进入仓库。",
+	},
+	"extraction_revealed": {
+		"id": "extraction",
+		"title": "抵达出口不会自动结束",
+		"body": "稳定撤离等待 2 Tick；快速撤离等待 1 Tick但提高追猎与部署。倒计时结束后仍需确认，可选择继续深入。",
+	},
+}
+
+
+static func create_state() -> Dictionary:
+	return {
+		"seen_steps": [],
+		"dismissed": false,
+	}
+
+
+static func sanitize(value: Variant) -> Dictionary:
+	var source: Dictionary = value if value is Dictionary else {}
+	var seen_steps: Array[String] = []
+	for raw_step in source.get("seen_steps", []):
+		var step_id := str(raw_step).strip_edges().left(64)
+		if not step_id.is_empty() and step_id not in seen_steps:
+			seen_steps.append(step_id)
+	return {
+		"seen_steps": seen_steps,
+		"dismissed": bool(source.get("dismissed", false)),
+	}
+
+
+static func claim_step(state: Variant, trigger: String) -> Dictionary:
+	if state == null or not STEPS.has(trigger):
+		return {}
+	var tutorial := sanitize(state.inventory.get("tutorial", {}))
+	if bool(tutorial.dismissed):
+		state.inventory["tutorial"] = tutorial
+		return {}
+	var step: Dictionary = STEPS[trigger]
+	var step_id := str(step.id)
+	if step_id in tutorial.seen_steps:
+		state.inventory["tutorial"] = tutorial
+		return {}
+	tutorial.seen_steps.append(step_id)
+	state.inventory["tutorial"] = tutorial
+	return step.duplicate(true)
+
+
+static func dismiss(state: Variant) -> void:
+	if state == null:
+		return
+	var tutorial := sanitize(state.inventory.get("tutorial", {}))
+	tutorial["dismissed"] = true
+	state.inventory["tutorial"] = tutorial
+
+
+static func progress(state: Variant) -> Dictionary:
+	var tutorial := sanitize(state.inventory.get("tutorial", {}) if state != null else {})
+	return {
+		"seen": (tutorial.seen_steps as Array).size(),
+		"total": STEPS.size(),
+		"dismissed": bool(tutorial.dismissed),
+	}

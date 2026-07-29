@@ -1,0 +1,112 @@
+{
+  "equipment": [
+    {
+      "id": "mx_calibration_lens",
+      "name": "概率校准镜",
+      "slot": "combat_protocol",
+      "rarity": "common",
+      "durability": 5,
+      "cargo_size": 1,
+      "effect": {"pity_on_miss": 1}
+    },
+    {
+      "id": "mx_recording_core",
+      "name": "录制缓存核",
+      "slot": "combat_protocol",
+      "rarity": "advanced",
+      "durability": 4,
+      "cargo_size": 1,
+      "effect": {"first_record_limit": 1}
+    },
+    {
+      "id": "mx_topic_amplifier",
+      "name": "话题增幅器",
+      "slot": "combat_protocol",
+      "rarity": "advanced",
+      "durability": 4,
+      "cargo_size": 1,
+      "effect": {"heat_on_first_skill": 1}
+    },
+    {
+      "id": "mx_translation_bus",
+      "name": "协议转译总线",
+      "slot": "combat_protocol",
+      "rarity": "epic",
+      "durability": 3,
+      "cargo_size": 1,
+      "effect": {"cross_archetype_limit": 1}
+    },
+    {
+      "id": "mx_buffer_vest",
+      "name": "缓冲护衣",
+      "slot": "protection_module",
+      "rarity": "common",
+      "durability": 6,
+      "cargo_size": 1,
+      "effect": {"overload_damage_reduction": 1}
+    },
+    {
+      "id": "mx_emergency_shell",
+      "name": "应急隔离壳",
+      "slot": "protection_module",
+      "rarity": "advanced",
+      "durability": 5,
+      "cargo_size": 1,
+      "effect": {"low_hp_shield": 5}
+    },
+    {
+      "id": "mx_trace_dampener",
+      "name": "踪迹衰减层",
+      "slot": "protection_module",
+      "rarity": "advanced",
+      "durability": 5,
+      "cargo_size": 1,
+      "effect": {"first_noise_reduction": 1}
+    },
+    {
+      "id": "mx_contest_plating",
+      "name": "争夺战镀层",
+      "slot": "protection_module",
+      "rarity": "epic",
+      "durability": 4,
+      "cargo_size": 1,
+      "effect": {"extraction_contest_block": 6}
+    },
+    {
+      "id": "mx_scanner_array",
+      "name": "扇区扫描阵列",
+      "slot": "exploration_tool",
+      "rarity": "common",
+      "durability": 6,
+      "cargo_size": 1,
+      "effect": {"opening_reveal_radius": 1}
+    },
+    {
+      "id": "mx_route_compressor",
+      "name": "路线压缩器",
+      "slot": "exploration_tool",
+      "rarity": "advanced",
+      "durability": 5,
+      "cargo_size": 1,
+      "effect": {"first_line_dash_free_item": 1}
+    },
+    {
+      "id": "mx_cargo_harness",
+      "name": "货物扩展架",
+      "slot": "exploration_tool",
+      "rarity": "advanced",
+      "durability": 5,
+      "cargo_size": 1,
+      "effect": {"cargo_slots": 1}
+    },
+    {
+      "id": "mx_deployment_scrambler",
+      "name": "部署扰频器",
+      "slot": "exploration_tool",
+      "rarity": "epic",
+      "durability": 4,
+      "cargo_size": 1,
+      "effect": {"first_deployment_delay": 1}
+    }
+  ]
+}

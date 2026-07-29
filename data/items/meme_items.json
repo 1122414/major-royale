@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "id": "mx_acceleration_ticket",
+      "name": "加速券",
+      "category": "movement",
+      "movement_pattern_id": "mx_line_dash",
+      "max_stack": 2,
+      "effect": {}
+    },
+    {
+      "id": "mx_phase_key",
+      "name": "相位钥匙",
+      "category": "movement",
+      "movement_pattern_id": "mx_phase_jump",
+      "max_stack": 2,
+      "effect": {}
+    },
+    {
+      "id": "mx_teleport_beacon",
+      "name": "传送信标",
+      "category": "movement",
+      "movement_pattern_id": "mx_anchor_teleport",
+      "max_stack": 1,
+      "effect": {}
+    },
+    {
+      "id": "mx_route_scanner",
+      "name": "路线探针",
+      "category": "recon",
+      "movement_pattern_id": "",
+      "max_stack": 2,
+      "effect": {"reveal_radius": 2}
+    },
+    {
+      "id": "mx_coffee_cell",
+      "name": "咖啡电池",
+      "category": "recovery",
+      "movement_pattern_id": "",
+      "max_stack": 2,
+      "effect": {"action_points": 4, "global_hunt": 2}
+    },
+    {
+      "id": "mx_emergency_beacon",
+      "name": "应急撤离信标",
+      "category": "extraction",
+      "movement_pattern_id": "",
+      "max_stack": 1,
+      "effect": {"extraction_ticks": -1, "global_hunt": 5}
+    }
+  ]
+}

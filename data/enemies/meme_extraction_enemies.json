@@ -1,0 +1,239 @@
+{
+  "enemies": [
+    {
+      "id": "mx_vault_guardian",
+      "name": "守藏者",
+      "type": "normal",
+      "hp": 46,
+      "specialty": "守住高价值节点，进入警戒范围后拦截。",
+      "traits": ["守卫", "高护甲"],
+      "weakness": "离开守卫范围后不会持续追击。",
+      "actions": [
+        {"id": "shield", "weight": 3, "value": 10, "description": "获得10点护盾。"},
+        {"id": "heavy_attack", "weight": 2, "value": 11, "description": "造成11点伤害。"}
+      ],
+      "map_behavior": "guard",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 2,
+      "vision_range": 2,
+      "guard_node_tags": ["treasure", "upgrade"],
+      "spawn_cost": 2,
+      "hunt_minimum": 0,
+      "map_on_contact": "guard_intercept",
+      "loot_table_id": "mx_loot_supply",
+      "run_xp": 12
+    },
+    {
+      "id": "mx_cache_hound",
+      "name": "仓检犬",
+      "type": "normal",
+      "hp": 38,
+      "specialty": "每个世界Tick向已锁定玩家移动一步。",
+      "traits": ["追击", "标记"],
+      "weakness": "可被跳跃、传送和障碍甩开。",
+      "actions": [
+        {"id": "stack_pressure", "weight": 1, "value": 1, "description": "施加追踪压力。"},
+        {"id": "attack", "weight": 3, "value": 7, "description": "造成7点伤害。"}
+      ],
+      "map_behavior": "chase",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 1,
+      "vision_range": 3,
+      "guard_node_tags": [],
+      "spawn_cost": 2,
+      "hunt_minimum": 0,
+      "map_on_contact": "pursued",
+      "loot_table_id": "mx_loot_supply",
+      "run_xp": 12
+    },
+    {
+      "id": "mx_jump_hunter",
+      "name": "跃迁猎手",
+      "type": "normal",
+      "hp": 44,
+      "specialty": "每2Tick预告并跳跃到两格外的合法落点。",
+      "traits": ["追击", "跳跃"],
+      "weakness": "拐角与非直线移动会破坏它的校准。",
+      "actions": [
+        {"id": "charge", "weight": 2, "value": 1, "description": "校准跃迁斩。"},
+        {"id": "heavy_attack", "weight": 2, "value": 13, "description": "造成13点伤害。"}
+      ],
+      "map_behavior": "chase",
+      "movement_pattern_id": "mx_phase_jump",
+      "move_interval": 2,
+      "vision_range": 4,
+      "guard_node_tags": [],
+      "spawn_cost": 3,
+      "hunt_minimum": 20,
+      "map_on_contact": "pursued",
+      "loot_table_id": "mx_loot_supply",
+      "run_xp": 16
+    },
+    {
+      "id": "mx_patrol_orbit",
+      "name": "巡游体",
+      "type": "normal",
+      "hp": 40,
+      "specialty": "沿固定路线循环，进入视野后短暂追击。",
+      "traits": ["巡逻", "固定轴"],
+      "weakness": "观察行动预告即可绕开。",
+      "actions": [
+        {"id": "attack", "weight": 3, "value": 7, "description": "造成7点伤害。"},
+        {"id": "counter", "weight": 1, "value": 2, "description": "获得2层反击。"}
+      ],
+      "map_behavior": "patrol",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 1,
+      "vision_range": 2,
+      "guard_node_tags": [],
+      "spawn_cost": 1,
+      "hunt_minimum": 0,
+      "map_on_contact": "battle",
+      "loot_table_id": "mx_loot_supply",
+      "run_xp": 10
+    },
+    {
+      "id": "mx_ambush_barrage",
+      "name": "潜伏弹幕",
+      "type": "normal",
+      "hp": 36,
+      "specialty": "潜伏在迷雾节点，玩家接近后显形。",
+      "traits": ["潜伏", "手牌压制"],
+      "weakness": "扫描与稳定抽牌可降低伏击代价。",
+      "actions": [
+        {"id": "stack_pressure", "weight": 2, "value": 1, "description": "加入弹幕压力。"},
+        {"id": "attack", "weight": 2, "value": 6, "description": "造成6点伤害。"}
+      ],
+      "map_behavior": "guard",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 2,
+      "vision_range": 2,
+      "guard_node_tags": ["fog"],
+      "spawn_cost": 2,
+      "hunt_minimum": 0,
+      "map_on_contact": "ambush",
+      "loot_table_id": "mx_loot_supply",
+      "run_xp": 11
+    },
+    {
+      "id": "mx_resource_scavenger",
+      "name": "资源扫荡机",
+      "type": "normal",
+      "hp": 48,
+      "specialty": "抢走未开启物资后向地图外缘撤离。",
+      "traits": ["抢夺", "携货逃跑"],
+      "weakness": "可提前截断它到高价值节点的路线。",
+      "actions": [
+        {"id": "shield", "weight": 2, "value": 8, "description": "封存8点护盾。"},
+        {"id": "attack", "weight": 2, "value": 8, "description": "造成8点伤害。"}
+      ],
+      "map_behavior": "loot",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 1,
+      "vision_range": 2,
+      "guard_node_tags": ["loot", "treasure"],
+      "spawn_cost": 2,
+      "hunt_minimum": 0,
+      "map_on_contact": "battle",
+      "loot_table_id": "mx_loot_treasure",
+      "run_xp": 14
+    },
+    {
+      "id": "mx_nest_master",
+      "name": "巢主",
+      "type": "elite",
+      "hp": 86,
+      "specialty": "守住污染源并周期部署小怪。",
+      "traits": ["精英", "守卫", "召唤"],
+      "weakness": "本体被击败后其部署链会停止。",
+      "actions": [
+        {"id": "shield", "weight": 2, "value": 12, "description": "获得12点护盾。"},
+        {"id": "stack_pressure", "weight": 2, "value": 2, "description": "施加2层压力。"},
+        {"id": "heavy_attack", "weight": 1, "value": 15, "description": "造成15点伤害。"}
+      ],
+      "map_behavior": "guard",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 3,
+      "vision_range": 3,
+      "guard_node_tags": ["deep", "treasure"],
+      "spawn_cost": 4,
+      "hunt_minimum": 40,
+      "map_on_contact": "guard_intercept",
+      "loot_table_id": "mx_loot_treasure",
+      "run_xp": 36
+    },
+    {
+      "id": "mx_red_executor",
+      "name": "红名执行官",
+      "type": "elite",
+      "hp": 96,
+      "specialty": "高追猎专属追兵，撤离时优先封锁出口。",
+      "traits": ["精英", "追猎者", "封锁"],
+      "weakness": "在全局追猎升高前主动处理更安全。",
+      "actions": [
+        {"id": "counter", "weight": 1, "value": 3, "description": "获得3层反击。"},
+        {"id": "heavy_attack", "weight": 3, "value": 16, "description": "造成16点伤害。"},
+        {"id": "stack_pressure", "weight": 1, "value": 2, "description": "施加2层压力。"}
+      ],
+      "map_behavior": "chase",
+      "movement_pattern_id": "mx_line_dash",
+      "move_interval": 1,
+      "vision_range": 6,
+      "guard_node_tags": ["exit"],
+      "spawn_cost": 6,
+      "hunt_minimum": 80,
+      "map_on_contact": "extraction_contest",
+      "loot_table_id": "mx_loot_treasure",
+      "run_xp": 40
+    },
+    {
+      "id": "mx_zero_maintainer",
+      "name": "零号维护者",
+      "type": "boss",
+      "hp": 150,
+      "specialty": "核心区可选Boss，通过维护指令改变战斗节奏。",
+      "traits": ["Boss", "核心锁定", "三阶段"],
+      "weakness": "三协议各自具备穿过维护门槛的答案。",
+      "actions": [
+        {"id": "attack", "weight": 2, "value": 10, "description": "维护光束造成10点伤害。"},
+        {"id": "shield", "weight": 1, "value": 12, "description": "获得12点维护护盾。"}
+      ],
+      "phases": [
+        {
+          "name": "修复已知问题",
+          "threshold": 0.66,
+          "actions": [
+            {"id": "shield", "weight": 2, "value": 14, "description": "获得14点护盾。"},
+            {"id": "attack", "weight": 2, "value": 11, "description": "造成11点伤害。"}
+          ]
+        },
+        {
+          "name": "数值膨胀",
+          "threshold": 0.33,
+          "actions": [
+            {"id": "heavy_attack", "weight": 2, "value": 18, "description": "造成18点伤害。"},
+            {"id": "stack_pressure", "weight": 1, "value": 2, "description": "施加2层压力。"}
+          ]
+        },
+        {
+          "name": "强制回滚",
+          "threshold": 0.0,
+          "actions": [
+            {"id": "heavy_attack", "weight": 3, "value": 20, "description": "造成20点伤害。"},
+            {"id": "counter", "weight": 1, "value": 4, "description": "获得4层反击。"}
+          ]
+        }
+      ],
+      "map_behavior": "guard",
+      "movement_pattern_id": "mx_walk",
+      "move_interval": 99,
+      "vision_range": 1,
+      "guard_node_tags": ["core"],
+      "spawn_cost": 99,
+      "hunt_minimum": 0,
+      "map_on_contact": "core_boss",
+      "loot_table_id": "mx_loot_boss",
+      "run_xp": 120
+    }
+  ]
+}

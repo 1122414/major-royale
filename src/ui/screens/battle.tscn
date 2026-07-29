@@ -351,19 +351,21 @@ script = ExtResource("5_relic_bar")
 visible = false
 z_index = 16
 layout_mode = 0
-offset_left = 390.0
+offset_left = 300.0
 offset_top = 88.0
-offset_right = 890.0
-offset_bottom = 128.0
+offset_right = 980.0
+offset_bottom = 148.0
 mouse_filter = 2
 
 [node name="ToastLabel" type="Label" parent="RelicToast"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.78, 0.28, 1)
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "✦ 遗物触发"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
 
 [node name="RelicToastTimer" type="Timer" parent="."]
 wait_time = 1.15

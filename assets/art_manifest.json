@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "generated_on": "2026-07-18",
   "generator": "OpenAI imagegen",
   "style_reference": "Plan_/7.17/refs",
@@ -94,5 +94,10 @@
     "key": "auto sampled magenta border",
     "tool": "imagegen remove_chroma_key.py",
     "settings": "soft matte 14/88, despill, then 384x384"
+  },
+  "meme_extraction": {
+    "manifest": "meme_extraction_art_manifest.json",
+    "standardizer": "tools/standardize_meme_assets.py",
+    "source_root": "docs/7.27版本docs/image2生成素材"
   }
 }

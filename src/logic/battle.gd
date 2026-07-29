@@ -268,6 +268,8 @@ func end_player_turn() -> void:
 func begin_defense_window() -> Dictionary:
 	if state != BattleState.PLAYER_TURN or _defense_window_open:
 		return {"enabled": false}
+	if not _world_rules.uses_defense_window():
+		return {"enabled": false}
 	var intent_id := get_enemy_intent_id()
 	if intent_id not in DEFENSE_WINDOW_ACTIONS:
 		return {"enabled": false}
@@ -542,6 +544,7 @@ func _start_player_turn() -> void:
 	var hand_limit := _next_hand_limit
 	_next_hand_limit = MAX_HAND_SIZE
 	player.draw_cards(draw_amount, hand_limit)
+	_world_rules.on_player_hand_drawn(self)
 	_decide_enemy_intent()
 	_update_boss_phase()
 	turn_changed.emit(true)
@@ -796,6 +799,12 @@ func roll_chance(chance: float) -> bool:
 	return _rng.randf() < clampf(chance, 0.0, 1.0)
 
 
+func roll_int(minimum: int, maximum: int) -> int:
+	var low := mini(minimum, maximum)
+	var high := maxi(minimum, maximum)
+	return _rng.randi_range(low, high)
+
+
 func deal_direct_damage_to_enemy(amount: int) -> int:
 	if enemy == null or amount <= 0:
 		return 0
@@ -844,6 +853,10 @@ func resolve_world_choice(choice_id: String) -> bool:
 
 func notify_character_resource_updated() -> void:
 	character_resource_updated.emit()
+
+
+func get_world_resource_snapshot() -> Dictionary:
+	return _world_rules.get_resource_snapshot(self) if _world_rules != null else {}
 
 
 func notify_world_rule_feedback(text: String) -> void:
