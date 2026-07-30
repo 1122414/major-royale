@@ -6,9 +6,9 @@
 
 | 文件 | 数据 ID | 提示版本 | 尺寸 | 状态 |
 | --- | --- | --- | --- | --- |
-| `mx_cache_hound_source_v1.png` | `mx_cache_hound` | `enemy-cache-hound-v1` | 1024×1024 RGBA | 源图通过，待去背 |
-| `mx_vault_guardian_source_v2.png` | `mx_vault_guardian` | `enemy-vault-guardian-v2` | 1024×1024 RGBA | 冷灰背景修正版通过，待去背 |
-| `mx_jump_hunter_source_v2.png` | `mx_jump_hunter` | `enemy-jump-hunter-v2` | 1024×1024 RGBA | 冷灰背景修正版通过，待去背 |
+| `mx_cache_hound_source_v1.png` | `mx_cache_hound` | `enemy-cache-hound-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
+| `mx_vault_guardian_source_v2.png` | `mx_vault_guardian` | `enemy-vault-guardian-v2` | 1024×1024 RGBA | 透明运行时三件套通过 |
+| `mx_jump_hunter_source_v2.png` | `mx_jump_hunter` | `enemy-jump-hunter-v2` | 1024×1024 RGBA | 透明运行时三件套通过 |
 | `mx_patrol_orbit_source_v1.png` | `mx_patrol_orbit` | `enemy-patrol-orbit-v1` | 1024×1024 RGB | 源图通过，待去背 |
 | `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 源图通过，待去背 |
 | `mx_resource_scavenger_source_v1.png` | `mx_resource_scavenger` | `enemy-resource-scavenger-v1` | 1024×1024 RGBA | 源图通过，待清理透明边 |
@@ -66,8 +66,9 @@
 - 通过：低伏四足轮廓明确，与后续人形、飞行和 Boss 体型有足够差异；
 - 通过：石墨晶片、灰玉绿记忆流体、灰紫档案植物和极少珊瑚眼光符合综合色板；
 - 通过：缩至 64×64 时仍可辨认头部、背刺、四足和前冲方向；
-- 待处理：当前灰色摄影棚底为不透明背景，进入 `assets/sprites/` 前必须抠图并修透明边；
-- 待制作：地图移动图标、受击遮罩和精英变化层。
+- 已处理：1254×1254 Alpha 主图、1024×1024 战斗图、128×128 地图移动图标与
+  1024×1024 受击遮罩已经通过；
+- 待制作：其余六只怪物的运行时三件套与精英 / Boss 阶段变化层。
 
 `mx_vault_guardian`：
 
@@ -75,7 +76,7 @@
 - 通过：灰玉绿流体、灰紫植物和少量香槟金锁扣继承怪物家族材质；
 - 通过：缩至 64×64 时仍能读出“重、宽、守门”的轮廓；
 - 已纠正：网页版首稿出现黄绿背景，`v2` 已改为统一冷灰背景；
-- 待处理：进入运行时前仍需去背和检查甲壳、花叶与流体边缘。
+- 已处理：甲壳、花叶、流体与足端 Alpha 通过黑底检查，地图图标和遮罩已导出。
 
 `mx_jump_hunter`：
 
@@ -83,7 +84,7 @@
 - 通过：三枚小型珊瑚感知点、紫青相位叶和石墨甲片延续同一家族；
 - 通过：缩至 64×64 时仍能读出“细、长、蓄力跳跃”的轮廓；
 - 已纠正：网页版首稿出现黄褐背景，`v2` 已改为统一冷灰背景；
-- 待处理：进入运行时前仍需去背和检查长腿末端、前臂探针与植物尖端。
+- 已处理：长腿末端、前臂探针与植物尖端 Alpha 通过黑底检查，地图图标和遮罩已导出。
 
 `mx_patrol_orbit`：
 
@@ -128,6 +129,42 @@
 - 待处理：网页版原图为 1024×1024，低于 Boss 1536×1536 的生产目标，后期必须用超分流程处理，不能拉伸冒充高清；
 - 待处理：进入运行时前清理环组内外负空间、流体滴落和根足透明边。
 
+## 首批透明运行时层
+
+守藏者、仓检犬和跃迁猎手已经完成第一批运行时三件套：
+
+- 生成器键底原图：`keyed/{id}_keyed_source_v{n}.png`；
+- 审核后的透明主图：`cutouts/{id}_cutout_source_v1.png`，1254×1254 RGBA；
+- 战斗图：`res://assets/sprites/chars/enemies/{id}_hd_v1.png`，1024×1024 RGBA；
+- 地图图标源：`map_icons/{id}_map_source_v1.png`，256×256 RGBA；
+- 地图移动图标：`res://assets/sprites/map/enemies/{id}_hd_v1.png`，128×128 RGBA；
+- 命中遮罩：`res://assets/sprites/masks/enemies/{id}_hit_v1.png`，1024×1024 灰度。
+
+地图图标只代表在大地图上移动的怪物实体，不烘焙进 81 个地点节点，也不提前展示关卡详情。
+三张图标缩到 64×64 后仍能分别读出宽甲壳、低伏长背刺与高挑反关节长腿。
+
+透明处理使用 Codex 内置生图的背景编辑模式，仅把原摄影棚底改成纯色键底，再由
+`imagegen/scripts/remove_chroma_key.py` 执行 soft matte 与 despill：
+
+| 数据 ID | 内置生图原始文件 | 键底 | Alpha 结论 |
+| --- | --- | --- | --- |
+| `mx_vault_guardian` | `call_dMnlWk7i1gxDI6DG5IrqwLFv.png` | 纯绿 | 金属、金扣与青绿流体均完整 |
+| `mx_cache_hound` | `call_1xfcaXpNTC7sp0BvRXDrNjad.png` | 纯黄 | 青绿流体不再出现透明针孔 |
+| `mx_jump_hunter` | `call_i5ahB6MGeEfB0I7VjFGU1Hqh.png` | 纯黄 | 长腿、探针和叶尖完整 |
+
+仓检犬的首轮纯绿键底会误伤青绿流体，已经否决并移出工作区；正式版本改用纯黄键底。
+三次正式提示都锁定原图为身份锚，只允许替换背景，禁止改变姿态、比例、材质、朝向和部件。
+
+透明主图 SHA-256：
+
+- `mx_vault_guardian_cutout_source_v1.png`：
+  `ea92e0be806c21ccc2e315af417525e30e1a001d9ba8e74d94255298dd39945e`；
+- `mx_cache_hound_cutout_source_v1.png`：
+  `d989c9ec4ed0d57007115d5bcf4b5cb208b685f5cf1984da08aad3c2f99115e8`；
+- `mx_jump_hunter_cutout_source_v1.png`：
+  `696b9ecb6bdaed0c7bb886ce03cf5c38262a2640a1d3ca986638bcd65d16867c`。
+
 ## 下一步
 
-九只怪物战斗主图已齐。下一阶段制作统一去背、地图移动图标、受击遮罩与精英/Boss 阶段变化层。
+九只怪物战斗构图已经齐备，前三只已完成透明运行时三件套。下一批处理巡游体、潜伏弹幕与
+资源扫荡机，然后完成巢主、红名执行官、零号维护者和四张精英 / Boss 阶段变化层。

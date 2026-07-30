@@ -85,16 +85,19 @@
   },
   "enemies": {
     "mx_vault_guardian": {
-      "battle": "res://assets/sprites/chars/enemies/mx_vault_guardian.png",
-      "map": "res://assets/sprites/map/enemies/mx_vault_guardian.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_vault_guardian_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_vault_guardian_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_vault_guardian_hit_v1.png"
     },
     "mx_cache_hound": {
-      "battle": "res://assets/sprites/chars/enemies/mx_cache_hound.png",
-      "map": "res://assets/sprites/map/enemies/mx_cache_hound.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_cache_hound_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_cache_hound_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_cache_hound_hit_v1.png"
     },
     "mx_jump_hunter": {
-      "battle": "res://assets/sprites/chars/enemies/mx_jump_hunter.png",
-      "map": "res://assets/sprites/map/enemies/mx_jump_hunter.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_jump_hunter_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_jump_hunter_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_jump_hunter_hit_v1.png"
     },
     "mx_patrol_orbit": {
       "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
