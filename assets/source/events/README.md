@@ -13,10 +13,10 @@
 | `mx_event_bug_bounty` | 漏洞赏金 | `mx_event_bug_bounty_source_v1.png` | 1672×941 RGB | 通过 |
 | `mx_event_abandoned_cache` | 废弃缓存 | `mx_event_abandoned_cache_source_v1.png` | 1672×941 RGB | 通过 |
 | `mx_event_false_extraction` | 假撤离信号 | `mx_event_false_extraction_source_v1.png` | 1672×941 RGB | 通过 |
-| `mx_event_protocol_fork` | 协议分叉 | — | — | 待生成 |
-| `mx_event_ownerless_vault` | 无主仓库 | — | — | 待生成 |
-| `mx_event_maintenance_broadcast` | 维护广播 | — | — | 待生成 |
-| `mx_event_core_echo` | 核心回声 | — | — | 待生成 |
+| `mx_event_protocol_fork` | 协议分叉 | `mx_event_protocol_fork_source_v1.png` | 1672×941 RGB | 通过 |
+| `mx_event_ownerless_vault` | 无主仓库 | `mx_event_ownerless_vault_source_v1.png` | 1672×941 RGB | 通过 |
+| `mx_event_maintenance_broadcast` | 维护广播 | `mx_event_maintenance_broadcast_source_v1.png` | 1672×941 RGB | 通过 |
+| `mx_event_core_echo` | 核心回声 | `mx_event_core_echo_source_v1.png` | 1672×941 RGB | 通过 |
 
 建议运行时目标为 `res://assets/sprites/events/{id}.png`，最终由统一 `ArtCatalog` / 美术
 manifest 确定；业务代码只保存事件 ID。
@@ -37,6 +37,14 @@ manifest 确定；业务代码只保存事件 ID。
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_rFkqwlrecLAqxA7Sad800sHN.png`
 - 假撤离信号：
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_q4NA0UYxAZea0GmWBVcqRn2f.png`
+- 协议分叉：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_rmRT1sLrNfX7QnmNHqzB8I7X.png`
+- 无主仓库：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_pEzj2k6GJYUUErFgDjJ3xqA2.png`
+- 维护广播：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_2PvcOA3j30cPf1rjjRRFzB8C.png`
+- 核心回声：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_MucbKHFe3234gydYeYM5fLXq.png`
 
 漏洞赏金首稿把异常裂口画成黑色虫茧且整体过暗，未进入项目；正式版保留纵向网络室构图，
 将异常改为细长的珍珠纸裂，并把室内提升到中等明度。
@@ -49,6 +57,10 @@ manifest 确定；业务代码只保存事件 ID。
 - `event_bug_bounty_v1`：纵向网络室中的细长珊瑚纸裂、左侧复现框和右侧隐藏香槟缓存；
 - `event_abandoned_cache_v1`：低矮圆形缓存室、六块残余缓存、稳定能量池与侧仓咖啡电池；
 - `event_false_extraction_v1`：过度完美的珍珠出口框、错误反射、回折路线与反向追踪线。
+- `event_protocol_fork_v1`：稳定青绿来路进入珍珠转译桥，再分成香槟命运、青色脚本与紫色热榜；
+- `event_ownerless_vault_v1`：失去签名的纸瓣圆形仓门、自动盘点螺旋、公开额度托盘与错位伪签；
+- `event_maintenance_broadcast_v1`：十二瓣珍珠广播花冠、四道校验帘、冻结碎片与双压力环吸能仓；
+- `event_core_echo_v1`：中央断层上方的三层缺口维护环、版本核、记录板与单一珊瑚覆写线。
 
 固定参考：
 
@@ -71,6 +83,14 @@ manifest 确定；业务代码只保存事件 ID。
   `866801bc4b9fa4322c10e3e69681255f27e3a04c708a439f60f4bb2d8698d44b`
 - `mx_event_false_extraction_source_v1.png`：
   `715b12f30ce4a773855a4f5956861eb6cfafb935c0682d98d28c683f2f878682`
+- `mx_event_protocol_fork_source_v1.png`：
+  `48c2c0f692978cf3b84e9a1b36c3366e56d439d203deecf6a474805e1e677a54`
+- `mx_event_ownerless_vault_source_v1.png`：
+  `266a508eb2fcb14921607c63ba1fedf60cac94d2d5c3c69fcc91a92baf6649c3`
+- `mx_event_maintenance_broadcast_source_v1.png`：
+  `047318901851a4cfc74338b6b684e839f20afffe5fe0655fe93b7fe4a53e4906`
+- `mx_event_core_echo_source_v1.png`：
+  `67c926cd5e4cbef0f884c43b303bbaec0ccfb8ea3d3fb2bb05d4db4b218e98b1`
 
 ## 首批放行结论
 
@@ -92,4 +112,18 @@ manifest 确定；业务代码只保存事件 ID。
 - 第二批三张同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_event_second_three_contact_sheet.png`。
 
-下一批生成协议分叉、无主仓库、维护广播与核心回声四张，完成事件清单。
+## 最终批放行结论
+
+- 通过：三协议悬桥、失签纸瓣仓门、广播花冠和断层三环构图明确，均可在纸质档案缩略图中识别；
+- 通过：协议分叉使用三种材料语法而不是彩虹；核心回声只保留零号维护者的核与三环身份，
+  没有提前展示完整 Boss；
+- 通过：维护广播通过冻结碎片表达停机，不使用时钟、暂停键、广播塔或文字；
+- 通过：十张总览的明暗交替合理，暗色缓存室和仓库没有连续出现，不形成长期压抑段落；
+- 通过：十张共同使用档案玻璃、纸纤维、石墨骨架、紫色植物和克制珊瑚风险线，但每张主焦点不同；
+- 通过：全批无人、无怪、无 UI、无文字、无 Logo、无水印、无内嵌照片框；
+- 最终四张同屏图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_event_final_four_contact_sheet.png`；
+- 十张总览图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_event_all_ten_contact_sheet.png`。
+
+10 张事件档案影像源图已经齐备。进入运行时前只需按目标显示尺寸导出与压缩，不需要去背。
