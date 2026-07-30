@@ -170,15 +170,16 @@
 
 | 数据 ID | 内置生图原始文件 | 键底 | Alpha 结论 |
 | --- | --- | --- | --- |
-| `mx_patrol_orbit` | `call_oM0vRdEu56F7RiFbyz4fGzVl.png` | 纯黄 | 中央空环和细触须完整 |
-| `mx_ambush_barrage` | `call_bkrLevmA4j3KjFXGtgYzR7eS.png` | 纯黄 | 左右尖端完整并保留安全边距 |
-| `mx_resource_scavenger` | `call_AxHT2oWhkNJKmlyl54sO6zB2.png` | `#80ff00` | 边缘颜色回填后红眼、金扣、玻璃和紫晶完整 |
+| `mx_patrol_orbit` | `call_GNJjixpCcU1j1axWlkfa5xp6.png` | 纯黄 | 中央空环和细触须完整 |
+| `mx_ambush_barrage` | `call_MLYyA9IYvfHPGw5QHSOki9ns.png` | 纯黄 | 左右尖端完整并保留安全边距 |
+| `mx_resource_scavenger` | `call_EdgPy2XStd9OgcB7l3iXLghE.png` | `#7fff00` | 边缘颜色回填后红眼、金扣、玻璃和紫晶完整 |
 
 潜伏弹幕的首轮键底图贴到左右边缘，因尖端裁切风险否决；正式版把主体控制在画布宽度约
-82%。资源扫荡机先后测试纯红和纯品红：纯红会误伤红眼与金扣，纯品红会破坏紫晶和档案叶，
-两版都已移出工作区；最终使用只强调绿色通道的 `#80ff00`，并用邻近不透明像素回填半透明
-边缘的 RGB，不改变 Alpha。实际战斗背景叠放检查中没有可见键色边，透明货仓内青、白、紫
-三枚晶体仍然完整。
+82%。资源扫荡机先后测试纯黄和纯品红：纯黄的全图去色会误伤金扣，纯品红会破坏紫晶和
+档案叶，两版都已移出工作区；最终使用 `#7fff00`，去背采用透明阈值 12、不透明阈值 50，
+关闭全图去色，再用 `tools/clean_alpha_fringe.py` 以邻近不透明像素回填半透明边缘的 RGB，
+全程不改变 Alpha。实际战斗背景叠放检查中没有可见键色边，透明货仓内青、白、紫三枚晶体
+仍然完整。
 
 透明主图 SHA-256：
 
