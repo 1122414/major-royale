@@ -11,6 +11,7 @@
 | `mx_record_source_v1.png` | `mx_record` | 人物叙事型 | 1254×1254 RGB | 源图通过 |
 | `mx_storm_rollback_source_v1.png` | `mx_storm_rollback` | 环境氛围型 | 1254×1254 RGB | 源图通过 |
 | `mx_barrage_source_v1.png` | `mx_barrage` | 斜向攻击型 | 1254×1254 RGB | 源图通过 |
+| `mx_defense_source_v1.png` | `mx_defense` | 防御结构型 | 1254×1254 RGB | 源图通过 |
 
 生成会话：
 
@@ -18,6 +19,7 @@
 - 录制：<https://chatgpt.com/c/6a6b2775-00f4-83ea-b605-aec68639d9f6>
 - 暴雨回档：<https://chatgpt.com/c/6a6b2ddd-8e28-83ea-97a4-558166c4140d>
 - 弹幕：<https://chatgpt.com/c/6a6b314b-d138-83ea-af3d-56b7fce8ae01>
+- 防守：<https://chatgpt.com/c/6a6b34a6-7510-83ea-89b3-2d8a4c3a1bd8>
 
 固定参考：
 
@@ -36,6 +38,9 @@
 
 `mx_barrage_source_v1.png` 的 SHA-256：
 `04660207c45b90d531b9a8bbf2f94fb5a5d6672bc7c43f44a7783efd623afb13`。
+
+`mx_defense_source_v1.png` 的 SHA-256：
+`58ed77c956da8faf0cdcea901ba9d30ea906f4396d0f657c655f8298cf5357b0`。
 
 ## 放行结论
 
@@ -66,6 +71,13 @@
 - 通过：背景沿用记忆水庭石阶与档案植物，但对比低于攻击主体；
 - 运行时处理：裁切为 384×384，轻度锐化，并检查普通攻击角标不会遮挡左下协议浮标。
 
+`mx_defense`：
+
+- 通过：五片深青档案护页咬合成圆形格挡结构，没有使用中世纪盾牌或蓝色魔法泡；
+- 通过：右上来袭碎片被三条珍珠白轨迹偏转，在 128×128 仍能表达“攻击被弹开”；
+- 通过：五片护页自然对应 5 点格挡，不依赖数字或文字；
+- 运行时处理：裁切为 384×384，并检查防御角标不会遮挡底部协议锚点。
+
 ## 下一步
 
-三类构图模板样例已经全部通过。下一批按 9 张扩展，并在每批完成后做一次 128×128 同屏检查。
+三类构图模板样例已经全部通过。首批扩展目前完成弹幕和防守，继续补齐备忘、清缓存等基础卡。

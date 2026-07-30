@@ -13,6 +13,8 @@
 | `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 源图通过，待去背 |
 | `mx_resource_scavenger_source_v1.png` | `mx_resource_scavenger` | `enemy-resource-scavenger-v1` | 1024×1024 RGBA | 源图通过，待清理透明边 |
 | `mx_nest_master_source_v1.png` | `mx_nest_master` | `enemy-nest-master-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
+| `mx_red_executor_source_v1.png` | `mx_red_executor` | `enemy-red-executor-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
+| `mx_zero_maintainer_source_v1.png` | `mx_zero_maintainer` | `enemy-zero-maintainer-v1` | 1024×1024 RGBA | Boss 构图通过，待超分与透明边 |
 
 生成会话：
 
@@ -23,6 +25,8 @@
 - 潜伏弹幕：<https://chatgpt.com/c/6a6b2ddd-508c-83ea-b871-0315187749eb>
 - 资源扫荡机：<https://chatgpt.com/c/6a6b314b-bea0-83ea-8605-d14f05c522bb>
 - 巢主：<https://chatgpt.com/c/6a6b314b-d9c4-83ea-9dd9-6f2d643e827b>
+- 红名执行官：<https://chatgpt.com/c/6a6b34a6-49d0-83ea-802d-aad3f75b907e>
+- 零号维护者：<https://chatgpt.com/c/6a6b34a6-5bb0-83ea-a84a-75f735596a01>
 
 固定参考：
 
@@ -50,6 +54,12 @@
 
 `mx_nest_master_source_v1.png` 的 SHA-256：
 `fe08c904de57953cef924e6adad60b26e76590406325e2aa773b4d4acde8d33d`。
+
+`mx_red_executor_source_v1.png` 的 SHA-256：
+`e2110debf68effb9649a9775830d31f352953f46ca75aa54c6ed85471f2d425c`。
+
+`mx_zero_maintainer_source_v1.png` 的 SHA-256：
+`c82ae8b62ce0002158e5cc47782d889d28a9ab0f54a1d7819088e6b7dc10d4cb`。
 
 ## 放行结论
 
@@ -102,3 +112,22 @@
 - 通过：缩至 64×64 时仍能读出“高柱、巢冠、扎根”，不依赖内部小碎片；
 - 通过：细节密度高于普通怪，但沿用同一石墨、深青玻璃、灰紫植物和珊瑚警戒缝；
 - 待处理：源图透明度包含灰黑摄影棚渐变，进入运行时前必须清理而不是直接导入。
+
+`mx_red_executor`：
+
+- 通过：无面楔形头、交叉刃臂、极长双腿和两片版本披片形成高追猎封锁者轮廓；
+- 通过：缩至 64×64 时能读出“竖直、双披片、交叉封锁”，与前倾野兽型跃迁猎手区分；
+- 通过：珊瑚危险脉冲控制在头胸小面积，没有变成全身红或人类角色；
+- 待处理：进入运行时前需清理披片、刃臂和足端周围的半透明摄影棚底。
+
+`mx_zero_maintainer`：
+
+- 通过：超宽低伏基座、中央三棱版本核和三层同心维护环形成唯一 Boss 大形；
+- 通过：缩至 64×64 时仍能读出“大基座、核心、巨环”，不会与巡游体的单环悬浮轮廓混淆；
+- 通过：三阶段通过不同环层表达，没有使用文字、魔法阵、军事炮台或恶魔器官；
+- 待处理：网页版原图为 1024×1024，低于 Boss 1536×1536 的生产目标，后期必须用超分流程处理，不能拉伸冒充高清；
+- 待处理：进入运行时前清理环组内外负空间、流体滴落和根足透明边。
+
+## 下一步
+
+九只怪物战斗主图已齐。下一阶段制作统一去背、地图移动图标、受击遮罩与精英/Boss 阶段变化层。
