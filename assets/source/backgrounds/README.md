@@ -11,6 +11,10 @@
 | `meme_extraction_battle_corridor_source_v1.png` | 缓存浅滩 / 普通战 | `res://assets/sprites/bg/meme_extraction_battle_corridor.png` | 1672×941 RGB | 源图通过 |
 | `meme_extraction_battle_treasure_source_v1.png` | 失落秘藏 / 宝藏守卫战 | `res://assets/sprites/bg/meme_extraction_battle_treasure.png` | 1672×941 RGB | 源图通过 |
 | `meme_extraction_battle_extraction_source_v1.png` | 模因潮庭 / 撤离战 | `res://assets/sprites/bg/meme_extraction_battle_extraction.png` | 1672×941 RGB | 源图通过 |
+| `meme_extraction_battle_version_garden_source_v1.png` | 版本花园 / 普通与精英战 | `res://assets/sprites/bg/meme_extraction_battle_version_garden.png` | 1672×941 RGB | 源图通过 |
+| `meme_extraction_battle_nest_courtyard_source_v1.png` | 巢主庭院 / 精英战 | `res://assets/sprites/bg/meme_extraction_battle_nest_courtyard.png` | 1672×941 RGB | 源图通过 |
+| `meme_extraction_battle_zero_maintenance_source_v1.png` | 零号维护庭 / Boss 战 | `res://assets/sprites/bg/meme_extraction_battle_zero_maintenance.png` | 1672×941 RGB | 源图通过 |
+| `meme_extraction_archive_hall_source_v1.png` | 归档大厅 / 主菜单与局外养成 | `res://assets/sprites/bg/meme_extraction_archive_hall.png` | 1672×941 RGB | 源图通过 |
 
 生成日期：2026-07-30。因网页版频率限制，本批经用户明确授权使用 Codex 内置生图。
 
@@ -28,6 +32,14 @@
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_wunOziULcyVapQbwT1cIm0Sn.png`
 - 撤离战：
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_Wqg4X2oJQLjsnIxCH9NIF71Q.png`
+- 版本花园：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_mD5p6w2UUlIoj7zItUVDQqID.png`
+- 巢主庭院：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_9PwInjQG1vAHcaXalPZzeM7w.png`
+- 零号维护庭：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_T4HSkg3lam731aybO0MyGqeW.png`
+- 归档大厅：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_xv5Uo9Nf3WlGyENEf2fPFXcb.png`
 
 ## 提示词版本
 
@@ -39,6 +51,14 @@
   西式地牢或黄褐色。
 - `environment_battle_extraction_v1`：版本潮汐与远景档案裂口，珊瑚追猎线限制在右侧地面，
   不使用军事撤离点、信标或爆炸。
+- `environment_battle_version_garden_v1`：左右非对称档案树冠与紫晶植物庭，中央保持开阔；
+  普通战和精英战可通过运行时灯光与珊瑚压力层区分。
+- `environment_battle_nest_courtyard_v1`：两侧硬质放射根冠与悬浮缓存种晶，不出现血肉、卵、
+  眼睛或怪物本体。
+- `environment_battle_zero_maintenance_v1`：后景三层不完整维护环、右侧超宽 Boss 站位，
+  保持庄严但不做工厂、机房、教堂或传送门 UI。
+- `environment_archive_hall_v1`：左侧菜单区、中左主角立绘区、右侧档案瀑布地标；
+  表达长期大厅而非战斗场景。
 
 固定参考：
 
@@ -47,6 +67,7 @@
 - `../style_bible/color_material_style_bible_source_v1.png`
 
 战斗背景还互相引用已通过的地图或普通战源图，以锁定同一世界、镜头和材质语言。
+巢主庭院与零号维护庭分别引用对应怪物主图，只继承生态材质和轮廓语言，不把怪物烘焙进背景。
 
 ## SHA-256
 
@@ -58,6 +79,14 @@
   `867b9f1eb56abe4a2137a67f352c22f3cf0adce5da43779decc6dd275d419bea`
 - `meme_extraction_battle_extraction_source_v1.png`：
   `18286ffc530ea334f7fbdd8501ac864ee2801d2b9b45bebfba45f2ae8379795a`
+- `meme_extraction_battle_version_garden_source_v1.png`：
+  `6f6d8b5528a7b337fb0837774082117c676a04e0b0a64d410580d10dc955e833`
+- `meme_extraction_battle_nest_courtyard_source_v1.png`：
+  `3647a74be8f14c5cf8fa87dda810c2d441905e138778ca1af17031eea409e354`
+- `meme_extraction_battle_zero_maintenance_source_v1.png`：
+  `627ae6605c0f1aa0100976e82bd33a43f2ef687bc8e43ffdb3d42023e5cdf8e4`
+- `meme_extraction_archive_hall_source_v1.png`：
+  `2e577aabd226a98f26430e692078762b2463082c40b4f28e40faf53634744594`
 
 ## 放行结论
 
@@ -73,8 +102,15 @@
 - 通过：三张都使用正面略俯视横向舞台，没有旧稿的 45 度斜视角；
 - 通过：约 24% 与 73% 位置可承载主角和敌人，底部低细节区可承载更小的卡牌手牌；
 - 通过：普通战、宝藏战和撤离战分别以缓存水庭、藏库断环、版本潮汐建立功能差异；
+- 通过：版本花园以双树冠、巢主庭院以放射根冠、零号维护庭以三层维护环建立独立轮廓；
 - 通过：没有大面积纯白面板、人物、怪物、UI、伪文字、军事基地、黄褐废土或暗黑恐怖；
 - 待运行时验证：与正式角色、怪物、卡框和意图栏合成检查，不以环境原图替代实机截图。
+
+归档大厅：
+
+- 通过：左侧菜单区保持低对比，中左亮背景可衬托紫发黑衣主角，右侧档案瀑布形成长期地标；
+- 通过：没有战斗态势、服务器机房、普通图书馆、西式宫殿或大面积纯白背景；
+- 待运行时验证：分别合成无角色主菜单、角色主菜单和局外养成三种布局。
 
 ## 运行时处理
 
@@ -82,3 +118,5 @@
 - 接入阶段统一超分到 2560×1440，再按安全区做轻度局部对比压缩；
 - 地图底图不得写入节点或路径；节点、移动怪、玩家位置与可达性全部由程序层叠加；
 - 战斗背景不得合并角色或 UI；角色、怪物、卡牌与特效保持独立层。
+- 八张环境同屏审查图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_environment_all_eight_contact_sheet.png`。
