@@ -145,4 +145,55 @@ SHA-256：
 - 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_combat_protocol_equipment_128_contact_sheet.png`。
 
-下一批生成防护模块四件。
+## 当前装备：防护模块
+
+| 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| `mx_buffer_vest_source_v1.png` | `mx_buffer_vest` | 普通 | 过载伤害 -1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_emergency_shell_source_v1.png` | `mx_emergency_shell` | 进阶 | 低生命护盾 5 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_trace_dampener_source_v1.png` | `mx_trace_dampener` | 进阶 | 首次噪声 -1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_contest_plating_source_v1.png` | `mx_contest_plating` | 史诗 | 撤离争夺格挡 6 | 1254×1254 RGB | 造型通过，待去背 |
+
+建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
+
+生成来源：
+
+- 缓冲护衣：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_lBkg13EPEUF4qCmWthShPV9N.png`
+- 应急隔离壳：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_bOqbLVxrsfbZDOCVSjpgEsQD.png`
+- 踪迹衰减层：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_wu574eUXLq2AeBkfI92cEBxf.png`
+- 争夺战镀层：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_yhjbR6GlyD7mmM1BlcibZNmk.png`
+
+提示词版本：
+
+- `equipment_buffer_vest_v1`：无人穿着的高领石墨护衣，珊瑚过载冲击经过青绿层叠缓冲后衰减；
+- `equipment_emergency_shell_v1`：五片青绿隔离壳叶围合生命核，紫晶锁扣承接低生命触发线；
+- `equipment_trace_dampener_v1`：层叠弧形衰减膜将一束珊瑚踪迹转为紫色再消散为青绿微粒；
+- `equipment_contest_plating_v1`：左右各三块互锁宽护板保护中央撤离锁，六路珊瑚争夺压力在外沿被偏转。
+
+SHA-256：
+
+- `mx_buffer_vest_source_v1.png`：
+  `badc7cc238847f8c1bf612f252a19f147f9e594741ff3b2d026ebe0e27e954d6`
+- `mx_emergency_shell_source_v1.png`：
+  `cc7bf6299512dfb2e51fedbbd28a98b7141c076cb21799445d886ca74b88b2d9`
+- `mx_trace_dampener_source_v1.png`：
+  `5573246e7afe503798ff42a4afd1ee5ba79e76736869ad8c46b5bbd1bcc9383f`
+- `mx_contest_plating_source_v1.png`：
+  `87a41ca43c6ac6dc3e073765105c6f34b9d29acfcbf39e8db37a2b234af3014e`
+
+放行结论：
+
+- 通过：128×128 下分别呈无人体护衣、五瓣隔离壳、斜向衰减膜和六片横向镀层，轮廓互不混淆；
+- 通过：`5` 点护盾由五片壳叶表达，`1` 次噪声衰减由单束信号转化表达，`6` 点争夺格挡由
+  左右各三片护板表达，不依赖文字或数字；
+- 通过：普通、进阶、史诗通过玻璃层数、紫晶结构和香槟金关节逐级提升，仍属于同一防护家族；
+- 通过：没有人物穿戴、普通圆盾、军用防弹装备、车辆、武器、Logo 或伪文字；
+- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背并验证玻璃边缘后才可进入运行时；
+- 128px 同屏图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_protection_equipment_128_contact_sheet.png`。
+
+下一批生成探索工具四件。
