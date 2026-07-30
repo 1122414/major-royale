@@ -198,6 +198,40 @@ func _test_art_catalog_contract() -> void:
 		card_art.resource_path == "res://assets/sprites/cards/mx_emergency_ration.png",
 		"美术目录必须优先返回 ID 对应卡图"
 	)
+	for item_id in Config.items:
+		assert(
+			ArtCatalog.item_texture(str(item_id)) != null,
+			"远征物资图片必须可加载: %s" % item_id
+		)
+	for equipment_id in Config.equipment:
+		assert(
+			ArtCatalog.equipment_texture(str(equipment_id)) != null,
+			"远征装备图片必须可加载: %s" % equipment_id
+		)
+	for pet_id in Config.pets:
+		assert(
+			ArtCatalog.pet_texture(str(pet_id), "main") != null,
+			"元精主图必须可加载: %s" % pet_id
+		)
+		assert(
+			ArtCatalog.pet_texture(str(pet_id), "map") != null,
+			"元精地图图必须可加载: %s" % pet_id
+		)
+	for contract_id in Config.contracts:
+		assert(
+			ArtCatalog.contract_texture(str(contract_id)) != null,
+			"契约徽章必须可加载: %s" % contract_id
+		)
+	for event in Config.events.values():
+		if str(event.area) == "meme_extraction":
+			assert(
+				ArtCatalog.event_texture(str(event.id)) != null,
+				"远征事件档案图必须可加载: %s" % event.id
+			)
+	assert(
+		ArtCatalog.enemy_phase_texture("mx_nest_master", "summon") == null,
+		"未交付的 Boss 阶段层必须安全返回空纹理"
+	)
 	var fallback_art := ArtCatalog.texture_from_path(
 		"res://assets/sprites/cards/not_yet_connected.png",
 		PackedStringArray(["res://assets/sprites/cards/skill.png"])

@@ -193,6 +193,14 @@ func enemy_map_texture(enemy_id: String) -> Texture2D:
 	)
 
 
+func enemy_phase_texture(enemy_id: String, phase_id: String) -> Texture2D:
+	return texture_from_path(
+		declared_path(
+			PackedStringArray(["enemies", enemy_id, "phase_layers", phase_id])
+		)
+	)
+
+
 func item_texture(item_id: String) -> Texture2D:
 	return _catalog_texture("items", item_id, "res://assets/sprites/items/%s.png" % item_id)
 
