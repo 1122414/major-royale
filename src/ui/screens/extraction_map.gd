@@ -27,6 +27,7 @@ const MOVEMENT_ITEM_IDS := {
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
+@onready var world_texture: TextureRect = $WorldTexture
 @onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
 @onready var protocol_badge: PanelContainer = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge
@@ -80,6 +81,7 @@ var pending_tutorial_triggers: Array[String] = []
 
 
 func _ready() -> void:
+	world_texture.texture = ArtCatalog.background_texture("map")
 	if GameState.extraction_run_state == null:
 		GameState.start_extraction_run()
 	state = GameState.extraction_run_state

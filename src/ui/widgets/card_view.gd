@@ -82,16 +82,6 @@ const RARITY_COLORS := {
 	"rare": Color("#B67CFF"),
 }
 
-const MAJOR_FALLBACK_ART := {
-	"computer": "bug_generate",
-	"law": "law_search",
-	"medicine": "triage",
-	"finance": "compound",
-	"arts": "muse",
-	"qixu": "qixu_single_draw",
-}
-
-
 func setup(card: Resource, index: int) -> void:
 	card_index = index
 	_card = card
@@ -152,29 +142,25 @@ func _refresh() -> void:
 
 
 func _apply_card_icon(card_id: String, card_type: String, major_id: String) -> void:
-	var path := "res://assets/sprites/cards/%s.png" % card_id
-	if not ResourceLoader.exists(path) and MAJOR_FALLBACK_ART.has(major_id):
-		path = "res://assets/sprites/cards/%s.png" % MAJOR_FALLBACK_ART[major_id]
-	if not ResourceLoader.exists(path):
-		path = "res://assets/sprites/cards/%s.png" % card_type
-	if not ResourceLoader.exists(path):
-		path = "res://assets/sprites/cards/skill.png"
-	if ResourceLoader.exists(path):
-		# Replace label with texture if possible
-		var parent := icon_label.get_parent()
-		var existing := parent.get_node_or_null("IconTex")
+	var texture := ArtCatalog.card_texture(card_id, card_type, major_id)
+	var parent := icon_label.get_parent()
+	var existing := parent.get_node_or_null("IconTex") as TextureRect
+	if texture != null:
 		if existing == null:
 			existing = TextureRect.new()
 			existing.name = "IconTex"
 			existing.custom_minimum_size = Vector2(72, 72)
 			existing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			existing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			existing.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			existing.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			parent.add_child(existing)
 			parent.move_child(existing, icon_label.get_index())
-		existing.texture = load(path)
+		existing.texture = texture
+		existing.visible = true
 		icon_label.visible = false
 	else:
+		if existing != null:
+			existing.visible = false
 		icon_label.text = TYPE_ICONS.get(card_type, "●")
 		icon_label.visible = true
 

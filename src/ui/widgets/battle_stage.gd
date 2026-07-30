@@ -20,9 +20,9 @@ func _ready() -> void:
 		_start_idle(enemy_figure, 0.012)
 
 
-func setup_art(player_path: String, enemy_path: String) -> void:
-	_set_texture(player_figure, player_path)
-	_set_texture(enemy_figure, enemy_path)
+func setup_art(player_texture: Texture2D, enemy_texture: Texture2D) -> void:
+	player_figure.texture = player_texture
+	enemy_figure.texture = enemy_texture
 
 
 func set_ai_mode(enabled: bool) -> void:
@@ -82,13 +82,6 @@ func _move_player_to_lane(player_lane: int) -> void:
 		return
 	_lane_tween = create_tween()
 	_lane_tween.tween_property(player_figure, "position", target, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func _set_texture(target: TextureRect, path: String) -> void:
-	if not ResourceLoader.exists(path):
-		target.texture = null
-		return
-	target.texture = load(path)
 
 
 func play_attack(from_player: bool) -> void:

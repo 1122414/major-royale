@@ -1,9 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_map.png" id="4_bg"]
 
 [sub_resource type="StyleBoxFlat" id="MapBoardPanel"]
 bg_color = Color(0.008, 0.025, 0.043, 0.9)
@@ -65,7 +64,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("4_bg")
 expand_mode = 1
 stretch_mode = 6
 

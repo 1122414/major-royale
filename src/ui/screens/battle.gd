@@ -306,85 +306,69 @@ func _refresh_ai_actions(selected_id: String) -> void:
 		ai_actions_list.add_child(row)
 
 func _setup_battle_art(enemy_id: String) -> void:
-	var bg: TextureRect = $PixelBackground
-	if bg and bg.has_method("_ready"):
-		if GameState.current_world_id == "meme_extraction":
-			var context: Dictionary = (
-				GameState.extraction_run_state.encounter
-				if GameState.extraction_run_state != null
-				else {}
-			)
-			var contact_type := str(context.get("contact_type", ""))
-			if contact_type == "extraction_contest":
-				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_extraction.png"
-			elif enemy_id in ["mx_vault_guardian", "mx_nest_master", "mx_zero_maintainer"]:
-				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_treasure.png"
-			else:
-				bg.texture_path = "res://assets/sprites/bg/meme_extraction_battle_corridor.png"
-			if ResourceLoader.exists(bg.texture_path):
-				bg.texture = load(bg.texture_path)
-		elif GameState.current_world_id == "version_loop":
-			var act_index := int(GameState.get_world_run_state_value("act_index", 1))
-			if act_index == 3:
-				bg.texture_path = "res://assets/sprites/bg/version_loop_graveyard.png"
-			elif act_index == 2:
-				bg.texture_path = "res://assets/sprites/bg/version_loop_tide_plaza.png"
-			else:
-				bg.texture_path = "res://assets/sprites/bg/version_loop_warmup.png"
-			if ResourceLoader.exists(bg.texture_path):
-				bg.texture = load(bg.texture_path)
-		elif enemy_id == "employment_pressure":
-			bg.texture_path = "res://assets/sprites/bg/battle_finale.png"
-			if ResourceLoader.exists(bg.texture_path):
-				bg.texture = load(bg.texture_path)
-		elif _is_ai_battle:
-			bg.texture_path = "res://assets/sprites/bg/battle_interview.png"
-			if ResourceLoader.exists(bg.texture_path):
-				bg.texture = load(bg.texture_path)
-		else:
-			bg.texture_path = "res://assets/sprites/bg/battle_classroom.png"
-			if ResourceLoader.exists(bg.texture_path):
-				bg.texture = load(bg.texture_path)
+	var bg := $PixelBackground as SceneBackground
+	bg.texture = _battle_background_texture(enemy_id)
+	var player_texture := ArtCatalog.player_battle_texture(GameState.player_major_id)
+	var enemy_fallback := (
+		"res://assets/sprites/chars/enemy_ai.png"
+		if GameState.current_world_id == "version_loop"
+		else "res://assets/sprites/chars/enemy_anxiety.png"
+	)
+	var enemy_texture := ArtCatalog.enemy_battle_texture(enemy_id, enemy_fallback)
+	battle_stage.setup_art(player_texture, enemy_texture)
+	if _is_ai_battle:
+		ai_profile_portrait.texture = enemy_texture
 
-	var player_path := "res://assets/sprites/chars/player_cs.png"
-	match GameState.player_major_id:
-		"law": player_path = "res://assets/sprites/chars/player_law.png"
-		"medicine": player_path = "res://assets/sprites/chars/player_med.png"
-		"finance": player_path = "res://assets/sprites/chars/player_finance.png"
-		"arts": player_path = "res://assets/sprites/chars/player_arts.png"
-		"qixu": player_path = "res://assets/sprites/chars/player_qixu.png"
-		"feilan": player_path = "res://assets/sprites/chars/player_feilan.png"
-		"xunji": player_path = "res://assets/sprites/chars/player_xunji.png"
-		"mimo": player_path = "res://assets/sprites/chars/player_mimo.png"
-		"mimo_extraction": player_path = "res://assets/sprites/chars/player_mimo_extraction.png"
-	var enemy_paths := {
-		"gpa_anxiety": "res://assets/sprites/chars/enemy_anxiety.png",
-		"seat_grabber": "res://assets/sprites/chars/enemy_seat_grabber.png",
-		"all_nighter": "res://assets/sprites/chars/enemy_all_nighter.png",
-		"sports_student": "res://assets/sprites/chars/enemy_sports_student.png",
-		"client_phantom": "res://assets/sprites/chars/enemy_client_phantom.png",
-		"all_nighter_king": "res://assets/sprites/chars/enemy_all_nighter_elite.png",
-		"sports_ace": "res://assets/sprites/chars/enemy_sports_ace.png",
-		"ai_interviewer": "res://assets/sprites/chars/enemy_ai.png",
-		"paper_reviewer": "res://assets/sprites/chars/enemy_reviewer.png",
-		"employment_pressure": "res://assets/sprites/chars/enemy_boss.png",
-		"vl_probability_calibrator": "res://assets/sprites/chars/enemy_probability_calibrator.png",
-		"vl_voice_aggregate": "res://assets/sprites/chars/enemy_voice_aggregate.png",
-		"vl_zero_maintenance": "res://assets/sprites/chars/enemy_zero_maintenance.png",
-		"mx_vault_guardian": "res://assets/sprites/chars/enemies/mx_vault_guardian.png",
-		"mx_cache_hound": "res://assets/sprites/chars/enemies/mx_cache_hound.png",
-		"mx_jump_hunter": "res://assets/sprites/chars/enemies/mx_jump_hunter.png",
-		"mx_patrol_orbit": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
-		"mx_ambush_barrage": "res://assets/sprites/chars/enemies/mx_ambush_barrage.png",
-		"mx_resource_scavenger": "res://assets/sprites/chars/enemies/mx_resource_scavenger.png",
-		"mx_nest_master": "res://assets/sprites/chars/enemies/mx_nest_master.png",
-		"mx_red_executor": "res://assets/sprites/chars/enemies/mx_red_executor.png",
-		"mx_zero_maintainer": "res://assets/sprites/chars/enemies/mx_zero_maintainer.png",
-	}
-	var enemy_path: String = enemy_paths.get(enemy_id, "res://assets/sprites/chars/enemy_ai.png" if GameState.current_world_id == "version_loop" else "res://assets/sprites/chars/enemy_anxiety.png")
-	battle_stage.setup_art(player_path, enemy_path)
-	if _is_ai_battle and ResourceLoader.exists(enemy_path):
-		ai_profile_portrait.texture = load(enemy_path)
+
+func _battle_background_texture(enemy_id: String) -> Texture2D:
+	if GameState.current_world_id == "meme_extraction":
+		var context: Dictionary = (
+			GameState.extraction_run_state.encounter
+			if GameState.extraction_run_state != null
+			else {}
+		)
+		if str(context.get("contact_type", "")) == "extraction_contest":
+			return ArtCatalog.background_texture("battle_extraction")
+		if enemy_id == "mx_nest_master":
+			return ArtCatalog.background_texture(
+				"battle_nest_courtyard",
+				PackedStringArray(["battle_treasure"])
+			)
+		if enemy_id == "mx_zero_maintainer":
+			return ArtCatalog.background_texture(
+				"battle_zero_maintenance",
+				PackedStringArray(["battle_treasure"])
+			)
+		if enemy_id == "mx_vault_guardian":
+			return ArtCatalog.background_texture("battle_treasure")
+		return ArtCatalog.background_texture(
+			"battle_version_garden",
+			PackedStringArray(["battle_corridor"])
+		)
+	if GameState.current_world_id == "version_loop":
+		var act_index := int(GameState.get_world_run_state_value("act_index", 1))
+		if act_index == 3:
+			return ArtCatalog.texture_from_path(
+				"res://assets/sprites/bg/version_loop_graveyard.png"
+			)
+		if act_index == 2:
+			return ArtCatalog.texture_from_path(
+				"res://assets/sprites/bg/version_loop_tide_plaza.png"
+			)
+		return ArtCatalog.texture_from_path(
+			"res://assets/sprites/bg/version_loop_warmup.png"
+		)
+	if enemy_id == "employment_pressure":
+		return ArtCatalog.texture_from_path(
+			"res://assets/sprites/bg/battle_finale.png"
+		)
+	if _is_ai_battle:
+		return ArtCatalog.texture_from_path(
+			"res://assets/sprites/bg/battle_interview.png"
+		)
+	return ArtCatalog.texture_from_path(
+		"res://assets/sprites/bg/battle_classroom.png"
+	)
 
 func _create_player() -> Character:
 	return GameState.create_battle_player()

@@ -17,8 +17,6 @@ const COLOR_FOG := Color("#17283a")
 const COLOR_PLAYER := Color("#f4f7fb")
 const COLOR_CURSOR := Color("#f8d15b")
 const COLOR_INVALID := Color("#d95365")
-const PLAYER_ICON_PATH := "res://assets/sprites/map/mimo/mimo_north.png"
-
 var board: Variant = null
 var player_coord: Array = []
 var cursor_coord: Array = []
@@ -34,8 +32,7 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	resized.connect(_invalidate_projection)
-	if ResourceLoader.exists(PLAYER_ICON_PATH):
-		_player_icon = load(PLAYER_ICON_PATH) as Texture2D
+	_player_icon = ArtCatalog.player_map_texture("mimo_extraction", "north")
 
 
 func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick: int = 0) -> void:
@@ -370,8 +367,7 @@ func _draw_entities() -> void:
 func _get_enemy_icon(enemy_id: String) -> Texture2D:
 	if _enemy_icon_cache.has(enemy_id):
 		return _enemy_icon_cache[enemy_id] as Texture2D
-	var path := "res://assets/sprites/map/enemies/%s.png" % enemy_id
-	var texture: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	var texture := ArtCatalog.enemy_map_texture(enemy_id)
 	_enemy_icon_cache[enemy_id] = texture
 	return texture
 

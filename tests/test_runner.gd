@@ -437,6 +437,14 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
 	assert(GameState.extraction_run_state.board.cells.size() == 28, "地图场景应展示完整稀疏棋盘")
+	var world_texture := scene.get_node("WorldTexture") as TextureRect
+	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
+	assert(
+		world_texture.texture.resource_path == ArtCatalog.declared_path(
+			PackedStringArray(["backgrounds", "map"])
+		),
+		"地图场景不得绕过美术目录绑定底图"
+	)
 	var board_view: Variant = scene.get_node("Margin/VBox/Content/BoardPanel/BoardView")
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
@@ -2022,6 +2030,11 @@ func _test_battle_presentation() -> void:
 	add_child(stage)
 	assert(stage.get_node_or_null("PlayerFigure") is TextureRect, "舞台应包含玩家立绘层")
 	assert(stage.get_node_or_null("EnemyFigure") is TextureRect, "舞台应包含敌人立绘层")
+	var player_art := ArtCatalog.player_battle_texture("mimo_extraction")
+	var enemy_art := ArtCatalog.enemy_battle_texture("mx_cache_hound")
+	stage.setup_art(player_art, enemy_art)
+	assert(stage.player_figure.texture == player_art, "战斗舞台必须接收目录返回的玩家纹理")
+	assert(stage.enemy_figure.texture == enemy_art, "战斗舞台必须接收目录返回的敌人纹理")
 	stage.queue_free()
 
 

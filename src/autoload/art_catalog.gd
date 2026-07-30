@@ -110,8 +110,15 @@ func texture_from_path(
 
 func background_texture(
 	background_id: String,
-	fallback_paths: PackedStringArray = PackedStringArray()
+	fallback_ids: PackedStringArray = PackedStringArray()
 ) -> Texture2D:
+	var fallback_paths := PackedStringArray()
+	for fallback_id in fallback_ids:
+		var fallback_path := declared_path(
+			PackedStringArray(["backgrounds", fallback_id])
+		)
+		if not fallback_path.is_empty():
+			fallback_paths.append(fallback_path)
 	return texture_from_path(
 		declared_path(PackedStringArray(["backgrounds", background_id])),
 		fallback_paths
