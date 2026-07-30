@@ -88,6 +88,61 @@
 - 6 件物资 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_all_six_items_128_contact_sheet.png`。
 
-## 下一步
+## 物资阶段结论
 
 6 件物资造型已经齐备。下一批进入 12 件装备；物资透明边和尺寸处理与装备统一执行。
+
+## 当前装备：战斗协议
+
+| 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| `mx_calibration_lens_source_v1.png` | `mx_calibration_lens` | 普通 | 偏差校准 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_recording_core_source_v1.png` | `mx_recording_core` | 进阶 | 首录缓存 +1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_topic_amplifier_source_v1.png` | `mx_topic_amplifier` | 进阶 | 首技能热度 +1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_translation_bus_source_v1.png` | `mx_translation_bus` | 史诗 | 跨协议容量 +1 | 1254×1254 RGB | 造型通过，待去背 |
+
+建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
+
+生成来源：
+
+- 概率校准镜：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_SiP7XEYLzSdcAfCW0UV7nZSQ.png`
+- 录制缓存核：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_qigxdMQca1gVhi8vAVpy4MHH.png`
+- 话题增幅器：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_hTMXp3kY7BdGMOXQT000ijrw.png`
+- 协议转译总线最终方形版：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_eB4fOrgFEQ9PsZCRe4ELOKkJ.png`
+
+协议转译总线首稿外轮廓接近武器或飞船，未进入项目；第二稿改成圆钝折叠桥后画布变为横向，
+正式版只做方形重构图，完整保留三路输入、转译核和一路输出。
+
+提示词版本：
+
+- `equipment_calibration_lens_v1`：珊瑚偏差线经过双层青绿透镜后校正为稳定轨迹；
+- `equipment_recording_core_v1`：单片档案晶片、闭合波形与紫晶缓存扣；
+- `equipment_topic_amplifier_v1`：三层共振扇叶逐级放大，最外层出现珊瑚热边；
+- `equipment_translation_bus_v1`：三枚钝口协议输入、珍珠转译核与统一编织输出。
+
+SHA-256：
+
+- `mx_calibration_lens_source_v1.png`：
+  `8edc734268dbb90739e692f454e5e585918bcdfb25f3880c2da556a2a06ab609`
+- `mx_recording_core_source_v1.png`：
+  `c90d96ca0cf02f6b376382222fc07176965bb065f30706049fd0a75165a5a392`
+- `mx_topic_amplifier_source_v1.png`：
+  `aad67f62603e740abce1852518ec87d1e5e554f3f26d8d2f6a5b3596bd6ad674`
+- `mx_translation_bus_source_v1.png`：
+  `837bcba03306c9bdc2b3290792df969e9d8570fe05db8213855bd5e87dcb606b`
+
+放行结论：
+
+- 通过：128×128 下分别呈校准镜、厚缓存仓、三层共振扇与横向转译桥，轮廓互不混淆；
+- 通过：普通装备材质克制，进阶装备提高玻璃层与香槟触点，史诗装备才出现三协议完整汇流；
+- 通过：玩法语义来自轨迹、波形、热边和协议流，不依赖文字、数字或常见软件图标；
+- 通过：转译总线已经移除武器、飞船、PCB 与网线联想；
+- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背后才可进入运行时；
+- 128px 同屏图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_combat_protocol_equipment_128_contact_sheet.png`。
+
+下一批生成防护模块四件。
