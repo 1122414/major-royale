@@ -10,12 +10,14 @@
 | `mx_emergency_ration_source_v1.png` | `mx_emergency_ration` | 物品特写型 | 1254×1254 RGB | 源图通过 |
 | `mx_record_source_v1.png` | `mx_record` | 人物叙事型 | 1254×1254 RGB | 源图通过 |
 | `mx_storm_rollback_source_v1.png` | `mx_storm_rollback` | 环境氛围型 | 1254×1254 RGB | 源图通过 |
+| `mx_barrage_source_v1.png` | `mx_barrage` | 斜向攻击型 | 1254×1254 RGB | 源图通过 |
 
 生成会话：
 
 - 应急口粮：<https://chatgpt.com/c/6a69872a-a994-83ea-b3d1-d0addb7b19db>
 - 录制：<https://chatgpt.com/c/6a6b2775-00f4-83ea-b605-aec68639d9f6>
 - 暴雨回档：<https://chatgpt.com/c/6a6b2ddd-8e28-83ea-97a4-558166c4140d>
+- 弹幕：<https://chatgpt.com/c/6a6b314b-d138-83ea-af3d-56b7fce8ae01>
 
 固定参考：
 
@@ -31,6 +33,9 @@
 
 `mx_storm_rollback_source_v1.png` 的 SHA-256：
 `046cebd0d52ed0222ea4512c29bc72d8648b9a649db26035be65e36c382799ad`。
+
+`mx_barrage_source_v1.png` 的 SHA-256：
+`04660207c45b90d531b9a8bbf2f94fb5a5d6672bc7c43f44a7783efd623afb13`。
 
 ## 放行结论
 
@@ -53,6 +58,13 @@
 - 通过：缩至 128×128 时仍能读出风暴、水弧回卷和时间倒退，不依赖文字说明；
 - 通过：灰蓝回廊、紫晶植物与青绿记忆水保持统一世界观，没有人物、怪物、卡框或伪文字；
 - 运行时处理：中心裁切为 384×384，轻度锐化，并检查史诗卡框不会遮挡底部刻盘。
+
+`mx_barrage`：
+
+- 通过：版本碎片从左下向右上形成单一强攻击方向，没有借用枪、炮、子弹或人物；
+- 通过：三协议浮标、紫晶碎片扇形和右上珊瑚命中缝在 128×128 仍能分层识别；
+- 通过：背景沿用记忆水庭石阶与档案植物，但对比低于攻击主体；
+- 运行时处理：裁切为 384×384，轻度锐化，并检查普通攻击角标不会遮挡左下协议浮标。
 
 ## 下一步
 
