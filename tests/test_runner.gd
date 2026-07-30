@@ -61,6 +61,7 @@ func _ready() -> void:
 	assert(Config.enemies.has("gpa_anxiety"), "缺少普通敌人")
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
+	_test_art_catalog_contract()
 	_test_world_package_contract()
 	_test_extraction_catalog_contract()
 	_test_extraction_run_state_contract()
@@ -140,6 +141,73 @@ func _ready() -> void:
 	AudioManager.prepare_shutdown()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0)
+
+
+func _test_art_catalog_contract() -> void:
+	assert(ArtCatalog.schema_version() >= 1, "美术目录必须成功加载")
+	assert(ArtCatalog.last_error().is_empty(), "美术目录不应带加载错误")
+	for card in Config.cards.values():
+		if str(card.world_id) != "meme_extraction":
+			continue
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["card_art", str(card.id)])
+			).is_empty(),
+			"远征卡牌必须预留美术路径: %s" % card.id
+		)
+	for item_id in Config.items:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["items", str(item_id)])
+			).is_empty(),
+			"远征物资必须预留美术路径: %s" % item_id
+		)
+	for equipment_id in Config.equipment:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["equipment", str(equipment_id)])
+			).is_empty(),
+			"远征装备必须预留美术路径: %s" % equipment_id
+		)
+	for pet_id in Config.pets:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["pets", str(pet_id), "main"])
+			).is_empty(),
+			"元精必须预留主图路径: %s" % pet_id
+		)
+	for contract_id in Config.contracts:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["contracts", str(contract_id)])
+			).is_empty(),
+			"契约必须预留徽章路径: %s" % contract_id
+		)
+	for event in Config.events.values():
+		if str(event.area) != "meme_extraction":
+			continue
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["events", str(event.id)])
+			).is_empty(),
+			"远征事件必须预留档案图路径: %s" % event.id
+		)
+	var card_art := ArtCatalog.card_texture("mx_emergency_ration", "heal", "mimo_extraction")
+	assert(card_art != null, "已接入的远征卡牌必须可通过美术目录加载")
+	assert(
+		card_art.resource_path == "res://assets/sprites/cards/mx_emergency_ration.png",
+		"美术目录必须优先返回 ID 对应卡图"
+	)
+	var fallback_art := ArtCatalog.texture_from_path(
+		"res://assets/sprites/cards/not_yet_connected.png",
+		PackedStringArray(["res://assets/sprites/cards/skill.png"])
+	)
+	assert(fallback_art != null, "尚未接入的图片必须安全回退")
+	assert(
+		fallback_art.resource_path == "res://assets/sprites/cards/skill.png",
+		"缺图回退必须返回明确的类型占位图"
+	)
+	print("TEST: 美术目录与待接入图片契约通过")
 
 
 func _test_world_package_contract() -> void:

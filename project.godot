@@ -11,6 +11,7 @@ run/main_scene="res://src/ui/screens/menu.tscn"
 
 [autoload]
 Config="*res://src/autoload/config.gd"
+ArtCatalog="*res://src/autoload/art_catalog.gd"
 Settings="*res://src/autoload/settings.gd"
 MetaProgression="*res://src/autoload/meta_progression.gd"
 GameState="*res://src/autoload/game_state.gd"
