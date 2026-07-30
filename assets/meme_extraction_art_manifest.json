@@ -115,16 +115,19 @@
       "hit_mask": "res://assets/sprites/masks/enemies/mx_resource_scavenger_hit_v1.png"
     },
     "mx_nest_master": {
-      "battle": "res://assets/sprites/chars/enemies/mx_nest_master.png",
-      "map": "res://assets/sprites/map/enemies/mx_nest_master.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_nest_master_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_nest_master_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_nest_master_hit_v1.png"
     },
     "mx_red_executor": {
-      "battle": "res://assets/sprites/chars/enemies/mx_red_executor.png",
-      "map": "res://assets/sprites/map/enemies/mx_red_executor.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_red_executor_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_red_executor_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_red_executor_hit_v1.png"
     },
     "mx_zero_maintainer": {
-      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer.png",
-      "map": "res://assets/sprites/map/enemies/mx_zero_maintainer.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_zero_maintainer_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_zero_maintainer_hit_v1.png"
     }
   },
   "items": {

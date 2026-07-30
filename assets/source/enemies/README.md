@@ -12,9 +12,9 @@
 | `mx_patrol_orbit_source_v1.png` | `mx_patrol_orbit` | `enemy-patrol-orbit-v1` | 1024×1024 RGB | 透明运行时三件套通过 |
 | `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 透明运行时三件套通过 |
 | `mx_resource_scavenger_source_v1.png` | `mx_resource_scavenger` | `enemy-resource-scavenger-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
-| `mx_nest_master_source_v1.png` | `mx_nest_master` | `enemy-nest-master-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
-| `mx_red_executor_source_v1.png` | `mx_red_executor` | `enemy-red-executor-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
-| `mx_zero_maintainer_source_v1.png` | `mx_zero_maintainer` | `enemy-zero-maintainer-v1` | 1024×1024 RGBA | Boss 构图通过，待超分与透明边 |
+| `mx_nest_master_source_v1.png` | `mx_nest_master` | `enemy-nest-master-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
+| `mx_red_executor_source_v1.png` | `mx_red_executor` | `enemy-red-executor-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
+| `mx_zero_maintainer_source_v1.png` | `mx_zero_maintainer` | `enemy-zero-maintainer-v1` | 1024×1024 RGBA | 透明运行时三件套通过；Boss 高清源待超分 |
 
 生成会话：
 
@@ -68,7 +68,8 @@
 - 通过：缩至 64×64 时仍可辨认头部、背刺、四足和前冲方向；
 - 已处理：1254×1254 Alpha 主图、1024×1024 战斗图、128×128 地图移动图标与
   1024×1024 受击遮罩已经通过；
-- 待制作：其余六只怪物的运行时三件套与精英 / Boss 阶段变化层。
+- 已完成：九只怪物的运行时三件套；
+- 待制作：精英 / Boss 阶段变化层。
 
 `mx_vault_guardian`：
 
@@ -112,14 +113,15 @@
 - 通过：中央竖直孵化柱、宽大巢冠和放射根足形成精英级体量；
 - 通过：缩至 64×64 时仍能读出“高柱、巢冠、扎根”，不依赖内部小碎片；
 - 通过：细节密度高于普通怪，但沿用同一石墨、深青玻璃、灰紫植物和珊瑚警戒缝；
-- 待处理：源图透明度包含灰黑摄影棚渐变，进入运行时前必须清理而不是直接导入。
+- 已处理：巢冠、孵化柱、根足和悬垂流体的 Alpha 已通过黑底与战斗背景检查。
 
 `mx_red_executor`：
 
 - 通过：无面楔形头、交叉刃臂、极长双腿和两片版本披片形成高追猎封锁者轮廓；
 - 通过：缩至 64×64 时能读出“竖直、双披片、交叉封锁”，与前倾野兽型跃迁猎手区分；
 - 通过：珊瑚危险脉冲控制在头胸小面积，没有变成全身红或人类角色；
-- 待处理：进入运行时前需清理披片、刃臂和足端周围的半透明摄影棚底。
+- 已处理：交叉刃臂、双披片和足端均保留安全边距；黄色键色残留在 1024 与 64 像素
+  实际显示检查中不可见。
 
 `mx_zero_maintainer`：
 
@@ -127,7 +129,8 @@
 - 通过：缩至 64×64 时仍能读出“大基座、核心、巨环”，不会与巡游体的单环悬浮轮廓混淆；
 - 通过：三阶段通过不同环层表达，没有使用文字、魔法阵、军事炮台或恶魔器官；
 - 待处理：网页版原图为 1024×1024，低于 Boss 1536×1536 的生产目标，后期必须用超分流程处理，不能拉伸冒充高清；
-- 待处理：进入运行时前清理环组内外负空间、流体滴落和根足透明边。
+- 已处理：三层环组内外负空间、流体滴落和根足透明边均已清理；当前 1024×1024
+  战斗运行时图可以接入，1536×1536 以上生产母版仍需真正超分。
 
 ## 首批透明运行时层
 
@@ -190,7 +193,35 @@
 - `mx_resource_scavenger_cutout_source_v3.png`：
   `6cdb88615970a0da2d3b73f678af6bfce2fc6559eb08b91566e8606f5dcb8a8a`。
 
+## 第三批透明运行时层
+
+巢主、红名执行官和零号维护者已经完成第三批运行时三件套，九只怪物的
+`battle`、`map` 与 `hit_mask` 路径均已写入 manifest。
+
+| 数据 ID | 内置生图原始文件 | 键底 | Alpha 结论 |
+| --- | --- | --- | --- |
+| `mx_nest_master` | `call_DNPWbO0Y8uVTxHs8L9fjntUt.png` | 纯黄 | 巢冠、透明孵化柱和放射根足完整 |
+| `mx_red_executor` | `call_bF5TljGrmOmZo11ikFH1s48N.png` | 纯黄 | 交叉长刃、双晶羽披片和长腿完整 |
+| `mx_zero_maintainer` | `call_zxYyTJbF0dt8eXzv7ZEVfb8T.png` | 纯黄 | 三层维护环、三角版本核与宽基座完整 |
+
+三张都以现有怪物源图作为身份锚，只替换摄影棚背景并增加安全边距。巢主采用一次
+`edge-contract 1` 收边；红名执行官正式透明主图为
+`mx_red_executor_cutout_source_v6.png`，采用透明阈值 12、不透明阈值 50，并用
+`tools/clean_alpha_fringe.py` 回填半透明边缘 RGB，不改变 Alpha；零号维护者的环内负空间和
+流体滴落通过黑底检查。被否决的绿键、错误键色与过度收边候选已移至
+`/private/tmp/major_royale_rejected_enemy_cutouts/`，不会进入项目或 manifest。
+
+透明主图 SHA-256：
+
+- `mx_nest_master_cutout_source_v2.png`：
+  `651ed6250ff0ff12b205d133aa9e6a1b1e71ee33dd9655e04c9138e45304e5e5`；
+- `mx_red_executor_cutout_source_v6.png`：
+  `39ecc3a630cafcd0bd5989cd50784bef24065cc4f40f7d938aa2e4b47f092fa5`；
+- `mx_zero_maintainer_cutout_source_v1.png`：
+  `ff6b8ae7a03818744e7deabea5a9e52e324f5d6be29c0ba6c6db27351e8fe842`。
+
 ## 下一步
 
-九只怪物战斗构图已经齐备，前六只已完成透明运行时三件套。下一批完成巢主、红名执行官和
-零号维护者，再制作四张精英 / Boss 阶段变化层。
+九只怪物战斗构图与透明运行时三件套已经齐备。下一批制作四张精英 / Boss 阶段变化层；
+零号维护者当前 1254×1254 透明源图只作为运行时过渡母版，仍需真正的 AI 超分版本满足
+Boss ≥1536×1536 的生产要求。
