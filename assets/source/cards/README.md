@@ -15,6 +15,9 @@
 | `mx_memo_source_v1.png` | `mx_memo` | 技能 / 档案组合型 | 1254×1254 RGB | 源图通过 |
 | `mx_clear_cache_source_v1.png` | `mx_clear_cache` | 净化物件型 | 1254×1254 RGB | 源图通过 |
 | `mx_temporary_overtime_source_v1.png` | `mx_temporary_overtime` | 斜向资源过载型 | 1254×1254 RGB | 源图通过 |
+| `mx_coffee_lifeline_source_v1.png` | `mx_coffee_lifeline` | 恢复物件型 | 1254×1254 RGB | 源图通过 |
+| `mx_version_adaptation_source_v1.png` | `mx_version_adaptation` | 自适应结构型 | 1254×1254 RGB | 源图通过 |
+| `mx_compensation_mail_source_v1.png` | `mx_compensation_mail` | 事件馈赠型 | 1254×1254 RGB | 源图通过 |
 
 网页版生成会话：
 
@@ -29,6 +32,12 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 备忘：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_jm06atbKm8f1SaX5RMi52SVG.png`
 - 清缓存：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_6puFWP17PvhyO6x9BMfumVRn.png`
 - 临时加班：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_fTzn0aDHQ8aUC9uYNJifrVju.png`
+- 咖啡续命：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_NzOc64soOEziaNQftj2dnrue.png`
+- 版本适配：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_iGfWw5fG23bG6lYW6n3wFVCq.png`
+- 补偿邮件：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_MZkZ2lo17vp9K4DYYgMXOm4T.png`
+
+版本适配首稿中央出现伪文字，未进入项目；保留构图后定点重绘为无文字的灰珍珠档案膜，
+项目内仅归档修正版。
 
 固定参考：
 
@@ -59,6 +68,15 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 
 `mx_temporary_overtime_source_v1.png` 的 SHA-256：
 `fce69e4b54a8671d1047a7f0a2b974c8876a11e8ac53022c36cc7803f3799e55`。
+
+`mx_coffee_lifeline_source_v1.png` 的 SHA-256：
+`f087a2547238c9252ba28454437536cbb23a22ae64eea7320304d90093e0a0c8`。
+
+`mx_version_adaptation_source_v1.png` 的 SHA-256：
+`c9fbb6a66f98485f581f30aedffa321c7c30e06d07f9984bdd01480a1beb840e`。
+
+`mx_compensation_mail_source_v1.png` 的 SHA-256：
+`0a1c57775bd164a802b09863853243f9746266f8b4a89ba64219bc07c57215d2`。
 
 ## 放行结论
 
@@ -114,7 +132,25 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 通过：缩至 128×128 时两张牌、压力卷轴和珊瑚环仍清楚，没有办公桌、时钟或写实加班俗套；
 - 运行时处理：裁切为 384×384，并检查技能角标不会遮挡左下压力卷轴。
 
+`mx_coffee_lifeline`：
+
+- 通过：石墨杯、青绿输注基座、三道恢复蒸汽与单枚金色能量晶体共同表达恢复与回能；
+- 通过：缩至 128×128 时杯体、恢复光与能量晶体仍能分离，没有现代咖啡广告或可爱化处理；
+- 运行时处理：裁切为 384×384，并检查治疗角标不会遮挡杯体右侧把手。
+
+`mx_version_adaptation`：
+
+- 通过：七片深青适配板围绕无文字档案膜重组，中央紫晶锁核与右上失效攻击表达格挡和抗性；
+- 通过：首稿伪文字已经定点移除；缩至 128×128 时适配环、档案膜与锁核仍清楚；
+- 运行时处理：裁切为 384×384，并检查防御角标不会遮挡左下适配板。
+
+`mx_compensation_mail`：
+
+- 通过：深青折叠封函、单张珍珠灰档案页、单枚金色能量晶体与消散紫封表达一次性馈赠；
+- 通过：缩至 128×128 时信封、页面、能量与封印仍可区分，没有邮箱、手机或办公软件 UI；
+- 运行时处理：裁切为 384×384，并检查史诗卡框不会压住紫色封印尾迹。
+
 ## 下一步
 
-三类构图模板样例已经全部通过，当前共有 8 张新卡牌源图通过。首批基础卡扩展已完成弹幕、
-防守、备忘、应急口粮、清缓存与临时加班，下一轮继续补齐咖啡续命、版本适配与补偿邮件。
+三类构图模板样例已经全部通过，当前共有 11 张新卡牌源图通过。首批 9 张基础卡已经完整；
+下一轮按数据表顺序进入命运类卡牌，并在批量继续前先做 11 张同屏风格检查。
