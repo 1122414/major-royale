@@ -196,4 +196,64 @@ SHA-256：
 - 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_protection_equipment_128_contact_sheet.png`。
 
-下一批生成探索工具四件。
+## 当前装备：探索工具
+
+| 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| `mx_scanner_array_source_v1.png` | `mx_scanner_array` | 普通 | 开局揭示半径 1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_route_compressor_source_v1.png` | `mx_route_compressor` | 进阶 | 首次直线冲刺不耗物资 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_cargo_harness_source_v1.png` | `mx_cargo_harness` | 进阶 | 货物槽位 +1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_deployment_scrambler_source_v1.png` | `mx_deployment_scrambler` | 史诗 | 首次部署延迟 1 | 1254×1254 RGB | 造型通过，待去背 |
+
+建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
+
+生成来源：
+
+- 扇区扫描阵列最终五单元版：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_4U2OU4kLFqwm469KONG2zDLR.png`
+- 路线压缩器最终钝口版：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_BWapjN2K0UvG5YqK45idT0ZY.png`
+- 货物扩展架：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_eIHPJwgXNP1NYIejVWw9XoFx.png`
+- 部署扰频器最终单组捕获版：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_UmkfafejLsoVcVwHTVmfiXe3.png`
+
+扇区扫描阵列首稿只有四个外置传感器，正式版改为五个可数镜头围住中央定位器；路线压缩器
+首稿出口过尖，正式版改成三节点钝口档案轨；部署扰频器首稿同时出现进入前、捕获后两组三角
+碎片，正式版只保留中央三片被延迟目标。上述首稿均未进入项目。
+
+提示词版本：
+
+- `equipment_scanner_array_v1`：五枚短距青绿传感器围住珍珠定位器，只投射一圈近域揭示光；
+- `equipment_route_compressor_v1`：弯曲档案路线经两枚压缩滚轮变成钝口直轨，白色物资珠保持完整；
+- `equipment_cargo_harness_v1`：两层克制暗仓之外，只在右侧展开一枚青绿附加货槽；
+- `equipment_deployment_scrambler_v1`：S 形交织档案肋与双层紫晶膜捕获三片珊瑚部署碎片，
+  下游珍珠槽保持一个节拍的空缺。
+
+SHA-256：
+
+- `mx_scanner_array_source_v1.png`：
+  `98603282a122394e825cf468abc87ba601a6424845880eb1e5c3e1b7f185f353`
+- `mx_route_compressor_source_v1.png`：
+  `150d6aad34e814c5640fbf394005ea6ef68c6c0a9767fedc18d5e370996968a5`
+- `mx_cargo_harness_source_v1.png`：
+  `cb601c847ef521e6310bad61a3e1b5fea688cf9cb1889b006b2832420ab5a178`
+- `mx_deployment_scrambler_source_v1.png`：
+  `1648cd0255adab8bcaac8727b9eb1544b998002528e89d27ac0e14a2c99c9c66`
+
+放行结论：
+
+- 通过：128×128 下分别呈近域扫描盘、横向路线压缩器、带侧仓的扩展架与 S 形扰频器；
+- 通过：扫描阵列只有一个近域揭示圈；压缩器保留一枚白色物资珠；扩展架只有一枚高亮附加槽；
+  扰频器只保留一组三片被捕获部署信号和一个下游空槽；
+- 通过：普通、进阶、史诗通过机构复杂度、紫晶膜面积和香槟金关节递进，仍保持探索家族一致；
+- 通过：没有军事雷达、长柄扫描器、尖刃武器、背包人物、车辆、飞船、时间图标或伪文字；
+- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背并验证玻璃边缘后才可进入运行时；
+- 128px 同屏图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_exploration_equipment_128_contact_sheet.png`。
+
+## 装备阶段结论
+
+12 件装备造型已经齐备：战斗协议、防护模块、探索工具各四件。三组分别依靠协议流、防护层和
+地图操作结构建立功能识别，共用石墨、青绿玻璃、紫晶协议件、珍珠节点和克制香槟金。下一批
+进入三组宠物；装备透明边与运行时尺寸后续统一处理。
