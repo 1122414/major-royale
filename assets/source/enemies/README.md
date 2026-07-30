@@ -9,12 +9,16 @@
 | `mx_cache_hound_source_v1.png` | `mx_cache_hound` | `enemy-cache-hound-v1` | 1024×1024 RGBA | 源图通过，待去背 |
 | `mx_vault_guardian_source_v2.png` | `mx_vault_guardian` | `enemy-vault-guardian-v2` | 1024×1024 RGBA | 冷灰背景修正版通过，待去背 |
 | `mx_jump_hunter_source_v2.png` | `mx_jump_hunter` | `enemy-jump-hunter-v2` | 1024×1024 RGBA | 冷灰背景修正版通过，待去背 |
+| `mx_patrol_orbit_source_v1.png` | `mx_patrol_orbit` | `enemy-patrol-orbit-v1` | 1024×1024 RGB | 源图通过，待去背 |
+| `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 源图通过，待去背 |
 
 生成会话：
 
 - 仓检犬：<https://chatgpt.com/c/6a69780b-b8ec-83ea-82ec-adbea3f364bc>
 - 守藏者：<https://chatgpt.com/c/6a6b2774-76e0-83ea-be58-1876e5031621>
 - 跃迁猎手：<https://chatgpt.com/c/6a6b2774-d300-83ea-b564-14127fbe23b1>
+- 巡游体：<https://chatgpt.com/c/6a6b2ddd-1cb0-83ea-b4ac-e7c6e933c1f4>
+- 潜伏弹幕：<https://chatgpt.com/c/6a6b2ddd-508c-83ea-b871-0315187749eb>
 
 固定参考：
 
@@ -30,6 +34,12 @@
 
 `mx_jump_hunter_source_v2.png` 的 SHA-256：
 `4f86dfb17b4270a9c191978eae586b445c9157921acf18bb2048c63df69daa77`。
+
+`mx_patrol_orbit_source_v1.png` 的 SHA-256：
+`ff95d97d1f4468602b7412940a794b3e04a5ecc5528a97cecaf8fea74e3914d0`。
+
+`mx_ambush_barrage_source_v1.png` 的 SHA-256：
+`2a466ed5b798b9d41aa2864707b3f632cde6c17cdfb6221c80b755ab1608a085`。
 
 ## 放行结论
 
@@ -54,3 +64,17 @@
 - 通过：缩至 64×64 时仍能读出“细、长、蓄力跳跃”的轮廓；
 - 已纠正：网页版首稿出现黄褐背景，`v2` 已改为统一冷灰背景；
 - 待处理：进入运行时前仍需去背和检查长腿末端、前臂探针与植物尖端。
+
+`mx_patrol_orbit`：
+
+- 通过：空心断环、中央晶核和下垂档案触须构成独立悬浮轮廓；
+- 通过：缩至 64×64 时仍能读出“圆环、空心、下垂触须”，不与四足或人形怪混淆；
+- 通过：石墨环体、灰紫晶核、灰玉绿流体与极少珊瑚感知点延续同一家族；
+- 待处理：进入运行时前需去背，并保留中央负空间与细长触须的透明边。
+
+`mx_ambush_barrage`：
+
+- 通过：极扁、极宽、贴地的晶片叠层形成独立潜伏轮廓；
+- 通过：缩至 64×64 时仍能读出“两翼、低伏、横向展开”，与仓检犬和守藏者区分明确；
+- 通过：灰紫晶片、深青玻璃与中央珊瑚感知点保持怪物家族材质；
+- 待处理：进入运行时前需去背，并检查左右尖端和底部阴影的透明边。

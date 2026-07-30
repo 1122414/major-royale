@@ -9,11 +9,13 @@
 | --- | --- | --- | --- | --- |
 | `mx_emergency_ration_source_v1.png` | `mx_emergency_ration` | 物品特写型 | 1254×1254 RGB | 源图通过 |
 | `mx_record_source_v1.png` | `mx_record` | 人物叙事型 | 1254×1254 RGB | 源图通过 |
+| `mx_storm_rollback_source_v1.png` | `mx_storm_rollback` | 环境氛围型 | 1254×1254 RGB | 源图通过 |
 
 生成会话：
 
 - 应急口粮：<https://chatgpt.com/c/6a69872a-a994-83ea-b3d1-d0addb7b19db>
 - 录制：<https://chatgpt.com/c/6a6b2775-00f4-83ea-b605-aec68639d9f6>
+- 暴雨回档：<https://chatgpt.com/c/6a6b2ddd-8e28-83ea-97a4-558166c4140d>
 
 固定参考：
 
@@ -26,6 +28,9 @@
 
 `mx_record_source_v1.png` 的 SHA-256：
 `5d2cc011ebdfdcdc2ca4e7c24ecc431f5697b3c77f572572518aa598c552bd0a`。
+
+`mx_storm_rollback_source_v1.png` 的 SHA-256：
+`046cebd0d52ed0222ea4512c29bc72d8648b9a649db26035be65e36c382799ad`。
 
 ## 放行结论
 
@@ -42,6 +47,13 @@
 - 通过：背景是低对比记忆水庭回廊，没有军事基地、黄褐废土或伪文字；
 - 运行时处理：裁切为 384×384，并与进阶技能卡框叠加检查右侧波形安全区。
 
+`mx_storm_rollback`：
+
+- 通过：青绿水弧、逆时针档案刻盘与逐级回归的版本页共同表达“暴雨回档”；
+- 通过：缩至 128×128 时仍能读出风暴、水弧回卷和时间倒退，不依赖文字说明；
+- 通过：灰蓝回廊、紫晶植物与青绿记忆水保持统一世界观，没有人物、怪物、卡框或伪文字；
+- 运行时处理：中心裁切为 384×384，轻度锐化，并检查史诗卡框不会遮挡底部刻盘。
+
 ## 下一步
 
-再生成一张环境氛围型样例；三类模板同时通过后，再按每批 9 张扩展。
+三类构图模板样例已经全部通过。下一批按 9 张扩展，并在每批完成后做一次 128×128 同屏检查。
