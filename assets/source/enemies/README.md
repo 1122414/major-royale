@@ -9,9 +9,9 @@
 | `mx_cache_hound_source_v1.png` | `mx_cache_hound` | `enemy-cache-hound-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
 | `mx_vault_guardian_source_v2.png` | `mx_vault_guardian` | `enemy-vault-guardian-v2` | 1024×1024 RGBA | 透明运行时三件套通过 |
 | `mx_jump_hunter_source_v2.png` | `mx_jump_hunter` | `enemy-jump-hunter-v2` | 1024×1024 RGBA | 透明运行时三件套通过 |
-| `mx_patrol_orbit_source_v1.png` | `mx_patrol_orbit` | `enemy-patrol-orbit-v1` | 1024×1024 RGB | 源图通过，待去背 |
-| `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 源图通过，待去背 |
-| `mx_resource_scavenger_source_v1.png` | `mx_resource_scavenger` | `enemy-resource-scavenger-v1` | 1024×1024 RGBA | 源图通过，待清理透明边 |
+| `mx_patrol_orbit_source_v1.png` | `mx_patrol_orbit` | `enemy-patrol-orbit-v1` | 1024×1024 RGB | 透明运行时三件套通过 |
+| `mx_ambush_barrage_source_v1.png` | `mx_ambush_barrage` | `enemy-ambush-barrage-v1` | 1024×1024 RGB | 透明运行时三件套通过 |
+| `mx_resource_scavenger_source_v1.png` | `mx_resource_scavenger` | `enemy-resource-scavenger-v1` | 1024×1024 RGBA | 透明运行时三件套通过 |
 | `mx_nest_master_source_v1.png` | `mx_nest_master` | `enemy-nest-master-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
 | `mx_red_executor_source_v1.png` | `mx_red_executor` | `enemy-red-executor-v1` | 1024×1024 RGBA | 精英源图通过，待清理透明边 |
 | `mx_zero_maintainer_source_v1.png` | `mx_zero_maintainer` | `enemy-zero-maintainer-v1` | 1024×1024 RGBA | Boss 构图通过，待超分与透明边 |
@@ -91,21 +91,21 @@
 - 通过：空心断环、中央晶核和下垂档案触须构成独立悬浮轮廓；
 - 通过：缩至 64×64 时仍能读出“圆环、空心、下垂触须”，不与四足或人形怪混淆；
 - 通过：石墨环体、灰紫晶核、灰玉绿流体与极少珊瑚感知点延续同一家族；
-- 待处理：进入运行时前需去背，并保留中央负空间与细长触须的透明边。
+- 已处理：中央负空间、断环内沿、细长触须和侧枝 Alpha 已通过黑底检查。
 
 `mx_ambush_barrage`：
 
 - 通过：极扁、极宽、贴地的晶片叠层形成独立潜伏轮廓；
 - 通过：缩至 64×64 时仍能读出“两翼、低伏、横向展开”，与仓检犬和守藏者区分明确；
 - 通过：灰紫晶片、深青玻璃与中央珊瑚感知点保持怪物家族材质；
-- 待处理：进入运行时前需去背，并检查左右尖端和底部阴影的透明边。
+- 已处理：左右尖端保留安全边距，底部摄影棚阴影已经移除。
 
 `mx_resource_scavenger`：
 
 - 通过：高背透明货仓、六足搬运体和前倾逃跑姿态直接表达“抢夺物资后撤离”；
 - 通过：货仓内三枚青、白、紫晶块在 64×64 仍形成醒目的携货标记；
 - 通过：轮廓比守藏者更高、更窄，背部矩形货仓与现有六只怪均不重合；
-- 待处理：源图包含半透明摄影棚底，运行时抠图需要重建足端与货仓植物的透明边。
+- 已处理：六足、货仓植物、红眼、金扣与透明货仓均通过实际战斗背景叠放检查。
 
 `mx_nest_master`：
 
@@ -164,7 +164,32 @@
 - `mx_jump_hunter_cutout_source_v1.png`：
   `696b9ecb6bdaed0c7bb886ce03cf5c38262a2640a1d3ca986638bcd65d16867c`。
 
+## 第二批透明运行时层
+
+巡游体、潜伏弹幕和资源扫荡机也已经完成运行时三件套，目录与首批完全一致。
+
+| 数据 ID | 内置生图原始文件 | 键底 | Alpha 结论 |
+| --- | --- | --- | --- |
+| `mx_patrol_orbit` | `call_oM0vRdEu56F7RiFbyz4fGzVl.png` | 纯黄 | 中央空环和细触须完整 |
+| `mx_ambush_barrage` | `call_bkrLevmA4j3KjFXGtgYzR7eS.png` | 纯黄 | 左右尖端完整并保留安全边距 |
+| `mx_resource_scavenger` | `call_AxHT2oWhkNJKmlyl54sO6zB2.png` | `#80ff00` | 边缘颜色回填后红眼、金扣、玻璃和紫晶完整 |
+
+潜伏弹幕的首轮键底图贴到左右边缘，因尖端裁切风险否决；正式版把主体控制在画布宽度约
+82%。资源扫荡机先后测试纯红和纯品红：纯红会误伤红眼与金扣，纯品红会破坏紫晶和档案叶，
+两版都已移出工作区；最终使用只强调绿色通道的 `#80ff00`，并用邻近不透明像素回填半透明
+边缘的 RGB，不改变 Alpha。实际战斗背景叠放检查中没有可见键色边，透明货仓内青、白、紫
+三枚晶体仍然完整。
+
+透明主图 SHA-256：
+
+- `mx_patrol_orbit_cutout_source_v1.png`：
+  `a4bc39c6a5897c64843993ce657cb1432df3e4f23dd7920825cfba3443a3726b`；
+- `mx_ambush_barrage_cutout_source_v1.png`：
+  `617996ea12be1d4f8589feb8029b298e7a300cff925fa03f3f102b4356918f8e`；
+- `mx_resource_scavenger_cutout_source_v3.png`：
+  `6cdb88615970a0da2d3b73f678af6bfce2fc6559eb08b91566e8606f5dcb8a8a`。
+
 ## 下一步
 
-九只怪物战斗构图已经齐备，前三只已完成透明运行时三件套。下一批处理巡游体、潜伏弹幕与
-资源扫荡机，然后完成巢主、红名执行官、零号维护者和四张精英 / Boss 阶段变化层。
+九只怪物战斗构图已经齐备，前六只已完成透明运行时三件套。下一批完成巢主、红名执行官和
+零号维护者，再制作四张精英 / Boss 阶段变化层。

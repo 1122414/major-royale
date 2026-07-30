@@ -100,16 +100,19 @@
       "hit_mask": "res://assets/sprites/masks/enemies/mx_jump_hunter_hit_v1.png"
     },
     "mx_patrol_orbit": {
-      "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
-      "map": "res://assets/sprites/map/enemies/mx_patrol_orbit.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_patrol_orbit_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_patrol_orbit_hit_v1.png"
     },
     "mx_ambush_barrage": {
-      "battle": "res://assets/sprites/chars/enemies/mx_ambush_barrage.png",
-      "map": "res://assets/sprites/map/enemies/mx_ambush_barrage.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_ambush_barrage_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_ambush_barrage_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_ambush_barrage_hit_v1.png"
     },
     "mx_resource_scavenger": {
-      "battle": "res://assets/sprites/chars/enemies/mx_resource_scavenger.png",
-      "map": "res://assets/sprites/map/enemies/mx_resource_scavenger.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_resource_scavenger_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_resource_scavenger_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_resource_scavenger_hit_v1.png"
     },
     "mx_nest_master": {
       "battle": "res://assets/sprites/chars/enemies/mx_nest_master.png",
