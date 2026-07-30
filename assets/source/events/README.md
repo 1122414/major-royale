@@ -10,9 +10,9 @@
 | `mx_event_broken_index` | 损坏索引 | `mx_event_broken_index_source_v1.png` | 1671×941 RGB | 通过 |
 | `mx_event_gray_site` | 打灰工地 | `mx_event_gray_site_source_v1.png` | 1672×941 RGB | 通过 |
 | `mx_event_trend_sink` | 热点沉降 | `mx_event_trend_sink_source_v1.png` | 1672×941 RGB | 通过 |
-| `mx_event_bug_bounty` | 漏洞赏金 | — | — | 待生成 |
-| `mx_event_abandoned_cache` | 废弃缓存 | — | — | 待生成 |
-| `mx_event_false_extraction` | 假撤离信号 | — | — | 待生成 |
+| `mx_event_bug_bounty` | 漏洞赏金 | `mx_event_bug_bounty_source_v1.png` | 1672×941 RGB | 通过 |
+| `mx_event_abandoned_cache` | 废弃缓存 | `mx_event_abandoned_cache_source_v1.png` | 1672×941 RGB | 通过 |
+| `mx_event_false_extraction` | 假撤离信号 | `mx_event_false_extraction_source_v1.png` | 1672×941 RGB | 通过 |
 | `mx_event_protocol_fork` | 协议分叉 | — | — | 待生成 |
 | `mx_event_ownerless_vault` | 无主仓库 | — | — | 待生成 |
 | `mx_event_maintenance_broadcast` | 维护广播 | — | — | 待生成 |
@@ -31,12 +31,24 @@ manifest 确定；业务代码只保存事件 ID。
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_epB0lMtL2s9BIYfnHkzb89Zu.png`
 - 热点沉降：
   `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_2Gk6Xvcl37HMNd8I6Odl0jX6.png`
+- 漏洞赏金最终明亮纸裂版：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_KOZQhF4qecjQRyi4nvrAAjRE.png`
+- 废弃缓存：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_rFkqwlrecLAqxA7Sad800sHN.png`
+- 假撤离信号：
+  `~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_q4NA0UYxAZea0GmWBVcqRn2f.png`
+
+漏洞赏金首稿把异常裂口画成黑色虫茧且整体过暗，未进入项目；正式版保留纵向网络室构图，
+将异常改为细长的珍珠纸裂，并把室内提升到中等明度。
 
 提示词版本：
 
 - `event_broken_index_v1`：破损珍珠索引棱柱持续将青绿路线指向一个已经空掉的缓存凹槽；
 - `event_gray_site_v1`：档案花园中的半成品弧形路线桥、折叠脚手架、路线探针与五枚待校准部署珠；
 - `event_trend_sink_v1`：紫晶过期话题穿过多层青绿沉积层下沉，单一珊瑚脉冲提供重新推高的危险路线。
+- `event_bug_bounty_v1`：纵向网络室中的细长珊瑚纸裂、左侧复现框和右侧隐藏香槟缓存；
+- `event_abandoned_cache_v1`：低矮圆形缓存室、六块残余缓存、稳定能量池与侧仓咖啡电池；
+- `event_false_extraction_v1`：过度完美的珍珠出口框、错误反射、回折路线与反向追踪线。
 
 固定参考：
 
@@ -53,6 +65,12 @@ manifest 确定；业务代码只保存事件 ID。
   `cfdcb0c7d0b65cc4c5fb721c06d98afd12c250a455f3496f834b9efe71e5d772`
 - `mx_event_trend_sink_source_v1.png`：
   `c26e7dd99380212972d207ce82016a0660e4e95efda57b23e069487e5cc28f64`
+- `mx_event_bug_bounty_source_v1.png`：
+  `c9cd455bd6a6a7f029353e1a247e59bff654dceb764bc23cc698a3cfd9803f58`
+- `mx_event_abandoned_cache_source_v1.png`：
+  `866801bc4b9fa4322c10e3e69681255f27e3a04c708a439f60f4bb2d8698d44b`
+- `mx_event_false_extraction_source_v1.png`：
+  `715b12f30ce4a773855a4f5956861eb6cfafb935c0682d98d28c683f2f878682`
 
 ## 首批放行结论
 
@@ -64,4 +82,14 @@ manifest 确定；业务代码只保存事件 ID。
 - 首批三张同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_event_first_three_contact_sheet.png`。
 
-下一批切换到网络裂口、缓存室和伪出口三类空间，避免十张都复用档案花园盆地。
+## 第二批放行结论
+
+- 通过：纵向明亮网络室、低矮暗色缓存室、开阔高亮出口平原三类空间在尺度、明度与焦点上不同；
+- 通过：漏洞赏金首稿的黑色虫茧已经移除，正式版保持调查感而非恐怖感；
+- 通过：废弃缓存中的咖啡电池与既有物资源图保持造型语义，仍只是环境中的小型奖励线索；
+- 通过：假撤离信号通过错误透视、回折路线和反向追踪线表达欺骗，不使用 EXIT 文字或箭头；
+- 通过：三张无人物、怪物、战斗、军事设施、服务器机柜、仓库货柜、文字、Logo 或水印；
+- 第二批三张同屏图：
+  `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_event_second_three_contact_sheet.png`。
+
+下一批生成协议分叉、无主仓库、维护广播与核心回声四张，完成事件清单。
