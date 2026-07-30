@@ -12,14 +12,23 @@
 | `mx_storm_rollback_source_v1.png` | `mx_storm_rollback` | 环境氛围型 | 1254×1254 RGB | 源图通过 |
 | `mx_barrage_source_v1.png` | `mx_barrage` | 斜向攻击型 | 1254×1254 RGB | 源图通过 |
 | `mx_defense_source_v1.png` | `mx_defense` | 防御结构型 | 1254×1254 RGB | 源图通过 |
+| `mx_memo_source_v1.png` | `mx_memo` | 技能 / 档案组合型 | 1254×1254 RGB | 源图通过 |
+| `mx_clear_cache_source_v1.png` | `mx_clear_cache` | 净化物件型 | 1254×1254 RGB | 源图通过 |
+| `mx_temporary_overtime_source_v1.png` | `mx_temporary_overtime` | 斜向资源过载型 | 1254×1254 RGB | 源图通过 |
 
-生成会话：
+网页版生成会话：
 
 - 应急口粮：<https://chatgpt.com/c/6a69872a-a994-83ea-b3d1-d0addb7b19db>
 - 录制：<https://chatgpt.com/c/6a6b2775-00f4-83ea-b605-aec68639d9f6>
 - 暴雨回档：<https://chatgpt.com/c/6a6b2ddd-8e28-83ea-97a4-558166c4140d>
 - 弹幕：<https://chatgpt.com/c/6a6b314b-d138-83ea-af3d-56b7fce8ae01>
 - 防守：<https://chatgpt.com/c/6a6b34a6-7510-83ea-89b3-2d8a4c3a1bd8>
+
+Codex 内置生图（网页版触发频率限制后，经用户明确授权切换）：
+
+- 备忘：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_jm06atbKm8f1SaX5RMi52SVG.png`
+- 清缓存：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_6puFWP17PvhyO6x9BMfumVRn.png`
+- 临时加班：`~/.codex/generated_images/019fabdb-d913-7b12-8b03-0e341de65371/call_fTzn0aDHQ8aUC9uYNJifrVju.png`
 
 固定参考：
 
@@ -41,6 +50,15 @@
 
 `mx_defense_source_v1.png` 的 SHA-256：
 `58ed77c956da8faf0cdcea901ba9d30ea906f4396d0f657c655f8298cf5357b0`。
+
+`mx_memo_source_v1.png` 的 SHA-256：
+`b333ce02daa59659f7beb55237f7a7ce63a4dc86ae63a29dcc5475e24077e41f`。
+
+`mx_clear_cache_source_v1.png` 的 SHA-256：
+`1b845c38ac391a802ababfc76f549701efe418299d3bfcf60ca13df2bc90f7bf`。
+
+`mx_temporary_overtime_source_v1.png` 的 SHA-256：
+`fce69e4b54a8671d1047a7f0a2b974c8876a11e8ac53022c36cc7803f3799e55`。
 
 ## 放行结论
 
@@ -78,6 +96,25 @@
 - 通过：五片护页自然对应 5 点格挡，不依赖数字或文字；
 - 运行时处理：裁切为 384×384，并检查防御角标不会遮挡底部协议锚点。
 
+`mx_memo`：
+
+- 通过：一张珍珠灰备忘页是唯一中心主体，三片青绿护页从档案盒展开，能同时表达抽牌与格挡；
+- 通过：缩至 128×128 时仍能分辨一张牌、三片护页和底部档案盒，不依赖文字或数字；
+- 运行时处理：裁切为 384×384，并检查技能角标不会遮挡底部档案盒。
+
+`mx_clear_cache`：
+
+- 通过：青绿缓存池、被水带提离的黑色污染结和释放出的单张档案页形成清楚的净化因果；
+- 通过：缩至 128×128 时黑结、净水和卡页仍能分层识别，没有人物、军事设施或伪文字；
+- 运行时处理：裁切为 384×384，并检查控制角标不会遮挡左下缓存池边缘。
+
+`mx_temporary_overtime`：
+
+- 通过：两张档案页沿对角线被压力卷轴强行抽出，珊瑚压力环与消散带表达一次性过载代价；
+- 通过：缩至 128×128 时两张牌、压力卷轴和珊瑚环仍清楚，没有办公桌、时钟或写实加班俗套；
+- 运行时处理：裁切为 384×384，并检查技能角标不会遮挡左下压力卷轴。
+
 ## 下一步
 
-三类构图模板样例已经全部通过。首批扩展目前完成弹幕和防守，继续补齐备忘、清缓存等基础卡。
+三类构图模板样例已经全部通过，当前共有 8 张新卡牌源图通过。首批基础卡扩展已完成弹幕、
+防守、备忘、应急口粮、清缓存与临时加班，下一轮继续补齐咖啡续命、版本适配与补偿邮件。
