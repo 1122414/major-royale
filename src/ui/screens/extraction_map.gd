@@ -55,6 +55,7 @@ const MOVEMENT_ITEM_IDS := {
 ]
 @onready var interaction_panel: PanelContainer = $InteractionPanel
 @onready var interaction_title: Label = $InteractionPanel/Margin/VBox/Title
+@onready var interaction_art: TextureRect = $InteractionPanel/Margin/VBox/EventArt
 @onready var interaction_detail: Label = $InteractionPanel/Margin/VBox/Detail
 @onready var interaction_buttons: Array[Button] = [
 	$InteractionPanel/Margin/VBox/Actions/Action1,
@@ -93,6 +94,7 @@ func _ready() -> void:
 	board_view.target_selected.connect(_select_target)
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
+	_refresh_movement_art()
 	for index in upgrade_buttons.size():
 		upgrade_buttons[index].pressed.connect(_select_upgrade.bind(index))
 	for index in interaction_buttons.size():
@@ -461,9 +463,8 @@ func _open_current_node() -> void:
 			if str(cell.get("reward_state", "")) != "available":
 				_show_interaction("事件已处理", "这个异常节点已经稳定。", [])
 			else:
-				var event_view := NodeEconomyScript.get_event_view(
-					str(cell.get("payload_id", ""))
-				)
+				var event_id := str(cell.get("payload_id", ""))
+				var event_view := NodeEconomyScript.get_event_view(event_id)
 				var actions: Array[Dictionary] = []
 				for choice in event_view.get("choices", []):
 					var required_gold := 0
@@ -482,7 +483,8 @@ func _open_current_node() -> void:
 				_show_interaction(
 					str(event_view.get("name", "异常事件")),
 					str(event_view.get("description", "选择处理方式。")),
-					actions
+					actions,
+					ArtCatalog.event_texture(event_id)
 				)
 		"teleport":
 			var target := NodeEconomyScript.get_teleport_target(state, coord)
@@ -650,8 +652,15 @@ func _show_cargo_resolution() -> void:
 	)
 
 
-func _show_interaction(title: String, detail: String, actions: Array) -> void:
+func _show_interaction(
+	title: String,
+	detail: String,
+	actions: Array,
+	art_texture: Texture2D = null
+) -> void:
 	interaction_title.text = title
+	interaction_art.texture = art_texture
+	interaction_art.visible = art_texture != null
 	interaction_detail.text = detail
 	interaction_actions.clear()
 	for raw_action in actions:
@@ -660,10 +669,15 @@ func _show_interaction(title: String, detail: String, actions: Array) -> void:
 	for index in interaction_buttons.size():
 		var button := interaction_buttons[index]
 		if index >= interaction_actions.size():
+			button.icon = null
 			button.visible = false
 			continue
 		var action: Dictionary = interaction_actions[index]
 		button.visible = true
+		button.icon = _interaction_action_texture(action)
+		button.icon_max_width = 48
+		button.expand_icon = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = str(action.get("text", "选择"))
 		button.disabled = bool(action.get("disabled", false))
 	interaction_panel.visible = true
@@ -674,6 +688,27 @@ func _show_interaction(title: String, detail: String, actions: Array) -> void:
 				break
 	else:
 		interaction_close_button.grab_focus()
+
+
+func _refresh_movement_art() -> void:
+	for index in range(1, movement_buttons.size()):
+		var item_id := str(MOVEMENT_ITEM_IDS.get(MOVEMENT_IDS[index], ""))
+		movement_buttons[index].icon = ArtCatalog.item_texture(item_id)
+		movement_buttons[index].icon_max_width = 34
+		movement_buttons[index].expand_icon = true
+		movement_buttons[index].alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+func _interaction_action_texture(action: Dictionary) -> Texture2D:
+	match str(action.get("kind", "")):
+		"map_item":
+			return ArtCatalog.item_texture(str(action.get("item_id", "")))
+		"pet_active":
+			return ArtCatalog.pet_texture(
+				str(state.inventory.get("active_pet_id", "")),
+				"map"
+			)
+	return null
 
 
 func _select_interaction(index: int) -> void:

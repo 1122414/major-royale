@@ -49,6 +49,12 @@ func _build_loadout(profile: Dictionary) -> void:
 		var equipment_id := str(entry.get("equipment_id", ""))
 		var definition: Dictionary = Config.equipment.get(equipment_id, {})
 		var row := HBoxContainer.new()
+		row.add_child(
+			_art_thumbnail(
+				ArtCatalog.equipment_texture(equipment_id) if not entry.is_empty() else null,
+				64.0
+			)
+		)
 		var label := Label.new()
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.text = "%s\n%s" % [
@@ -86,6 +92,10 @@ func _build_loadout(profile: Dictionary) -> void:
 		var pet: Dictionary = Config.pets.get(str(pet_id), {})
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0, 60)
+		button.icon = ArtCatalog.pet_texture(str(pet_id), "main")
+		button.icon_max_width = 52
+		button.expand_icon = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "%s%s\n地图：%s · 战斗：%s" % [
 			str(pet.get("name", pet_id)),
 			"（当前）" if str(pet_id) == active_pet_id else "",
@@ -116,6 +126,7 @@ func _build_warehouse(profile: Dictionary) -> void:
 		var panel := PanelContainer.new()
 		var row := HBoxContainer.new()
 		panel.add_child(row)
+		row.add_child(_art_thumbnail(ArtCatalog.equipment_texture(equipment_id), 72.0))
 		var label := Label.new()
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -154,6 +165,10 @@ func _build_blueprints(profile: Dictionary) -> void:
 		var definition: Dictionary = Config.equipment.get(str(equipment_id), {})
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0, 70)
+		button.icon = ArtCatalog.equipment_texture(str(equipment_id))
+		button.icon_max_width = 56
+		button.expand_icon = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "制造「%s」\n%s" % [
 			str(definition.get("name", equipment_id)),
 			_format_effect(definition.get("effect", {})),
@@ -218,6 +233,17 @@ func _select_pet(pet_id: String) -> void:
 func _clear_list(container: VBoxContainer) -> void:
 	for child in container.get_children():
 		child.queue_free()
+
+
+func _art_thumbnail(texture: Texture2D, size: float) -> TextureRect:
+	var thumbnail := TextureRect.new()
+	thumbnail.custom_minimum_size = Vector2(size, size)
+	thumbnail.texture = texture
+	thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return thumbnail
 
 
 func _format_effect(value: Variant) -> String:

@@ -232,6 +232,20 @@ func _test_art_catalog_contract() -> void:
 		ArtCatalog.enemy_phase_texture("mx_nest_master", "summon") == null,
 		"未交付的 Boss 阶段层必须安全返回空纹理"
 	)
+	var prep_scene := load("res://src/ui/screens/extraction_prep.tscn") as PackedScene
+	var prep_view := prep_scene.instantiate()
+	assert(
+		prep_view.get_node_or_null("Center/Margin/VBox/ContractConfig/ContractArt") != null,
+		"行前整备必须保留合同徽章图片槽"
+	)
+	prep_view.free()
+	var map_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var map_view := map_scene.instantiate()
+	assert(
+		map_view.get_node_or_null("InteractionPanel/Margin/VBox/EventArt") != null,
+		"地图交互必须保留事件档案图片槽"
+	)
+	map_view.free()
 	var fallback_art := ArtCatalog.texture_from_path(
 		"res://assets/sprites/cards/not_yet_connected.png",
 		PackedStringArray(["res://assets/sprites/cards/skill.png"])

@@ -40,6 +40,7 @@ const CONTRACT_OBJECTIVES := {
 @onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
 @onready var seed_edit: LineEdit = $Center/Margin/VBox/RunConfig/Seed
 @onready var tester_edit: LineEdit = $Center/Margin/VBox/RunConfig/Tester
+@onready var contract_art: TextureRect = $Center/Margin/VBox/ContractConfig/ContractArt
 @onready var contract_option: OptionButton = $Center/Margin/VBox/ContractConfig/Contract
 @onready var profile_summary: Label = $Center/Margin/VBox/ProfileSummary
 @onready var resume_button: Button = $Center/Margin/VBox/Actions/ResumeButton
@@ -70,6 +71,8 @@ func _ready() -> void:
 		])
 		if contract_id == "mx_contract_samples":
 			contract_option.select(contract_ids.find(contract_id))
+	contract_option.item_selected.connect(_refresh_contract_art)
+	_refresh_contract_art(contract_option.selected)
 	seed_edit.text = str(int(Time.get_unix_time_from_system()))
 	profile_summary.text = "账号 Lv.%d · XP %d · 回收信用 %d · 模因样本 %d" % [
 		MetaProgression.get_extraction_account_level(),
@@ -98,6 +101,13 @@ func _select_protocol(protocol_id: String) -> void:
 		str(info.skill),
 	]
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
+
+
+func _refresh_contract_art(index: int) -> void:
+	if index < 0 or index >= contract_ids.size():
+		contract_art.texture = null
+		return
+	contract_art.texture = ArtCatalog.contract_texture(contract_ids[index])
 
 
 func _start_run() -> void:
