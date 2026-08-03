@@ -39,6 +39,9 @@
 | `mx_like_source_v1.png` | `mx_like` | 热榜协议 / 热度脉冲型 | 1254×1254 RGB | 源图通过 |
 | `mx_forward_source_v1.png` | `mx_forward` | 热榜协议 / 信号转发型 | 1254×1254 RGB | 源图通过 |
 | `mx_break_defense_source_v1.png` | `mx_break_defense` | 热榜协议 / 破防冲击型 | 1254×1254 RGB | 源图通过 |
+| `mx_launch_source_v1.png` | `mx_launch` | 热榜协议 / 启动型 | 1254×1254 RGB | 源图通过 |
+| `mx_black_red_source_v1.png` | `mx_black_red` | 热榜协议 / 黑红防御型 | 1254×1254 RGB | 源图通过 |
+| `mx_hot_search_source_v1.png` | `mx_hot_search` | 热榜协议 / 阈值冲击型 | 1254×1254 RGB | 源图通过 |
 
 网页版生成会话：
 
@@ -86,6 +89,9 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 点赞脉冲：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-1e1a1ecf-634b-4c2b-80e5-954285ec8805.png`
 - 信号转发：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-47ed6f5b-2e44-4010-a738-c231e6c39dd4.png`
 - 破防冲击：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-132fa4b0-8be0-46d5-b811-bcf660a704fc.png`
+- 启动：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-e9f106bc-242b-484a-b90b-bfee4cd67639.png`
+- 黑红防御：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-154d5537-dee7-484b-8fc3-66e0680ae85d.png`
+- 热搜阈值：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-ae66acf9-3dd2-4507-88dc-5e3de6f98bec.png`
 
 版本适配首稿中央出现伪文字，未进入项目；保留构图后定点重绘为无文字的灰珍珠档案膜，
 项目内仅归档修正版。
@@ -191,6 +197,15 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 
 `mx_break_defense_source_v1.png` 的 SHA-256：
 `a42c03bf2349032cddd3bbc56093da74c7b478ddcbd7b3658cb88ae097c5fab8`。
+
+`mx_launch_source_v1.png` 的 SHA-256：
+`4c4dbaa0a97895abd0d9f8c4cb88e2b0b26d28a58a65b917e884d4b1cb918c75`。
+
+`mx_black_red_source_v1.png` 的 SHA-256：
+`df0f8f2e18f5196ad3d99846306a9fc8a3966ab801ea284a1568a5ac3ba5327b`。
+
+`mx_hot_search_source_v1.png` 的 SHA-256：
+`c13aaf523e5f57a57979221b37ecfb7f8ecc78609d66b6819f38c79450c222f5`。
 
 ## 放行结论
 
@@ -411,14 +426,35 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 通过：深青环、灰玉绿碎片和紫晶主体延续现有攻击卡材质；
 - 运行时处理：缩放为 512×512，并检查普通攻击卡框不会遮挡冲击尖端。
 
+`mx_launch`：
+
+- 通过：深青档案环从石墨基座启动，紫晶核心向上升起，珊瑚点火脉冲只位于底部小面积；
+- 通过：缩至 128×128 时上升方向、环和核心仍清楚，没有火箭、按钮或文字；
+- 通过：灰玉绿记忆粒子与档案植物保持冷色底，珊瑚没有扩散成红底；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮住底部点火脉冲。
+
+`mx_black_red`：
+
+- 通过：石墨黑护页围住深青核心，窄珊瑚红热缝和紫晶锁核表达黑红风险防御；
+- 通过：缩至 128×128 时护页、核心和红缝仍能分层，没有中世纪盾牌或整张红底；
+- 通过：灰玉绿叶片压低背景对比，整体与防御卡材质一致；
+- 运行时处理：缩放为 512×512，并检查防御卡框不会遮挡红缝和锁核。
+
+`mx_hot_search`：
+
+- 通过：大型紫晶冲击突破深青档案环，八枚珊瑚热度火花围绕命中点，表达阈值达成；
+- 通过：缩至 128×128 时冲击方向、环和火花环仍清楚，不使用搜索图标或数字；
+- 通过：石墨碎片和灰玉绿植物保持背景冷静，紫晶与珊瑚只做阈值强调；
+- 运行时处理：缩放为 512×512，并检查攻击卡框不会压住紫晶冲击尖端。
+
 ## 下一步
 
-三类构图模板样例已经全部通过，当前共有 32 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
+三类构图模板样例已经全部通过，当前共有 35 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
 
-- 45 个 `card_art` ID 中，已有上述 32 张同时具备通过源图和运行时文件；
+- 45 个 `card_art` ID 中，已有上述 35 张同时具备通过源图和运行时文件；
 - `mx_ten_pull`、`mx_reverse_track`、`mx_soul_hit`、`mx_one_click_clear`、`mx_en_ne`、
   `mx_flame_marketing`、`mx_global_comeback` 仅有历史 512×512 运行时图，不能倒推为生产源；
-- 其余 6 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
+- 其余 3 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
   `../../../docs/7.27版本docs/2026-07-30_全量美术素材生产清单.md` 第 28 节。
 
 下一轮从热榜协议组继续。优先接受网页版生成的单张、无文字、≥1024×1024 源图；若网页版受限，
