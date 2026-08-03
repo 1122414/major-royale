@@ -17,6 +17,7 @@
 | 原文件 | 原用途 | 否决原因 |
 | --- | --- | --- |
 | `mimo_walk_keyed_source_v2.png`、`mimo_walk_cutout_source_v2.png` | 战斗移动姿态 | 脸部中轴偏移、双眼高度不一致、嘴角歪笑；与躯干正向冲突。虽已完成透明处理，但不得继续进入运行时或作为后续生成参考。 |
+| `mimo_extract_source_v2.png`、`mimo_extract_cutout_source_v2.png` | 战斗撤离姿态 | 装置数量与透明边缘可用，但嘴角呈微笑、面部锁定弱于正脸锚点；不能和已放行姿态混用，必须重做。 |
 
 唯一有效的角色基准仍是：
 
