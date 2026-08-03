@@ -93,7 +93,7 @@ func _build_loadout(profile: Dictionary) -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0, 60)
 		button.icon = ArtCatalog.pet_texture(str(pet_id), "main")
-		button.icon_max_width = 52
+		button.add_theme_constant_override("icon_max_width", 52)
 		button.expand_icon = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "%s%s\n地图：%s · 战斗：%s" % [
@@ -166,7 +166,7 @@ func _build_blueprints(profile: Dictionary) -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0, 70)
 		button.icon = ArtCatalog.equipment_texture(str(equipment_id))
-		button.icon_max_width = 56
+		button.add_theme_constant_override("icon_max_width", 56)
 		button.expand_icon = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "制造「%s」\n%s" % [

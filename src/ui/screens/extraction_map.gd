@@ -675,7 +675,7 @@ func _show_interaction(
 		var action: Dictionary = interaction_actions[index]
 		button.visible = true
 		button.icon = _interaction_action_texture(action)
-		button.icon_max_width = 48
+		button.add_theme_constant_override("icon_max_width", 48)
 		button.expand_icon = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = str(action.get("text", "选择"))
@@ -694,7 +694,7 @@ func _refresh_movement_art() -> void:
 	for index in range(1, movement_buttons.size()):
 		var item_id := str(MOVEMENT_ITEM_IDS.get(MOVEMENT_IDS[index], ""))
 		movement_buttons[index].icon = ArtCatalog.item_texture(item_id)
-		movement_buttons[index].icon_max_width = 34
+		movement_buttons[index].add_theme_constant_override("icon_max_width", 34)
 		movement_buttons[index].expand_icon = true
 		movement_buttons[index].alignment = HORIZONTAL_ALIGNMENT_LEFT
 

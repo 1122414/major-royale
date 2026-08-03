@@ -229,8 +229,17 @@ func _test_art_catalog_contract() -> void:
 				"远征事件档案图必须可加载: %s" % event.id
 			)
 	assert(
-		ArtCatalog.enemy_phase_texture("mx_nest_master", "summon") == null,
-		"未交付的 Boss 阶段层必须安全返回空纹理"
+		ArtCatalog.enemy_phase_texture("mx_nest_master", "summon") != null,
+		"巢主召唤阶段层必须可加载"
+	)
+	for phase_id in ["repair", "inflation", "rollback"]:
+		assert(
+			ArtCatalog.enemy_phase_texture("mx_zero_maintainer", phase_id) != null,
+			"零号维护者阶段层必须可加载: %s" % phase_id
+		)
+	assert(
+		ArtCatalog.enemy_phase_texture("mx_red_executor", "missing") == null,
+		"未交付的阶段层必须安全返回空纹理"
 	)
 	var prep_scene := load("res://src/ui/screens/extraction_prep.tscn") as PackedScene
 	var prep_view := prep_scene.instantiate()
