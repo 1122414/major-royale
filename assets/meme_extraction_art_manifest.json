@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "world_id": "meme_extraction",
-  "source_policy": "源图只读保留；运行时资产由 tools/standardize_meme_assets.py 生成。",
+  "source_policy": "原始源图只读保留；透明审核源与运行时资产的派生关系由 generated_sources 和各 source README 记录。",
   "backgrounds": {
     "map": "res://assets/sprites/bg/meme_extraction_map.png",
     "battle_corridor": "res://assets/sprites/bg/meme_extraction_battle_corridor.png",
@@ -215,6 +215,24 @@
     "mimo_protocol_pity": "res://assets/source/characters/mimo_protocol_pity_source_v1.png",
     "mimo_protocol_record": "res://assets/source/characters/mimo_protocol_record_source_v1.png",
     "mimo_protocol_trending": "res://assets/source/characters/mimo_protocol_trending_source_v1.png",
-    "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png"
+    "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png",
+    "mx_acceleration_ticket_cutout": "res://assets/source/props/mx_acceleration_ticket_cutout_source_v1.png",
+    "mx_phase_key_cutout": "res://assets/source/props/mx_phase_key_cutout_source_v1.png",
+    "mx_teleport_beacon_cutout": "res://assets/source/props/mx_teleport_beacon_cutout_source_v1.png",
+    "mx_route_scanner_cutout": "res://assets/source/props/mx_route_scanner_cutout_source_v1.png",
+    "mx_coffee_cell_cutout": "res://assets/source/props/mx_coffee_cell_cutout_source_v1.png",
+    "mx_emergency_beacon_cutout": "res://assets/source/props/mx_emergency_beacon_cutout_source_v1.png",
+    "mx_calibration_lens_cutout": "res://assets/source/props/mx_calibration_lens_cutout_source_v1.png",
+    "mx_recording_core_cutout": "res://assets/source/props/mx_recording_core_cutout_source_v1.png",
+    "mx_topic_amplifier_cutout": "res://assets/source/props/mx_topic_amplifier_cutout_source_v1.png",
+    "mx_translation_bus_cutout": "res://assets/source/props/mx_translation_bus_cutout_source_v1.png",
+    "mx_buffer_vest_cutout": "res://assets/source/props/mx_buffer_vest_cutout_source_v1.png",
+    "mx_emergency_shell_cutout": "res://assets/source/props/mx_emergency_shell_cutout_source_v1.png",
+    "mx_trace_dampener_cutout": "res://assets/source/props/mx_trace_dampener_cutout_source_v1.png",
+    "mx_contest_plating_cutout": "res://assets/source/props/mx_contest_plating_cutout_source_v1.png",
+    "mx_scanner_array_cutout": "res://assets/source/props/mx_scanner_array_cutout_source_v1.png",
+    "mx_route_compressor_cutout": "res://assets/source/props/mx_route_compressor_cutout_source_v1.png",
+    "mx_cargo_harness_cutout": "res://assets/source/props/mx_cargo_harness_cutout_source_v1.png",
+    "mx_deployment_scrambler_cutout": "res://assets/source/props/mx_deployment_scrambler_cutout_source_v1.png"
   }
 }

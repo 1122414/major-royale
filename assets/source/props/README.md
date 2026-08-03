@@ -7,12 +7,12 @@
 
 | 文件 | 数据 ID | 功能 | 尺寸 | 状态 |
 | --- | --- | --- | --- | --- |
-| `mx_acceleration_ticket_source_v1.png` | `mx_acceleration_ticket` | 直线冲刺 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_phase_key_source_v1.png` | `mx_phase_key` | 相位跳跃 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_teleport_beacon_source_v1.png` | `mx_teleport_beacon` | 锚点传送 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_route_scanner_source_v1.png` | `mx_route_scanner` | 揭示 2 层路线 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_coffee_cell_source_v1.png` | `mx_coffee_cell` | 4 AP / 2 追猎 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_emergency_beacon_source_v1.png` | `mx_emergency_beacon` | 提前撤离 / 5 追猎 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_acceleration_ticket_source_v1.png` | `mx_acceleration_ticket` | 直线冲刺 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_phase_key_source_v1.png` | `mx_phase_key` | 相位跳跃 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_teleport_beacon_source_v1.png` | `mx_teleport_beacon` | 锚点传送 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_route_scanner_source_v1.png` | `mx_route_scanner` | 揭示 2 层路线 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_coffee_cell_source_v1.png` | `mx_coffee_cell` | 4 AP / 2 追猎 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_emergency_beacon_source_v1.png` | `mx_emergency_beacon` | 提前撤离 / 5 追猎 | 1254×1254 RGB | 造型与透明运行时通过 |
 
 建议运行时目标：
 
@@ -84,7 +84,8 @@
 - 通过：咖啡电池两圈珊瑚压力带对应 2 追猎；应急撤离信标五枚追猎刺对应 5 追猎；
 - 通过：石墨、深青玻璃、紫晶协议件、珍珠轨迹与少量香槟金和现有环境、卡牌完全一致；
 - 通过：没有人物、UI、文字、伪文字、Logo、黄褐色、纯蓝通铺或西式幻想符号；
-- 待处理：当前背景是中性灰蓝展示底，不具备 Alpha；进入运行时前必须去背并检查玻璃反射边缘；
+- 已完成：原始 RGB 展示底保留不动；相邻的 `*_cutout_source_v1.png` 为 1254×1254 RGBA 审核源，
+  运行时图均为 512×512 RGBA，并已检查玻璃反射边缘；
 - 6 件物资 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_all_six_items_128_contact_sheet.png`。
 
@@ -96,10 +97,10 @@
 
 | 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `mx_calibration_lens_source_v1.png` | `mx_calibration_lens` | 普通 | 偏差校准 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_recording_core_source_v1.png` | `mx_recording_core` | 进阶 | 首录缓存 +1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_topic_amplifier_source_v1.png` | `mx_topic_amplifier` | 进阶 | 首技能热度 +1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_translation_bus_source_v1.png` | `mx_translation_bus` | 史诗 | 跨协议容量 +1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_calibration_lens_source_v1.png` | `mx_calibration_lens` | 普通 | 偏差校准 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_recording_core_source_v1.png` | `mx_recording_core` | 进阶 | 首录缓存 +1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_topic_amplifier_source_v1.png` | `mx_topic_amplifier` | 进阶 | 首技能热度 +1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_translation_bus_source_v1.png` | `mx_translation_bus` | 史诗 | 跨协议容量 +1 | 1254×1254 RGB | 造型与透明运行时通过 |
 
 建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
 
@@ -141,7 +142,7 @@ SHA-256：
 - 通过：普通装备材质克制，进阶装备提高玻璃层与香槟触点，史诗装备才出现三协议完整汇流；
 - 通过：玩法语义来自轨迹、波形、热边和协议流，不依赖文字、数字或常见软件图标；
 - 通过：转译总线已经移除武器、飞船、PCB 与网线联想；
-- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背后才可进入运行时；
+- 已完成：四张的中性灰蓝 RGB 展示底仅保留在原始源图；对应透明审核源与运行时图均已导出；
 - 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_combat_protocol_equipment_128_contact_sheet.png`。
 
@@ -149,10 +150,10 @@ SHA-256：
 
 | 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `mx_buffer_vest_source_v1.png` | `mx_buffer_vest` | 普通 | 过载伤害 -1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_emergency_shell_source_v1.png` | `mx_emergency_shell` | 进阶 | 低生命护盾 5 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_trace_dampener_source_v1.png` | `mx_trace_dampener` | 进阶 | 首次噪声 -1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_contest_plating_source_v1.png` | `mx_contest_plating` | 史诗 | 撤离争夺格挡 6 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_buffer_vest_source_v1.png` | `mx_buffer_vest` | 普通 | 过载伤害 -1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_emergency_shell_source_v1.png` | `mx_emergency_shell` | 进阶 | 低生命护盾 5 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_trace_dampener_source_v1.png` | `mx_trace_dampener` | 进阶 | 首次噪声 -1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_contest_plating_source_v1.png` | `mx_contest_plating` | 史诗 | 撤离争夺格挡 6 | 1254×1254 RGB | 造型与透明运行时通过 |
 
 建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
 
@@ -192,7 +193,7 @@ SHA-256：
   左右各三片护板表达，不依赖文字或数字；
 - 通过：普通、进阶、史诗通过玻璃层数、紫晶结构和香槟金关节逐级提升，仍属于同一防护家族；
 - 通过：没有人物穿戴、普通圆盾、军用防弹装备、车辆、武器、Logo 或伪文字；
-- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背并验证玻璃边缘后才可进入运行时；
+- 已完成：四张的中性灰蓝 RGB 展示底保留为原始生产图；透明审核源和运行时图均已完成玻璃边缘验收；
 - 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_protection_equipment_128_contact_sheet.png`。
 
@@ -200,10 +201,10 @@ SHA-256：
 
 | 文件 | 数据 ID | 稀有度 | 功能语义 | 尺寸 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `mx_scanner_array_source_v1.png` | `mx_scanner_array` | 普通 | 开局揭示半径 1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_route_compressor_source_v1.png` | `mx_route_compressor` | 进阶 | 首次直线冲刺不耗物资 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_cargo_harness_source_v1.png` | `mx_cargo_harness` | 进阶 | 货物槽位 +1 | 1254×1254 RGB | 造型通过，待去背 |
-| `mx_deployment_scrambler_source_v1.png` | `mx_deployment_scrambler` | 史诗 | 首次部署延迟 1 | 1254×1254 RGB | 造型通过，待去背 |
+| `mx_scanner_array_source_v1.png` | `mx_scanner_array` | 普通 | 开局揭示半径 1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_route_compressor_source_v1.png` | `mx_route_compressor` | 进阶 | 首次直线冲刺不耗物资 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_cargo_harness_source_v1.png` | `mx_cargo_harness` | 进阶 | 货物槽位 +1 | 1254×1254 RGB | 造型与透明运行时通过 |
+| `mx_deployment_scrambler_source_v1.png` | `mx_deployment_scrambler` | 史诗 | 首次部署延迟 1 | 1254×1254 RGB | 造型与透明运行时通过 |
 
 建议运行时目标为 `res://assets/sprites/equipment/{id}.png`。
 
@@ -248,12 +249,26 @@ SHA-256：
   扰频器只保留一组三片被捕获部署信号和一个下游空槽；
 - 通过：普通、进阶、史诗通过机构复杂度、紫晶膜面积和香槟金关节递进，仍保持探索家族一致；
 - 通过：没有军事雷达、长柄扫描器、尖刃武器、背包人物、车辆、飞船、时间图标或伪文字；
-- 待处理：四张仍为中性灰蓝 RGB 展示底，统一去背并验证玻璃边缘后才可进入运行时；
+- 已完成：四张的中性灰蓝 RGB 展示底保留为原始生产图；透明审核源和运行时图均已完成玻璃边缘验收；
 - 128px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_exploration_equipment_128_contact_sheet.png`。
 
 ## 装备阶段结论
 
-12 件装备造型已经齐备：战斗协议、防护模块、探索工具各四件。三组分别依靠协议流、防护层和
-地图操作结构建立功能识别，共用石墨、青绿玻璃、紫晶协议件、珍珠节点和克制香槟金。下一批
-进入三组宠物；装备透明边与运行时尺寸后续统一处理。
+12 件装备造型与透明运行时图已经齐备：战斗协议、防护模块、探索工具各四件。三组分别依靠
+协议流、防护层和地图操作结构建立功能识别，共用石墨、青绿玻璃、紫晶协议件、珍珠节点和
+克制香槟金。下一批进入三组宠物。
+
+## 透明运行时交付（2026-08-03）
+
+- 6 件物资与 12 件装备的原始 `*_source_v1.png` 均保持不改；每件新增同画布
+  `*_cutout_source_v1.png`，均为 1254×1254 RGBA 审核源；
+- `assets/sprites/items/` 与 `assets/sprites/equipment/` 的既有路径均改为 512×512 RGBA，
+  没有改变 ID、文件名或运行时加载路径；
+- 常规件只剔除与画布边缘连通的平滑灰蓝摄影棚区域，保留青绿玻璃、珊瑚轨迹、紫晶与香槟金；
+  `mx_buffer_vest`、`mx_emergency_shell`、`mx_contest_plating` 使用单独的紧轮廓蒙版，避免
+  石墨和珍珠材质被误判成背景；
+- 18 件在深色棋盘格及 128px 同屏复核中均不再带整块摄影棚底，角落 Alpha 均为 0，主体边界
+  和功能性光迹保留；
+- 当前 `tools/standardize_meme_assets.py --current-catalog` 仍读取 RGB 原图，若重跑会覆盖本批
+  透明运行时图。本阶段遵守边界未修改该工具，后续重导出前必须先让工具改为读取这些审核透明源。
