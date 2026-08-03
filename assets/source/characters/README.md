@@ -5,7 +5,7 @@
 
 ## 当前素材
 
-目前已有五张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
+目前已有六张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
 生成，画面均保持成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及
 三协议浮标：
 
@@ -16,10 +16,11 @@
 | `defend` | `mimo_defend_source_v1.png`，1024×1024 原生 RGBA，SHA-256 `459694623968807ef29abbbbdbbb1e64e4c0f694736ce73deeb92aba9260afce` | 原生 Alpha 直接审核 | `../../sprites/chars/mimo/pose_defend.png` |
 | `walk` | `mimo_walk_source_v3.png`，1024×1024 网页导出 RGBA 原图；透明区带红键残色，SHA-256 `aeec9a9301018e110e8feaf631d9ccf53f1bb604662363dade608b67f1aedc9e` | `mimo_walk_cutout_source_v3.png`，强红键剔除、半透明边缘 RGB 回填后，SHA-256 `f7f5064c0aac0c9ef81f51c7b093cc098f6e2ee9eb33e82583b927e76d18a6b7` | `../../sprites/chars/mimo/pose_walk.png` |
 | `recover` | `mimo_recover_source_v1.png`，1024×1536 网页导出 RGBA 原图，SHA-256 `e3dfede58d9b26d357b415766c2ea06b2b1294cb120cedf2d833753f2ae64d1e` | `mimo_recover_cutout_source_v1.png`，原生 Alpha 修边与透明区 RGB 回填后，SHA-256 `52b21874ce1d0bf2e67090ce4218291528fd4b4004bc239eba0e44c3dfa997ae` | `../../sprites/chars/mimo/pose_recover.png` |
+| `extract` | `mimo_extract_source_v4.png`，1024×1536 网页导出 RGBA 红键底原图，SHA-256 `53b03114271bc25dd4efad94f60937da94765f62c88dd5100513e5b7b687f13d` | `mimo_extract_cutout_source_v4.png`，连通红键剔除、肩后概率环校正、边缘去溢色与 Alpha 收口后，SHA-256 `75dc0b82d7645972847b0d6250e98f29f73c84836fefc1f25509b879a6a8c7c8` | `../../sprites/chars/mimo/pose_extract.png` |
 
-生成会话：<https://chatgpt.com/c/6a7001e1-7be0-83ea-b660-7a1f8158d3e3>
+生成会话：<https://chatgpt.com/c/6a7001e1-7be0-83ea-b660-7a1f8158d3e3>；撤离姿态重做会话：<https://chatgpt.com/c/6a69a403-8e74-83ea-974a-f49024f34a95>
 
-五张运行时文件均为 640×720 RGBA，采用项目既有的透明主体复帧，保留四周安全边距，
+六张运行时文件均为 640×720 RGBA，采用项目既有的透明主体复帧，保留四周安全边距，
 不裁切披风、手部、鞋跟或浮标。`player_mimo_extraction.png` 仍只作为战斗场景当前读取的
 `mimo.battle`，不以 `cast` 覆盖默认待机。
 
@@ -43,9 +44,10 @@
 
 ## 下一步
 
-`ready / cast / defend / walk / recover` 已作为高保真复刻通过并进入运行时。旧 `walk_v2` 因面部中轴
+`ready / cast / defend / walk / extract / recover` 已作为高保真复刻通过并进入运行时。旧 `walk_v2` 因面部中轴
 偏移、双眼高度不一致与歪笑，已整体移入 `../rejected/characters/`；正式 `walk_v3` 使用设定板
 正脸裁图锁定五官后放行。`extract_v3` 虽去背正常，但嘴角与面部锁定不一致，也已移入
-`../rejected/characters/`，不得作为后续参考。后续仍需在同一网页版会话中重做 `extract`，并生成
-主立绘、四表情、四方向地图小人与三枚协议浮标；
+`../rejected/characters/`，不得作为后续参考。正式 `extract_v4` 的双眼、鼻梁、嘴角和下颌中轴已
+单独近审，通过后才进入运行时；其红键底仅作为生产原图保存，透明审核源和运行时均无可见红键残留。
+后续仍需生成主立绘、四表情、四方向地图小人与三枚协议浮标；
 每张均须先通过本页门槛，再统一去背、修边和缩放。
