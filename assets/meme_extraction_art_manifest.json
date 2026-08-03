@@ -245,6 +245,10 @@
     "mx_contract_reveal_cutout": "res://assets/source/contracts/mx_contract_reveal_cutout_source_v1.png",
     "mx_contract_treasure_cutout": "res://assets/source/contracts/mx_contract_treasure_cutout_source_v1.png",
     "mx_contract_core_event_cutout": "res://assets/source/contracts/mx_contract_core_event_cutout_source_v1.png",
-    "mx_contract_boss_cutout": "res://assets/source/contracts/mx_contract_boss_cutout_source_v1.png"
+    "mx_contract_boss_cutout": "res://assets/source/contracts/mx_contract_boss_cutout_source_v1.png",
+    "mx_nest_master_summon_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_nest_master_summon_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase1_repair_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase1_repair_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase2_inflation_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase2_inflation_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase3_rollback_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase3_rollback_overlay_source_hd_v1.png"
   }
 }

@@ -69,8 +69,9 @@
 - 已处理：1254×1254 Alpha 主图、1024×1024 战斗图、128×128 地图移动图标与
   1024×1024 受击遮罩已经通过；
 - 已完成：九只怪物的运行时三件套；
-- 已处理：巢主召唤层与零号维护者三阶段层已经接入；1254×1254 源图仍待真正超分到
-  ≥1536×1536 生产母版。
+- 已处理：巢主召唤层与零号维护者三阶段层已经接入；四张阶段层已补为原生 2048×2048
+  RGBA 透明高分源图，运行时仍由既有 1024×1024 路径读取。零号维护者本体的
+  ≥1536×1536 生产母版仍单独待补。
 
 `mx_vault_guardian`：
 
@@ -233,8 +234,8 @@
 | `mx_zero_maintainer / inflation` | 珊瑚红紫膨胀环与过载版本块 | `call_MM8XgxWSUHC0RXpUhLI2lxZ6.png` | `mx_zero_maintainer_phase2_inflation_overlay_hd_v1.png` |
 | `mx_zero_maintainer / rollback` | 紫青反向残影环与回滚碎片 | `call_AByqLKOcH3lvQmpDaKO0IgNj.png` | `mx_zero_maintainer_phase3_rollback_overlay_hd_v1.png` |
 
-四张审核透明源保存在 `phase_layers/cutouts/`，均为 1254×1254 RGBA；对应运行时保存在
-`res://assets/sprites/effects/enemies/`，均为 1024×1024 RGBA。业务代码只通过
+四张高分审核透明源保存在 `phase_layers/cutouts/*_source_hd_v1.png`，均为 2048×2048 RGBA；
+对应运行时保存在 `res://assets/sprites/effects/enemies/`，均为 1024×1024 RGBA。业务代码只通过
 `ArtCatalog.enemy_phase_texture(enemy_id, phase_id)` 读取，不自行拼接路径。
 
 修复阶段的首版纯黄键底让珍珠面板出现暖黄污染，第二版纯品红又污染中央扫描线，均已否决。
@@ -253,8 +254,15 @@
 - `mx_zero_maintainer_phase3_rollback_overlay_source_v1.png`：
   `5ee848d62969f312656a8b083b4c12bc0db80ad5b4c11642cadc466546f99260`。
 
+本批原生高分透明源 SHA-256：
+
+- `mx_nest_master_summon_overlay_source_hd_v1.png`：`0819a52133b86c1a1de2719c0857ebe55e2022a157cc8cf52b93d58b4b142280`；
+- `mx_zero_maintainer_phase1_repair_overlay_source_hd_v1.png`：`9111f8354406388869a6d82fedb9c95fec6d1558adc8ecc8053c2400f6655159`；
+- `mx_zero_maintainer_phase2_inflation_overlay_source_hd_v1.png`：`239cab8e23a3d2822d98a6d4c8c7ef3bf21ec66ee5c3906b25f22f04e9432772`；
+- `mx_zero_maintainer_phase3_rollback_overlay_source_hd_v1.png`：`048ca4afe114b0ef4233e95fe2f4b8f85ba19a6224a647ea996d9954f528b79c`。
+
 ## 下一步
 
-九只怪物战斗构图、透明运行时三件套与四张阶段叠层已经齐备。下一批进入角色套图和剩余卡牌；
-零号维护者本体与四张阶段叠层当前 1254×1254 透明源图只作为运行时过渡母版，仍需真正的
-AI 超分版本满足 Boss / 阶段层 ≥1536×1536 的生产要求。
+九只怪物战斗构图、透明运行时三件套与四张阶段叠层已经齐备。四张阶段叠层现在以原生
+2048×2048 透明源图作为高分母版，统一派生 1024×1024 运行时；零号维护者本体仍保留
+≥1536×1536 母版缺口，后续不得用普通放大冒充高清。
