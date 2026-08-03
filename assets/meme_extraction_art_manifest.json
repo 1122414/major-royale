@@ -81,6 +81,11 @@
       "defend": "res://assets/sprites/chars/mimo/pose_defend.png",
       "recover": "res://assets/sprites/chars/mimo/pose_recover.png",
       "extract": "res://assets/sprites/chars/mimo/pose_extract.png"
+    },
+    "protocol_beacons": {
+      "pity": "res://assets/sprites/chars/mimo/protocol_pity.png",
+      "record": "res://assets/sprites/chars/mimo/protocol_record.png",
+      "trending": "res://assets/sprites/chars/mimo/protocol_trending.png"
     }
   },
   "enemies": {
@@ -207,6 +212,9 @@
     "mimo_expressions": "res://assets/source/characters/mimo_expression_sheet_source_v2.png",
     "mimo_key_poses": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_key_poses_source_v1.png",
     "mimo_map_directions": "res://assets/source/characters/mimo_map_directions_sheet_source_v2.png",
+    "mimo_protocol_pity": "res://assets/source/characters/mimo_protocol_pity_source_v1.png",
+    "mimo_protocol_record": "res://assets/source/characters/mimo_protocol_record_source_v1.png",
+    "mimo_protocol_trending": "res://assets/source/characters/mimo_protocol_trending_source_v1.png",
     "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png"
   }
 }

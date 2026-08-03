@@ -48,6 +48,25 @@
 | `north` | `12d6d2ad05b5861d03c4090e3964530fa8d7d3b76f26285bc17859dfafd085cf` | `../../sprites/map/mimo/mimo_north.png` |
 | `east` | `6bbdf1bac22a61f420b94f2934103c6077fd88d8287fc1755740b392609a3ca9` | `../../sprites/map/mimo/mimo_east.png` |
 
+## 已通过三协议浮标
+
+三张浮标均由网页版 ChatGPT 在同一弥默设定会话内生成，不含人物、文字、数字、Logo、UI 或场景。
+网页版红色键底可见原图裁取为 867×867 RGB 生产源，再统一去键、去溢色并放大为 1024×1024 RGBA
+透明审核源，最后导出 512×512 RGBA 运行时图。三者在 64×64 同屏时可分别识别为圆环、横条和
+竖向趋势核，不会混成同一种通用二游徽章：
+
+| 协议 | 识别轮廓 | 生产源 SHA-256 | 透明审核源 SHA-256 | 运行时 |
+| --- | --- | --- | --- | --- |
+| `pity` | 六枚香槟金刻度围住不闭合深蓝概率环，中心为小型紫晶核 | `cdf639be3e8c8b6bfe811d9ef8f2f872f07797f3f28b83da3e15f111067a2758` | `f31939c155b243720d8c2571e426d4a48a424fc35e8c0da9b333f52f8c5348a4` | `../../sprites/chars/mimo/protocol_pity.png` |
+| `record` | 石墨长条记录框、灰玉绿波形、录制点与无字方括号 | `d1ba3150672e1d6474a6c935d01a8a9e6ec8c062780148f1e5e30f955005143d` | `7f1ee697354905d4faf40cf9db9bf6a8f7ab1687315d090d43422d76ab9291d7` | `../../sprites/chars/mimo/protocol_record.png` |
+| `trending` | 不对称灰紫趋势核、洋红波形、上扬短线与紫晶尖角 | `db03a02de58e486fa2e0d4b1598d5c9ba06ae660e8cb911742d0ec92bdb5ef73` | `b019219270fce808cdd62f92a6f583b767020660ab21352814dc17c26cf6df84` | `../../sprites/chars/mimo/protocol_trending.png` |
+
+透明审核源分别为 `mimo_protocol_pity_cutout_source_v1.png`、
+`mimo_protocol_record_cutout_source_v1.png` 和 `mimo_protocol_trending_cutout_source_v1.png`；对应生产源
+已登记在美术 manifest 的 `generated_sources`。三张运行时路径也登记为 `mimo.protocol_beacons`，便于后续
+角色特效层按协议读取。当前地图页仍由 `protocol_badges` 程序绘制，遵守本阶段不修改 `src/**` 的边界，
+不会声称这三张图已经替换现有 UI。
+
 目前已有六张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
 生成，画面均保持成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及
 三协议浮标：
@@ -92,5 +111,5 @@
 正脸裁图锁定五官后放行。`extract_v3` 虽去背正常，但嘴角与面部锁定不一致，也已移入
 `../rejected/characters/`，不得作为后续参考。正式 `extract_v4` 的双眼、鼻梁、嘴角和下颌中轴已
 单独近审，通过后才进入运行时；其红键底仅作为生产原图保存，透明审核源和运行时均无可见红键残留。
-后续仍需生成三枚协议浮标；
-每张均须先通过本页门槛，再统一去背、修边和缩放。
+三枚协议浮标已完成去键、修边和缩放；A2 角色包现已齐备。后续若要在地图页替换当前程序徽章，
+必须单独批准 UI 读取改造，不能在美术阶段暗改 `src/**`。
