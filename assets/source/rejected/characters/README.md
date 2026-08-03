@@ -12,6 +12,12 @@
 | `mimo_ready_source_v1.png` | 战斗待机 | 继续继承了幼脸、矮头身、通用紧身衣和羽毛披风问题 |
 | `mimo_defend_source_v1.png` | 防御姿态 | 同一错误身份衍生，且防护弧过大、服装结构继续漂移 |
 
+## 2026-08-03 否决批次
+
+| 原文件 | 原用途 | 否决原因 |
+| --- | --- | --- |
+| `mimo_walk_keyed_source_v2.png`、`mimo_walk_cutout_source_v2.png` | 战斗移动姿态 | 脸部中轴偏移、双眼高度不一致、嘴角歪笑；与躯干正向冲突。虽已完成透明处理，但不得继续进入运行时或作为后续生成参考。 |
+
 唯一有效的角色基准仍是：
 
 - `../../style_bible/mimo_character_style_bible_source_v2.png`

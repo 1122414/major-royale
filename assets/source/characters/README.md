@@ -5,7 +5,7 @@
 
 ## 当前素材
 
-目前已有两张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
+目前已有四张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
 生成，画面均保持成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及
 三协议浮标：
 
@@ -14,11 +14,11 @@
 | `ready` | `mimo_ready_source_v1.png`，1024×1024 原生 RGBA，SHA-256 `3644df47542b83249a7b5be01f3c8b23421138eb93bb8ee850c2aca0970c39d0` | 原生 Alpha 直接审核 | `../../sprites/chars/mimo/pose_ready.png` 与 `../../sprites/chars/player_mimo_extraction.png` |
 | `cast` | `mimo_cast_keyed_source_v1.png`，1254×1254 的 #FF0000 键底原图，SHA-256 `1441daaae37baa2e80bb1daf8e057ea9261931f412d5d3a0957e81c2c8f7a461` | `mimo_cast_cutout_source_v1.png`，soft matte、红键剔除与边缘 RGB 回填后，SHA-256 `5216d2d772d1f7108f46a497c52befbba17256bfaafe1b5be81ca10326484f9f` | `../../sprites/chars/mimo/pose_cast.png` |
 | `defend` | `mimo_defend_source_v1.png`，1024×1024 原生 RGBA，SHA-256 `459694623968807ef29abbbbdbbb1e64e4c0f694736ce73deeb92aba9260afce` | 原生 Alpha 直接审核 | `../../sprites/chars/mimo/pose_defend.png` |
-| `walk` | `mimo_walk_keyed_source_v2.png`，1024×1024 带残余半透明红键的网页原图，SHA-256 `653be33e31a641152c2990b0274c57bac8b48d23d71875797638341166e0c6a3` | `mimo_walk_cutout_source_v2.png`，红键剔除与边缘 RGB 回填后，SHA-256 `7657dde6be7e75811f8f4d67f346adbc9448684b703486f24411355f324f32e0` | `../../sprites/chars/mimo/pose_walk.png` |
+| `walk` | `mimo_walk_source_v3.png`，1024×1024 网页导出 RGBA 原图；透明区带红键残色，SHA-256 `aeec9a9301018e110e8feaf631d9ccf53f1bb604662363dade608b67f1aedc9e` | `mimo_walk_cutout_source_v3.png`，强红键剔除、半透明边缘 RGB 回填后，SHA-256 `f7f5064c0aac0c9ef81f51c7b093cc098f6e2ee9eb33e82583b927e76d18a6b7` | `../../sprites/chars/mimo/pose_walk.png` |
 
 生成会话：<https://chatgpt.com/c/6a7001e1-7be0-83ea-b660-7a1f8158d3e3>
 
-三张运行时文件均为 640×720 RGBA，采用项目既有的透明主体复帧，保留四周安全边距，
+四张运行时文件均为 640×720 RGBA，采用项目既有的透明主体复帧，保留四周安全边距，
 不裁切披风、手部、鞋跟或浮标。`player_mimo_extraction.png` 仍只作为战斗场景当前读取的
 `mimo.battle`，不以 `cast` 覆盖默认待机。
 
@@ -42,7 +42,8 @@
 
 ## 下一步
 
-`ready / cast / defend / walk` 已作为高保真复刻通过并进入运行时。`walk` 的首张网页候选因
-披风横向张开、双臂过宽与表情漂移被否决，未写入本目录。后续仍需在同一网页版会话中生成
+`ready / cast / defend / walk` 已作为高保真复刻通过并进入运行时。旧 `walk_v2` 因面部中轴
+偏移、双眼高度不一致与歪笑，已整体移入 `../rejected/characters/`；正式 `walk_v3` 使用设定板
+正脸裁图锁定五官后放行。后续仍需在同一网页版会话中生成
 `extract / recover`、主立绘、四表情、四方向地图小人与三枚协议浮标；
 每张均须先通过本页门槛，再统一去背、修边和缩放。
