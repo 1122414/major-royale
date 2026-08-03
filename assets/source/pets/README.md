@@ -1,22 +1,23 @@
 # 模因远征元精生产源图
 
-本目录保存元精主图与图标构图源。当前三张主图是 1254×1254 RGB 造型源，三张 256×256
-图标由对应主图等比缩放派生，确保身份不漂移；中性灰蓝展示背景尚未去除，Godot 不得直接引用。
+本目录保存元精主图与图标构图源。三张原始主图是 1254×1254 RGB 造型源，三张 256×256
+原始图标由对应主图等比缩放派生，确保身份不漂移；原始灰蓝展示底保留用于溯源，Godot 不得直接引用。
+相邻的 `*_cutout_source_v1.png` 是已审核的 RGBA 透明源，运行时只使用 `assets/sprites/pets/`。
 
 ## 当前元精
 
 | 数据 ID | 名称 | 主图 | 图标 | 地图主动 | 战斗被动 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `mx_pet_path_moth` | 寻径蛾 | `mx_pet_path_moth_main_source_v1.png` | `mx_pet_path_moth_icon_source_v1.png` | 揭示半径 2 | 开场格挡 3 | 构图通过，待去背 |
-| `mx_pet_cache_fox` | 缓存狐 | `mx_pet_cache_fox_main_source_v1.png` | `mx_pet_cache_fox_icon_source_v1.png` | 延迟最近敌人 1 Tick | 首次生成牌费用 -1 | 构图通过，待去背 |
-| `mx_pet_echo_jelly` | 回声水母 | `mx_pet_echo_jelly_main_source_v1.png` | `mx_pet_echo_jelly_icon_source_v1.png` | 回溯到最近安全点 | 首次跨协议格挡 2 | 构图通过，待去背 |
+| `mx_pet_path_moth` | 寻径蛾 | `mx_pet_path_moth_main_source_v1.png` | `mx_pet_path_moth_icon_source_v1.png` | 揭示半径 2 | 开场格挡 3 | 构图与透明运行时通过 |
+| `mx_pet_cache_fox` | 缓存狐 | `mx_pet_cache_fox_main_source_v1.png` | `mx_pet_cache_fox_icon_source_v1.png` | 延迟最近敌人 1 Tick | 首次生成牌费用 -1 | 构图与透明运行时通过 |
+| `mx_pet_echo_jelly` | 回声水母 | `mx_pet_echo_jelly_main_source_v1.png` | `mx_pet_echo_jelly_icon_source_v1.png` | 回溯到最近安全点 | 首次跨协议格挡 2 | 构图与透明运行时通过 |
 
 建议运行时目标：
 
 - `res://assets/sprites/pets/{id}_main.png`
-- `res://assets/sprites/pets/{id}_icon.png`
+- `res://assets/sprites/pets/{id}_map.png`
 
-最终路径由统一 `ArtCatalog` / 美术 manifest 确定，业务代码只保存元精 ID 与 `main` / `icon`
+最终路径由统一 `ArtCatalog` / 美术 manifest 确定，业务代码只保存元精 ID 与 `main` / `map`
 变体，不自行拼接源图路径。
 
 ## 生成来源
@@ -69,9 +70,24 @@
 - 通过：地图主动和战斗被动通过可数结构与路径关系表达，不依赖文字、数字或通用软件图标；
 - 通过：64×64 同屏仍能快速区分，表情有生命感但没有幼儿比例、夸张嘴型或现成表情包脸；
 - 通过：没有复用现有游戏宠物外形，没有九尾狐、普通水母、无人机或军事装备联想；
-- 待处理：主图和图标仍为 RGB 展示底；元精包含透明玻璃、细触须和柔性带，最终 Alpha 需要
-  专门边缘验证，不能用粗糙阈值直接抠图；
+- 已完成：原始主图和图标仍为 RGB 展示底；对应主图透明审核源为 1254×1254 RGBA，图标透明审核源
+  为 256×256 RGBA，细触须、玻璃和柔性带已做单独边缘验证；
 - 256px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_pet_all_three_256_contact_sheet.png`；
 - 64px 同屏图：
   `/Users/geminchen/.codex/visualizations/2026/07/29/019fabdb-d913-7b12-8b03-0e341de65371/meme_extraction_pet_all_three_64_contact_sheet.png`。
+
+## 透明运行时交付（2026-08-03）
+
+- 三张原始 `*_main_source_v1.png` 和 `*_icon_source_v1.png` 均保持不改；对应新增
+  `*_main_cutout_source_v1.png`（1254×1254 RGBA）与 `*_icon_cutout_source_v1.png`
+  （256×256 RGBA）；图标透明源从同一已通过主图透明源下采样，避免低分辨率 RGB 图再次抠图造成
+  五官、触须或玻璃边缘漂移；
+- `assets/sprites/pets/{id}_main.png` 均为 512×512 RGBA，`{id}_map.png` 均为 128×128 RGBA，
+  既有 manifest 路径和 `main` / `map` 变体不变；
+- 透明处理先建立紧轮廓，再剔除与摄影棚色场连续的低饱和平滑区域。寻径蛾保留两圈路线光环，
+  缓存狐保留 C 形玻璃缓存尾；回声水母单独清除下钟罩的灰底负空间，保留青绿与紫晶双回溯带；
+- 深色棋盘格与 128px 地图缩略图复核通过：三者可依次读为四翼路线、狐身缓存环和钟罩双回溯带，
+  四角 Alpha 均为 0，未保留整块灰蓝展示底；
+- 当前 `tools/standardize_meme_assets.py --current-catalog` 仍读取 RGB 原图，重跑会覆盖本批透明
+  运行时图。本阶段未修改 `tools/**`，后续重导出前必须先让工具读取这些审核透明源。

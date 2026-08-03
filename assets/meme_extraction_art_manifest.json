@@ -233,6 +233,12 @@
     "mx_scanner_array_cutout": "res://assets/source/props/mx_scanner_array_cutout_source_v1.png",
     "mx_route_compressor_cutout": "res://assets/source/props/mx_route_compressor_cutout_source_v1.png",
     "mx_cargo_harness_cutout": "res://assets/source/props/mx_cargo_harness_cutout_source_v1.png",
-    "mx_deployment_scrambler_cutout": "res://assets/source/props/mx_deployment_scrambler_cutout_source_v1.png"
+    "mx_deployment_scrambler_cutout": "res://assets/source/props/mx_deployment_scrambler_cutout_source_v1.png",
+    "mx_pet_path_moth_main_cutout": "res://assets/source/pets/mx_pet_path_moth_main_cutout_source_v1.png",
+    "mx_pet_path_moth_icon_cutout": "res://assets/source/pets/mx_pet_path_moth_icon_cutout_source_v1.png",
+    "mx_pet_cache_fox_main_cutout": "res://assets/source/pets/mx_pet_cache_fox_main_cutout_source_v1.png",
+    "mx_pet_cache_fox_icon_cutout": "res://assets/source/pets/mx_pet_cache_fox_icon_cutout_source_v1.png",
+    "mx_pet_echo_jelly_main_cutout": "res://assets/source/pets/mx_pet_echo_jelly_main_cutout_source_v1.png",
+    "mx_pet_echo_jelly_icon_cutout": "res://assets/source/pets/mx_pet_echo_jelly_icon_cutout_source_v1.png"
   }
 }
