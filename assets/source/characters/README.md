@@ -5,11 +5,22 @@
 
 ## 当前素材
 
-目前没有通过的单体角色源图。新待机测试保存在
-`../candidates/characters/mimo_ready_candidate_v2.png`，等待用户审美确认；
-确认前不继续批量生成。
+`mimo_ready_source_v1.png` 是当前唯一放行的单体角色生产源图：1024×1024 RGBA，
+SHA-256 为
+`3644df47542b83249a7b5be01f3c8b23421138eb93bb8ee850c2aca0970c39d0`。
+它由网页版 ChatGPT 在只上传角色设定板的独立会话中生成，保留原生 Alpha；画面已恢复
+成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及三协议浮标。
 
-历史生成会话：<https://chatgpt.com/c/6a69a403-8e74-83ea-974a-f49024f34a95>
+生成会话：<https://chatgpt.com/c/6a7001e1-7be0-83ea-b660-7a1f8158d3e3>
+
+运行时派生为下列两个同画布文件，均为 640×720 RGBA；采用项目既有的透明主体复帧，
+保留四周安全边距，不裁切披风、手部或浮标：
+
+- `../../sprites/chars/mimo/pose_ready.png`：姿态目录的 `ready`；
+- `../../sprites/chars/player_mimo_extraction.png`：战斗场景当前读取的 `mimo.battle`。
+
+早期连帽技术员版以及幼脸、矮头身、服装简化与羽毛披风漂移的候选，均不得作为姿态、头像
+或地图小人的参考。
 
 固定参考：
 
@@ -28,5 +39,6 @@
 
 ## 下一步
 
-先通过一张 `ready` 高保真复刻测试；通过后再生成
-`cast / defend / walk / extract / recover`，最后统一去背、修边和缩放。
+`ready` 已作为第一张高保真复刻通过并进入运行时。后续仍需在同一网页版会话中生成
+`cast / defend / walk / extract / recover`、主立绘、四表情、四方向地图小人与三枚协议浮标；
+每张均须先通过本页门槛，再统一去背、修边和缩放。
