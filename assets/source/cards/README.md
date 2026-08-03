@@ -24,6 +24,9 @@
 | `mx_test_pull_source_v1.png` | `mx_test_pull` | 抽取命运 / 校准型 | 1254×1254 RGB | 源图通过 |
 | `mx_pity_echo_source_v1.png` | `mx_pity_echo` | 抽取命运 / 回响型 | 1254×1254 RGB | 源图通过 |
 | `mx_double_gold_source_v1.png` | `mx_double_gold` | 抽取命运 / 双体结果型 | 1254×1254 RGB | 源图通过 |
+| `mx_bottom_fish_source_v1.png` | `mx_bottom_fish` | 抽取命运 / 下坠型 | 1254×1254 RGB | 源图通过 |
+| `mx_grand_pity_source_v1.png` | `mx_grand_pity` | 抽取命运 / 大保底型 | 1254×1254 RGB | 源图通过 |
+| `mx_luck_balance_source_v1.png` | `mx_luck_balance` | 抽取命运 / 平衡型 | 1254×1254 RGB | 源图通过 |
 
 网页版生成会话：
 
@@ -50,6 +53,9 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 试抽：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-d296cb37-97a9-4810-9780-cab7d0b5c85a.png`
 - 保底回响：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-38393398-0329-4ea4-9100-dabaa15eebf1.png`
 - 双金（压低金色版）：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-7b90554a-0bb5-4cba-b5d5-049ffb5f554b.png`
+- 底池（放大主体版）：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-878f2215-b587-4c1e-9a02-eaf81a218956.png`
+- 大保底：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-e3d89a97-2aed-466c-bede-e341cae9a9ac.png`
+- 运势平衡：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-c0a0dfe2-3fb7-448c-86f5-3bb52d104b71.png`
 
 版本适配首稿中央出现伪文字，未进入项目；保留构图后定点重绘为无文字的灰珍珠档案膜，
 项目内仅归档修正版。
@@ -110,6 +116,15 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 
 `mx_double_gold_source_v1.png` 的 SHA-256：
 `3ec48e336089a60e55ce3d9b90b61977c67c9a22cf5776257ed28e406ce916cf`。
+
+`mx_bottom_fish_source_v1.png` 的 SHA-256：
+`c721f40546ccfe06414960b2cb71fd07d9b4805284f9513abba05fdbde89c1cd`。
+
+`mx_grand_pity_source_v1.png` 的 SHA-256：
+`377d2e94cf03f41c73373d2184f1e23f03d36c061bb9e2dff4312d7d55fea18c`。
+
+`mx_luck_balance_source_v1.png` 的 SHA-256：
+`d2288feeae06ddc570d5f7d01058cdb442a380cb3932c3b84fe5cac5f7a7607e`。
 
 ## 放行结论
 
@@ -225,14 +240,35 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 通过：缩至 128×128 时双棱晶交叉关系仍清楚，没有文字、卡框或角色；
 - 运行时处理：缩放为 512×512，并检查稀有度卡框不会遮挡交叉中心。
 
+`mx_bottom_fish`：
+
+- 通过：上方被裁切的深青抽取环与下坠紫晶形成明确垂直负空间，表达低结果下沉，不使用字面鱼形；
+- 通过：放大下坠主体后在 128×128 仍能读出下行方向，石墨档案植物只做低对比边界；
+- 通过：没有文字、角色、白底、纯蓝或暖黄背景，材质与抽卡命运组保持一致；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮挡下坠轨迹。
+
+`mx_grand_pity`：
+
+- 通过：单枚大型紫晶从深青档案环中升起，三道细香槟金轨道只做大保底强调；
+- 通过：缩至 128×128 时紫晶、环和轨道仍能分层，不依赖数字或伪文字；
+- 通过：石墨护页、灰玉绿植物与深青玻璃延续既有材质，没有暖黄泛光；
+- 运行时处理：缩放为 512×512，并检查稀有度卡框不会压住晶体顶端。
+
+`mx_luck_balance`：
+
+- 通过：两枚紫晶在深青环两侧等高相对，中央石墨轴与小型香槟金配重表达平衡，不直接使用秤或 UI 图标；
+- 通过：缩至 128×128 时左右对称关系和中心轴仍清楚，珊瑚只作为校准点；
+- 通过：背景为低对比档案植物，没有白底、纯蓝、军用设施或暖黄污染；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮挡中心轴和配重。
+
 ## 下一步
 
-三类构图模板样例已经全部通过，当前共有 17 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
+三类构图模板样例已经全部通过，当前共有 20 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
 
-- 45 个 `card_art` ID 中，已有上述 17 张同时具备通过源图和运行时文件；
+- 45 个 `card_art` ID 中，已有上述 20 张同时具备通过源图和运行时文件；
 - `mx_ten_pull`、`mx_reverse_track`、`mx_soul_hit`、`mx_one_click_clear`、`mx_en_ne`、
   `mx_flame_marketing`、`mx_global_comeback` 仅有历史 512×512 运行时图，不能倒推为生产源；
-- 其余 21 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
+- 其余 18 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
   `../../../docs/7.27版本docs/2026-07-30_全量美术素材生产清单.md` 第 28 节。
 
 下一轮从抽卡命运组继续。优先接受网页版生成的单张、无文字、≥1024×1024 源图；若网页版受限，
