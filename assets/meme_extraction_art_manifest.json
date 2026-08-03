@@ -239,6 +239,12 @@
     "mx_pet_cache_fox_main_cutout": "res://assets/source/pets/mx_pet_cache_fox_main_cutout_source_v1.png",
     "mx_pet_cache_fox_icon_cutout": "res://assets/source/pets/mx_pet_cache_fox_icon_cutout_source_v1.png",
     "mx_pet_echo_jelly_main_cutout": "res://assets/source/pets/mx_pet_echo_jelly_main_cutout_source_v1.png",
-    "mx_pet_echo_jelly_icon_cutout": "res://assets/source/pets/mx_pet_echo_jelly_icon_cutout_source_v1.png"
+    "mx_pet_echo_jelly_icon_cutout": "res://assets/source/pets/mx_pet_echo_jelly_icon_cutout_source_v1.png",
+    "mx_contract_samples_cutout": "res://assets/source/contracts/mx_contract_samples_cutout_source_v1.png",
+    "mx_contract_elite_core_cutout": "res://assets/source/contracts/mx_contract_elite_core_cutout_source_v1.png",
+    "mx_contract_reveal_cutout": "res://assets/source/contracts/mx_contract_reveal_cutout_source_v1.png",
+    "mx_contract_treasure_cutout": "res://assets/source/contracts/mx_contract_treasure_cutout_source_v1.png",
+    "mx_contract_core_event_cutout": "res://assets/source/contracts/mx_contract_core_event_cutout_source_v1.png",
+    "mx_contract_boss_cutout": "res://assets/source/contracts/mx_contract_boss_cutout_source_v1.png"
   }
 }

@@ -1,6 +1,6 @@
 # 契约徽章源图
 
-本目录保留模因远征六种契约的生成器原始 PNG。运行时统一由
+本目录保留模因远征六种契约的原始 RGB 生产 PNG 与已审核 RGBA 透明源。运行时统一由
 `ArtCatalog.contract_texture(contract_id)` 加载：
 
 `res://assets/sprites/contracts/{contract_id}.png`
@@ -53,10 +53,14 @@
 | `mx_contract_core_event_source_v1.png` | `c15e981390eef4afff093889082b37452cb0c2c956c0a99527208750106f8fb5` |
 | `mx_contract_boss_source_v1.png` | `3699d2f7f2e50c22b7d192a4001afcf991c58122ddd9d41fe1921477a6b1336f` |
 
-## 当前验收与待处理
+## 当前验收与透明运行时交付
 
-- 六张源图均为 1254×1254、8-bit RGB、非隔行 PNG；
-- 128×128 和 64×64 的 3×2 同屏检查均通过，六种中央符号互不混淆；
-- 当前只放行造型。所有图片仍带灰蓝实色背景，不能直接作为透明运行时徽章；
-- 正式接入前统一去背、检查金属外缘和紫晶校验钉 Alpha，再导出至少 128×128 主图；
-- 去背前不得用近似色键批量删除珍珠背板或青绿玻璃高光。
+- 六张原始 `*_source_v1.png` 均为 1254×1254、8-bit RGB、非隔行 PNG，并保持不改；
+- 对应新增 `*_cutout_source_v1.png`，均为同画布 1254×1254 RGBA 审核源；既有
+  `assets/sprites/contracts/{id}.png` 均更新为 256×256 RGBA，未改变 ID 或运行时路径；
+- 透明处理只剔除与画布边缘连通的平滑灰蓝摄影棚区域，保留八边形石墨底座、珍珠背板、
+  香槟金夹扣、紫晶校验钉和中央青绿玻璃；未使用近似色键批量删除珍珠或玻璃高光；
+- 深色棋盘格、128×128 和 64×64 的 3×2 同屏复核通过：三样本、单核心、十格阵列、双藏箱、
+  单环核心和三环 Boss 仍可区分，四角 Alpha 均为 0，未保留整块灰蓝展示底；
+- 当前 `tools/standardize_meme_assets.py --current-catalog` 仍读取 RGB 原图，重跑会覆盖本批透明
+  运行时图。本阶段未修改 `tools/**`，后续重导出前必须先让工具读取这些审核透明源。
