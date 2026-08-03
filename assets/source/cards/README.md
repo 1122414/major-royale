@@ -36,6 +36,9 @@
 | `mx_merge_cards_source_v1.png` | `mx_merge_cards` | 版本循环 / 合并型 | 1254×1254 RGB | 源图通过 |
 | `mx_repeater_source_v1.png` | `mx_repeater` | 版本循环 / 中继型 | 1254×1254 RGB | 源图通过 |
 | `mx_perfect_axis_source_v1.png` | `mx_perfect_axis` | 版本循环 / 完美轴型 | 1254×1254 RGB | 源图通过 |
+| `mx_like_source_v1.png` | `mx_like` | 热榜协议 / 热度脉冲型 | 1254×1254 RGB | 源图通过 |
+| `mx_forward_source_v1.png` | `mx_forward` | 热榜协议 / 信号转发型 | 1254×1254 RGB | 源图通过 |
+| `mx_break_defense_source_v1.png` | `mx_break_defense` | 热榜协议 / 破防冲击型 | 1254×1254 RGB | 源图通过 |
 
 网页版生成会话：
 
@@ -77,6 +80,12 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 合并：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-4247f6a5-55b7-4aa9-9498-3ef0532c626c.png`
 - 中继：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-bd57fed6-f26a-4628-8afb-08d8cab88df4.png`
 - 完美轴：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-b53620c1-963e-48b6-8f3f-7211bcbbbd6e.png`
+
+热榜协议组首批 Codex 候选：
+
+- 点赞脉冲：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-1e1a1ecf-634b-4c2b-80e5-954285ec8805.png`
+- 信号转发：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-47ed6f5b-2e44-4010-a738-c231e6c39dd4.png`
+- 破防冲击：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-132fa4b0-8be0-46d5-b811-bcf660a704fc.png`
 
 版本适配首稿中央出现伪文字，未进入项目；保留构图后定点重绘为无文字的灰珍珠档案膜，
 项目内仅归档修正版。
@@ -173,6 +182,15 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 
 `mx_perfect_axis_source_v1.png` 的 SHA-256：
 `fb7a57fa645f6d1de6e70e8a79c80cf884cb5ce28895b8fef3227bad80688616`。
+
+`mx_like_source_v1.png` 的 SHA-256：
+`f6b9083d2e472b08fbfa0049a101c2c6d06e53fe91d65e5d74718fda3611b2ce`。
+
+`mx_forward_source_v1.png` 的 SHA-256：
+`993968a35aa458a9130e959e7dc6b508dc5d54b8c8e26b185952ae15c8abf77d`。
+
+`mx_break_defense_source_v1.png` 的 SHA-256：
+`a42c03bf2349032cddd3bbc56093da74c7b478ddcbd7b3658cb88ae097c5fab8`。
 
 ## 放行结论
 
@@ -372,16 +390,37 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 通过：整体保持冷静深青背景，没有白底、纯蓝或暖黄泛光；
 - 运行时处理：缩放为 512×512，并检查卡框不会遮住晶体尖端和上下轴点。
 
+`mx_like`：
+
+- 通过：紫晶档案火花被单点珊瑚脉冲激活，深青玻璃光晕表达热度上升，不使用点赞手势或社交图标；
+- 通过：缩至 128×128 时中心火花、珊瑚脉冲和环形光晕仍可读，背景没有暖色泛滥；
+- 通过：石墨档案碎片、灰玉绿叶片与既有卡图保持同一材质语言；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮挡中心脉冲。
+
+`mx_forward`：
+
+- 通过：紫晶信号连续穿过三层深青环并带出一张珍珠灰档案页，表达转发与抽牌，不使用分享箭头；
+- 通过：缩至 128×128 时左到右运动、三层环和末端档案页仍清楚；
+- 通过：香槟金只做末端结果高光，珊瑚只做热度脉冲，整体不偏暖黄；
+- 运行时处理：缩放为 512×512，并检查卡框不会压住末端档案页。
+
+`mx_break_defense`：
+
+- 通过：紫晶冲击沿对角线击穿石墨档案护板，珊瑚裂缝把破防与热度连接起来；
+- 通过：缩至 128×128 时护板、裂缝和冲击方向仍能分层，没有人物或中世纪盾牌；
+- 通过：深青环、灰玉绿碎片和紫晶主体延续现有攻击卡材质；
+- 运行时处理：缩放为 512×512，并检查普通攻击卡框不会遮挡冲击尖端。
+
 ## 下一步
 
-三类构图模板样例已经全部通过，当前共有 29 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
+三类构图模板样例已经全部通过，当前共有 32 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
 
-- 45 个 `card_art` ID 中，已有上述 29 张同时具备通过源图和运行时文件；
+- 45 个 `card_art` ID 中，已有上述 32 张同时具备通过源图和运行时文件；
 - `mx_ten_pull`、`mx_reverse_track`、`mx_soul_hit`、`mx_one_click_clear`、`mx_en_ne`、
   `mx_flame_marketing`、`mx_global_comeback` 仅有历史 512×512 运行时图，不能倒推为生产源；
-- 其余 9 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
+- 其余 6 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
   `../../../docs/7.27版本docs/2026-07-30_全量美术素材生产清单.md` 第 28 节。
 
-下一轮从版本循环组继续。优先接受网页版生成的单张、无文字、≥1024×1024 源图；若网页版受限，
+下一轮从热榜协议组继续。优先接受网页版生成的单张、无文字、≥1024×1024 源图；若网页版受限，
 须明确记录并使用已获确认的 Codex 生图回退，仍需逐张通过 128×128 缩略图和同屏综合色板审查，
 再导出既有 512×512 运行时路径；不得借用其他世界卡图，也不得用放大后的旧运行时图冒充源图。
