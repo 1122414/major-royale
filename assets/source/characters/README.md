@@ -5,19 +5,20 @@
 
 ## 当前素材
 
-`mimo_ready_source_v1.png` 是当前唯一放行的单体角色生产源图：1024×1024 RGBA，
-SHA-256 为
-`3644df47542b83249a7b5be01f3c8b23421138eb93bb8ee850c2aca0970c39d0`。
-它由网页版 ChatGPT 在只上传角色设定板的独立会话中生成，保留原生 Alpha；画面已恢复
-成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及三协议浮标。
+目前已有两张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
+生成，画面均保持成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及
+三协议浮标：
+
+| 姿态 | 网页原始图 | 透明审核源 | 运行时 |
+| --- | --- | --- | --- |
+| `ready` | `mimo_ready_source_v1.png`，1024×1024 原生 RGBA，SHA-256 `3644df47542b83249a7b5be01f3c8b23421138eb93bb8ee850c2aca0970c39d0` | 原生 Alpha 直接审核 | `../../sprites/chars/mimo/pose_ready.png` 与 `../../sprites/chars/player_mimo_extraction.png` |
+| `cast` | `mimo_cast_keyed_source_v1.png`，1254×1254 的 #FF0000 键底原图，SHA-256 `1441daaae37baa2e80bb1daf8e057ea9261931f412d5d3a0957e81c2c8f7a461` | `mimo_cast_cutout_source_v1.png`，soft matte、红键剔除与边缘 RGB 回填后，SHA-256 `5216d2d772d1f7108f46a497c52befbba17256bfaafe1b5be81ca10326484f9f` | `../../sprites/chars/mimo/pose_cast.png` |
 
 生成会话：<https://chatgpt.com/c/6a7001e1-7be0-83ea-b660-7a1f8158d3e3>
 
-运行时派生为下列两个同画布文件，均为 640×720 RGBA；采用项目既有的透明主体复帧，
-保留四周安全边距，不裁切披风、手部或浮标：
-
-- `../../sprites/chars/mimo/pose_ready.png`：姿态目录的 `ready`；
-- `../../sprites/chars/player_mimo_extraction.png`：战斗场景当前读取的 `mimo.battle`。
+三张运行时文件均为 640×720 RGBA，采用项目既有的透明主体复帧，保留四周安全边距，
+不裁切披风、手部、鞋跟或浮标。`player_mimo_extraction.png` 仍只作为战斗场景当前读取的
+`mimo.battle`，不以 `cast` 覆盖默认待机。
 
 早期连帽技术员版以及幼脸、矮头身、服装简化与羽毛披风漂移的候选，均不得作为姿态、头像
 或地图小人的参考。
@@ -39,6 +40,6 @@ SHA-256 为
 
 ## 下一步
 
-`ready` 已作为第一张高保真复刻通过并进入运行时。后续仍需在同一网页版会话中生成
-`cast / defend / walk / extract / recover`、主立绘、四表情、四方向地图小人与三枚协议浮标；
+`ready / cast` 已作为高保真复刻通过并进入运行时。后续仍需在同一网页版会话中生成
+`defend / walk / extract / recover`、主立绘、四表情、四方向地图小人与三枚协议浮标；
 每张均须先通过本页门槛，再统一去背、修边和缩放。
