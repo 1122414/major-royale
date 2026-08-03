@@ -17,6 +17,22 @@
 `../../sprites/chars/mimo/key_art.png` 保留同尺寸透明运行时版，供后续角色档案与非战斗展示界面
 按实际容器裁切；当前 `ArtCatalog` 未声明主立绘字段，因此不擅自改变 manifest 或 UI 引用。
 
+## 已通过四表情头像
+
+`mimo_expression_sheet_source_v2.png` 是 1254×1254 的网页版红键底四格生产板，SHA-256
+`5ffdbda9bc35cb6fa652dfbfc86ec4cce6c41740049238d362fa90ebd376cd6a`。四格按左上、右上、左下、右下
+依次对应 `neutral / alert / determined / relieved`。每格在保留原始肩部构图后独立去键、边缘去溢色，
+放大为 1024×1024 审核透明源，并导出 512×512 运行时头像：
+
+| 表情 | 透明审核源 SHA-256 | 运行时 |
+| --- | --- | --- |
+| `neutral` | `79e5562814c60b368b5ec627edec1d1c6e3e162be7c22f31b53d16a80d4fb2a0` | `../../sprites/chars/mimo/portrait_neutral.png` |
+| `alert` | `22ee38c53122ebc8b1bf4818ccf8ccb261d288c1434a1665c8f87353f69c6b1e` | `../../sprites/chars/mimo/portrait_alert.png` |
+| `determined` | `46ee2f1a58733dd5477d296bd00d462b532282cc31549765fd6e1b75f660d3fa` | `../../sprites/chars/mimo/portrait_determined.png` |
+| `relieved` | `19de37dc8ecf9a7ab810f77e9aedc206bad7b8192554a5bc8efdf1d74bfa133d` | `../../sprites/chars/mimo/portrait_relieved.png` |
+
+旧的连帽灰发头像只作为被替换运行时版本，不得再作为弥默身份、表情或地图小人的视觉参考。
+
 目前已有六张放行的单体角色生产源图，均由网页版 ChatGPT 在只上传角色设定板的独立会话中
 生成，画面均保持成年冷峻面部、层次紫发、黑色交叉胸衣、完整黑丝、深海军蓝紫晶长披风及
 三协议浮标：
@@ -61,5 +77,5 @@
 正脸裁图锁定五官后放行。`extract_v3` 虽去背正常，但嘴角与面部锁定不一致，也已移入
 `../rejected/characters/`，不得作为后续参考。正式 `extract_v4` 的双眼、鼻梁、嘴角和下颌中轴已
 单独近审，通过后才进入运行时；其红键底仅作为生产原图保存，透明审核源和运行时均无可见红键残留。
-后续仍需生成四表情、四方向地图小人与三枚协议浮标；
+后续仍需生成四方向地图小人与三枚协议浮标；
 每张均须先通过本页门槛，再统一去背、修边和缩放。

@@ -204,7 +204,7 @@
     "protocol_badges"
   ],
   "generated_sources": {
-    "mimo_expressions": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_expressions_source_v1.png",
+    "mimo_expressions": "res://assets/source/characters/mimo_expression_sheet_source_v2.png",
     "mimo_key_poses": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_key_poses_source_v1.png",
     "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png"
   }
