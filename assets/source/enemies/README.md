@@ -69,7 +69,8 @@
 - 已处理：1254×1254 Alpha 主图、1024×1024 战斗图、128×128 地图移动图标与
   1024×1024 受击遮罩已经通过；
 - 已完成：九只怪物的运行时三件套；
-- 待制作：精英 / Boss 阶段变化层。
+- 已处理：巢主召唤层与零号维护者三阶段层已经接入；1254×1254 源图仍待真正超分到
+  ≥1536×1536 生产母版。
 
 `mx_vault_guardian`：
 
@@ -220,8 +221,40 @@
 - `mx_zero_maintainer_cutout_source_v1.png`：
   `ff6b8ae7a03818744e7deabea5a9e52e324f5d6be29c0ba6c6db27351e8fe842`。
 
+## 精英 / Boss 阶段变化层
+
+四张阶段变化层采用“独立透明叠层”而不是重新绘制整只怪物，确保战斗本体、锚点和命中遮罩
+不会随阶段漂移：
+
+| Manifest phase ID | 语义 | 内置生图原始文件 | 正式运行时 |
+| --- | --- | --- | --- |
+| `mx_nest_master / summon` | 放射根系激活与三枚召唤芽 | `call_DJeCqdLl2IlqJbhAIE30TR9i.png` | `mx_nest_master_summon_overlay_hd_v1.png` |
+| `mx_zero_maintainer / repair` | 冷白青色修复环、补丁与扫描线 | `call_dhHkNt9VRqKDIyKPZDvIOARA.png` | `mx_zero_maintainer_phase1_repair_overlay_hd_v4.png` |
+| `mx_zero_maintainer / inflation` | 珊瑚红紫膨胀环与过载版本块 | `call_MM8XgxWSUHC0RXpUhLI2lxZ6.png` | `mx_zero_maintainer_phase2_inflation_overlay_hd_v1.png` |
+| `mx_zero_maintainer / rollback` | 紫青反向残影环与回滚碎片 | `call_AByqLKOcH3lvQmpDaKO0IgNj.png` | `mx_zero_maintainer_phase3_rollback_overlay_hd_v1.png` |
+
+四张审核透明源保存在 `phase_layers/cutouts/`，均为 1254×1254 RGBA；对应运行时保存在
+`res://assets/sprites/effects/enemies/`，均为 1024×1024 RGBA。业务代码只通过
+`ArtCatalog.enemy_phase_texture(enemy_id, phase_id)` 读取，不自行拼接路径。
+
+修复阶段的首版纯黄键底让珍珠面板出现暖黄污染，第二版纯品红又污染中央扫描线，均已否决。
+正式版使用纯红键底并执行 soft matte、despill 与边缘 RGB 回填，最终只保留珍珠白、银蓝和
+青色。四张与对应怪物叠放到真实战斗背景后通过：召唤层没有遮住孵化柱，三张 Boss 层都集中
+在环组区域，底部卡牌和状态 UI 安全区不受影响。
+
+透明源 SHA-256：
+
+- `mx_nest_master_summon_overlay_source_v1.png`：
+  `641b3eaea27be61d6c40a2b8ed63587ba99816cfaf742ebc2a33076c23e2370a`；
+- `mx_zero_maintainer_phase1_repair_overlay_source_v4.png`：
+  `51543799ff01eb2bdb55332a4467d8e845b10489949e040a597408f110b26351`；
+- `mx_zero_maintainer_phase2_inflation_overlay_source_v1.png`：
+  `0132189470cb4154fb39a4c488db3b01ee02018e67db78305382baa0f6629b28`；
+- `mx_zero_maintainer_phase3_rollback_overlay_source_v1.png`：
+  `5ee848d62969f312656a8b083b4c12bc0db80ad5b4c11642cadc466546f99260`。
+
 ## 下一步
 
-九只怪物战斗构图与透明运行时三件套已经齐备。下一批制作四张精英 / Boss 阶段变化层；
-零号维护者当前 1254×1254 透明源图只作为运行时过渡母版，仍需真正的 AI 超分版本满足
-Boss ≥1536×1536 的生产要求。
+九只怪物战斗构图、透明运行时三件套与四张阶段叠层已经齐备。下一批进入角色套图和剩余卡牌；
+零号维护者本体与四张阶段叠层当前 1254×1254 透明源图只作为运行时过渡母版，仍需真正的
+AI 超分版本满足 Boss / 阶段层 ≥1536×1536 的生产要求。

@@ -118,7 +118,9 @@
       "battle": "res://assets/sprites/chars/enemies/mx_nest_master_hd_v1.png",
       "map": "res://assets/sprites/map/enemies/mx_nest_master_hd_v1.png",
       "hit_mask": "res://assets/sprites/masks/enemies/mx_nest_master_hit_v1.png",
-      "phase_layers": {}
+      "phase_layers": {
+        "summon": "res://assets/sprites/effects/enemies/mx_nest_master_summon_overlay_hd_v1.png"
+      }
     },
     "mx_red_executor": {
       "battle": "res://assets/sprites/chars/enemies/mx_red_executor_hd_v1.png",
@@ -130,7 +132,11 @@
       "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer_hd_v1.png",
       "map": "res://assets/sprites/map/enemies/mx_zero_maintainer_hd_v1.png",
       "hit_mask": "res://assets/sprites/masks/enemies/mx_zero_maintainer_hit_v1.png",
-      "phase_layers": {}
+      "phase_layers": {
+        "repair": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase1_repair_overlay_hd_v4.png",
+        "inflation": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase2_inflation_overlay_hd_v1.png",
+        "rollback": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase3_rollback_overlay_hd_v1.png"
+      }
     }
   },
   "items": {
