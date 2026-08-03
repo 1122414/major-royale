@@ -33,6 +33,9 @@
 | `mx_grid_step_source_v1.png` | `mx_grid_step` | 版本循环 / 网格步型 | 1254×1254 RGB | 源图通过 |
 | `mx_save_source_v1.png` | `mx_save` | 版本循环 / 存档锚型 | 1254×1254 RGB | 源图通过 |
 | `mx_axis_stall_source_v1.png` | `mx_axis_stall` | 版本循环 / 轴停滞型 | 1254×1254 RGB | 源图通过 |
+| `mx_merge_cards_source_v1.png` | `mx_merge_cards` | 版本循环 / 合并型 | 1254×1254 RGB | 源图通过 |
+| `mx_repeater_source_v1.png` | `mx_repeater` | 版本循环 / 中继型 | 1254×1254 RGB | 源图通过 |
+| `mx_perfect_axis_source_v1.png` | `mx_perfect_axis` | 版本循环 / 完美轴型 | 1254×1254 RGB | 源图通过 |
 
 网页版生成会话：
 
@@ -71,6 +74,9 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 网格步：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-bd890a2e-4dee-4301-9f1d-abdf1824ccf6.png`
 - 存档锚：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-56332b51-bc72-4f6f-9913-ae1c0d74dd60.png`
 - 轴停滞：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-2427b0c3-6c94-4fbe-a914-2e7f7c2ae93f.png`
+- 合并：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-4247f6a5-55b7-4aa9-9498-3ef0532c626c.png`
+- 中继：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-bd57fed6-f26a-4628-8afb-08d8cab88df4.png`
+- 完美轴：`~/.codex/generated_images/019fb3c4-bb64-7012-b8ee-d55dbc5b1e86/exec-b53620c1-963e-48b6-8f3f-7211bcbbbd6e.png`
 
 版本适配首稿中央出现伪文字，未进入项目；保留构图后定点重绘为无文字的灰珍珠档案膜，
 项目内仅归档修正版。
@@ -158,6 +164,15 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 
 `mx_axis_stall_source_v1.png` 的 SHA-256：
 `54ef16a1606856e5041b4057130ab47604d1b9ca1b69bf3470dc54eabfdc6943`。
+
+`mx_merge_cards_source_v1.png` 的 SHA-256：
+`f844ede3424e2da78ab9adbe8620654ff17cc0c969680ef4d7fe22dbcb3eb37a`。
+
+`mx_repeater_source_v1.png` 的 SHA-256：
+`254f0aacbadc1ca6c9c4d62c2de778092d2988b773d2637b9ea2f188aa5cac83`。
+
+`mx_perfect_axis_source_v1.png` 的 SHA-256：
+`fb7a57fa645f6d1de6e70e8a79c80cf884cb5ce28895b8fef3227bad80688616`。
 
 ## 放行结论
 
@@ -336,14 +351,35 @@ Codex 内置生图（网页版触发频率限制后，经用户明确授权切�
 - 通过：珊瑚只占断点小面积，整体保持深青—紫晶—石墨统一综合色板；
 - 运行时处理：缩放为 512×512，并检查卡框不会遮挡探针与裂缝交点。
 
+`mx_merge_cards`：
+
+- 通过：两片石墨档案板向内折合并成单枚紫晶核心，灰玉绿合并丝和珊瑚接缝表达合并过程；
+- 通过：缩至 128×128 时双板、中心融合和单一结果核心仍清楚，没有卡牌 UI 或文字；
+- 通过：深青环、档案植物和紫晶材质与版本循环组统一，亮线不抢主体；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮住融合接缝。
+
+`mx_repeater`：
+
+- 通过：单枚紫晶依次穿过三个深青玻璃中继节点，灰玉绿回响线和珊瑚脉冲点表达中继；
+- 通过：缩至 128×128 时节点顺序、左到右运动和前景晶体仍能分辨，没有电路板 UI；
+- 通过：石墨碎片与档案植物压低背景对比，保持统一深青—紫晶—石墨基调；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮挡首尾节点。
+
+`mx_perfect_axis`：
+
+- 通过：单枚紫晶严格落在深青环的纵向轴线上，香槟金刻度和灰玉绿对称线表达完美对齐；
+- 通过：缩至 128×128 时中心轴、晶体和环仍可读，几何感来自材质而非瞄准 UI；
+- 通过：整体保持冷静深青背景，没有白底、纯蓝或暖黄泛光；
+- 运行时处理：缩放为 512×512，并检查卡框不会遮住晶体尖端和上下轴点。
+
 ## 下一步
 
-三类构图模板样例已经全部通过，当前共有 26 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
+三类构图模板样例已经全部通过，当前共有 29 张新卡牌源图通过。2026-08-03 的实存覆盖复核确认：
 
-- 45 个 `card_art` ID 中，已有上述 26 张同时具备通过源图和运行时文件；
+- 45 个 `card_art` ID 中，已有上述 29 张同时具备通过源图和运行时文件；
 - `mx_ten_pull`、`mx_reverse_track`、`mx_soul_hit`、`mx_one_click_clear`、`mx_en_ne`、
   `mx_flame_marketing`、`mx_global_comeback` 仅有历史 512×512 运行时图，不能倒推为生产源；
-- 其余 12 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
+- 其余 9 个 `card_art` 路径尚无对应 PNG，详细 ID 清单与三批次顺序见
   `../../../docs/7.27版本docs/2026-07-30_全量美术素材生产清单.md` 第 28 节。
 
 下一轮从版本循环组继续。优先接受网页版生成的单张、无文字、≥1024×1024 源图；若网页版受限，
