@@ -76,8 +76,18 @@ func _render(success: bool) -> void:
 		int(settlement.get("samples_balance", 0)),
 		int(settlement.get("account_level", 1)),
 	]
+	var raw_cargo_lines: Array = (
+		settlement.get("extracted_names", []) if success else settlement.get("lost_names", [])
+	)
+	var cargo_lines: Array = raw_cargo_lines.duplicate()
+	var emergency_sacrifice: Dictionary = state.extraction.get("emergency_sacrifice", {})
+	if success and not emergency_sacrifice.is_empty():
+		cargo_lines.append("应急抛载：%s（估值 %d）" % [
+			str(emergency_sacrifice.get("name", "未知货物")),
+			int(emergency_sacrifice.get("value", 0)) * int(emergency_sacrifice.get("quantity", 1)),
+		])
 	cargo_label.text = _format_list(
-		settlement.get("extracted_names", []) if success else settlement.get("lost_names", []),
+		cargo_lines,
 		"没有带出货物。" if success else "没有新货物可丢失。"
 	)
 	var gear_lines: Array[String] = []
@@ -160,6 +170,8 @@ func _method_name(method: String) -> String:
 			return "快速撤离"
 		"core":
 			return "核心撤离"
+		"emergency":
+			return "应急抛载撤离"
 	return "稳定撤离"
 
 

@@ -192,12 +192,32 @@ def test_meme_extraction_runtime_art_manifest():
     manifest_path = ROOT / "assets" / "meme_extraction_art_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["world_id"] == "meme_extraction"
-    assert len(manifest["backgrounds"]) == 4
-    assert len(manifest["card_art"]) == 12
+    assert set(manifest["backgrounds"]) == {
+        "map",
+        "battle_corridor",
+        "battle_version_garden",
+        "battle_treasure",
+        "battle_extraction",
+        "battle_nest_courtyard",
+        "battle_zero_maintenance",
+        "archive_hall",
+    }
+    extraction_card_ids = {
+        card_id
+        for card_id, card in _load_all_cards().items()
+        if card.get("world_id") == "meme_extraction"
+    }
+    assert set(manifest["card_art"]) == extraction_card_ids
     assert len(manifest["mimo"]["directions"]) == 4
     assert len(manifest["mimo"]["expressions"]) == 4
     assert len(manifest["mimo"]["poses"]) == 6
+    assert len(manifest["mimo"]["protocol_beacons"]) == 3
     assert len(manifest["enemies"]) == 9
+    assert len(manifest["items"]) == 6
+    assert len(manifest["equipment"]) == 12
+    assert len(manifest["pets"]) == 3
+    assert len(manifest["events"]) == 10
+    assert len(manifest["contracts"]) == 6
 
     def resolve(resource_path: str) -> Path:
         assert resource_path.startswith("res://")
@@ -209,8 +229,16 @@ def test_meme_extraction_runtime_art_manifest():
     runtime_paths += list(manifest["mimo"]["directions"].values())
     runtime_paths += list(manifest["mimo"]["expressions"].values())
     runtime_paths += list(manifest["mimo"]["poses"].values())
+    runtime_paths += list(manifest["mimo"]["protocol_beacons"].values())
     for enemy in manifest["enemies"].values():
-        runtime_paths += [enemy["battle"], enemy["map"]]
+        runtime_paths += [enemy["battle"], enemy["map"], enemy["hit_mask"]]
+        runtime_paths += list(enemy.get("phase_layers", {}).values())
+    runtime_paths += list(manifest["items"].values())
+    runtime_paths += list(manifest["equipment"].values())
+    runtime_paths += list(manifest["events"].values())
+    runtime_paths += list(manifest["contracts"].values())
+    for pet in manifest["pets"].values():
+        runtime_paths += list(pet.values())
     for resource_path in runtime_paths:
         image_path = resolve(resource_path)
         assert image_path.exists(), f"运行时美术缺失: {resource_path}"

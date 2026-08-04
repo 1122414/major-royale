@@ -100,6 +100,7 @@ static func create(
 		"completed_tick": -1,
 		"decision_count": 0,
 		"history": [],
+		"emergency_sacrifice": {},
 	}
 	state.contract = {
 		"id": _sanitize_id(contract_id, 64),
@@ -304,6 +305,9 @@ static func _sanitize_extraction(value: Variant) -> Dictionary:
 		"completed_tick": clampi(int(source.get("completed_tick", -1)), -1, 1000000),
 		"decision_count": clampi(int(source.get("decision_count", 0)), 0, 9999),
 		"history": _sanitize_dict_array(source.get("history", [])),
+		"emergency_sacrifice": CargoSystemScript.normalize_reward(
+			source.get("emergency_sacrifice", {})
+		),
 	}
 
 

@@ -177,6 +177,14 @@ static func resolve_extraction_action(
 			"tick_advanced": 0,
 			"extraction": confirmed,
 		}
+	if action_id == "emergency":
+		var emergency := ExtractionSystemScript.emergency(state, site_id)
+		return {
+			"success": bool(emergency.get("completed", false)),
+			"reason": str(emergency.get("reason", "")),
+			"tick_advanced": 0,
+			"extraction": emergency,
+		}
 	var started: Dictionary = {}
 	if action_id == "start":
 		started = ExtractionSystemScript.begin(state, site_id)

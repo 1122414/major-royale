@@ -159,7 +159,7 @@ static func record_extraction_action(state: Variant, action_id: String, result: 
 	if state == null or not bool(result.get("success", false)):
 		return
 	var metrics := sanitize_metrics(state.inventory.get("run_metrics", {}))
-	if action_id in ["start", "confirm", "cancel"]:
+	if action_id in ["start", "confirm", "cancel", "emergency"]:
 		metrics["extraction_decisions"] = int(metrics.extraction_decisions) + 1
 	state.inventory["run_metrics"] = metrics
 	write_event(state, "extraction_action", {

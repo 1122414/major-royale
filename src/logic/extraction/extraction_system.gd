@@ -3,6 +3,9 @@ extends RefCounted
 ## 撤离点揭示、倒计时、争夺、取消与最终确认。抵达出口永不自动结束一局。
 
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
+const EMERGENCY_HUNT_THRESHOLD := 80
+const EMERGENCY_MIN_SACRIFICE_VALUE := 60
 
 
 static func setup_sites(state: Variant, extraction_coords: Array) -> Array[Dictionary]:
@@ -40,6 +43,7 @@ static func setup_sites(state: Variant, extraction_coords: Array) -> Array[Dicti
 		"completed_tick": -1,
 		"decision_count": 0,
 		"history": [],
+		"emergency_sacrifice": {},
 	}
 	_sync_site_cells(state)
 	return sites.duplicate(true)
@@ -142,6 +146,87 @@ static func get_active_site(state: Variant) -> Dictionary:
 		if str(site.get("id", "")) == active_id:
 			return (site as Dictionary).duplicate(true)
 	return {}
+
+
+static func get_emergency_preview(state: Variant, site_id: String) -> Dictionary:
+	var result := {
+		"available": false,
+		"reason": "无法应急撤离",
+		"required_hunt": EMERGENCY_HUNT_THRESHOLD,
+		"required_cargo_value": EMERGENCY_MIN_SACRIFICE_VALUE,
+		"cargo": {},
+		"cargo_value": 0,
+	}
+	if state == null or site_id.is_empty():
+		result["reason"] = "撤离点无效"
+		return result
+	if str(state.extraction.get("status", "")) in [
+		"charging", "contested", "awaiting_confirmation", "complete",
+	]:
+		result["reason"] = "已有撤离流程正在进行"
+		return result
+	var site_index := _find_site_index(state, site_id)
+	if site_index < 0:
+		result["reason"] = "撤离点不存在"
+		return result
+	var site: Dictionary = state.extraction.sites[site_index]
+	if str(site.get("status", "hidden")) != "revealed":
+		result["reason"] = "撤离点尚未开放"
+		return result
+	if site.get("coord", []) != state.player.get("coord", []):
+		result["reason"] = "必须位于撤离点"
+		return result
+	if int(state.hunt.get("global", 0)) < EMERGENCY_HUNT_THRESHOLD:
+		result["reason"] = "追猎达到%d后才可应急抛载" % EMERGENCY_HUNT_THRESHOLD
+		return result
+	var cargo := _highest_value_cargo(state.inventory.get("cargo_items", []))
+	if cargo.is_empty():
+		result["reason"] = "至少需要一件货物用于抛载"
+		return result
+	var cargo_value := _cargo_total_value(cargo)
+	if cargo_value < EMERGENCY_MIN_SACRIFICE_VALUE:
+		result["reason"] = "最高价值货物估值需达到%d" % EMERGENCY_MIN_SACRIFICE_VALUE
+		return result
+	result["available"] = true
+	result["reason"] = ""
+	result["cargo"] = cargo.duplicate(true)
+	result["cargo_value"] = cargo_value
+	return result
+
+
+static func emergency(state: Variant, site_id: String) -> Dictionary:
+	var preview := get_emergency_preview(state, site_id)
+	if not bool(preview.get("available", false)):
+		return {
+			"completed": false,
+			"reason": str(preview.get("reason", "无法应急撤离")),
+			"preview": preview,
+		}
+	var cargo: Dictionary = preview.get("cargo", {})
+	var removed := CargoSystemScript.discard(state, str(cargo.get("cargo_id", "")))
+	if not bool(removed.get("discarded", false)):
+		return {"completed": false, "reason": "待抛载货物已变化"}
+	var site_index := _find_site_index(state, site_id)
+	state.extraction["active_site_id"] = site_id
+	state.extraction["remaining_ticks"] = 0
+	state.extraction["status"] = "complete"
+	state.extraction["method"] = "emergency"
+	state.extraction["completed_tick"] = int(state.world_tick)
+	state.extraction["decision_count"] = int(state.extraction.get("decision_count", 0)) + 1
+	state.extraction["emergency_sacrifice"] = (
+		removed.get("cargo", {}) as Dictionary
+	).duplicate(true)
+	state.extraction.sites[site_index]["status"] = "complete"
+	_append_history(state, "emergency")
+	_sync_site_cells(state)
+	return {
+		"completed": true,
+		"method": "emergency",
+		"world_tick": int(state.world_tick),
+		"contract_completed": bool(state.contract.get("completed", false)),
+		"sacrificed": removed.get("cargo", {}),
+		"sacrificed_value": int(preview.get("cargo_value", 0)),
+	}
 
 
 static func begin(state: Variant, site_id: String) -> Dictionary:
@@ -275,6 +360,32 @@ static func _find_site_index(state: Variant, site_id: String) -> int:
 		if str(sites[index].get("id", "")) == site_id:
 			return index
 	return -1
+
+
+static func _highest_value_cargo(value: Variant) -> Dictionary:
+	if value is not Array:
+		return {}
+	var selected: Dictionary = {}
+	var selected_value := -1
+	for raw_cargo in value:
+		if raw_cargo is not Dictionary:
+			continue
+		var cargo: Dictionary = raw_cargo
+		var cargo_value := _cargo_total_value(cargo)
+		if (
+			cargo_value > selected_value
+			or (
+				cargo_value == selected_value
+				and str(cargo.get("cargo_id", "")) < str(selected.get("cargo_id", ""))
+			)
+		):
+			selected = cargo
+			selected_value = cargo_value
+	return selected.duplicate(true)
+
+
+static func _cargo_total_value(cargo: Dictionary) -> int:
+	return maxi(0, int(cargo.get("value", 0))) * maxi(1, int(cargo.get("quantity", 1)))
 
 
 static func _append_history(state: Variant, action: String) -> void:

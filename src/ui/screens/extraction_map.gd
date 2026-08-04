@@ -593,7 +593,7 @@ func _show_shop() -> void:
 
 func _show_extraction_actions(site: Dictionary) -> void:
 	var status := str(site.get("status", "hidden"))
-	var detail := "撤离不会在抵达时自动完成。当前货物估值 %d；%s。" % [
+	var detail := "撤离不会在抵达时自动完成。当前货物估值 %d；%s。追猎达到80后可抛载估值60以上货物立即撤离。" % [
 		CargoSystemScript.total_value(state),
 		ContractSystemScript.summary(state, Config.contracts),
 	]
@@ -610,6 +610,26 @@ func _show_extraction_actions(site: Dictionary) -> void:
 					"；追猎+8并加速部署" if str(site.get("kind", "")) == "fast" else "",
 				],
 			})
+			if int(state.hunt.get("global", 0)) >= ExtractionSystemScript.EMERGENCY_HUNT_THRESHOLD:
+				var emergency := ExtractionSystemScript.get_emergency_preview(
+					state,
+					str(site.id)
+				)
+				var cargo: Dictionary = emergency.get("cargo", {})
+				actions.append({
+					"kind": "extraction",
+					"action": "emergency",
+					"site_id": str(site.id),
+					"text": (
+						"应急抛载撤离\n丢弃「%s」（估值 %d），立即带出" % [
+							str(cargo.get("name", "最高价值货物")),
+							int(emergency.get("cargo_value", 0)),
+						]
+						if bool(emergency.get("available", false))
+						else "应急抛载撤离\n%s" % str(emergency.get("reason", "当前不可用"))
+					),
+					"disabled": not bool(emergency.get("available", false)),
+				})
 		"charging", "contested":
 			actions.append({
 				"kind": "extraction",

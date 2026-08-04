@@ -1244,6 +1244,91 @@ func _test_extraction_node_economy_and_escape() -> void:
 	assert(int(fast_state.hunt.global) == fast_hunt_before + 8, "快速撤离应附加追猎代价")
 	assert(str(fast_state.extraction.status) == "awaiting_confirmation", "快速撤离应在一个Tick后等待确认")
 
+	var emergency_state: Variant = _make_extraction_escape_state(
+		83011,
+		"mx_contract_samples",
+		8
+	)
+	var emergency_site := _find_extraction_site(emergency_state, "tick")
+	emergency_state.player["coord"] = (emergency_site.coord as Array).duplicate()
+	var low_cargo := ExtractionCargoSystemScript.add_reward(emergency_state, {
+		"catalog": "equipment",
+		"content_id": "mx_buffer_vest",
+		"name": "缓冲护衣",
+		"slots": 1,
+		"value": 40,
+	})
+	emergency_state.hunt["global"] = 80
+	assert(
+		not bool(ExtractionSystemScript.get_emergency_preview(
+			emergency_state,
+			str(emergency_site.id)
+		).available),
+		"低价值货物不得支付应急撤离代价"
+	)
+	var high_cargo := ExtractionCargoSystemScript.add_reward(emergency_state, {
+		"catalog": "equipment",
+		"content_id": "mx_translation_bus",
+		"name": "协议转译总线",
+		"slots": 1,
+		"value": 90,
+	})
+	emergency_state.hunt["global"] = 79
+	assert(
+		not bool(ExtractionSystemScript.get_emergency_preview(
+			emergency_state,
+			str(emergency_site.id)
+		).available),
+		"追猎80以下不得使用应急抛载撤离"
+	)
+	emergency_state.hunt["global"] = 80
+	var emergency_preview := ExtractionSystemScript.get_emergency_preview(
+		emergency_state,
+		str(emergency_site.id)
+	)
+	assert(bool(emergency_preview.available), "猎杀阶段且持有货物时应开放应急撤离")
+	assert(
+		str(emergency_preview.cargo.cargo_id) == str(high_cargo.cargo.cargo_id),
+		"应急撤离必须预告并牺牲最高价值货物"
+	)
+	var emergency_tick := int(emergency_state.world_tick)
+	var emergency_result := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		emergency_state,
+		"emergency",
+		str(emergency_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(emergency_result.success), "应急抛载撤离应立即完成")
+	assert(int(emergency_result.tick_advanced) == 0, "应急撤离不得推进世界Tick")
+	assert(emergency_state.world_tick == emergency_tick, "应急撤离必须保留当前Tick")
+	assert(str(emergency_state.extraction.method) == "emergency", "结算必须记录应急撤离方式")
+	assert(str(emergency_state.extraction.status) == "complete", "应急撤离必须直接完成")
+	assert(int(emergency_state.extraction.decision_count) == 1, "应急撤离必须计为一次明确判断")
+	assert(
+		str(emergency_result.extraction.sacrificed.cargo_id) == str(high_cargo.cargo.cargo_id),
+		"应急撤离结果必须记录被抛载货物"
+	)
+	assert(
+		str(emergency_state.extraction.emergency_sacrifice.cargo_id)
+		== str(high_cargo.cargo.cargo_id),
+		"应急撤离状态必须持久记录抛载货物供结算展示"
+	)
+	var restored_emergency: Variant = ExtractionRunStateScript.from_dict(
+		emergency_state.to_dict()
+	)
+	assert(restored_emergency != null, "应急撤离完成态必须可从存档恢复")
+	assert(
+		str(restored_emergency.extraction.emergency_sacrifice.cargo_id)
+		== str(high_cargo.cargo.cargo_id),
+		"应急抛载记录必须跨存档恢复"
+	)
+	assert(
+		str(emergency_state.inventory.cargo_items[0].cargo_id) == str(low_cargo.cargo.cargo_id)
+		and emergency_state.inventory.cargo_items.size() == 1,
+		"应急撤离后只能保留未被抛载的低价值货物"
+	)
+
 	var contract_state: Variant = _make_extraction_escape_state(83009, "mx_contract_samples", 0)
 	contract_state.contract["completed"] = true
 	ExtractionSystemScript.refresh_sites(contract_state)
