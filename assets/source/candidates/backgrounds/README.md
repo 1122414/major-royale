@@ -20,3 +20,7 @@ UI 的整张环境图。视觉初审后，八张图已复制为 `assets/source/b
 烟紫、紫晶、珍珠灰与少量珊瑚红。网页版原生输出为 1672×941，仍低于清单的 2560×1440 环境
 母版门槛；不得普通缩放后伪称高清。`source_v2` 已登记在 manifest 的 `generated_sources`，
 运行时保留同名路径，正式 `source_v1` 仍可回滚。
+
+2026-08-04 已从上述原生候选生成正式 `*_source_hd_v2.png`：8 张均为 2560×1440 RGB，采用
+分块 AI 超分后精确复帧，并同步到 `assets/sprites/bg/`。候选文件仍只作网页版原始留档，高清
+交付以 `assets/source/backgrounds/` 下的 `source_hd_v2` 为准。

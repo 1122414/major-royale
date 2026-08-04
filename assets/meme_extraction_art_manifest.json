@@ -134,13 +134,13 @@
       "phase_layers": {}
     },
     "mx_zero_maintainer": {
-      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer_hd_v1.png",
+      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer_hd_v2.png",
       "map": "res://assets/sprites/map/enemies/mx_zero_maintainer_hd_v1.png",
       "hit_mask": "res://assets/sprites/masks/enemies/mx_zero_maintainer_hit_v1.png",
       "phase_layers": {
-        "repair": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase1_repair_overlay_hd_v4.png",
-        "inflation": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase2_inflation_overlay_hd_v1.png",
-        "rollback": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase3_rollback_overlay_hd_v1.png"
+        "repair": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase1_repair_overlay_hd_v2.png",
+        "inflation": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase2_inflation_overlay_hd_v2.png",
+        "rollback": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase3_rollback_overlay_hd_v2.png"
       }
     }
   },
@@ -257,6 +257,15 @@
     "meme_extraction_battle_version_garden_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_version_garden_source_v2.png",
     "meme_extraction_battle_nest_courtyard_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_nest_courtyard_source_v2.png",
     "meme_extraction_battle_zero_maintenance_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_zero_maintenance_source_v2.png",
-    "meme_extraction_archive_hall_source_v2": "res://assets/source/backgrounds/meme_extraction_archive_hall_source_v2.png"
+    "meme_extraction_archive_hall_source_v2": "res://assets/source/backgrounds/meme_extraction_archive_hall_source_v2.png",
+    "meme_extraction_map_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_map_source_hd_v2.png",
+    "meme_extraction_battle_corridor_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_corridor_source_hd_v2.png",
+    "meme_extraction_battle_treasure_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_treasure_source_hd_v2.png",
+    "meme_extraction_battle_extraction_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_extraction_source_hd_v2.png",
+    "meme_extraction_battle_version_garden_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_version_garden_source_hd_v2.png",
+    "meme_extraction_battle_nest_courtyard_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_nest_courtyard_source_hd_v2.png",
+    "meme_extraction_battle_zero_maintenance_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_zero_maintenance_source_hd_v2.png",
+    "meme_extraction_archive_hall_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_archive_hall_source_hd_v2.png",
+    "mx_zero_maintainer_source_hd_v2": "res://assets/source/enemies/mx_zero_maintainer_source_hd_v2.png"
   }
 }

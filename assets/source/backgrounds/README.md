@@ -35,6 +35,27 @@
 v2 统一通过视觉初审，但原生仍低于 2560×1440 环境母版目标；不得普通缩放后伪称高清，接入阶段
 仍需真正超分与 30% / 45% / 75% / 120% 实机叠放复核。
 
+## 2026-08-04 高清母版 v2
+
+网页版 source_v2 已通过轻量 Swin2SR 分块超分与 Lanczos 精确复帧，正式生产源图统一为
+`2560×1440 RGB`，并同步覆盖同名运行时背景路径。该批不是普通拉伸：超分阶段使用 192px
+分块、32px 重叠与羽化合成，再按目标画布精确复帧；旧 source_v1 与网页版原生 source_v2
+仍保留，可作为回滚与对照。
+
+| 高清源图 | 运行时路径 | 尺寸 / 模式 | 状态 |
+| --- | --- | --- | --- |
+| `meme_extraction_map_source_hd_v2.png` | `sprites/bg/meme_extraction_map.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_corridor_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_corridor.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_treasure_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_treasure.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_extraction_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_extraction.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_version_garden_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_version_garden.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_nest_courtyard_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_nest_courtyard.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_battle_zero_maintenance_source_hd_v2.png` | `sprites/bg/meme_extraction_battle_zero_maintenance.png` | 2560×1440 RGB | 高清源已接入 |
+| `meme_extraction_archive_hall_source_hd_v2.png` | `sprites/bg/meme_extraction_archive_hall.png` | 2560×1440 RGB | 高清源已接入 |
+
+高清源已登记到 manifest 的 `generated_sources`；本批仅替换背景源与运行时文件，不把节点、路线、
+角色、怪物或 UI 烘焙进地图底图。真实 81 点地图四档缩放仍需实现阶段进行 UI 叠放验收。
+
 `source_v1` 生成日期：2026-07-30。该历史批次因网页版频率限制，经用户明确授权使用 Codex
 内置生图；本页上方的 `source_v2` 为 2026-08-04 网页版 ChatGPT 生成并经视觉初审的候选。
 
