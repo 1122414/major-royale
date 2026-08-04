@@ -16,7 +16,27 @@
 | `meme_extraction_battle_zero_maintenance_source_v1.png` | 零号维护庭 / Boss 战 | `res://assets/sprites/bg/meme_extraction_battle_zero_maintenance.png` | 1672×941 RGB | 源图通过 |
 | `meme_extraction_archive_hall_source_v1.png` | 归档大厅 / 主菜单与局外养成 | `res://assets/sprites/bg/meme_extraction_archive_hall.png` | 1672×941 RGB | 源图通过 |
 
-生成日期：2026-07-30。因网页版频率限制，本批经用户明确授权使用 Codex 内置生图。
+## 2026-08-04 网页版 source_v2
+
+本轮网页版候选已完成无角色 / 无怪物 / 无 UI 的视觉复核，并保留 v1 作为可回滚版本；以下 v2
+已同步到同名运行时背景路径，manifest 路径不变：
+
+| 文件 | 主题 | 尺寸 | 状态 |
+| --- | --- | --- | --- |
+| `meme_extraction_map_source_v2.png` | 版本档案图谱 / 81 点地图底图 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_corridor_source_v2.png` | 缓存浅滩 / 普通战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_treasure_source_v2.png` | 失落秘藏 / 宝藏守卫战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_extraction_source_v2.png` | 模因潮庭 / 撤离战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_version_garden_source_v2.png` | 版本花园 / 普通与精英战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_nest_courtyard_source_v2.png` | 巢主庭院 / 精英战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_battle_zero_maintenance_source_v2.png` | 零号维护庭 / Boss 战 | 1672×941 RGB | 网页版候选已接入运行时 |
+| `meme_extraction_archive_hall_source_v2.png` | 归档大厅 / 主菜单与局外养成 | 1672×941 RGB | 网页版候选已接入运行时 |
+
+v2 统一通过视觉初审，但原生仍低于 2560×1440 环境母版目标；不得普通缩放后伪称高清，接入阶段
+仍需真正超分与 30% / 45% / 75% / 120% 实机叠放复核。
+
+`source_v1` 生成日期：2026-07-30。该历史批次因网页版频率限制，经用户明确授权使用 Codex
+内置生图；本页上方的 `source_v2` 为 2026-08-04 网页版 ChatGPT 生成并经视觉初审的候选。
 
 ## 生成来源
 
