@@ -12,6 +12,20 @@
 | 75% | 通过 | 节点间距、移动怪菱标和选中环清楚，可承载路径线 |
 | 120% | 有条件通过 | 中央与大多数节点清楚；边缘点会裁切，必须由运行时平移补偿 |
 
-限制：当前 `src/ui/widgets/extraction_board_view.gd` 仍按 24—32 个活跃格投影，未实现鼠标滚轮
-缩放与平移，故这张图不能代替真实 81 点运行时验收。实现阶段需把 81 点数据、缩放状态、平移
-边界和四档截图接入后，再把本板结论升级为实机结论。
+## 真实界面叠放验收
+
+2026-08-04 使用 Godot 4.7.1 加载真实 `src/ui/screens/extraction_map.tscn`，保留真实顶部栏、
+右侧详情栏、移动协议按钮和底部 HUD，只把棋盘 `BoardView` 替换为资产侧 81 点测试层。测试层
+使用正式 `assets/sprites/bg/meme_extraction_map.png`，不写入正式地图数据，也不修改 `src/**`。
+
+| 档位 | 截图 | 结论 |
+| --- | --- | --- |
+| 30% | `map_zoom_runtime_30.png` | 通过，81 个类别点仍可分组，详情栏不遮挡 |
+| 45% | `map_zoom_runtime_45.png` | 通过，类别颜色和选中反馈清楚 |
+| 75% | `map_zoom_runtime_75.png` | 通过，节点间距可承载路径线和移动怪标记 |
+| 120% | `map_zoom_runtime_120.png` | 有条件通过，中央与大多数节点清楚，边缘点需平移补偿 |
+
+四张截图和 2×2 合成板 `map_zoom_runtime_contact_sheet_20260804.png` 均为真实界面渲染输出。
+`map_zoom_validation_runner.gd` 与 `map_zoom_validation_overlay.gd` 是资产 QA 入口，不属于游戏
+逻辑。当前正式 `src/ui/widgets/extraction_board_view.gd` 仍按 24—32 个活跃格投影，未实现滚轮
+缩放和平移；因此本批已完成“资产 + 真实 UI 叠放”验收，但不宣称游戏逻辑已经变成 81 点可交互地图。
