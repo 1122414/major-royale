@@ -8,6 +8,7 @@ const RelicCatalog := preload("res://src/logic/relic.gd")
 const PotionCatalog := preload("res://src/logic/potion.gd")
 const ExtractionPressureSystem := preload("res://src/logic/extraction/pressure_system.gd")
 const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_system.gd")
+const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 
 @onready var enemy_name_label: Label = $EnemyPanel/VBoxContainer/EnemyNameLabel
 @onready var enemy_hp_label: Label = $EnemyPanel/VBoxContainer/EnemyHPLabel
@@ -24,6 +25,7 @@ const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_s
 @onready var potion_bar: HBoxContainer = $ActionPanel/VBox/PotionBar
 @onready var message_label: Label = $MessageLabel
 @onready var turn_label: Label = $TopBar/Margin/TopRow/TurnLabel
+@onready var cargo_label: Label = $TopBar/Margin/TopRow/CargoLabel
 @onready var battle_title: Label = $TopBar/Margin/TopRow/BattleTitle
 @onready var player_title: Label = $TopBar/Margin/TopRow/PlayerTitle
 @onready var pressure_label: Label = $TopBar/Margin/TopRow/PressureLabel
@@ -63,6 +65,8 @@ const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_s
 @onready var global_hunt_value: Label = $ExtractionHUD/GlobalHuntValue
 @onready var combo_hunt_bar: ProgressBar = $ExtractionHUD/ComboHuntBar
 @onready var combo_hunt_value: Label = $ExtractionHUD/ComboHuntValue
+@onready var decision_ribbon: PanelContainer = $DecisionRibbon
+@onready var decision_state_label: Label = $DecisionRibbon/StateLabel
 
 var _battle: Battle
 var _is_ai_battle: bool = false
@@ -76,6 +80,11 @@ var _last_ai_actions_selected := "__uninitialized__"
 var _world_choice_panel: PanelContainer = null
 var _relic_toast_queue: Array[Dictionary] = []
 var _relic_toast_active := false
+var _target_line: Line2D = null
+var _target_arrow: Polygon2D = null
+var _target_card: Control = null
+var _decision_mode := "idle"
+var _decision_reset_tween: Tween = null
 
 
 func _ready() -> void:
@@ -115,6 +124,7 @@ func _ready() -> void:
 	defense_center_button.pressed.connect(_set_defense_lane.bind(1))
 	defense_right_button.pressed.connect(_set_defense_lane.bind(2))
 	defense_confirm_button.pressed.connect(_resolve_defense_window.bind(true))
+	_build_decision_feedback()
 
 	var major: MajorResource = Config.majors[GameState.player_major_id]
 	skill_button.text = major.active_skill.get("name", "技能")
@@ -147,10 +157,7 @@ func _ready() -> void:
 			"battle_enter"
 		)
 		if not tutorial_step.is_empty():
-			_queue_combat_toast("◇", "%s：%s" % [
-				str(tutorial_step.get("title", "接战提示")),
-				str(tutorial_step.get("body", "")),
-			])
+			message_label.text = "◇ 接战提示：本战只处理卡牌与敌方意图，地图 Tick 已结算。"
 			GameState.save_extraction_checkpoint()
 	for trigger in _battle.get_relic_trigger_history():
 		_queue_relic_toast(str(trigger.get("relic_id", "")), str(trigger.get("message", "")))
@@ -163,7 +170,123 @@ func _ready() -> void:
 		AudioManager.play_bgm_for_phase("battle")
 
 
+func _build_decision_feedback() -> void:
+	var ribbon_style := StyleBoxFlat.new()
+	ribbon_style.bg_color = Color(0.012, 0.045, 0.055, 0.88)
+	ribbon_style.border_color = Color(0.28, 0.82, 0.78, 0.86)
+	ribbon_style.set_border_width_all(1)
+	ribbon_style.set_corner_radius_all(3)
+	decision_ribbon.add_theme_stylebox_override("panel", ribbon_style)
+	_target_line = Line2D.new()
+	_target_line.name = "CardTargetLine"
+	_target_line.width = 3.0
+	_target_line.default_color = Color("#f1bd55")
+	_target_line.joint_mode = Line2D.LINE_JOINT_ROUND
+	_target_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_target_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	_target_line.z_index = 16
+	_target_line.visible = false
+	add_child(_target_line)
+	_target_arrow = Polygon2D.new()
+	_target_arrow.name = "CardTargetArrow"
+	_target_arrow.color = Color("#f1bd55")
+	_target_arrow.z_index = 17
+	_target_arrow.visible = false
+	add_child(_target_arrow)
+	_set_decision_state("idle")
+
+
+func _set_decision_state(mode: String, detail: String = "") -> void:
+	_decision_mode = mode
+	var text := "待机 · 选择一张卡牌"
+	var color := Color("#8ce9de")
+	match mode:
+		"targeting":
+			text = "瞄准 · %s" % (detail if not detail.is_empty() else "锁定敌方节点")
+			color = Color("#ffd36a")
+		"resolution":
+			text = "结算 · %s" % (detail if not detail.is_empty() else "协议生效")
+			color = Color("#ff8b78")
+		"enemy":
+			text = "结算 · 敌方意图"
+			color = Color("#ff7b79")
+		"defense":
+			text = "瞄准 · 答辩窗口"
+			color = Color("#ffd36a")
+	decision_state_label.text = text
+	decision_state_label.add_theme_color_override("font_color", color)
+
+
+func _card_display_name(card_view: Control) -> String:
+	var label := card_view.get_node_or_null("Margin/VBox/TopRow/NameLabel") as Label
+	return label.text if label != null and not label.text.is_empty() else "协议卡"
+
+
+func _on_card_hover(card_view: Control) -> void:
+	if _defense_active or not is_instance_valid(card_view):
+		return
+	_target_card = card_view
+	_set_decision_state("targeting", _card_display_name(card_view))
+	_update_target_line()
+
+
+func _on_card_unhover(card_view: Control) -> void:
+	if _target_card != card_view:
+		return
+	_target_card = null
+	_hide_target_line()
+	if not _defense_active and _decision_mode == "targeting":
+		_set_decision_state("idle")
+
+
+func _update_target_line() -> void:
+	if _target_line == null or not is_instance_valid(_target_card) or not _target_card.visible:
+		_hide_target_line()
+		return
+	var source: Vector2 = _target_card.get_global_rect().get_center()
+	var target: Vector2 = $EnemyPanel.get_global_rect().get_center()
+	if not $EnemyPanel.visible:
+		target = battle_stage.get_global_rect().get_center() + Vector2(250, -50)
+	var source_local: Vector2 = source
+	var target_local: Vector2 = target
+	_target_line.points = PackedVector2Array([source_local, target_local])
+	_target_line.visible = true
+	var direction := (target_local - source_local).normalized()
+	var perpendicular := Vector2(-direction.y, direction.x)
+	var arrow_tip := target_local - direction * 9.0
+	_target_arrow.polygon = PackedVector2Array([
+		arrow_tip,
+		arrow_tip - direction * 14.0 + perpendicular * 6.0,
+		arrow_tip - direction * 14.0 - perpendicular * 6.0,
+	])
+	_target_arrow.visible = true
+
+
+func _hide_target_line() -> void:
+	if _target_line != null:
+		_target_line.visible = false
+	if _target_arrow != null:
+		_target_arrow.visible = false
+
+
+func _queue_decision_reset(delay: float = 0.5) -> void:
+	if _decision_reset_tween != null and _decision_reset_tween.is_valid():
+		_decision_reset_tween.kill()
+	_decision_reset_tween = create_tween()
+	_decision_reset_tween.tween_interval(delay)
+	_decision_reset_tween.tween_callback(_reset_decision_state)
+
+
+func _reset_decision_state() -> void:
+	_target_card = null
+	_hide_target_line()
+	if not _defense_active:
+		_set_decision_state("idle")
+
+
 func _process(delta: float) -> void:
+	if _target_line != null and _target_line.visible:
+		_update_target_line()
 	if not _defense_active:
 		return
 	var duration := maxf(0.01, float(_defense_context.get("duration", 1.5)))
@@ -531,6 +654,10 @@ func _update_ui() -> void:
 			_battle.turn_count,
 			int(run_state.hunt.get("combo", 0)),
 		]
+		cargo_label.text = "携带 %d/%d" % [
+			CargoSystemScript.used_slots(run_state),
+			int(run_state.inventory.get("cargo_capacity", 6)),
+		]
 		pressure_label.text = "追猎 %d · %s" % [
 			int(run_state.hunt.get("global", 0)),
 			str(phase.get("name", "潜伏")),
@@ -597,6 +724,7 @@ func _update_ui() -> void:
 		player_spirit_label.visible = true
 		turn_label.text = "第%d天 第%d回合" % [GameState.day_count, _battle.turn_count]
 		pressure_label.text = "压力等级 %d" % maxi(1, GameState.run_progress + 1)
+		cargo_label.text = ""
 		character_resource_label.visible = false
 	var deck_total := _battle.player.deck.size()
 	draw_pile_label.text = "抽牌堆 %d" % _battle.player.draw_pile.size()
@@ -615,6 +743,8 @@ func _update_ui() -> void:
 		buff_panel.visible = not _battle.player.statuses.is_empty()
 	if not _defense_active and not _battle.has_world_choice_pending():
 		message_label.text = _battle.get_turn_guide()
+	if _decision_mode == "idle":
+		_set_decision_state("idle")
 
 	_rebuild_hand()
 
@@ -624,6 +754,9 @@ func _update_ui() -> void:
 
 func _rebuild_hand() -> void:
 	## 手牌始终相对底部居中；牌多时自动缩宽，避免挤向右侧。
+	_target_card = null
+	if _decision_mode == "targeting":
+		_hide_target_line()
 	while hand_container.get_child_count() > 0:
 		var child: Node = hand_container.get_child(0)
 		hand_container.remove_child(child)
@@ -661,9 +794,28 @@ func _rebuild_hand() -> void:
 		card_view.set_recommended(_battle.is_card_recommended(_battle.player.hand[i]))
 		card_view.card_clicked.connect(_on_card_clicked)
 		card_view.card_rejected.connect(_on_card_rejected)
+		card_view.mouse_entered.connect(_on_card_hover.bind(card_view))
+		card_view.mouse_exited.connect(_on_card_unhover.bind(card_view))
+		var fan_center := float(n - 1) * 0.5
+		card_view.rotation = deg_to_rad(clampf((float(i) - fan_center) * 3.6, -10.0, 10.0))
 		hand_container.add_child(card_view)
+	call_deferred("_apply_hand_fan")
 	if first_card_view != null and not Input.get_connected_joypads().is_empty():
 		first_card_view.call_deferred("grab_focus")
+
+
+func _apply_hand_fan() -> void:
+	var count := hand_container.get_child_count()
+	if count <= 1:
+		return
+	var center := float(count - 1) * 0.5
+	for index in count:
+		var card := hand_container.get_child(index) as Control
+		if card == null:
+			continue
+		var base_y := float(card.get_meta("fan_base_y", card.position.y))
+		card.set_meta("fan_base_y", base_y)
+		card.position.y = base_y + absf(float(index) - center) * 4.0
 
 
 func _update_status_icons(container: Control, statuses: Dictionary) -> void:
@@ -751,9 +903,12 @@ func _on_card_clicked(index: int) -> void:
 		return
 	var card: Resource = _battle.player.hand[index]
 	var card_type: String = str(card.type)
+	_set_decision_state("targeting", str(card.name))
+	_update_target_line()
 	var before := _combat_snapshot()
 	if _battle.play_card(index):
 		var after := _combat_snapshot()
+		_set_decision_state("resolution", str(card.name))
 		AudioManager.play_sfx("card_play")
 		if card_type == "attack":
 			_play_attack_animation(true)
@@ -767,12 +922,17 @@ func _on_card_clicked(index: int) -> void:
 		_show_card_feedback(before, after)
 		if GameState.current_world_id != "version_loop":
 			message_label.text = ""
+		_queue_decision_reset(0.62)
 	else:
 		message_label.text = "能量不足或无法出牌"
+		_set_decision_state("targeting", "能量不足")
+		_queue_decision_reset(0.4)
 
 
 func _on_card_rejected(_index: int) -> void:
 	message_label.text = "能量不足：请选择费用不高于当前能量的卡牌"
+	_set_decision_state("targeting", "能量不足")
+	_queue_decision_reset(0.4)
 	AudioManager.play_sfx("click")
 
 
@@ -854,6 +1014,8 @@ func _start_defense_window(context: Dictionary) -> void:
 	# 窗口总从敌方落点开始，玩家必须主动换位或承担精准反驳风险。
 	_defense_lane = int(context.get("danger_lane", 1))
 	defense_window.visible = true
+	_set_decision_state("defense")
+	_hide_target_line()
 	message_label.visible = false
 	end_turn_button.disabled = true
 	skill_button.disabled = true
@@ -909,6 +1071,8 @@ func _resolve_defense_window(confirmed: bool) -> void:
 	message_label.visible = true
 	end_turn_button.text = "结束回合"
 	battle_stage.hide_defense_lanes(outcome)
+	_set_decision_state("resolution", _intent_short_name(intent_id))
+	_queue_decision_reset(0.8)
 	if not _battle.resolve_defense_window(outcome, context):
 		return
 	var after := _combat_snapshot()
@@ -954,8 +1118,11 @@ func _on_skill() -> void:
 func _on_turn_changed(is_player_turn: bool) -> void:
 	if is_player_turn:
 		message_label.text = "第 %d 回合" % _battle.turn_count
+		if not _defense_active:
+			_set_decision_state("idle")
 	else:
 		message_label.text = "敌人回合"
+		_set_decision_state("enemy")
 
 
 func _on_skill_used(skill_name: String) -> void:

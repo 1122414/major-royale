@@ -90,12 +90,38 @@ text = "第1天 第1回合"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="CargoLabel" type="Label" parent="TopBar/Margin/TopRow"]
+custom_minimum_size = Vector2(128, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.86, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+text = "携带 0/6"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="SettingsButton" type="Button" parent="TopBar/Margin/TopRow"]
 custom_minimum_size = Vector2(54, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "⚙"
 tooltip_text = "设置"
+
+[node name="DecisionRibbon" type="PanelContainer" parent="."]
+z_index = 18
+layout_mode = 0
+offset_left = 478.0
+offset_top = 126.0
+offset_right = 802.0
+offset_bottom = 155.0
+mouse_filter = 2
+
+[node name="StateLabel" type="Label" parent="DecisionRibbon"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.94, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "待机 · 选择一张卡牌"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ExtractionHUD" type="Control" parent="."]
 visible = false

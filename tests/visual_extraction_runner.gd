@@ -62,6 +62,9 @@ func _apply_interaction_state(screen: Node) -> void:
 		if hand != null and hand.get_child_count() > 0:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
+	elif interaction_state == "resolution" and screen_id == "battle":
+		screen._on_card_clicked(0)
+		await get_tree().process_frame
 	elif interaction_state == "zoom" and screen_id == "map":
 		var board := screen.get_node_or_null("Margin/VBox/Content/BoardPanel/BoardView")
 		if board != null:
