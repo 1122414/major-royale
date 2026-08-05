@@ -570,6 +570,10 @@ func _test_extraction_map_scene() -> void:
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
 	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")
+	assert(
+		board_view._player_icon.resource_path.ends_with("mimo_south.png"),
+		"地图角色必须使用正面朝向素材"
+	)
 	var base_zoom: float = board_view.get_zoom_factor()
 	board_view.zoom_in()
 	assert(board_view.get_zoom_factor() > base_zoom, "地图应支持滚轮/键盘放大")
@@ -602,14 +606,25 @@ func _test_extraction_map_scene() -> void:
 	for cell in state.board.cells:
 		cell["occupied_entity_id"] = ""
 	var tick_before_click: int = state.world_tick
+	var selected_before_hover: Array = scene.dossier_coord.duplicate()
+	var hover := InputEventMouseMotion.new()
+	hover.position = board_view._coord_to_position(movement_target)
+	board_view._gui_input(hover)
+	await get_tree().process_frame
+	assert(scene.dossier_coord == selected_before_hover, "鼠标悬停不得切换右侧节点档案")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	click.position = board_view._coord_to_position(movement_target)
 	board_view._gui_input(click)
 	await get_tree().process_frame
-	assert(state.player.coord == movement_target, "点击81点真实节点必须更新玩家坐标")
-	assert(state.world_tick == tick_before_click + 1, "地图节点点击必须只推进一个世界Tick")
+	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
+	assert(state.player.coord != movement_target, "单击节点只选择档案，不得立即移动玩家")
+	assert(state.world_tick == tick_before_click, "单击选择档案不得推进世界Tick")
+	scene._enter_dossier_target()
+	await get_tree().process_frame
+	assert(state.player.coord == movement_target, "确认进入81点真实节点必须更新玩家坐标")
+	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
 	scene.queue_free()
 	await get_tree().process_frame

@@ -44,7 +44,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	resized.connect(_invalidate_projection)
-	_player_icon = ArtCatalog.player_map_texture("mimo_extraction", "north")
+	# 地图标记应面向玩家；north 素材是背面，仅用于真实朝北移动动画。
+	_player_icon = ArtCatalog.player_map_texture("mimo_extraction", "south")
 
 
 func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick: int = 0) -> void:
@@ -160,7 +161,6 @@ func _gui_input(event: InputEvent) -> void:
 			if not coord.is_empty():
 				cursor_coord = coord.duplicate()
 				target_selected.emit(coord.duplicate())
-				node_inspected.emit(coord.duplicate(), true)
 				accept_event()
 				queue_redraw()
 				return

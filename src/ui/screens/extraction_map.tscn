@@ -221,14 +221,14 @@ autowrap_mode = 2
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.95, 0.81, 0.39, 1)
-text = "鼠标悬停预览，单击行动。"
+text = "单击节点切换右侧档案，再按进入执行行动。"
 autowrap_mode = 2
 
 [node name="Help" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.65, 0.72, 1)
 theme_override_font_sizes/font_size = 13
-text = "键盘/手柄：方向键移动游标，确认键行动\n数字 1—4 切换移动；Esc 返回"
+text = "键盘/手柄：方向键移动游标，确认键选择档案\n数字 1—4 切换移动；Esc 返回"
 autowrap_mode = 2
 
 [node name="Footer" type="HBoxContainer" parent="Margin/VBox"]

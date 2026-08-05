@@ -107,8 +107,8 @@ func _ready() -> void:
 		if bool(topology_migration.get("migrated", false)):
 			GameState.save_extraction_checkpoint()
 	back_button.pressed.connect(_return_to_world_select)
-	board_view.target_hovered.connect(_preview_target)
-	board_view.target_selected.connect(_select_target)
+	# 悬停只负责棋盘高亮，档案与路线必须由明确选择更新。
+	board_view.target_selected.connect(_preview_target)
 	board_view.node_inspected.connect(_inspect_node)
 	_build_archive_dossier()
 	for index in movement_buttons.size():
@@ -298,7 +298,7 @@ func _select_movement(movement_id: String) -> void:
 		return
 	selected_movement_id = movement_id
 	_refresh_movement_buttons()
-	_preview_target(board_view.cursor_coord)
+	_preview_target(dossier_coord if dossier_known else board_view.cursor_coord)
 	board_view.grab_focus()
 
 
@@ -1293,15 +1293,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_down"):
 		_move_cursor(Vector2i.DOWN)
 	elif event.is_action_pressed("ui_accept") and board_view.has_focus():
-		_select_target(board_view.cursor_coord)
+		_preview_target(board_view.cursor_coord)
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
 func _move_cursor(direction: Vector2i) -> void:
-	var coord: Array = board_view.move_cursor(direction)
-	_preview_target(coord)
+	board_view.move_cursor(direction)
 
 
 func _zone_name(zone: String) -> String:
