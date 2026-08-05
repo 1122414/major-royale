@@ -5,36 +5,36 @@
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
 
 [sub_resource type="StyleBoxFlat" id="MapBoardPanel"]
-bg_color = Color(0.008, 0.025, 0.043, 0.48)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.145, 0.62, 0.69, 0.76)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 8.0
+bg_color = Color(0.008, 0.025, 0.043, 0.3)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.145, 0.62, 0.69, 0.54)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxFlat" id="MapSidePanel"]
-bg_color = Color(0.78, 0.82, 0.81, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.32, 0.76, 0.82, 0.62)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 4.0
-content_margin_top = 4.0
-content_margin_right = 4.0
-content_margin_bottom = 4.0
+bg_color = Color(0.86, 0.88, 0.86, 0.99)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.58, 0.67, 0.67, 0.92)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -56,7 +56,7 @@ grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
 
 [node name="WorldTexture" type="TextureRect" parent="."]
-modulate = Color(0.62, 0.78, 0.9, 0.46)
+modulate = Color(0.58, 0.7, 0.8, 0.32)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -66,6 +66,28 @@ grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 6
+texture_filter = 2
+
+[node name="HeaderBand" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 62.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.004, 0.014, 0.022, 0.94)
+
+[node name="FooterBand" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -58.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.004, 0.014, 0.022, 0.9)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -74,30 +96,30 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 18
 
 [node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.78, 0.95, 0.97, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "版本档案图谱"
 
 [node name="RunState" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.42, 0.83, 0.92, 0.9)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "回合 01 · HP 72/72 · AP 18/18"
 vertical_alignment = 1
 
@@ -112,20 +134,20 @@ size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(880, 0)
+custom_minimum_size = Vector2(850, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_styles/panel = SubResource("MapBoardPanel")
 
 [node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
-custom_minimum_size = Vector2(850, 530)
+custom_minimum_size = Vector2(820, 530)
 layout_mode = 2
 mouse_filter = 0
 script = ExtResource("3_board")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(330, 0)
+custom_minimum_size = Vector2(350, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("MapSidePanel")
 
@@ -137,19 +159,19 @@ horizontal_scroll_mode = 0
 [node name="SideMargin" type="MarginContainer" parent="Margin/VBox/Content/SidePanel/SideScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
 
 [node name="SideVBox" type="VBoxContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin"]
 layout_mode = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 7
 
 [node name="Template" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.72, 0.31, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 15
 text = "当前疆域"
 autowrap_mode = 2
 

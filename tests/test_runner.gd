@@ -592,7 +592,18 @@ func _test_extraction_map_scene() -> void:
 		projected_bounds = projected_bounds.expand(position)
 	assert(projected_bounds.size.x >= board_view.size.x * 0.78, "活跃路线必须铺满地图主画布宽度")
 	assert(projected_bounds.size.y >= board_view.size.y * 0.68, "活跃路线必须铺满地图主画布高度")
-	var tutorial_panel := scene.get_node("TutorialPanel") as Control
+	var route_columns := {}
+	var has_organic_offset := false
+	for coord in GameState.extraction_run_state.board.get_active_coords():
+		var column := int(coord[0])
+		var position: Vector2 = board_view._coord_to_position(coord)
+		if route_columns.has(column) and absf(float(route_columns[column]) - position.x) > 1.0:
+			has_organic_offset = true
+			break
+		route_columns[column] = position.x
+	assert(has_organic_offset, "81点路线投影必须打破僵硬方格排列")
+	var tutorial_panel := scene.tutorial_panel as Control
+	assert(tutorial_panel.get_parent().name == "SideVBox", "教学卡必须收进右侧滚动栏，不得覆盖地图")
 	var board_rect: Rect2 = board_view.get_global_rect()
 	var tutorial_overlap: Rect2 = board_rect.intersection(tutorial_panel.get_global_rect())
 	assert(tutorial_overlap.size.x <= 4.0, "教学卡不得遮挡主地图路线")
@@ -643,6 +654,12 @@ func _test_main_menu_entry() -> void:
 	await get_tree().process_frame
 	var start_button := scene.get_node("MenuSidebar/Margin/VBox/StartButton") as Button
 	var resume_button := scene.get_node("MenuSidebar/Margin/VBox/ResumeButton") as Button
+	var background := scene.get_node("PixelBackground") as SceneBackground
+	var mimo_figure := scene.get_node("MimoFigure") as TextureRect
+	assert(background.use_linear_filter, "高清首页背景必须使用线性采样")
+	assert(mimo_figure.texture.resource_path.ends_with("mimo/key_art.png"), "首页必须使用高清完整角色立绘")
+	assert(mimo_figure.texture.get_height() >= 1500, "首页角色立绘高度必须达到高清源规格")
+	assert(mimo_figure.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "首页角色立绘不得使用最近邻放大")
 	assert(start_button.text.contains("开始模因远征"), "主入口必须始终开启新远征整备")
 	assert(not resume_button.visible, "没有远征存档时不得显示继续入口")
 	assert(start_button.pressed.get_connections().size() == 1, "新远征入口必须只绑定一次")

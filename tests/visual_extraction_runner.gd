@@ -71,6 +71,10 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.zoom_in()
 			board.pan_by(Vector2(-24, 12))
 			await get_tree().process_frame
+	elif interaction_state == "tutorial" and screen_id == "map":
+		screen._show_tutorial("first_move")
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func _build_screen(target: String) -> Node:

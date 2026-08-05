@@ -74,6 +74,7 @@ const MOVEMENT_ITEM_IDS := {
 @onready var tutorial_ack_button: Button = $TutorialPanel/Margin/VBox/Actions/AckButton
 @onready var tutorial_skip_button: Button = $TutorialPanel/Margin/VBox/Actions/SkipButton
 @onready var side_panel: PanelContainer = $Margin/VBox/Content/SidePanel
+@onready var side_scroll: ScrollContainer = $Margin/VBox/Content/SidePanel/SideScroll
 
 var state: Variant = null
 var selected_movement_id := "mx_walk"
@@ -109,7 +110,6 @@ func _ready() -> void:
 	back_button.pressed.connect(_return_to_world_select)
 	# 悬停只负责棋盘高亮，档案与路线必须由明确选择更新。
 	board_view.target_selected.connect(_preview_target)
-	board_view.node_inspected.connect(_inspect_node)
 	_build_archive_dossier()
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
@@ -159,25 +159,29 @@ func _build_archive_dossier() -> void:
 			(child as Label).add_theme_color_override("font_color", Color("#253b43"))
 	dossier_panel = PanelContainer.new()
 	dossier_panel.name = "ArchiveDossier"
-	dossier_panel.custom_minimum_size = Vector2(0, 392)
+	dossier_panel.custom_minimum_size = Vector2(0, 468)
 	dossier_panel.add_theme_stylebox_override("panel", _dossier_style())
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 13)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 13)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 15)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_right", 15)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	dossier_panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
-	var code := _dossier_label("怪物房 / 脱路", 11, Color("#66777b"))
-	column.add_child(code)
+	var archive_header := HBoxContainer.new()
+	archive_header.add_theme_constant_override("separation", 8)
+	column.add_child(archive_header)
+	var code := _dossier_label("节点档案 / ROUTE DOSSIER", 11, Color("#66777b"))
+	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	archive_header.add_child(code)
 	dossier_version = _dossier_label("版本档案  VER.7.22", 11, Color("#66777b"))
 	dossier_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	column.add_child(dossier_version)
-	dossier_title = _dossier_label("选择一个节点", 22, Color("#182b32"))
+	archive_header.add_child(dossier_version)
+	dossier_title = _dossier_label("选择一个节点", 24, Color("#182b32"))
 	column.add_child(dossier_title)
-	dossier_risk = _dossier_label("风险等级　◇◇◇◇◇", 12, Color("#c4524c"))
+	dossier_risk = _dossier_label("风险等级　◇◇◇◇◇", 13, Color("#c4524c"))
 	column.add_child(dossier_risk)
 	dossier_meta = _dossier_label("距离 — 步　消耗 — AP", 12, Color("#344d54"))
 	column.add_child(dossier_meta)
@@ -186,29 +190,29 @@ func _build_archive_dossier() -> void:
 	column.add_child(tabs)
 	for index in 4:
 		var tab := Button.new()
-		tab.custom_minimum_size = Vector2(0, 28)
+		tab.custom_minimum_size = Vector2(0, 32)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.text = ["01 基础", "02 情报", "03 物资", "04 路线"][index]
-		tab.add_theme_font_size_override("font_size", 10)
+		tab.add_theme_font_size_override("font_size", 12)
 		tab.pressed.connect(_select_dossier_tab.bind(index))
 		tabs.add_child(tab)
 	dossier_image = TextureRect.new()
-	dossier_image.custom_minimum_size = Vector2(0, 82)
+	dossier_image.custom_minimum_size = Vector2(0, 124)
 	dossier_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dossier_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	dossier_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(dossier_image)
-	dossier_section = _dossier_label("回收档案尚未选定。", 11, Color("#344d54"))
-	dossier_section.custom_minimum_size = Vector2(0, 80)
+	dossier_section = _dossier_label("回收档案尚未选定。", 12, Color("#344d54"))
+	dossier_section.custom_minimum_size = Vector2(0, 88)
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(dossier_section)
-	dossier_route = _dossier_label("下一回合走向：等待节点选择。", 10, Color("#5a6e74"))
+	dossier_route = _dossier_label("下一回合走向：等待节点选择。", 11, Color("#5a6e74"))
 	dossier_route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(dossier_route)
 	dossier_enter_button = Button.new()
-	dossier_enter_button.custom_minimum_size = Vector2(0, 44)
+	dossier_enter_button.custom_minimum_size = Vector2(0, 48)
 	dossier_enter_button.text = "进入（消耗 1 AP）"
-	dossier_enter_button.add_theme_font_size_override("font_size", 15)
+	dossier_enter_button.add_theme_font_size_override("font_size", 16)
 	dossier_enter_button.add_theme_stylebox_override("normal", _enter_button_style(false))
 	dossier_enter_button.add_theme_stylebox_override("hover", _enter_button_style(true))
 	dossier_enter_button.pressed.connect(_enter_dossier_target)
@@ -216,6 +220,10 @@ func _build_archive_dossier() -> void:
 	var insert_index := side_vbox.get_children().find(protocol_badge) + 1
 	side_vbox.add_child(dossier_panel)
 	side_vbox.move_child(dossier_panel, insert_index)
+	tutorial_panel.reparent(side_vbox)
+	tutorial_panel.custom_minimum_size = Vector2(0, 208)
+	tutorial_panel.add_theme_stylebox_override("panel", _tutorial_style())
+	side_vbox.move_child(tutorial_panel, insert_index + 1)
 	dossier_image.texture = ArtCatalog.background_texture("battle_version_garden", PackedStringArray(["battle_corridor"]))
 
 
@@ -229,10 +237,10 @@ func _dossier_label(text: String, font_size: int, color: Color) -> Label:
 
 func _paper_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#cbd2d1")
-	style.border_color = Color("#83a7ad")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(3)
+	style.bg_color = Color("#dce1de")
+	style.border_color = Color("#9aa9a9")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
 	style.content_margin_top = 8
@@ -242,14 +250,27 @@ func _paper_style() -> StyleBoxFlat:
 
 func _dossier_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#e0e4e1")
-	style.border_color = Color("#718a8f")
+	style.bg_color = Color("#f0f2ee")
+	style.border_color = Color("#9babab")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(2)
 	style.content_margin_left = 2
 	style.content_margin_right = 2
 	style.content_margin_top = 2
 	style.content_margin_bottom = 2
+	return style
+
+
+func _tutorial_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#101d25")
+	style.border_color = Color("#42d5df")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
 	return style
 
 
@@ -266,23 +287,6 @@ func _enter_button_style(hovered: bool) -> StyleBoxFlat:
 
 func _select_dossier_tab(index: int) -> void:
 	dossier_tab = clampi(index, 0, 3)
-	_refresh_archive_dossier()
-
-
-func _inspect_node(coord: Array, known: bool) -> void:
-	dossier_coord = coord.duplicate()
-	dossier_known = known
-	if known:
-		_preview_target(coord)
-		return
-	current_preview = {}
-	board_view.set_preview({})
-	target_info.text = "档案节点 %02d-%02d\n尚未解析 · 可继续缩放或拖拽探索。" % [
-		int(coord[0]) + 1,
-		int(coord[1]) + 1,
-	]
-	cost_preview.text = "AP — · Tick — · 信号未知\n请先选择已确认航路。"
-	action_feedback.text = "这是档案图谱中的未知点，不会误触发移动。"
 	_refresh_archive_dossier()
 
 
@@ -530,9 +534,8 @@ func _refresh_all() -> void:
 	for cell in state.board.cells:
 		if bool(cell.get("revealed", false)):
 			revealed_count += 1
-	template_label.text = "%s\n%d 点档案图谱 · %d 个可行动节点 · %d 已解码" % [
+	template_label.text = "%s　·　%d 节点　·　已解码 %d" % [
 		str(template.get("name", state.board.template_id)),
-		board_view.visual_point_count(),
 		active_count,
 		revealed_count,
 	]
@@ -540,7 +543,7 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "版本档案图谱　TICK %02d　HP %d/%d　AP %d/%d　敌方信号 %d" % [
+	state_label.text = "回合 %02d　│　HP %d/%d　│　AP %d/%d　│　敌方信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
@@ -1125,10 +1128,17 @@ func _show_tutorial(trigger: String) -> void:
 	tutorial_panel.visible = true
 	tutorial_ack_button.grab_focus()
 	GameState.save_extraction_checkpoint()
+	call_deferred("_scroll_tutorial_into_view")
+
+
+func _scroll_tutorial_into_view() -> void:
+	if tutorial_panel.visible:
+		side_scroll.scroll_vertical = maxi(0, int(tutorial_panel.position.y))
 
 
 func _close_tutorial() -> void:
 	tutorial_panel.visible = false
+	side_scroll.scroll_vertical = 0
 	if not pending_tutorial_triggers.is_empty():
 		var next_trigger: String = str(pending_tutorial_triggers.pop_front())
 		call_deferred("_show_tutorial", next_trigger)
@@ -1140,6 +1150,7 @@ func _skip_tutorial() -> void:
 	TutorialSystemScript.dismiss(state)
 	pending_tutorial_triggers.clear()
 	tutorial_panel.visible = false
+	side_scroll.scroll_vertical = 0
 	GameState.save_extraction_checkpoint()
 	board_view.grab_focus()
 
