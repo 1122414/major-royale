@@ -230,6 +230,10 @@ static func ensure_full_topology(state: Variant) -> Dictionary:
 			migrated_cell["zone"] = zone
 			if not migrated_cell.get("terrain_tags", []) is Array:
 				migrated_cell["terrain_tags"] = terrain_tags.duplicate()
+			var migrated_tags: Array = migrated_cell.get("terrain_tags", [])
+			if "macro_route" not in migrated_tags:
+				migrated_tags.append("macro_route")
+			migrated_cell["terrain_tags"] = migrated_tags
 		migrated_cells.append(migrated_cell)
 
 	state.board.cells = migrated_cells

@@ -324,6 +324,10 @@ func _draw_links() -> void:
 				continue
 			drawn[link_key] = true
 			var neighbor_cell: Dictionary = board.get_cell(neighbor)
+			var macro_route: bool = (
+				"macro_route" in cell.get("terrain_tags", [])
+				and "macro_route" in neighbor_cell.get("terrain_tags", [])
+			)
 			var both_revealed := (
 				bool(cell.get("revealed", false))
 				and bool(neighbor_cell.get("revealed", false))
@@ -340,6 +344,8 @@ func _draw_links() -> void:
 				draw_line(start, finish, color, 2.6 if both_visited else 2.2, true)
 				var midpoint := start.lerp(finish, 0.5)
 				draw_circle(midpoint, 2.4, Color(color, 0.9))
+			elif macro_route:
+				draw_dashed_line(start, finish, Color("#76c8d5", 0.42), 2.2, 7.0, true, true)
 			else:
 				draw_dashed_line(start, finish, COLOR_LINK_HIDDEN, 1.5, 8.0, true, true)
 
@@ -378,7 +384,12 @@ func _draw_cells() -> void:
 		if not map_rect.grow(28.0).has_point(position):
 			continue
 		var revealed := bool(cell.get("revealed", false))
-		var node_color := _zone_color(str(cell.get("zone", "outer"))) if revealed else COLOR_FOG
+		var macro_route: bool = "macro_route" in cell.get("terrain_tags", [])
+		var node_color := (
+			_zone_color(str(cell.get("zone", "outer")))
+			if revealed
+			else Color(_zone_color(str(cell.get("zone", "outer"))), 0.52) if macro_route else COLOR_FOG
+		)
 		var node_type := str(cell.get("node_type", "empty"))
 		var emphasized := node_type in [
 			"start",
