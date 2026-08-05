@@ -105,7 +105,7 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
 theme_override_font_sizes/font_size = 13
-text = "◆  永久金币：0"
+text = "◈ 0　◆ 0"
 horizontal_alignment = 1
 
 [node name="StartButton" type="Button" parent="MenuSidebar/Margin/VBox"]
@@ -113,7 +113,7 @@ custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 theme_override_font_sizes/font_size = 19
-text = "▶  开始游戏"
+text = "▶  开始模因远征"
 
 [node name="ResumeButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 visible = false
@@ -124,7 +124,7 @@ text = "↻  继续未完成远征"
 [node name="MajorButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "🎓  选择专业"
+text = "◇  世界档案"
 
 [node name="SettingsButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
@@ -134,23 +134,23 @@ text = "⚙  设置"
 [node name="AchievementsButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "🏅  成就档案"
+text = "✦  成就"
 
 [node name="ProgressionButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "◆  局外成长"
+text = "◆  成长"
 
 [node name="BgmButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "♪  BGM：主页轻律"
+text = "♪  音乐"
 
 [node name="QuitButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_type_variation = &"DangerButton"
-text = "✕  退出游戏"
+text = "×  退出"
 
 [node name="Spacer" type="Control" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
@@ -160,7 +160,7 @@ size_flags_vertical = 3
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 10
-text = "Enter 开始　M 专业　S 设置\n压力圈将在开局后持续收缩"
+text = "Enter 远征　M 世界　S 设置"
 horizontal_alignment = 1
 
 [node name="ThreatBanner" type="PanelContainer" parent="."]
@@ -203,32 +203,32 @@ theme_override_constants/separation = 5
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
 theme_override_font_sizes/font_size = 18
-text = "回收中枢"
+text = "模因远征"
 
 [node name="Stats" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "当前入口：校园世界\n通关记录：0　·　规则碎片：0 / 4"
+text = "模因远征 · Lv.1  ◈0  ◇0"
 autowrap_mode = 3
 
 [node name="Survivors" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
 theme_override_font_sizes/font_size = 14
-text = "未发现其他世界"
+text = "◇ 旧版档案"
 
 [node name="Countdown" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.878, 0.271, 0.271, 1)
 theme_override_font_sizes/font_size = 13
-text = "校园入口稳定"
+text = "校园 / 回环 · 独立存档"
 
 [node name="SelectHint" type="Label" parent="MajorCallout/Margin/VBox"]
 visible = false
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "通过终极答辩后，中枢将记录你的第一枚世界规则碎片。"
+text = "进入漂移数据海，规划路线、回收模因，并在追猎升级前完成撤离。"
 
 [node name="SettingsShortcut" type="Button" parent="."]
 layout_mode = 0

@@ -3,15 +3,15 @@ extends Control
 
 @onready var ai_enabled_check: CheckBox = $VBoxContainer/AIEnabledCheck
 @onready var ai_server_edit: LineEdit = $VBoxContainer/AIServerEdit
-@onready var master_slider: HSlider = $VBoxContainer/MasterSlider
-@onready var sfx_slider: HSlider = $VBoxContainer/SFXSlider
-@onready var music_slider: HSlider = $VBoxContainer/MusicSlider
+@onready var master_slider: HSlider = $VBoxContainer/AudioGrid/MasterSlider
+@onready var sfx_slider: HSlider = $VBoxContainer/AudioGrid/SFXSlider
+@onready var music_slider: HSlider = $VBoxContainer/AudioGrid/MusicSlider
 @onready var fullscreen_check: CheckBox = $VBoxContainer/FullscreenCheck
 @onready var action_window_option: OptionButton = $VBoxContainer/ActionWindowOption
 @onready var reduced_motion_check: CheckBox = $VBoxContainer/ReducedMotionCheck
 @onready var vibration_check: CheckBox = $VBoxContainer/VibrationCheck
-@onready var save_button: Button = $VBoxContainer/SaveButton
-@onready var back_button: Button = $VBoxContainer/BackButton
+@onready var save_button: Button = $VBoxContainer/Actions/SaveButton
+@onready var back_button: Button = $VBoxContainer/Actions/BackButton
 @onready var message_label: Label = $VBoxContainer/MessageLabel
 
 

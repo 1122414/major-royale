@@ -148,6 +148,8 @@ func _build_screen(target: String) -> Node:
 		"achievements":
 			_prepare_meta_visual_profile()
 			return (load("res://src/ui/screens/achievements.tscn") as PackedScene).instantiate()
+		"settings":
+			return (load("res://src/ui/screens/settings.tscn") as PackedScene).instantiate()
 	return null
 
 
@@ -205,6 +207,7 @@ func _validate_layout(screen: Node) -> void:
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
 		"progression": ["Header", "Content/TalentsPanel", "Content/EquipmentPanel", "Content/UpgradesPanel"],
 		"achievements": ["Header", "Tabs", "ListPanel", "DetailPanel"],
+		"settings": ["SettingsPanel", "TitleLabel", "VBoxContainer", "VBoxContainer/Actions"],
 	}
 	for path in critical_paths.get(screen_id, []):
 		var control := screen.get_node_or_null(path) as Control

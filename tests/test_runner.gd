@@ -680,11 +680,16 @@ func _test_main_menu_entry() -> void:
 	var resume_button := scene.get_node("MenuSidebar/Margin/VBox/ResumeButton") as Button
 	var background := scene.get_node("PixelBackground") as SceneBackground
 	var mimo_figure := scene.get_node("MimoFigure") as TextureRect
+	assert(ProjectSettings.get_setting("application/config/name") == "模因远征", "桌面窗口标题不得继续使用旧校园游戏名")
 	assert(background.use_linear_filter, "高清首页背景必须使用线性采样")
 	assert(mimo_figure.texture.resource_path.ends_with("mimo/key_art.png"), "首页必须使用高清完整角色立绘")
 	assert(mimo_figure.texture.get_height() >= 1500, "首页角色立绘高度必须达到高清源规格")
 	assert(mimo_figure.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "首页角色立绘不得使用最近邻放大")
 	assert(start_button.text.contains("开始模因远征"), "主入口必须始终开启新远征整备")
+	assert(
+		str(scene.get_node("MenuSidebar/Margin/VBox/MetaGoldLabel").tooltip_text).contains("回收信用"),
+		"主页资源栏必须展示模因远征信用与样本"
+	)
 	assert(not resume_button.visible, "没有远征存档时不得显示继续入口")
 	assert(start_button.pressed.get_connections().size() == 1, "新远征入口必须只绑定一次")
 	assert(resume_button.pressed.get_connections().size() == 1, "继续入口必须与新远征入口分离")
@@ -4235,6 +4240,10 @@ func _test_accessibility_and_controller_inputs() -> void:
 	add_child(settings_scene)
 	await get_tree().process_frame
 	assert(settings_scene.action_window_option.item_count == 4, "设置应提供四档答辩窗口时长")
+	assert(
+		"答辩" not in settings_scene.get_node("VBoxContainer/ActionWindowLabel").text,
+		"通用设置不得继续显示校园答辩术语"
+	)
 	assert(settings_scene.reduced_motion_check is CheckBox, "设置应提供减少动态效果开关")
 	assert(settings_scene.vibration_check is CheckBox, "设置应提供手柄震动开关")
 	assert(Settings.normalize_ai_server_url(" https://example.com/ ") == "https://example.com", "在线 AI 地址应去除空格与末尾斜杠")

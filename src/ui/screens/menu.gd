@@ -1,5 +1,5 @@
 extends Control
-## 夜景校园主菜单：左侧操作、右侧生存情报与压力提示。
+## 模因远征主菜单：快速远征入口、真实局外资源与旧版世界档案。
 
 @onready var start_button: Button = $MenuSidebar/Margin/VBox/StartButton
 @onready var resume_button: Button = $MenuSidebar/Margin/VBox/ResumeButton
@@ -127,8 +127,14 @@ func _refresh_run_buttons() -> void:
 
 
 func _refresh_meta_gold() -> void:
-	meta_gold_label.text = "◆ %d" % MetaProgression.get_gold()
-	meta_gold_label.tooltip_text = "永久金币：%d" % MetaProgression.get_gold()
+	meta_gold_label.text = "◈ %d　◆ %d" % [
+		MetaProgression.get_extraction_recovery_credits(),
+		MetaProgression.get_extraction_meme_samples(),
+	]
+	meta_gold_label.tooltip_text = "回收信用 %d · 模因样本 %d" % [
+		MetaProgression.get_extraction_recovery_credits(),
+		MetaProgression.get_extraction_meme_samples(),
+	]
 
 
 func _refresh_meta_progress() -> void:
