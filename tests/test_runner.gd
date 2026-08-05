@@ -516,7 +516,8 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
-	assert(GameState.extraction_run_state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
+	var state: Variant = GameState.extraction_run_state
+	assert(state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
 	var world_texture := scene.get_node("WorldTexture") as TextureRect
 	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
 	assert(
@@ -551,6 +552,25 @@ func _test_extraction_map_scene() -> void:
 	var board_rect: Rect2 = board_view.get_global_rect()
 	var tutorial_overlap: Rect2 = board_rect.intersection(tutorial_panel.get_global_rect())
 	assert(tutorial_overlap.size.x <= 4.0, "教学卡不得遮挡主地图路线")
+	var movement_target: Array = []
+	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+		if state.board.get_entity_at(candidate).is_empty():
+			movement_target = candidate.duplicate()
+			break
+	assert(not movement_target.is_empty(), "81点地图起点必须至少有一个可行动邻接点")
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	var tick_before_click: int = state.world_tick
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = board_view._coord_to_position(movement_target)
+	board_view._gui_input(click)
+	await get_tree().process_frame
+	assert(state.player.coord == movement_target, "点击81点真实节点必须更新玩家坐标")
+	assert(state.world_tick == tick_before_click + 1, "地图节点点击必须只推进一个世界Tick")
+	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
@@ -2236,6 +2256,9 @@ func _test_battle_presentation() -> void:
 	stage.queue_free()
 	var battle_scene := load("res://src/ui/screens/battle.tscn") as PackedScene
 	var battle_view := battle_scene.instantiate()
+	var decision_ribbon := battle_view.get_node_or_null("DecisionRibbon") as PanelContainer
+	assert(decision_ribbon != null, "战斗画面必须具备卡牌决策反馈条")
+	assert(decision_ribbon.get_node_or_null("StateLabel") is Label, "战斗决策反馈条必须具备状态文本")
 	var extraction_hud := battle_view.get_node_or_null("ExtractionHUD") as Control
 	assert(extraction_hud != null, "模因远征战斗必须具备独立追猎 HUD")
 	assert(
