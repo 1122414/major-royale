@@ -43,7 +43,7 @@ theme_override_constants/margin_bottom = 18
 
 [node name="VBox" type="VBoxContainer" parent="MenuSidebar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 13
+theme_override_constants/separation = 9
 
 [node name="TitleLabel" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
@@ -75,6 +75,12 @@ layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 theme_override_font_sizes/font_size = 24
 text = "▶  开始游戏"
+
+[node name="ResumeButton" type="Button" parent="MenuSidebar/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "↻  继续未完成远征"
 
 [node name="MajorButton" type="Button" parent="MenuSidebar/Margin/VBox"]
 custom_minimum_size = Vector2(0, 50)

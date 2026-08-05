@@ -2,6 +2,7 @@ extends Control
 ## 夜景校园主菜单：左侧操作、右侧生存情报与压力提示。
 
 @onready var start_button: Button = $MenuSidebar/Margin/VBox/StartButton
+@onready var resume_button: Button = $MenuSidebar/Margin/VBox/ResumeButton
 @onready var major_button: Button = $MenuSidebar/Margin/VBox/MajorButton
 @onready var settings_button: Button = $MenuSidebar/Margin/VBox/SettingsButton
 @onready var quit_button: Button = $MenuSidebar/Margin/VBox/QuitButton
@@ -20,6 +21,7 @@ extends Control
 
 func _ready() -> void:
 	start_button.pressed.connect(_on_start_pressed)
+	resume_button.pressed.connect(_on_resume_pressed)
 	major_button.pressed.connect(_on_new_run_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
 	settings_shortcut.pressed.connect(_on_settings_pressed)
@@ -50,13 +52,16 @@ func _run_release_smoke_test() -> void:
 
 func _on_start_pressed() -> void:
 	AudioManager.play_sfx("click")
+	GameState.current_world_id = "meme_extraction"
+	GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
+
+
+func _on_resume_pressed() -> void:
+	AudioManager.play_sfx("click")
 	if GameState.has_extraction_run_save() and GameState.resume_extraction_run():
 		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 		return
-	if GameState.has_run_save() and GameState.resume_saved_run():
-		return
-	GameState.current_world_id = "meme_extraction"
-	GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
+	_refresh_run_buttons()
 
 
 func _on_new_run_pressed() -> void:
@@ -98,18 +103,23 @@ func _refresh_bgm_button(name_str: String = "") -> void:
 func _refresh_run_buttons() -> void:
 	var has_extraction_save := GameState.has_extraction_run_save()
 	var has_legacy_save := GameState.has_run_save()
-	if has_extraction_save:
-		start_button.text = "▶  继续模因远征"
-	elif has_legacy_save:
-		start_button.text = "▶  继续旧版档案"
-	else:
-		start_button.text = "▶  开始模因远征"
+	start_button.text = "▶  开始模因远征"
+	resume_button.visible = has_extraction_save
+	resume_button.text = "↻  继续未完成远征"
+	resume_button.tooltip_text = "恢复上次地图位置；若接战未结束，会继续该场战斗。"
 	major_button.text = "◈  选择世界 / 旧版档案"
 	major_button.tooltip_text = "模因远征为默认入口；校园与版本回环保留在旧版档案。"
 	footer_tip.text = (
-		"Enter 继续远征　M 选择世界　S 设置\n远征进度使用独立存档"
+		"Enter 新远征　C 继续　M 旧版档案　S 设置\n继续会恢复未完成接战"
 		if has_extraction_save
-		else "Enter 开始远征　M 选择世界　S 设置\n校园与版本回环仍可从旧版档案进入"
+		else (
+			"Enter 开始远征　M 选择世界　S 设置\n%s"
+			% (
+				"检测到旧版档案，可从选择世界进入"
+				if has_legacy_save
+				else "校园与版本回环仍可从旧版档案进入"
+			)
+		)
 	)
 
 
@@ -133,12 +143,15 @@ func _refresh_meta_progress() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is not InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_M, KEY_S]:
+	if event.keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_C, KEY_M, KEY_S]:
 		return
 	get_viewport().set_input_as_handled()
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
 			_on_start_pressed()
+		KEY_C:
+			if resume_button.visible:
+				_on_resume_pressed()
 		KEY_M:
 			_on_new_run_pressed()
 		KEY_S:

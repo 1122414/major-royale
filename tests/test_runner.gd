@@ -75,6 +75,7 @@ func _ready() -> void:
 	_test_extraction_node_economy_and_escape()
 	_test_extraction_meta_growth_and_support()
 	_test_extraction_delivery_content()
+	await _test_main_menu_entry()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -525,6 +526,27 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
 	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_main_menu_entry() -> void:
+	var previous_extraction_save_enabled := GameState.extraction_save_enabled
+	var previous_run_save_enabled := GameState.run_save_enabled
+	GameState.extraction_save_enabled = false
+	GameState.run_save_enabled = false
+	var packed_scene := load("res://src/ui/screens/menu.tscn") as PackedScene
+	var scene := packed_scene.instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	var start_button := scene.get_node("MenuSidebar/Margin/VBox/StartButton") as Button
+	var resume_button := scene.get_node("MenuSidebar/Margin/VBox/ResumeButton") as Button
+	assert(start_button.text.contains("开始模因远征"), "主入口必须始终开启新远征整备")
+	assert(not resume_button.visible, "没有远征存档时不得显示继续入口")
+	assert(start_button.pressed.get_connections().size() == 1, "新远征入口必须只绑定一次")
+	assert(resume_button.pressed.get_connections().size() == 1, "继续入口必须与新远征入口分离")
+	scene.queue_free()
+	await get_tree().process_frame
+	GameState.extraction_save_enabled = previous_extraction_save_enabled
+	GameState.run_save_enabled = previous_run_save_enabled
 
 
 func _test_extraction_enemy_contract() -> void:
