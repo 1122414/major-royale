@@ -97,7 +97,8 @@ func _on_progression_pressed() -> void:
 func _refresh_bgm_button(name_str: String = "") -> void:
 	if name_str == "":
 		name_str = AudioManager.get_current_bgm_name()
-	bgm_button.text = "♪  BGM：%s" % name_str
+	bgm_button.text = "♪  音乐"
+	bgm_button.tooltip_text = "当前 BGM：%s；点击切换。" % name_str
 
 
 func _refresh_run_buttons() -> void:
@@ -105,38 +106,43 @@ func _refresh_run_buttons() -> void:
 	var has_legacy_save := GameState.has_run_save()
 	start_button.text = "▶  开始模因远征"
 	resume_button.visible = has_extraction_save
-	resume_button.text = "↻  继续未完成远征"
+	resume_button.text = "↻  继续远征"
 	resume_button.tooltip_text = "恢复上次地图位置；若接战未结束，会继续该场战斗。"
-	major_button.text = "◈  选择世界 / 旧版档案"
+	major_button.text = "◇  世界档案"
 	major_button.tooltip_text = "模因远征为默认入口；校园与版本回环保留在旧版档案。"
+	settings_button.text = "⚙  设置"
+	achievements_button.text = "✦  成就"
+	progression_button.text = "◆  成长"
+	quit_button.text = "×  退出"
 	footer_tip.text = (
-		"Enter 新远征　C 继续　M 旧版档案　S 设置\n继续会恢复未完成接战"
+		"Enter 远征　C 继续　M 世界　S 设置"
 		if has_extraction_save
-		else (
-			"Enter 开始远征　M 选择世界　S 设置\n%s"
-			% (
-				"检测到旧版档案，可从选择世界进入"
-				if has_legacy_save
-				else "校园与版本回环仍可从旧版档案进入"
-			)
-		)
+		else "Enter 远征　M 世界　S 设置"
+	)
+	footer_tip.tooltip_text = (
+		"检测到旧版档案，可从世界档案进入。"
+		if has_legacy_save
+		else "校园与版本回环可从世界档案进入。"
 	)
 
 
 func _refresh_meta_gold() -> void:
-	meta_gold_label.text = "◆  永久金币：%d" % MetaProgression.get_gold()
+	meta_gold_label.text = "◆ %d" % MetaProgression.get_gold()
+	meta_gold_label.tooltip_text = "永久金币：%d" % MetaProgression.get_gold()
 
 
 func _refresh_meta_progress() -> void:
 	_refresh_meta_gold()
 	world_title.text = "模因远征"
-	world_status.text = "默认入口：模因远征 · 弥默搜打撤\n账号 Lv.%d　·　回收信用 %d　·　模因样本 %d" % [
+	world_status.text = "模因远征 · Lv.%d  ◈%d  ◇%d" % [
 		MetaProgression.get_extraction_account_level(),
 		MetaProgression.get_extraction_recovery_credits(),
 		MetaProgression.get_extraction_meme_samples(),
 	]
-	world_portal.text = "旧版档案：校园世界 / 版本回环"
-	world_portal_state.text = "独立存档 · 随时可返回"
+	world_status.tooltip_text = "账号等级 · 回收信用 · 模因样本"
+	world_portal.text = "◇ 旧版档案"
+	world_portal.tooltip_text = "校园世界 / 版本回环"
+	world_portal_state.text = "校园 / 回环 · 独立存档"
 	world_hint.text = "进入漂移数据海，规划路线、回收模因，并在追猎升级前完成撤离。旧世界可从「旧版档案」进入。"
 
 

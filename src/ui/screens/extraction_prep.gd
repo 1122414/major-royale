@@ -7,18 +7,21 @@ const PROTOCOLS := [
 		"name": "垫池协议",
 		"summary": "命运起步 · 每区首次高价值奖励可重抽一次",
 		"skill": "概率校准：消耗2保底，下一次随机必定出货",
+		"visual": "✧ 命运重抽　·　概率校准",
 	},
 	{
 		"id": "record",
 		"name": "录制协议",
 		"summary": "脚本起步 · 每区首次移动道具不消耗",
 		"skill": "执行脚本：以60%强度复演脚本槽",
+		"visual": "▣ 移动复写　·　脚本复演",
 	},
 	{
 		"id": "trending",
 		"name": "嗯呢协议",
 		"summary": "热榜起步 · 连猎窗口+1 Tick，击杀追猎额外+1",
 		"skill": "话题引爆：消耗5热度，造成18伤害并获得6格挡",
+		"visual": "● 连猎续航　·　话题引爆",
 	},
 ]
 const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
@@ -55,6 +58,10 @@ var contract_ids: Array[String] = []
 func _ready() -> void:
 	for index in protocol_buttons.size():
 		protocol_buttons[index].pressed.connect(_select_protocol.bind(str(PROTOCOLS[index].id)))
+		protocol_buttons[index].tooltip_text = "%s\n%s" % [
+			PROTOCOLS[index].summary,
+			PROTOCOLS[index].skill,
+		]
 	for difficulty_name in DIFFICULTY_NAMES:
 		difficulty_option.add_item(difficulty_name)
 	for raw_contract_id in Config.contracts.keys():
@@ -74,12 +81,17 @@ func _ready() -> void:
 	contract_option.item_selected.connect(_refresh_contract_art)
 	_refresh_contract_art(contract_option.selected)
 	seed_edit.text = str(int(Time.get_unix_time_from_system()))
-	profile_summary.text = "账号 Lv.%d · XP %d · 回收信用 %d · 模因样本 %d" % [
+	profile_summary.text = "Lv.%d　✦%d　◈%d　◇%d" % [
 		MetaProgression.get_extraction_account_level(),
 		MetaProgression.get_extraction_account_xp(),
 		MetaProgression.get_extraction_recovery_credits(),
 		MetaProgression.get_extraction_meme_samples(),
 	]
+	profile_summary.tooltip_text = "账号等级 · XP · 回收信用 · 模因样本"
+	difficulty_option.tooltip_text = "远征难度会改变追猎速度和敌方伤害。"
+	seed_edit.tooltip_text = "相同世界种子会生成相同棋盘。"
+	tester_edit.tooltip_text = "可选的外测记录编号。"
+	contract_option.tooltip_text = "合同提供额外撤离目标与局外奖励。"
 	resume_button.visible = GameState.has_extraction_run_save()
 	resume_button.pressed.connect(_resume_run)
 	start_button.pressed.connect(_start_run)
@@ -95,11 +107,8 @@ func _select_protocol(protocol_id: String) -> void:
 	for index in protocol_buttons.size():
 		protocol_buttons[index].button_pressed = str(PROTOCOLS[index].id) == selected_protocol_id
 	var info: Dictionary = PROTOCOLS[["pity", "record", "trending"].find(selected_protocol_id)]
-	protocol_detail.text = "%s\n%s\n战斗主动：%s" % [
-		str(info.name),
-		str(info.summary),
-		str(info.skill),
-	]
+	protocol_detail.text = str(info.visual)
+	protocol_detail.tooltip_text = "%s\n%s\n战斗主动：%s" % [str(info.name), str(info.summary), str(info.skill)]
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
 
 

@@ -80,6 +80,9 @@ func _apply_interaction_state(screen: Node) -> void:
 	elif interaction_state == "resolution" and screen_id == "battle":
 		screen._on_card_clicked(0)
 		await get_tree().process_frame
+	elif interaction_state == "archive" and screen_id == "world":
+		screen._toggle_legacy_archive()
+		await get_tree().process_frame
 	elif interaction_state == "zoom" and screen_id == "map":
 		var board := screen.get_node_or_null("Margin/VBox/Content/BoardPanel/BoardView")
 		if board != null:
@@ -149,6 +152,7 @@ func _validate_layout(screen: Node) -> void:
 	assert(root_control.size.y >= viewport_size.y - 1.0, "界面未覆盖视口高度")
 	var critical_paths := {
 		"menu": ["MenuSidebar", "MajorCallout"],
+		"world": ["SelectorPanel"],
 		"prep": ["Center"],
 		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
 		"battle": ["TopBar", "ExtractionHUD", "CompactCombatHUD", "HandContainer", "ActionPanel"],
