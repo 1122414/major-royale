@@ -7,6 +7,7 @@ const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
 const VISUAL_GRID_SIZE := 9
 const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
+const REGION_RAIL_HEIGHT := 48.0
 const COLOR_BG := Color(0.012, 0.031, 0.052, 0.96)
 const COLOR_LINK_HIDDEN := Color(0.36, 0.48, 0.58, 0.48)
 const COLOR_LINK_REVEALED := Color("#3f8fa8")
@@ -165,12 +166,12 @@ func _draw() -> void:
 		draw_rect(map_rect, Color(0.006, 0.025, 0.043, 0.34), true)
 	draw_rect(map_rect, Color("#6bced8", 0.36), false, 1.0)
 	_draw_region_field()
-	_draw_region_legend()
 	_draw_links()
 	_draw_preview()
 	_draw_cells()
 	_draw_entities()
 	_draw_player()
+	_draw_region_legend()
 	_draw_map_legend()
 
 
@@ -198,9 +199,17 @@ func _draw_region_field() -> void:
 
 
 func _draw_region_legend() -> void:
-	_draw_region_tag(Vector2(18, 14), "外缘回收带", COLOR_OUTER)
-	_draw_region_tag(Vector2(160, 14), "深层噪声带", COLOR_DEEP)
-	_draw_region_tag(Vector2(302, 14), "核心污染区", COLOR_CORE)
+	draw_rect(Rect2(0, 0, size.x, REGION_RAIL_HEIGHT), Color(0.006, 0.024, 0.04, 0.96), true)
+	draw_line(
+		Vector2(0, REGION_RAIL_HEIGHT),
+		Vector2(size.x, REGION_RAIL_HEIGHT),
+		Color(COLOR_OUTER, 0.42),
+		1.0,
+		true
+	)
+	_draw_region_tag(Vector2(18, 9), "外缘回收带", COLOR_OUTER)
+	_draw_region_tag(Vector2(160, 9), "深层噪声带", COLOR_DEEP)
+	_draw_region_tag(Vector2(302, 9), "核心污染区", COLOR_CORE)
 
 
 func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
@@ -584,7 +593,7 @@ func _node_name(node_type: String) -> String:
 
 func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 	var font := ThemeDB.fallback_font
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var vertical_offset := -34.0 if position.y > size.y - 72.0 else 20.0
 	var rect := Rect2(
 		position + Vector2(-text_size.x * 0.5 - 9.0, vertical_offset),
@@ -598,7 +607,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 		text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		11,
+		12,
 		Color("#e7f0f4")
 	)
 
@@ -606,7 +615,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 func _draw_map_legend() -> void:
 	var text := "81 节点　实线 已解码　┄ 迷雾链路　◇ 弥默　滚轮缩放 · 中键拖拽"
 	var font := ThemeDB.fallback_font
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
 	draw_rect(legend_rect, Color(0.008, 0.025, 0.042, 0.88), true)
 	draw_rect(legend_rect, Color(COLOR_OUTER, 0.32), false, 1.0)
@@ -616,7 +625,7 @@ func _draw_map_legend() -> void:
 		text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		11,
+		12,
 		Color("#a9bbc6")
 	)
 
@@ -644,8 +653,8 @@ func _projection_metrics() -> Dictionary:
 		maxf(1.0, maximum.y - minimum.y)
 	)
 	var horizontal_padding := clampf(size.x * 0.045, 30.0, 58.0)
-	var top_padding := 34.0
-	var bottom_padding := 38.0
+	var top_padding := REGION_RAIL_HEIGHT + 28.0
+	var bottom_padding := 40.0
 	var rect := Rect2(
 		Vector2(horizontal_padding, top_padding),
 		Vector2(

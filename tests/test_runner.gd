@@ -604,6 +604,10 @@ func _test_extraction_map_scene() -> void:
 		projected_bounds = projected_bounds.expand(position)
 	assert(projected_bounds.size.x >= board_view.size.x * 0.78, "活跃路线必须铺满地图主画布宽度")
 	assert(projected_bounds.size.y >= board_view.size.y * 0.68, "活跃路线必须铺满地图主画布高度")
+	assert(
+		projected_bounds.position.y >= board_view.REGION_RAIL_HEIGHT + 20.0,
+		"地图顶部必须为分区标签保留独立信息轨，节点不得覆盖文字"
+	)
 	var route_columns := {}
 	var has_organic_offset := false
 	for coord in GameState.extraction_run_state.board.get_active_coords():
