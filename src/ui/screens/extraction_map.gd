@@ -300,6 +300,9 @@ func _enter_dossier_target() -> void:
 	if not dossier_known or dossier_coord.is_empty():
 		action_feedback.text = "当前节点尚未解析，无法进入。"
 		return
+	if dossier_coord == state.player.get("coord", []):
+		_open_current_node()
+		return
 	_select_target(dossier_coord)
 
 
@@ -374,6 +377,16 @@ func _refresh_archive_dossier() -> void:
 	var is_revealed := dossier_known and not cell.is_empty() and bool(cell.get("revealed", false))
 	var node_type := str(cell.get("node_type", "empty")) if not cell.is_empty() else ""
 	var node_name := _node_name(node_type) if is_revealed else "未解析节点"
+	var is_current_node: bool = dossier_known and dossier_coord == state.player.get("coord", [])
+	var current_site: Dictionary = ExtractionSystemScript.get_site_at_coord(state, dossier_coord) if is_current_node else {}
+	var can_open_current: bool = is_current_node and (
+		node_type in [
+			"merchant", "safe_house", "upgrade", "event", "teleport", "loot", "treasure", "boss",
+		]
+		or (not current_site.is_empty() and str(current_site.get("status", "hidden")) != "hidden")
+		or not state.inventory.get("pending_reward_choices", {}).is_empty()
+		or not state.inventory.get("pending_node_reward", {}).is_empty()
+	)
 	dossier_title.text = node_name
 	dossier_version.text = "版本档案  %s" % ("VER.7.22" if is_revealed else "ALT.UNKNOWN")
 	var risk_text := "风险等级　"
@@ -441,11 +454,27 @@ func _refresh_archive_dossier() -> void:
 				int(state.hunt.get("global", 0)),
 			]
 	dossier_route.text = "当前坐标：%s　·　%s" % [
-			("[%d, %d]" % [int(dossier_coord[0]), int(dossier_coord[1])]) if dossier_coord.size() == 2 else "—",
-			"可用 1 AP 进入" if bool(current_preview.get("valid", false)) else "请选已确认节点",
-		]
-	dossier_enter_button.disabled = not bool(current_preview.get("valid", false))
-	dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost if ap_cost > 0 else "进入（等待解析）"
+		("[%d, %d]" % [int(dossier_coord[0]), int(dossier_coord[1])]) if dossier_coord.size() == 2 else "—",
+		(
+			"可打开节点操作"
+			if can_open_current
+			else (
+				"可用 %d AP 进入" % ap_cost
+				if bool(current_preview.get("valid", false))
+				else "请选已确认节点"
+			)
+		),
+	]
+	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
+	dossier_enter_button.text = (
+		"处理当前事件"
+		if can_open_current and node_type == "event"
+		else (
+			"打开节点操作"
+			if can_open_current
+			else ("进入（消耗 %d AP）" % ap_cost if ap_cost > 0 else "进入（等待解析）")
+		)
+	)
 
 
 func _select_target(coord: Array) -> void:
@@ -482,7 +511,6 @@ func _select_target(coord: Array) -> void:
 		action_feedback.text = ""
 		GameState.begin_extraction_encounter(encounter)
 		return
-	_show_tutorial("first_move")
 	var ai_result: Dictionary = result.get("ai", {})
 	var deployment_result: Dictionary = result.get("deployment", {})
 	var moved_count := (ai_result.get("moved", []) as Array).size()
@@ -531,6 +559,15 @@ func _select_target(coord: Array) -> void:
 		and not state.inventory.get("pending_node_reward", {}).is_empty()
 	):
 		_show_cargo_resolution()
+	if (
+		str(node_result.get("kind", "")) == "event"
+		and state.inventory.get("pending_reward_choices", {}).is_empty()
+		and state.inventory.get("pending_node_reward", {}).is_empty()
+		and not upgrade_panel.visible
+		and not interaction_panel.visible
+	):
+		_open_current_node()
+	_show_tutorial("first_move")
 	board_view.modulate = Color("#bdefff")
 	var tween := create_tween()
 	tween.tween_property(board_view, "modulate", Color.WHITE, 0.16)
@@ -1195,7 +1232,11 @@ func _close_interaction() -> void:
 	interaction_actions.clear()
 	interaction_close_button.disabled = false
 	interaction_close_button.text = "关闭"
-	board_view.grab_focus()
+	if not pending_tutorial_triggers.is_empty():
+		var next_trigger: String = str(pending_tutorial_triggers.pop_front())
+		call_deferred("_show_tutorial", next_trigger)
+	else:
+		board_view.grab_focus()
 
 
 func _show_tutorial(trigger: String) -> void:

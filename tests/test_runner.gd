@@ -628,6 +628,11 @@ func _test_extraction_map_scene() -> void:
 	state.board.entities.clear()
 	for cell in state.board.cells:
 		cell["occupied_entity_id"] = ""
+	var event_index: int = state.board.get_cell_index(movement_target)
+	state.board.cells[event_index]["node_type"] = "event"
+	state.board.cells[event_index]["payload_id"] = "mx_event_broken_index"
+	state.board.cells[event_index]["reward_state"] = "available"
+	state.board.cells[event_index]["revealed"] = true
 	var tick_before_click: int = state.world_tick
 	var selected_before_hover: Array = scene.dossier_coord.duplicate()
 	var hover := InputEventMouseMotion.new()
@@ -649,6 +654,9 @@ func _test_extraction_map_scene() -> void:
 	assert(state.player.coord == movement_target, "确认进入81点真实节点必须更新玩家坐标")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
+	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
+	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
+	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
