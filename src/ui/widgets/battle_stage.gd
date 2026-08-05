@@ -11,9 +11,13 @@ extends Control
 var _pressure_tween: Tween
 var _lane_tween: Tween
 var _player_base_position := Vector2.ZERO
+var _legacy_player_rect := Rect2()
+var _legacy_enemy_rect := Rect2()
 
 
 func _ready() -> void:
+	_legacy_player_rect = Rect2(player_figure.position, player_figure.size)
+	_legacy_enemy_rect = Rect2(enemy_figure.position, enemy_figure.size)
 	_player_base_position = player_figure.position
 	if not Settings.reduced_motion:
 		_start_idle(player_figure, -0.012)
@@ -23,6 +27,24 @@ func _ready() -> void:
 func setup_art(player_texture: Texture2D, enemy_texture: Texture2D) -> void:
 	player_figure.texture = player_texture
 	enemy_figure.texture = enemy_texture
+
+
+func apply_extraction_layout(enabled: bool) -> void:
+	if enabled:
+		player_figure.position = Vector2(122.0, 18.0)
+		player_figure.size = Vector2(390.0, 410.0)
+		enemy_figure.position = Vector2(714.0, 68.0)
+		enemy_figure.size = Vector2(430.0, 350.0)
+		$PlayerGround.position = Vector2(164.0, 390.0)
+		$PlayerGround.size = Vector2(300.0, 24.0)
+		$EnemyGround.position = Vector2(760.0, 390.0)
+		$EnemyGround.size = Vector2(346.0, 24.0)
+	else:
+		player_figure.position = _legacy_player_rect.position
+		player_figure.size = _legacy_player_rect.size
+		enemy_figure.position = _legacy_enemy_rect.position
+		enemy_figure.size = _legacy_enemy_rect.size
+	_player_base_position = player_figure.position
 
 
 func set_ai_mode(enabled: bool) -> void:

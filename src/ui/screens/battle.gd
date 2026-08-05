@@ -58,6 +58,11 @@ const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_s
 @onready var defense_center_button: Button = $DefenseWindow/Margin/VBox/LaneRow/CenterLaneButton
 @onready var defense_right_button: Button = $DefenseWindow/Margin/VBox/LaneRow/RightLaneButton
 @onready var defense_confirm_button: Button = $DefenseWindow/Margin/VBox/LaneRow/ConfirmButton
+@onready var extraction_hud: Control = $ExtractionHUD
+@onready var global_hunt_bar: ProgressBar = $ExtractionHUD/GlobalHuntBar
+@onready var global_hunt_value: Label = $ExtractionHUD/GlobalHuntValue
+@onready var combo_hunt_bar: ProgressBar = $ExtractionHUD/ComboHuntBar
+@onready var combo_hunt_value: Label = $ExtractionHUD/ComboHuntValue
 
 var _battle: Battle
 var _is_ai_battle: bool = false
@@ -132,6 +137,7 @@ func _ready() -> void:
 	battle_title.text = "战斗"
 	_setup_ai_native_ui(enemy_id, enemy_res)
 	_setup_battle_art(enemy_id)
+	_apply_mode_visuals()
 	_battle.request_current_ai_decision()
 
 	_update_ui()
@@ -320,6 +326,98 @@ func _setup_battle_art(enemy_id: String) -> void:
 		ai_profile_portrait.texture = enemy_texture
 
 
+func _apply_mode_visuals() -> void:
+	var is_extraction := (
+		GameState.current_world_id == "meme_extraction"
+		and GameState.extraction_run_state != null
+	)
+	extraction_hud.visible = is_extraction
+	battle_stage.apply_extraction_layout(is_extraction)
+	if not is_extraction:
+		return
+	var glass_style := _make_hud_style(
+		Color(0.012, 0.035, 0.05, 0.84),
+		Color(0.24, 0.72, 0.76, 0.72)
+	)
+	var danger_style := _make_hud_style(
+		Color(0.045, 0.025, 0.035, 0.86),
+		Color(0.92, 0.3, 0.28, 0.78)
+	)
+	var action_style := _make_hud_style(
+		Color(0.018, 0.07, 0.073, 0.92),
+		Color(0.32, 0.86, 0.76, 0.9)
+	)
+	for panel: PanelContainer in [$TopBar, $BuffPanel, $PlayerPanel, $DeckPanel]:
+		panel.add_theme_stylebox_override("panel", glass_style)
+	$EnemyPanel.add_theme_stylebox_override("panel", danger_style)
+	$ActionPanel.add_theme_stylebox_override("panel", action_style)
+	$RelicToast.add_theme_stylebox_override("panel", glass_style)
+	$PixelBackground.modulate = Color(0.86, 0.9, 0.94, 1.0)
+	$BottomShade.color = Color(0.004, 0.014, 0.022, 0.72)
+	$BottomShade.offset_top = 482.0
+	$TopBar.offset_left = 0.0
+	$TopBar.offset_top = 0.0
+	$TopBar.offset_right = 1280.0
+	$TopBar.offset_bottom = 54.0
+	$TopBar/Margin.add_theme_constant_override("margin_left", 24)
+	$TopBar/Margin.add_theme_constant_override("margin_right", 18)
+	player_title.custom_minimum_size = Vector2(210.0, player_title.custom_minimum_size.y)
+	player_title.add_theme_font_size_override("font_size", 15)
+	battle_title.add_theme_font_size_override("font_size", 20)
+	pressure_label.custom_minimum_size = Vector2(150.0, pressure_label.custom_minimum_size.y)
+	turn_label.custom_minimum_size = Vector2(164.0, turn_label.custom_minimum_size.y)
+	settings_button.custom_minimum_size = Vector2(44, 38)
+	$Arena.offset_top = 54.0
+	$Arena.offset_bottom = 500.0
+	$BuffPanel.offset_left = 24.0
+	$BuffPanel.offset_top = 78.0
+	$BuffPanel.offset_right = 208.0
+	$BuffPanel.offset_bottom = 202.0
+	$BuffPanel/BuffCol/BuffTitle.text = "状态档案"
+	$PlayerPanel.offset_left = 36.0
+	$PlayerPanel.offset_top = 350.0
+	$PlayerPanel.offset_right = 330.0
+	$PlayerPanel.offset_bottom = 478.0
+	$EnemyPanel.offset_left = 846.0
+	$EnemyPanel.offset_top = 326.0
+	$EnemyPanel.offset_right = 1248.0
+	$EnemyPanel.offset_bottom = 472.0
+	$MessageLabel.offset_left = 330.0
+	$MessageLabel.offset_top = 454.0
+	$MessageLabel.offset_right = 846.0
+	$MessageLabel.offset_bottom = 490.0
+	$RelicToast.offset_left = 426.0
+	$RelicToast.offset_top = 66.0
+	$RelicToast.offset_right = 854.0
+	$RelicToast.offset_bottom = 122.0
+	$RelicToast/ToastLabel.add_theme_font_size_override("font_size", 12)
+	$DeckPanel.offset_left = 24.0
+	$DeckPanel.offset_top = 520.0
+	$DeckPanel.offset_right = 158.0
+	$DeckPanel.offset_bottom = 708.0
+	$ActionPanel.offset_left = 1122.0
+	$ActionPanel.offset_top = 518.0
+	$ActionPanel.offset_right = 1264.0
+	$ActionPanel.offset_bottom = 708.0
+	$ActionPanel/VBox/ActionTitle.text = "协议执行"
+	$ActionPanel/VBox/PotionHeader.text = "战术物资"
+	$DeckPanel/VBox/DeckHeader.text = "回收牌库"
+	$DeckPanel/VBox/RelicHeader.text = "遗物 / 构筑"
+
+
+func _make_hud_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 10.0
+	style.content_margin_top = 8.0
+	style.content_margin_right = 10.0
+	style.content_margin_bottom = 8.0
+	return style
+
+
 func _battle_background_texture(enemy_id: String) -> Texture2D:
 	if GameState.current_world_id == "meme_extraction":
 		var context: Dictionary = (
@@ -437,6 +535,13 @@ func _update_ui() -> void:
 			int(run_state.hunt.get("global", 0)),
 			str(phase.get("name", "潜伏")),
 		]
+		global_hunt_bar.value = int(run_state.hunt.get("global", 0))
+		global_hunt_value.text = "世界追猎 %d%% · %s" % [
+			int(run_state.hunt.get("global", 0)),
+			str(phase.get("name", "潜伏")),
+		]
+		combo_hunt_bar.value = int(run_state.hunt.get("combo", 0))
+		combo_hunt_value.text = "连猎 %d/5" % int(run_state.hunt.get("combo", 0))
 		character_resource_label.visible = true
 		var script_label := str(resource.get("script_label", "空槽"))
 		character_resource_label.text = (
@@ -506,6 +611,8 @@ func _update_ui() -> void:
 
 	_update_status_icons(enemy_status_container, _battle.enemy.statuses)
 	_update_status_icons(player_status_container, _battle.player.statuses)
+	if extraction_hud.visible:
+		buff_panel.visible = not _battle.player.statuses.is_empty()
 	if not _defense_active and not _battle.has_world_choice_pending():
 		message_label.text = _battle.get_turn_guide()
 
@@ -531,7 +638,9 @@ func _rebuild_hand() -> void:
 
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_container.offset_left = start_x
-	hand_container.offset_top = 492.0
+	hand_container.offset_top = (
+		506.0 if GameState.current_world_id == "meme_extraction" else 492.0
+	)
 	hand_container.offset_right = start_x + maxf(total_w, 1.0)
 	hand_container.offset_bottom = 708.0
 
@@ -541,7 +650,10 @@ func _rebuild_hand() -> void:
 		var card_view: Control = CARD_VIEW_SCENE.instantiate()
 		if first_card_view == null:
 			first_card_view = card_view
-		card_view.custom_minimum_size = Vector2(card_w, 200)
+		card_view.custom_minimum_size = Vector2(
+			card_w,
+			188.0 if GameState.current_world_id == "meme_extraction" else 200.0
+		)
 		card_view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		card_view.setup(_battle.player.hand[i], i)
 		card_view.set_play_cost(_battle.get_card_cost(i))

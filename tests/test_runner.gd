@@ -2193,6 +2193,11 @@ func _test_battle_presentation() -> void:
 	var stage := packed.instantiate() as BattleStage
 	add_child(stage)
 	assert(stage.get_node_or_null("PlayerFigure") is TextureRect, "舞台应包含玩家立绘层")
+	stage.apply_extraction_layout(true)
+	var extraction_player := stage.get_node("PlayerFigure") as TextureRect
+	var extraction_enemy := stage.get_node("EnemyFigure") as TextureRect
+	assert(extraction_player.size.y >= 400.0, "模因远征玩家立绘必须达到主视觉尺寸")
+	assert(extraction_enemy.size.x >= 400.0, "模因远征敌人立绘必须达到主视觉尺寸")
 	assert(stage.get_node_or_null("EnemyFigure") is TextureRect, "舞台应包含敌人立绘层")
 	var player_art := ArtCatalog.player_battle_texture("mimo_extraction")
 	var enemy_art := ArtCatalog.enemy_battle_texture("mx_cache_hound")
@@ -2200,6 +2205,19 @@ func _test_battle_presentation() -> void:
 	assert(stage.player_figure.texture == player_art, "战斗舞台必须接收目录返回的玩家纹理")
 	assert(stage.enemy_figure.texture == enemy_art, "战斗舞台必须接收目录返回的敌人纹理")
 	stage.queue_free()
+	var battle_scene := load("res://src/ui/screens/battle.tscn") as PackedScene
+	var battle_view := battle_scene.instantiate()
+	var extraction_hud := battle_view.get_node_or_null("ExtractionHUD") as Control
+	assert(extraction_hud != null, "模因远征战斗必须具备独立追猎 HUD")
+	assert(
+		int((extraction_hud.get_node("GlobalHuntBar") as ProgressBar).max_value) == 100,
+		"世界追猎条必须按0—100显示"
+	)
+	assert(
+		int((extraction_hud.get_node("ComboHuntBar") as ProgressBar).max_value) == 5,
+		"连猎条必须按0—5显示"
+	)
+	battle_view.free()
 
 
 func _test_professional_asset_coverage() -> void:

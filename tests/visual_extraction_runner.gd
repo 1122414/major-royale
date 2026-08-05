@@ -111,7 +111,7 @@ func _validate_layout(screen: Node) -> void:
 		"menu": ["MenuSidebar", "MajorCallout"],
 		"prep": ["Center"],
 		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
-		"battle": ["TopBar", "HandContainer", "ActionPanel"],
+		"battle": ["TopBar", "ExtractionHUD", "HandContainer", "ActionPanel"],
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
 	}
 	for path in critical_paths.get(screen_id, []):
