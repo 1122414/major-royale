@@ -5,6 +5,7 @@ const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction
 
 var screen_id := "map"
 var output_path := ""
+var interaction_state := ""
 
 
 func _ready() -> void:
@@ -20,6 +21,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().create_timer(0.08).timeout
 	_validate_layout(screen)
+	await _apply_interaction_state(screen)
 	var image := get_viewport().get_texture().get_image()
 	assert(image != null and not image.is_empty(), "无法取得视觉回归截图")
 	if output_path.is_empty():
@@ -50,6 +52,22 @@ func _parse_args() -> void:
 			screen_id = argument.trim_prefix("--screen=")
 		elif argument.begins_with("--output="):
 			output_path = argument.trim_prefix("--output=")
+		elif argument.begins_with("--state="):
+			interaction_state = argument.trim_prefix("--state=")
+
+
+func _apply_interaction_state(screen: Node) -> void:
+	if interaction_state == "target" and screen_id == "battle":
+		var hand := screen.get_node_or_null("HandContainer") as Control
+		if hand != null and hand.get_child_count() > 0:
+			screen._on_card_hover(hand.get_child(0) as Control)
+			await get_tree().process_frame
+	elif interaction_state == "zoom" and screen_id == "map":
+		var board := screen.get_node_or_null("Margin/VBox/Content/BoardPanel/BoardView")
+		if board != null:
+			board.zoom_in()
+			board.pan_by(Vector2(-24, 12))
+			await get_tree().process_frame
 
 
 func _build_screen(target: String) -> Node:

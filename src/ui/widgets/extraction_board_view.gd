@@ -4,7 +4,12 @@ extends Control
 
 signal target_hovered(coord: Array)
 signal target_selected(coord: Array)
+signal node_inspected(coord: Array, known: bool)
 
+const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
+const VISUAL_GRID_SIZE := 9
+const MIN_ZOOM := 0.72
+const MAX_ZOOM := 1.72
 const COLOR_BG := Color(0.012, 0.031, 0.052, 0.96)
 const COLOR_GRID := Color(0.16, 0.45, 0.56, 0.08)
 const COLOR_LINK_HIDDEN := Color(0.18, 0.29, 0.4, 0.42)
@@ -26,10 +31,17 @@ var _hovered_coord: Array = []
 var _enemy_icon_cache: Dictionary = {}
 var _projection_cache: Dictionary = {}
 var _player_icon: Texture2D = null
+var zoom_factor := 1.0
+var pan_offset := Vector2.ZERO
+var _dragging := false
+var _drag_button := MOUSE_BUTTON_MIDDLE
+var _selected_visual_index := -1
+var _hovered_visual_index := -1
 
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	resized.connect(_invalidate_projection)
 	_player_icon = ArtCatalog.player_map_texture("mimo_extraction", "north")
@@ -40,6 +52,7 @@ func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick
 	player_coord = next_player_coord.duplicate()
 	world_tick = next_world_tick
 	_projection_cache.clear()
+	pan_offset = _clamp_pan(pan_offset)
 	if cursor_coord.is_empty() or board == null or not board.has_active_coord(cursor_coord):
 		cursor_coord = player_coord.duplicate()
 	queue_redraw()
@@ -54,6 +67,33 @@ func set_cursor_coord(coord: Array) -> void:
 	if board != null and board.has_active_coord(coord):
 		cursor_coord = coord.duplicate()
 		queue_redraw()
+
+
+func visual_point_count() -> int:
+	return VISUAL_GRID_SIZE * VISUAL_GRID_SIZE
+
+
+func get_zoom_factor() -> float:
+	return zoom_factor
+
+
+func zoom_in(pivot: Vector2 = Vector2(-1, -1)) -> void:
+	_adjust_zoom(0.12, pivot)
+
+
+func zoom_out(pivot: Vector2 = Vector2(-1, -1)) -> void:
+	_adjust_zoom(-0.12, pivot)
+
+
+func reset_view() -> void:
+	zoom_factor = 1.0
+	pan_offset = Vector2.ZERO
+	queue_redraw()
+
+
+func pan_by(delta: Vector2) -> void:
+	pan_offset = _clamp_pan(pan_offset + delta)
+	queue_redraw()
 
 
 func move_cursor(direction: Vector2i) -> Array:
@@ -85,18 +125,49 @@ func move_cursor(direction: Vector2i) -> Array:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
+		if _dragging:
+			pan_offset = _clamp_pan(pan_offset + motion.relative)
+			queue_redraw()
+			accept_event()
+			return
 		var coord := _coord_at_position(motion.position)
+		var visual_index := _visual_index_at_position(motion.position)
+		if visual_index != _hovered_visual_index:
+			_hovered_visual_index = visual_index
+			queue_redraw()
 		if coord != _hovered_coord:
 			_hovered_coord = coord
 			target_hovered.emit(coord.duplicate())
 			queue_redraw()
 	elif event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
+		if click.button_index == MOUSE_BUTTON_WHEEL_UP and click.pressed:
+			_adjust_zoom(0.12, click.position)
+			accept_event()
+			return
+		if click.button_index == MOUSE_BUTTON_WHEEL_DOWN and click.pressed:
+			_adjust_zoom(-0.12, click.position)
+			accept_event()
+			return
+		if click.button_index == _drag_button:
+			_dragging = click.pressed
+			if _dragging:
+				grab_focus()
+			accept_event()
+			return
 		if click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
 			var coord := _coord_at_position(click.position)
 			if not coord.is_empty():
 				cursor_coord = coord.duplicate()
 				target_selected.emit(coord.duplicate())
+				node_inspected.emit(coord.duplicate(), true)
+				accept_event()
+				queue_redraw()
+				return
+			var visual_index := _visual_index_at_position(click.position)
+			if visual_index >= 0:
+				_selected_visual_index = visual_index
+				node_inspected.emit(_visual_coord(visual_index), false)
 				accept_event()
 				queue_redraw()
 
@@ -105,6 +176,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), COLOR_BG, true)
 	if board == null:
 		return
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
+	if MAP_TEXTURE != null:
+		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.78, 0.88, 0.92, 0.86))
+	draw_rect(map_rect, Color("#6bced8", 0.42), false, 2.0)
+	_draw_visual_network()
 	_draw_region_field()
 	_draw_region_legend()
 	_draw_links()
@@ -118,7 +194,7 @@ func _draw() -> void:
 func _draw_region_field() -> void:
 	var metrics := _projection_metrics()
 	var map_rect: Rect2 = metrics.get("rect", Rect2())
-	draw_rect(map_rect.grow(22.0), Color(0.018, 0.055, 0.082, 0.42), true)
+	draw_rect(map_rect.grow(22.0), Color(0.018, 0.055, 0.082, 0.16), true)
 	for column in range(7):
 		var x := map_rect.position.x + map_rect.size.x * float(column) / 6.0
 		draw_line(
@@ -139,8 +215,8 @@ func _draw_region_field() -> void:
 	var center := _coord_to_position([5, 5])
 	var x_step := float(metrics.get("x_step", 1.0))
 	var y_step := float(metrics.get("y_step", 1.0))
-	var deep_radius := Vector2(x_step * 3.2, y_step * 3.2)
-	var core_radius := Vector2(x_step * 1.35, y_step * 1.35)
+	var deep_radius := Vector2(x_step * 3.2, y_step * 3.2) * zoom_factor
+	var core_radius := Vector2(x_step * 1.35, y_step * 1.35) * zoom_factor
 	var deep_points := _ellipse_points(center, deep_radius, 48)
 	var core_points := _ellipse_points(center, core_radius, 40)
 	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.055))
@@ -153,6 +229,63 @@ func _draw_region_field() -> void:
 		var fault_end := map_rect.position + Vector2(map_rect.size.x * 0.92, map_rect.size.y * 0.28)
 		draw_line(fault_start, fault_end, Color(COLOR_DEEP, 0.08), 28.0, true)
 		draw_dashed_line(fault_start, fault_end, Color(COLOR_DEEP, 0.3), 2.0, 12.0, true, true)
+
+
+func _draw_visual_network() -> void:
+	var metrics := _projection_metrics()
+	var base_rect: Rect2 = metrics.get("rect", Rect2())
+	var points := _visual_points(base_rect)
+	var center := base_rect.get_center()
+	for row in VISUAL_GRID_SIZE:
+		for column in VISUAL_GRID_SIZE:
+			var index := row * VISUAL_GRID_SIZE + column
+			var point := _transform_point(points[index], center)
+			if column + 1 < VISUAL_GRID_SIZE:
+				var right := _transform_point(points[index + 1], center)
+				draw_line(point, right, Color("#8ed6d4", 0.24), 1.2, true)
+			if row + 1 < VISUAL_GRID_SIZE:
+				var down := _transform_point(points[index + VISUAL_GRID_SIZE], center)
+				draw_line(point, down, Color("#8eb4d6", 0.20), 1.0, true)
+			if column + 1 < VISUAL_GRID_SIZE and row + 1 < VISUAL_GRID_SIZE and (row + column) % 2 == 0:
+				var diagonal := _transform_point(points[index + VISUAL_GRID_SIZE + 1], center)
+				draw_line(point, diagonal, Color("#b27fd7", 0.13), 1.0, true)
+	for index in points.size():
+		var point := _transform_point(points[index], center)
+		if not base_rect.grow(8.0).has_point(point):
+			continue
+		var row := index / VISUAL_GRID_SIZE
+		var column := index % VISUAL_GRID_SIZE
+		var color := _visual_node_color(row, column)
+		var radius := clampf(4.0 * zoom_factor, 2.8, 7.0)
+		draw_circle(point, radius + 4.0, Color(color, 0.10))
+		draw_circle(point, radius, Color(color, 0.82))
+		draw_arc(point, radius + 1.5, 0.0, TAU, 16, Color("#071522", 0.92), 1.0, true)
+		if index in [13, 40, 54, 70]:
+			_draw_diamond(point, radius + 2.5, Color("#e75a69", 0.90))
+		if index == _hovered_visual_index:
+			draw_arc(point, radius + 6.0, 0.0, TAU, 24, COLOR_CURSOR, 1.8, true)
+		if index == _selected_visual_index:
+			draw_arc(point, radius + 9.0, 0.0, TAU, 24, Color("#f4f7fb", 0.95), 2.2, true)
+
+
+func _visual_node_color(row: int, column: int) -> Color:
+	var distance := maxi(abs(row - 4), abs(column - 4))
+	if distance <= 1:
+		return COLOR_CORE
+	if distance <= 3:
+		return COLOR_DEEP
+	return COLOR_OUTER
+
+
+func _draw_diamond(center: Vector2, radius: float, color: Color) -> void:
+	var points := PackedVector2Array([
+		center + Vector2(0.0, -radius),
+		center + Vector2(radius, 0.0),
+		center + Vector2(0.0, radius),
+		center + Vector2(-radius, 0.0),
+	])
+	draw_colored_polygon(points, color)
+	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color("#280d1e"), 1.2, true)
 
 
 func _draw_region_legend() -> void:
@@ -238,9 +371,12 @@ func _draw_preview() -> void:
 
 func _draw_cells() -> void:
 	var font := ThemeDB.fallback_font
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for cell in board.cells:
 		var coord: Array = cell.get("coord", [])
 		var position := _coord_to_position(coord)
+		if not map_rect.grow(28.0).has_point(position):
+			continue
 		var revealed := bool(cell.get("revealed", false))
 		var node_color := _zone_color(str(cell.get("zone", "outer"))) if revealed else COLOR_FOG
 		var node_type := str(cell.get("node_type", "empty"))
@@ -299,6 +435,9 @@ func _draw_player() -> void:
 	if player_coord.size() != 2:
 		return
 	var position := _coord_to_position(player_coord)
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
+	if not map_rect.grow(34.0).has_point(position):
+		return
 	draw_circle(position, 32.0, Color(COLOR_PLAYER, 0.13))
 	draw_arc(position, 30.0, 0.0, TAU, 32, COLOR_PLAYER, 2.2, true)
 	if _player_icon != null:
@@ -320,12 +459,15 @@ func _draw_player() -> void:
 
 
 func _draw_entities() -> void:
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for entity in board.entities:
 		var coord: Array = entity.get("coord", [])
 		var cell: Dictionary = board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
 		var position := _coord_to_position(coord)
+		if not map_rect.grow(32.0).has_point(position):
+			continue
 		var enemy_id := str(entity.get("enemy_id", ""))
 		var color := Color("#ee5b67")
 		if enemy_id in ["mx_nest_master", "mx_red_executor"]:
@@ -408,7 +550,7 @@ func _coord_at_position(position: Vector2) -> Array:
 	if board == null:
 		return []
 	var best_coord: Array = []
-	var best_distance := 38.0
+	var best_distance := clampf(38.0 * zoom_factor, 17.0, 68.0)
 	for coord in board.get_active_coords():
 		var distance := position.distance_to(_coord_to_position(coord))
 		if distance < best_distance:
@@ -426,7 +568,65 @@ func _coord_to_position(coord: Array) -> Vector2:
 		(float(coord[0]) - minimum.x) / span.x,
 		(float(coord[1]) - minimum.y) / span.y
 	)
-	return rect.position + normalized * rect.size
+	return _transform_point(rect.position + normalized * rect.size, rect.get_center())
+
+
+func _visual_points(rect: Rect2) -> Array[Vector2]:
+	var output: Array[Vector2] = []
+	for row in VISUAL_GRID_SIZE:
+		for column in VISUAL_GRID_SIZE:
+			output.append(Vector2(
+				rect.position.x + rect.size.x * float(column) / float(VISUAL_GRID_SIZE - 1),
+				rect.position.y + rect.size.y * float(row) / float(VISUAL_GRID_SIZE - 1)
+			))
+	return output
+
+
+func _visual_coord(index: int) -> Array:
+	return [index % VISUAL_GRID_SIZE, index / VISUAL_GRID_SIZE]
+
+
+func _visual_index_at_position(position: Vector2) -> int:
+	var rect: Rect2 = _projection_metrics().get("rect", Rect2())
+	var points := _visual_points(rect)
+	var center := rect.get_center()
+	var best_index := -1
+	var best_distance := clampf(24.0 * zoom_factor, 14.0, 42.0)
+	for index in points.size():
+		var distance := position.distance_to(_transform_point(points[index], center))
+		if distance < best_distance:
+			best_distance = distance
+			best_index = index
+	return best_index
+
+
+func _transform_point(point: Vector2, center: Vector2) -> Vector2:
+	return center + (point - center) * zoom_factor + pan_offset
+
+
+func _adjust_zoom(delta: float, pivot: Vector2 = Vector2(-1, -1)) -> void:
+	var next_zoom := clampf(zoom_factor + delta, MIN_ZOOM, MAX_ZOOM)
+	if is_equal_approx(next_zoom, zoom_factor):
+		return
+	var rect: Rect2 = _projection_metrics().get("rect", Rect2())
+	var center := rect.get_center()
+	var focus := pivot if rect.has_point(pivot) else center
+	var base_focus := center + (focus - center - pan_offset) / zoom_factor
+	zoom_factor = next_zoom
+	pan_offset = focus - center - (base_focus - center) * zoom_factor
+	pan_offset = _clamp_pan(pan_offset)
+	queue_redraw()
+
+
+func _clamp_pan(value: Vector2) -> Vector2:
+	if _projection_cache.is_empty() and size != Vector2.ZERO:
+		_projection_metrics()
+	var rect: Rect2 = _projection_cache.get("rect", Rect2())
+	if rect.size == Vector2.ZERO:
+		return value
+	var max_x := maxf(0.0, (zoom_factor - 1.0) * rect.size.x * 0.5 + 36.0)
+	var max_y := maxf(0.0, (zoom_factor - 1.0) * rect.size.y * 0.5 + 36.0)
+	return Vector2(clampf(value.x, -max_x, max_x), clampf(value.y, -max_y, max_y))
 
 
 func _zone_color(zone: String) -> Color:
@@ -499,7 +699,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 
 
 func _draw_map_legend() -> void:
-	var text := "实线 已揭示航路　┄ 迷雾链路　◇ 弥默　红框 敌方行动"
+	var text := "81 POINTS　实线 已揭示航路　┄ 迷雾链路　◇ 弥默　红框 敌方行动　滚轮缩放 · 中键拖拽 · 0重置"
 	draw_string(
 		ThemeDB.fallback_font,
 		Vector2(20, size.y - 14),
@@ -533,9 +733,9 @@ func _projection_metrics() -> Dictionary:
 		maxf(1.0, maximum.x - minimum.x),
 		maxf(1.0, maximum.y - minimum.y)
 	)
-	var horizontal_padding := clampf(size.x * 0.075, 56.0, 88.0)
-	var top_padding := 70.0
-	var bottom_padding := 52.0
+	var horizontal_padding := clampf(size.x * 0.045, 30.0, 58.0)
+	var top_padding := 34.0
+	var bottom_padding := 38.0
 	var rect := Rect2(
 		Vector2(horizontal_padding, top_padding),
 		Vector2(
@@ -585,4 +785,5 @@ func _draw_closed_polyline(points: PackedVector2Array, color: Color, width: floa
 
 func _invalidate_projection() -> void:
 	_projection_cache.clear()
+	pan_offset = _clamp_pan(pan_offset)
 	queue_redraw()

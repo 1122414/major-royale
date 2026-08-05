@@ -73,12 +73,25 @@ const MOVEMENT_ITEM_IDS := {
 @onready var tutorial_body: Label = $TutorialPanel/Margin/VBox/Body
 @onready var tutorial_ack_button: Button = $TutorialPanel/Margin/VBox/Actions/AckButton
 @onready var tutorial_skip_button: Button = $TutorialPanel/Margin/VBox/Actions/SkipButton
+@onready var side_panel: PanelContainer = $Margin/VBox/Content/SidePanel
 
 var state: Variant = null
 var selected_movement_id := "mx_walk"
 var current_preview: Dictionary = {}
 var interaction_actions: Array[Dictionary] = []
 var pending_tutorial_triggers: Array[String] = []
+var dossier_panel: PanelContainer = null
+var dossier_title: Label = null
+var dossier_version: Label = null
+var dossier_risk: Label = null
+var dossier_meta: Label = null
+var dossier_image: TextureRect = null
+var dossier_section: Label = null
+var dossier_route: Label = null
+var dossier_enter_button: Button = null
+var dossier_coord: Array = []
+var dossier_known := false
+var dossier_tab := 0
 
 
 func _ready() -> void:
@@ -92,6 +105,8 @@ func _ready() -> void:
 	back_button.pressed.connect(_return_to_world_select)
 	board_view.target_hovered.connect(_preview_target)
 	board_view.target_selected.connect(_select_target)
+	board_view.node_inspected.connect(_inspect_node)
+	_build_archive_dossier()
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
 	_refresh_movement_art()
@@ -105,7 +120,8 @@ func _ready() -> void:
 	tutorial_ack_button.pressed.connect(_close_tutorial)
 	tutorial_skip_button.pressed.connect(_skip_tutorial)
 	_refresh_all()
-	_show_tutorial("map_enter")
+	# 档案图谱本身就是第一层教学，不再用大弹窗遮住右侧档案；首次移动后仍会给出渐进提示。
+	action_feedback.text = "选择节点查看档案；滚轮缩放，中键拖拽，单击已确认节点行动。"
 	if not state.encounter.is_empty():
 		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
 		call_deferred("_resume_pending_encounter")
@@ -127,6 +143,152 @@ func _ready() -> void:
 	_preview_target(board_view.cursor_coord)
 
 
+func _build_archive_dossier() -> void:
+	if dossier_panel != null:
+		return
+	var side_vbox := protocol_badge.get_parent() as VBoxContainer
+	if side_vbox == null:
+		return
+	side_panel.add_theme_stylebox_override("panel", _paper_style())
+	for child in side_vbox.get_children():
+		if child is Label:
+			(child as Label).add_theme_color_override("font_color", Color("#253b43"))
+	dossier_panel = PanelContainer.new()
+	dossier_panel.name = "ArchiveDossier"
+	dossier_panel.custom_minimum_size = Vector2(0, 392)
+	dossier_panel.add_theme_stylebox_override("panel", _dossier_style())
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 13)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 13)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	dossier_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	margin.add_child(column)
+	var code := _dossier_label("怪物房 / 脱路", 11, Color("#66777b"))
+	column.add_child(code)
+	dossier_version = _dossier_label("版本档案  VER.7.22", 11, Color("#66777b"))
+	dossier_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	column.add_child(dossier_version)
+	dossier_title = _dossier_label("选择一个节点", 22, Color("#182b32"))
+	column.add_child(dossier_title)
+	dossier_risk = _dossier_label("风险等级　◇◇◇◇◇", 12, Color("#c4524c"))
+	column.add_child(dossier_risk)
+	dossier_meta = _dossier_label("距离 — 步　消耗 — AP", 12, Color("#344d54"))
+	column.add_child(dossier_meta)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 3)
+	column.add_child(tabs)
+	for index in 4:
+		var tab := Button.new()
+		tab.custom_minimum_size = Vector2(0, 28)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.text = ["01 基础", "02 情报", "03 物资", "04 路线"][index]
+		tab.add_theme_font_size_override("font_size", 10)
+		tab.pressed.connect(_select_dossier_tab.bind(index))
+		tabs.add_child(tab)
+	dossier_image = TextureRect.new()
+	dossier_image.custom_minimum_size = Vector2(0, 82)
+	dossier_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dossier_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	dossier_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(dossier_image)
+	dossier_section = _dossier_label("回收档案尚未选定。", 11, Color("#344d54"))
+	dossier_section.custom_minimum_size = Vector2(0, 80)
+	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(dossier_section)
+	dossier_route = _dossier_label("下一回合走向：等待节点选择。", 10, Color("#5a6e74"))
+	dossier_route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(dossier_route)
+	dossier_enter_button = Button.new()
+	dossier_enter_button.custom_minimum_size = Vector2(0, 44)
+	dossier_enter_button.text = "进入（消耗 1 AP）"
+	dossier_enter_button.add_theme_font_size_override("font_size", 15)
+	dossier_enter_button.add_theme_stylebox_override("normal", _enter_button_style(false))
+	dossier_enter_button.add_theme_stylebox_override("hover", _enter_button_style(true))
+	dossier_enter_button.pressed.connect(_enter_dossier_target)
+	column.add_child(dossier_enter_button)
+	var insert_index := side_vbox.get_children().find(protocol_badge) + 1
+	side_vbox.add_child(dossier_panel)
+	side_vbox.move_child(dossier_panel, insert_index)
+	dossier_image.texture = ArtCatalog.background_texture("battle_version_garden", PackedStringArray(["battle_corridor"]))
+
+
+func _dossier_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _paper_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#cbd2d1")
+	style.border_color = Color("#83a7ad")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+
+func _dossier_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#e0e4e1")
+	style.border_color = Color("#718a8f")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	style.content_margin_left = 2
+	style.content_margin_right = 2
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	return style
+
+
+func _enter_button_style(hovered: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#2d867e") if not hovered else Color("#3ca99d")
+	style.border_color = Color("#8fe4ce")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(2)
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+
+func _select_dossier_tab(index: int) -> void:
+	dossier_tab = clampi(index, 0, 3)
+	_refresh_archive_dossier()
+
+
+func _inspect_node(coord: Array, known: bool) -> void:
+	dossier_coord = coord.duplicate()
+	dossier_known = known
+	if known:
+		_preview_target(coord)
+		return
+	current_preview = {}
+	board_view.set_preview({})
+	target_info.text = "档案节点 %02d-%02d\n尚未解析 · 可继续缩放或拖拽探索。" % [
+		int(coord[0]) + 1,
+		int(coord[1]) + 1,
+	]
+	cost_preview.text = "AP — · Tick — · 信号未知\n请先选择已确认航路。"
+	action_feedback.text = "这是档案图谱中的未知点，不会误触发移动。"
+	_refresh_archive_dossier()
+
+
+func _enter_dossier_target() -> void:
+	if not dossier_known or dossier_coord.is_empty():
+		action_feedback.text = "当前节点尚未解析，无法进入。"
+		return
+	_select_target(dossier_coord)
+
+
 func _select_movement(movement_id: String) -> void:
 	if not Config.movement_patterns.has(movement_id):
 		return
@@ -142,7 +304,12 @@ func _preview_target(coord: Array) -> void:
 		board_view.set_preview({})
 		target_info.text = "选择一个节点预览路线。"
 		cost_preview.text = "AP — · Tick — · 噪声 —"
+		dossier_known = false
+		dossier_coord = coord.duplicate()
+		_refresh_archive_dossier()
 		return
+	dossier_coord = coord.duplicate()
+	dossier_known = true
 	var pattern := Config.get_catalog_entry("movement", selected_movement_id)
 	current_preview = MovementResolverScript.preview(
 		state.board,
@@ -188,6 +355,88 @@ func _preview_target(coord: Array) -> void:
 			else ""
 		),
 	]
+	_refresh_archive_dossier()
+
+
+func _refresh_archive_dossier() -> void:
+	if dossier_panel == null or state == null:
+		return
+	var cell: Dictionary = state.board.get_cell(dossier_coord) if dossier_known else {}
+	var is_revealed := dossier_known and not cell.is_empty() and bool(cell.get("revealed", false))
+	var node_type := str(cell.get("node_type", "empty")) if not cell.is_empty() else ""
+	var node_name := _node_name(node_type) if is_revealed else "未解析节点"
+	dossier_title.text = node_name
+	dossier_version.text = "版本档案  %s" % ("VER.7.22" if is_revealed else "ALT.UNKNOWN")
+	var risk_text := "风险等级　"
+	if not dossier_known:
+		risk_text += "◇◇◇◇◇"
+	else:
+		var risk := str(current_preview.get("risk", "未知"))
+		risk_text += {
+			"low": "◆◇◇◇◇",
+			"medium": "◆◆◆◇◇",
+			"high": "◆◆◆◆◇",
+			"extreme": "◆◆◆◆◆",
+		}.get(risk, "◆◆◇◇◇")
+	dossier_risk.text = risk_text
+	var distance := int(current_preview.get("distance", 0))
+	var ap_cost := int(current_preview.get("ap_cost", 0))
+	dossier_meta.text = "距离 %s 步　消耗 %s AP　%s" % [
+		str(distance) if dossier_known else "—",
+		str(ap_cost) if dossier_known else "—",
+		"已解锁" if is_revealed else "待解码",
+	]
+	if dossier_image != null:
+		var texture_name := "battle_version_garden"
+		if node_type in ["boss", "elite"]:
+			texture_name = "battle_treasure"
+		elif node_type in ["loot", "treasure"]:
+			texture_name = "battle_nest_courtyard"
+		dossier_image.texture = ArtCatalog.background_texture(texture_name, PackedStringArray(["battle_corridor"]))
+	var entity: Dictionary = state.board.get_entity_at(dossier_coord) if dossier_known else {}
+	var entity_name := "无已知敌方信号"
+	if not entity.is_empty():
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		entity_name = str(enemy.name) if enemy != null else str(entity.get("enemy_id", "未知信号"))
+	var loot_text := "可能物资："
+	if node_type in ["loot", "treasure"]:
+		loot_text += "高价值回收样本 / 局内金币"
+	elif node_type == "merchant":
+		loot_text += "协议补给 / 移动道具"
+	else:
+		loot_text += "基础档案片段"
+	match dossier_tab:
+		0:
+			dossier_section.text = "□ 回收版本影像\n%s\n节点状态：%s\n%s" % [
+				"当前节点已接入档案网络。" if dossier_known else "点选地图上的节点查看详情。",
+				"可行动" if bool(current_preview.get("valid", false)) else "等待有效路线",
+				"目标：抵达节点并保留撤离 AP。",
+			]
+		1:
+			dossier_section.text = "□ 敌方情报 / INTEL\n%s\n行为：%s\n意图：%s" % [
+				entity_name,
+				_behavior_name(str(entity.get("behavior", ""))) if not entity.is_empty() else "未知",
+				"追击玩家" if not entity.is_empty() and str(entity.get("behavior", "")) == "chase" else "未锁定",
+			]
+		2:
+			dossier_section.text = "□ 可能物资 / LOOT\n%s\n回收容量：%d/%d\n当前价值：%d" % [
+				loot_text,
+				CargoSystemScript.used_slots(state),
+				int(state.inventory.get("cargo_capacity", 6)),
+				CargoSystemScript.total_value(state),
+			]
+		3:
+			dossier_section.text = "□ 下一回合走向 / ROUTE TRACE\n%s\n当前 Tick：%d\n世界追猎：%d%%" % [
+				"路线合法，可进入" if bool(current_preview.get("valid", false)) else "路线等待解析",
+				state.world_tick,
+				int(state.hunt.get("global", 0)),
+			]
+	dossier_route.text = "当前坐标：%s　·　%s" % [
+			("[%d, %d]" % [int(dossier_coord[0]), int(dossier_coord[1])]) if dossier_coord.size() == 2 else "—",
+			"可用 1 AP 进入" if bool(current_preview.get("valid", false)) else "请选已确认节点",
+		]
+	dossier_enter_button.disabled = not bool(current_preview.get("valid", false))
+	dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost if ap_cost > 0 else "进入（等待解析）"
 
 
 func _select_target(coord: Array) -> void:
@@ -272,19 +521,21 @@ func _refresh_all() -> void:
 		return
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
 	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
-	template_label.text = "%s\n%d个信号节点 · 三层污染疆域" % [
+	template_label.text = "%s\n%d 点档案图谱 · %d 个可行动信号" % [
 		str(template.get("name", state.board.template_id)),
+		board_view.visual_point_count(),
 		state.board.cells.size(),
 	]
 	var phase := PressureSystemScript.get_hunt_phase(int(state.hunt.get("global", 0)))
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "TICK %02d　生命 %d/%d　协议等级 %d　敌方信号 %d" % [
+	state_label.text = "版本档案图谱　TICK %02d　HP %d/%d　AP %d/%d　敌方信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
-		int(state.player.get("run_level", 1)),
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
 		state.board.entities.size(),
 	]
 	state_label.tooltip_text = "本局种子：%d" % state.seed
@@ -321,6 +572,7 @@ func _refresh_all() -> void:
 	_refresh_node_action()
 	_refresh_movement_buttons()
 	_preview_target(board_view.cursor_coord)
+	_refresh_archive_dossier()
 	_maybe_show_extraction_tutorial()
 
 
@@ -1015,6 +1267,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_2: _select_movement(MOVEMENT_IDS[1])
 				KEY_3: _select_movement(MOVEMENT_IDS[2])
 				KEY_4: _select_movement(MOVEMENT_IDS[3])
+				KEY_EQUAL, KEY_KP_ADD: board_view.zoom_in()
+				KEY_MINUS, KEY_KP_SUBTRACT: board_view.zoom_out()
+				KEY_0, KEY_KP_0: board_view.reset_view()
+				KEY_A: board_view.pan_by(Vector2(28, 0))
+				KEY_D: board_view.pan_by(Vector2(-28, 0))
+				KEY_W: board_view.pan_by(Vector2(0, 28))
+				KEY_S: board_view.pan_by(Vector2(0, -28))
 	if event.is_action_pressed("move_left"):
 		_move_cursor(Vector2i.LEFT)
 	elif event.is_action_pressed("move_right"):

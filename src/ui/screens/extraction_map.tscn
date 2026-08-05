@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
 
 [sub_resource type="StyleBoxFlat" id="MapBoardPanel"]
-bg_color = Color(0.008, 0.025, 0.043, 0.9)
+bg_color = Color(0.008, 0.025, 0.043, 0.48)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -21,7 +21,7 @@ content_margin_right = 8.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBoxFlat" id="MapSidePanel"]
-bg_color = Color(0.019, 0.049, 0.071, 0.94)
+bg_color = Color(0.78, 0.82, 0.81, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -56,7 +56,7 @@ grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
 
 [node name="WorldTexture" type="TextureRect" parent="."]
-modulate = Color(0.48, 0.62, 0.76, 0.3)
+modulate = Color(0.62, 0.78, 0.9, 0.46)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -91,14 +91,14 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.78, 0.95, 0.97, 1)
 theme_override_font_sizes/font_size = 28
-text = "模因远征 // 漂移数据海"
+text = "版本档案图谱"
 
 [node name="RunState" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.42, 0.83, 0.92, 0.9)
 theme_override_font_sizes/font_size = 16
-text = "Tick 0 · AP 18/18"
+text = "回合 01 · HP 72/72 · AP 18/18"
 vertical_alignment = 1
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]
@@ -112,20 +112,20 @@ size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(840, 0)
+custom_minimum_size = Vector2(880, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_styles/panel = SubResource("MapBoardPanel")
 
 [node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
-custom_minimum_size = Vector2(820, 530)
+custom_minimum_size = Vector2(850, 530)
 layout_mode = 2
 mouse_filter = 0
 script = ExtResource("3_board")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(292, 0)
+custom_minimum_size = Vector2(330, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("MapSidePanel")
 
