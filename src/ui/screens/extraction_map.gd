@@ -521,10 +521,16 @@ func _refresh_all() -> void:
 		return
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
 	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
-	template_label.text = "%s\n%d 点档案图谱 · %d 个可行动信号" % [
+	var active_count: int = state.board.get_active_coords().size()
+	var revealed_count: int = 0
+	for cell in state.board.cells:
+		if bool(cell.get("revealed", false)):
+			revealed_count += 1
+	template_label.text = "%s\n%d 点档案图谱 · %d 个可行动节点 · %d 已解码" % [
 		str(template.get("name", state.board.template_id)),
 		board_view.visual_point_count(),
-		state.board.cells.size(),
+		active_count,
+		revealed_count,
 	]
 	var phase := PressureSystemScript.get_hunt_phase(int(state.hunt.get("global", 0)))
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)

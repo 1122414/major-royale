@@ -377,7 +377,8 @@ func _test_extraction_board_generation() -> void:
 		)
 		assert(bool(generated.get("valid", false)), "种子%d生成了非法棋盘：%s" % [seed, generated.get("reason", "")])
 		assert(state.board.width == 11 and state.board.height == 11, "模因远征底层棋盘必须为11×11")
-		assert(state.board.cells.size() == 28, "每张竖切地图必须稳定生成28个活跃节点")
+		assert(state.board.cells.size() == 81, "每张正式地图必须稳定生成81个活跃节点")
+		assert(state.board.get_active_coords().size() == 81, "81点拓扑必须全部接入真实移动")
 		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
 		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
 		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
@@ -405,6 +406,27 @@ func _test_extraction_board_generation() -> void:
 	assert(first_snapshot == second_snapshot, "同一种子必须生成相同棋盘、迷雾、起点与撤离候选")
 	var restored: Variant = ExtractionRunStateScript.from_dict(first.to_dict())
 	assert(restored != null and restored.to_dict() == first.to_dict(), "生成后的棋盘状态必须无损保存与恢复")
+
+	var legacy: Variant = ExtractionRunStateScript.create(20260729, 0, "pity", "", "legacy-map")
+	ExtractionBoardGeneratorScript.generate_into_state(legacy, Config.map_templates, "mx_double_ring")
+	var legacy_cells: Array[Dictionary] = []
+	for index in range(28):
+		legacy_cells.append((legacy.board.cells[index] as Dictionary).duplicate(true))
+	var legacy_coord: Array = legacy_cells[0].coord.duplicate()
+	legacy_cells[0]["node_type"] = "merchant"
+	legacy_cells[0]["reward_state"] = "claimed"
+	legacy.board.cells = legacy_cells
+	legacy.player["coord"] = legacy_coord.duplicate()
+	legacy.player["last_safe_coord"] = legacy_coord.duplicate()
+	var legacy_entities: Array[Dictionary] = [{"id": "legacy-entity", "enemy_id": "mx_cache_hound", "coord": legacy_coord.duplicate()}]
+	legacy.board.entities = legacy_entities
+	var migrated: Dictionary = ExtractionBoardGeneratorScript.ensure_full_topology(legacy)
+	assert(bool(migrated.get("valid", false)) and bool(migrated.get("migrated", false)), "旧版稀疏存档必须可迁移")
+	assert(legacy.board.cells.size() == 81 and legacy.board.get_active_coords().size() == 81, "迁移后必须补齐81个真实节点")
+	assert(legacy.board.get_cell(legacy_coord).get("node_type") == "merchant", "迁移必须保留旧节点类型")
+	assert(legacy.board.get_cell(legacy_coord).get("reward_state") == "claimed", "迁移必须保留旧节点状态")
+	assert(legacy.board.get_entity_at(legacy_coord).get("id") == "legacy-entity", "迁移必须保留旧敌人位置")
+	assert(legacy.player.coord == legacy_coord and legacy.validate(), "迁移后的玩家坐标与根状态必须有效")
 
 
 func _test_extraction_movement_semantics() -> void:
@@ -494,7 +516,7 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
-	assert(GameState.extraction_run_state.board.cells.size() == 28, "地图场景应展示完整稀疏棋盘")
+	assert(GameState.extraction_run_state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
 	var world_texture := scene.get_node("WorldTexture") as TextureRect
 	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
 	assert(

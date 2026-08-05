@@ -300,7 +300,11 @@ func ensure_extraction_board(template_id: String = "") -> Dictionary:
 		return {"valid": false, "reason": "缺少模因远征一局状态"}
 	var generation: Dictionary
 	if not extraction_run_state.board.cells.is_empty():
+		var topology := ExtractionBoardGeneratorScript.ensure_full_topology(extraction_run_state)
+		if not bool(topology.get("valid", false)):
+			return topology
 		generation = ExtractionBoardGeneratorScript.validate_board(extraction_run_state.board)
+		generation["topology_migration"] = topology
 	else:
 		generation = ExtractionBoardGeneratorScript.generate_into_state(
 			extraction_run_state,
