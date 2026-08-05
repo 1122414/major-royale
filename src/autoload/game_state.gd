@@ -234,7 +234,17 @@ func has_run_save() -> bool:
 
 
 func has_extraction_run_save() -> bool:
-	return extraction_save_enabled and _extraction_save_store.has_valid_save()
+	if not extraction_save_enabled:
+		return false
+	return is_extraction_run_resumable(_extraction_save_store.load_state())
+
+
+func is_extraction_run_resumable(state: Variant) -> bool:
+	if state == null:
+		return false
+	if int(state.player.get("hp", 0)) <= 0:
+		return false
+	return str(state.extraction.get("status", "inactive")) not in ["complete", "failed"]
 
 
 func start_extraction_run(
@@ -530,6 +540,23 @@ func claim_extraction_node_reward(
 	return result
 
 
+func claim_extraction_reward_choice(choice_id: String) -> Dictionary:
+	if extraction_run_state == null:
+		return {"claimed": false, "reason": "缺少模因远征一局状态"}
+	var result := ExtractionNodeEconomyScript.claim_reward_choice(
+		extraction_run_state,
+		choice_id,
+		Config.cards,
+		Config.equipment,
+		Config.pets
+	)
+	if bool(result.get("claimed", false)):
+		deck_card_ids.assign(extraction_run_state.inventory.get("deck", []))
+		run_relic_ids.assign(extraction_run_state.inventory.get("relic_ids", []))
+		save_extraction_checkpoint()
+	return result
+
+
 func use_extraction_node_teleport(target_coord: Array) -> Dictionary:
 	if extraction_run_state == null:
 		return {"success": false, "reason": "缺少模因远征一局状态"}
@@ -598,7 +625,7 @@ func resume_extraction_run() -> bool:
 	if not extraction_save_enabled:
 		return false
 	var restored: Variant = _extraction_save_store.load_state()
-	if restored == null:
+	if not is_extraction_run_resumable(restored):
 		return false
 	extraction_run_state = restored
 	if str(restored.contract.get("type", "")).is_empty():

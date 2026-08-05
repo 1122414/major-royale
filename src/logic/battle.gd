@@ -468,6 +468,18 @@ func _enemy_control_connects() -> bool:
 
 
 func _apply_damage_to_player(damage: int) -> void:
+	damage = _calculate_incoming_damage(damage)
+	player.take_damage(damage)
+	_world_rules.on_player_damaged(self)
+
+	# 敌人反击
+	if player.has_status("counter"):
+		GameState.run_damage_dealt += enemy.take_damage(player.get_status_stacks("counter") * 3)
+		player.remove_status("counter")
+
+
+func _calculate_incoming_damage(base_damage: int) -> int:
+	var damage := base_damage
 	damage += _elite_damage_bonus + _difficulty_damage_bonus
 	# 敌人压力会削弱其所有直接伤害，每层 10%，最多 50%。
 	var enemy_pressure := enemy.get_status_stacks("pressure")
@@ -489,13 +501,7 @@ func _apply_damage_to_player(damage: int) -> void:
 		damage = int(round(float(damage) * mult))
 
 	damage = maxi(0, int(round(float(damage) * _incoming_damage_multiplier)))
-	player.take_damage(damage)
-	_world_rules.on_player_damaged(self)
-
-	# 敌人反击
-	if player.has_status("counter"):
-		GameState.run_damage_dealt += enemy.take_damage(player.get_status_stacks("counter") * 3)
-		player.remove_status("counter")
+	return damage
 
 
 func _end_enemy_turn() -> void:
@@ -699,6 +705,54 @@ func _update_boss_phase() -> void:
 
 func get_enemy_intent_text() -> String:
 	return _enemy_intent.get("description", "敌人正在准备行动...")
+
+
+func get_enemy_intent_preview() -> Dictionary:
+	var intent_id := get_enemy_intent_id()
+	var base_damage := _intent_base_damage(intent_id, _enemy_intent)
+	if base_damage <= 0:
+		return {
+			"intent_id": intent_id,
+			"is_attack": false,
+			"incoming_damage": 0,
+			"hp_loss": 0,
+			"shield_absorbed": 0,
+		}
+	if intent_id in ["attack", "heavy_attack"]:
+		if enemy.has_status("charged"):
+			base_damage *= 2
+		if enemy.has_status("举证失败"):
+			base_damage = maxi(1, base_damage / 2)
+	var incoming_damage := _calculate_incoming_damage(base_damage)
+	if player.has_status("vulnerable"):
+		incoming_damage = int(float(incoming_damage) * 1.5)
+	var shield_absorbed := mini(player.shield, incoming_damage)
+	var hp_loss := mini(player.hp, maxi(0, incoming_damage - shield_absorbed))
+	return {
+		"intent_id": intent_id,
+		"is_attack": true,
+		"base_damage": base_damage,
+		"incoming_damage": incoming_damage,
+		"shield_absorbed": shield_absorbed,
+		"hp_loss": hp_loss,
+		"unanswered_multiplier": (
+			UNANSWERED_ATTACK_MULTIPLIER
+			if _is_unanswered_attack() and _defense_outcome == "miss"
+			else 1.0
+		),
+	}
+
+
+func _intent_base_damage(intent_id: String, action: Dictionary) -> int:
+	match intent_id:
+		"attack": return int(action.get("value", 5))
+		"heavy_attack": return int(action.get("value", 10))
+		"bleed_attack": return int(action.get("value", 4))
+		"ask_algorithm": return 5
+		"resume_challenge": return 4
+		"question_method": return 3
+		"desk_reject": return 12
+	return 0
 
 
 func get_enemy_intent_id() -> String:

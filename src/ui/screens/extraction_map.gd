@@ -140,8 +140,14 @@ func _ready() -> void:
 		var returned_node: Dictionary = last_apply.get("node", {})
 		if str(returned_node.get("kind", "")) in ["loot", "treasure"]:
 			action_feedback.text += "\n%s" % _describe_node_result(returned_node)
-	_show_pending_upgrade()
-	if not state.inventory.get("pending_node_reward", {}).is_empty():
+	if not state.inventory.get("pending_reward_choices", {}).is_empty():
+		call_deferred("_show_reward_choices")
+	else:
+		_show_pending_upgrade()
+	if (
+		state.inventory.get("pending_reward_choices", {}).is_empty()
+		and not state.inventory.get("pending_node_reward", {}).is_empty()
+	):
 		call_deferred("_show_cargo_resolution")
 	board_view.grab_focus()
 	_preview_target(board_view.cursor_coord)
@@ -325,12 +331,13 @@ func _preview_target(coord: Array) -> void:
 		coord,
 		pattern
 	)
+	var ap_cost := int(current_preview.get("ap_cost", 0))
+	var available_ap := int(state.player.get("action_points", 0))
+	if bool(current_preview.get("valid", false)) and ap_cost > available_ap:
+		current_preview["valid"] = false
+		current_preview["reason"] = "行动力不足：需要%d AP，当前仅%d AP" % [ap_cost, available_ap]
 	board_view.set_cursor_coord(coord)
 	board_view.set_preview(current_preview)
-	var pressure_preview := PressureSystemScript.preview_action_cost(
-		state,
-		int(current_preview.get("ap_cost", 0))
-	)
 	var cell: Dictionary = state.board.get_cell(coord)
 	var revealed := bool(cell.get("revealed", false))
 	var reveal_text := "情报已确认" if revealed else "迷雾信号"
@@ -350,18 +357,12 @@ func _preview_target(coord: Array) -> void:
 		entity_text,
 		str(current_preview.get("reason", "可执行")) if not bool(current_preview.get("valid", false)) else "路线合法",
 	]
-	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s%s" % [
+	cost_preview.text = "AP %d · Tick +%d · 噪声 %d · 风险 %s\n路径：%s" % [
 		int(current_preview.get("ap_cost", 0)),
 		int(current_preview.get("world_ticks", 0)),
 		int(current_preview.get("noise", 0)),
 		str(current_preview.get("risk", "未知")),
 		_path_mode_name(str(current_preview.get("path_mode", "trace"))),
-		(
-			"\n过载预览：生命-%d，追猎+%d"
-			% [int(pressure_preview.damage), int(pressure_preview.hunt_gain)]
-			if bool(pressure_preview.overload)
-			else ""
-		),
 	]
 	_refresh_archive_dossier()
 
@@ -450,7 +451,12 @@ func _refresh_archive_dossier() -> void:
 func _select_target(coord: Array) -> void:
 	if state == null or coord.is_empty():
 		return
-	if upgrade_panel.visible or interaction_panel.visible or tutorial_panel.visible:
+	if (
+		upgrade_panel.visible
+		or interaction_panel.visible
+		or tutorial_panel.visible
+		or not state.inventory.get("pending_reward_choices", {}).is_empty()
+	):
 		action_feedback.text = "请先完成当前选择。"
 		return
 	_preview_target(coord)
@@ -473,7 +479,7 @@ func _select_target(coord: Array) -> void:
 	GameState.save_extraction_checkpoint()
 	var encounter: Dictionary = result.get("encounter", {})
 	if not encounter.is_empty():
-		action_feedback.text = "接战：%s；地图已结算且不会因战斗再推进 Tick。" % encounter.get("contact_type", "active_engage")
+		action_feedback.text = ""
 		GameState.begin_extraction_encounter(encounter)
 		return
 	_show_tutorial("first_move")
@@ -516,8 +522,14 @@ func _select_target(coord: Array) -> void:
 	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
 		selected_movement_id = "mx_walk"
 	_refresh_all()
-	_show_pending_upgrade()
-	if not state.inventory.get("pending_node_reward", {}).is_empty():
+	if not state.inventory.get("pending_reward_choices", {}).is_empty():
+		_show_reward_choices()
+	else:
+		_show_pending_upgrade()
+	if (
+		state.inventory.get("pending_reward_choices", {}).is_empty()
+		and not state.inventory.get("pending_node_reward", {}).is_empty()
+	):
 		_show_cargo_resolution()
 	board_view.modulate = Color("#bdefff")
 	var tween := create_tween()
@@ -554,7 +566,7 @@ func _refresh_all() -> void:
 	state_label.tooltip_text = "本局种子：%d" % state.seed
 	pressure_state.text = (
 		"%s协议　XP %d/%d\n"
-		+ "AP %d/%d　过载 %d（下次-%d生命）\n"
+		+ "AP %d/%d　不足时无法移动\n"
 		+ "全局追猎 %d/100 · %s\n"
 		+ "连猎 %d/5 · %s"
 	) % [
@@ -563,8 +575,6 @@ func _refresh_all() -> void:
 		int(state.player.get("next_xp", 30)),
 		int(state.player.get("action_points", 0)),
 		int(state.player.get("max_action_points", 18)),
-		int(state.player.get("overload_stacks", 0)),
-		int(state.player.get("overload_stacks", 0)) + 3,
 		int(state.hunt.get("global", 0)),
 		str(phase.get("name", "潜伏")),
 		int(state.hunt.get("combo", 0)),
@@ -649,6 +659,10 @@ func _refresh_node_action() -> void:
 	if state == null:
 		node_action_button.disabled = true
 		return
+	if not state.inventory.get("pending_reward_choices", {}).is_empty():
+		node_action_button.text = "选择回收奖励"
+		node_action_button.disabled = false
+		return
 	if not state.inventory.get("pending_node_reward", {}).is_empty():
 		node_action_button.text = "处理待装货物"
 		node_action_button.disabled = false
@@ -695,6 +709,9 @@ func _refresh_support_button() -> void:
 
 func _open_current_node() -> void:
 	if state == null or upgrade_panel.visible or tutorial_panel.visible:
+		return
+	if not state.inventory.get("pending_reward_choices", {}).is_empty():
+		_show_reward_choices()
 		return
 	if not state.inventory.get("pending_node_reward", {}).is_empty():
 		_show_cargo_resolution()
@@ -756,12 +773,14 @@ func _open_current_node() -> void:
 			_show_interaction("传送中继", "使用节点传送会推进1个世界 Tick，但不消耗锚点信标。", [
 				{"kind": "teleport", "target": target, "text": "传送到 %d,%d" % [int(target[0]), int(target[1])]} if target.size() == 2 else {},
 			])
-		"loot", "treasure":
+		"loot":
 			_show_interaction(
 				_node_name(node_type),
-				"奖励已在抵达时结算；若货舱已满，会要求替换或放弃。",
+				"补给已在抵达时完成回收。",
 				[]
 			)
+		"treasure":
+			_show_reward_choices()
 		"boss":
 			_show_interaction("核心节点", "零号维护者锁定此处。击败 Boss 后将开放核心撤离。", [])
 
@@ -937,6 +956,49 @@ func _show_cargo_resolution() -> void:
 	)
 
 
+func _show_reward_choices() -> void:
+	var pending: Dictionary = state.inventory.get("pending_reward_choices", {}) if state != null else {}
+	if pending.is_empty():
+		return
+	var actions: Array[Dictionary] = []
+	for raw_choice in pending.get("choices", []):
+		if raw_choice is not Dictionary:
+			continue
+		var choice: Dictionary = raw_choice
+		var kind := str(choice.get("kind", ""))
+		var kind_name: String = str({
+			"card": "卡牌",
+			"relic": "遗物",
+			"equipment": "装备",
+			"pet": "元精",
+			"gold": "代币",
+		}.get(kind, "奖励"))
+		actions.append({
+			"kind": "reward_choice",
+			"choice_id": str(choice.get("id", "")),
+			"reward_kind": kind,
+			"content_id": str(choice.get("content_id", "")),
+			"card_type": str(choice.get("card_type", "skill")),
+			"text": "%s  %s\n%s%s" % [
+				str(kind_name),
+				str(choice.get("name", "未知奖励")),
+				str(choice.get("description", "")),
+				(
+					"\n局内金币 +%d" % int(choice.get("value", 0))
+					if kind == "gold"
+					else ""
+				),
+			],
+		})
+	_show_interaction(
+		"回收奖励 · 三选一",
+		"卡牌与遗物立即生效；装备和元精需成功撤离后入库。",
+		actions
+	)
+	interaction_close_button.disabled = true
+	interaction_close_button.text = "请选择一项奖励"
+
+
 func _show_interaction(
 	title: String,
 	detail: String,
@@ -993,6 +1055,18 @@ func _interaction_action_texture(action: Dictionary) -> Texture2D:
 				str(state.inventory.get("active_pet_id", "")),
 				"map"
 			)
+		"reward_choice":
+			match str(action.get("reward_kind", "")):
+				"card":
+					return ArtCatalog.card_texture(
+						str(action.get("content_id", "")),
+						str(action.get("card_type", "skill")),
+						"mimo_extraction"
+					)
+				"equipment":
+					return ArtCatalog.equipment_texture(str(action.get("content_id", "")))
+				"pet":
+					return ArtCatalog.pet_texture(str(action.get("content_id", "")), "main")
 	return null
 
 
@@ -1002,6 +1076,20 @@ func _select_interaction(index: int) -> void:
 	var action: Dictionary = interaction_actions[index]
 	var kind := str(action.get("kind", ""))
 	match kind:
+		"reward_choice":
+			var claimed := GameState.claim_extraction_reward_choice(
+				str(action.get("choice_id", ""))
+			)
+			if not bool(claimed.get("claimed", false)):
+				action_feedback.text = "奖励领取失败：%s" % claimed.get("reason", "未知错误")
+				return
+			action_feedback.text = "已选择：%s" % claimed.get("choice", {}).get("name", "回收奖励")
+			_close_interaction()
+			_refresh_all()
+			if not state.inventory.get("pending_node_reward", {}).is_empty():
+				_show_cargo_resolution()
+			else:
+				_show_pending_upgrade()
 		"shop":
 			var tick_before := int(state.world_tick)
 			var purchase := GameState.purchase_extraction_offer(str(action.get("offer_id", "")))
@@ -1105,6 +1193,8 @@ func _select_interaction(index: int) -> void:
 func _close_interaction() -> void:
 	interaction_panel.visible = false
 	interaction_actions.clear()
+	interaction_close_button.disabled = false
+	interaction_close_button.text = "关闭"
 	board_view.grab_focus()
 
 
@@ -1173,11 +1263,7 @@ func _describe_node_result(node_result: Dictionary) -> String:
 				"模因样本入舱" if bool(node_result.get("claimed", false)) else "货舱已满，等待处理",
 			]
 		"treasure":
-			var reward: Dictionary = node_result.get("reward", {})
-			return "开启宝藏：%s；追猎+4；%s。" % [
-				str(reward.get("name", "高价值货物")),
-				"已装入货舱" if bool(node_result.get("claimed", false)) else "货舱已满，等待处理",
-			]
+			return "秘藏已解锁：请选择卡牌、遗物或元精奖励；追猎+4。"
 		"merchant":
 			return "发现游商终端；浏览与购买不推进 Tick。"
 		"safe_house":

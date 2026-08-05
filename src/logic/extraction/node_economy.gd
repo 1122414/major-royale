@@ -316,6 +316,225 @@ static func claim_pending_reward(
 	return {"claimed": true, "result": result, "reward": reward}
 
 
+static func queue_reward_choices(
+	state: Variant,
+	source_id: String,
+	source_kind: String,
+	card_catalog: Dictionary,
+	equipment_catalog: Dictionary,
+	pet_catalog: Dictionary,
+	source_coord: Array = []
+) -> Dictionary:
+	if state == null or source_id.is_empty():
+		return {"queued": false, "reason": "奖励来源无效"}
+	var existing: Dictionary = state.inventory.get("pending_reward_choices", {})
+	if not existing.is_empty():
+		return existing.duplicate(true)
+	var rng: RandomNumberGenerator = state.make_rng(
+		"reward_choices:%s:%s" % [source_kind, source_id],
+		0
+	)
+	var choices: Array[Dictionary] = []
+	var card_choice: Dictionary = _make_card_choice(state, card_catalog, rng)
+	if not card_choice.is_empty():
+		choices.append(card_choice)
+	var relic_choice: Dictionary = _make_relic_choice(state, rng)
+	if not relic_choice.is_empty():
+		choices.append(relic_choice)
+	var special_choice: Dictionary
+	match source_kind:
+		"treasure", "boss":
+			special_choice = _make_cargo_choice(
+				pet_catalog,
+				"pet",
+				rng,
+				"元精核心",
+				80
+			)
+		"elite":
+			special_choice = _make_cargo_choice(
+				equipment_catalog,
+				"equipment",
+				rng,
+				"战术装备",
+				60
+			)
+		_:
+			special_choice = {
+				"id": "gold:%s" % source_id,
+				"kind": "gold",
+				"name": "回收代币",
+				"description": "立即获得局内金币，可在游商终端消费。",
+				"value": rng.randi_range(16, 28),
+			}
+	if not special_choice.is_empty():
+		choices.append(special_choice)
+	if choices.is_empty():
+		return {"queued": false, "reason": "奖励池为空"}
+	var pending := {
+		"source_id": source_id.left(128),
+		"source_kind": source_kind.left(32),
+		"coord": source_coord.duplicate(),
+		"choices": choices,
+	}
+	state.inventory["pending_reward_choices"] = pending
+	return pending.duplicate(true)
+
+
+static func claim_reward_choice(
+	state: Variant,
+	choice_id: String,
+	card_catalog: Dictionary,
+	equipment_catalog: Dictionary,
+	pet_catalog: Dictionary
+) -> Dictionary:
+	if state == null:
+		return {"claimed": false, "reason": "缺少一局状态"}
+	var pending: Dictionary = state.inventory.get("pending_reward_choices", {})
+	if pending.is_empty():
+		return {"claimed": false, "reason": "没有待选择奖励"}
+	var choice: Dictionary = {}
+	for raw_choice in pending.get("choices", []):
+		if raw_choice is Dictionary and str(raw_choice.get("id", "")) == choice_id:
+			choice = (raw_choice as Dictionary).duplicate(true)
+			break
+	if choice.is_empty():
+		return {"claimed": false, "reason": "奖励选项不存在"}
+	var result: Dictionary = {}
+	match str(choice.get("kind", "")):
+		"card":
+			var card_id := str(choice.get("content_id", ""))
+			if not card_catalog.has(card_id):
+				return {"claimed": false, "reason": "卡牌定义不存在"}
+			var deck: Array = state.inventory.get("deck", [])
+			deck.append(card_id)
+			state.inventory["deck"] = deck
+			result = {"added_card_id": card_id}
+		"relic":
+			var relic_id := str(choice.get("content_id", ""))
+			var relics: Array = state.inventory.get("relic_ids", [])
+			if relic_id in relics:
+				return {"claimed": false, "reason": "遗物已持有"}
+			relics.append(relic_id)
+			state.inventory["relic_ids"] = relics
+			result = {"added_relic_id": relic_id}
+		"equipment", "pet":
+			var catalog_name := "equipment" if str(choice.kind) == "equipment" else "pets"
+			var content_id := str(choice.get("content_id", ""))
+			var catalog := equipment_catalog if catalog_name == "equipment" else pet_catalog
+			var definition: Dictionary = catalog.get(content_id, {})
+			if definition.is_empty():
+				return {"claimed": false, "reason": "货物定义不存在"}
+			var reward := {
+				"catalog": catalog_name,
+				"content_id": content_id,
+				"name": str(definition.get("name", content_id)),
+				"quantity": 1,
+				"stack_limit": 1,
+				# 三选一获得的是封装核心，只占一格，确保满货舱时可用单格替换处理。
+				"slots": 1,
+				"value": int(choice.get("value", 60)),
+				"source": str(pending.get("source_kind", "reward_choice")),
+			}
+			result = CargoSystemScript.add_reward(state, reward)
+			if not bool(result.get("added", false)):
+				state.inventory["pending_node_reward"] = {
+					"coord": (pending.get("coord", []) as Array).duplicate(),
+					"reward": reward,
+				}
+		"gold":
+			var amount := maxi(0, int(choice.get("value", 0)))
+			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + amount
+			result = {"gold": amount}
+		_:
+			return {"claimed": false, "reason": "奖励类型无效"}
+	var coord: Array = pending.get("coord", [])
+	var index: int = state.board.get_cell_index(coord) if not coord.is_empty() else -1
+	if index >= 0:
+		state.board.cells[index]["reward_state"] = "claimed"
+		if str(pending.get("source_kind", "")) == "treasure":
+			ContractSystemScript.add_progress(state, "open_treasure", 1)
+	state.inventory["pending_reward_choices"] = {}
+	return {"claimed": true, "choice": choice, "result": result}
+
+
+static func _make_card_choice(
+	state: Variant,
+	card_catalog: Dictionary,
+	rng: RandomNumberGenerator
+) -> Dictionary:
+	var pool: Array[Resource] = []
+	for raw_card in card_catalog.values():
+		var card := raw_card as Resource
+		if (
+			card != null
+			and str(card.world_id) == "meme_extraction"
+			and str(card.acquisition_channel) not in ["starter", "boss"]
+		):
+			pool.append(card)
+	pool.sort_custom(func(first: Resource, second: Resource) -> bool: return str(first.id) < str(second.id))
+	if pool.is_empty():
+		return {}
+	var selected: Resource = pool[rng.randi_range(0, pool.size() - 1)]
+	return {
+		"id": "card:%s" % str(selected.id),
+		"kind": "card",
+		"content_id": str(selected.id),
+		"name": str(selected.name),
+		"description": str(selected.description),
+		"rarity": str(selected.rarity),
+		"card_type": str(selected.type),
+	}
+
+
+static func _make_relic_choice(state: Variant, rng: RandomNumberGenerator) -> Dictionary:
+	var owned: Array = state.inventory.get("relic_ids", [])
+	var pool: Array[Dictionary] = []
+	for relic in MEME_RELICS:
+		if str(relic.id) not in owned:
+			pool.append((relic as Dictionary).duplicate(true))
+	if pool.is_empty():
+		return {}
+	pool.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return str(first.id) < str(second.id))
+	var selected: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+	return {
+		"id": "relic:%s" % str(selected.id),
+		"kind": "relic",
+		"content_id": str(selected.id),
+		"name": str(selected.name),
+		"description": "获得一件本局持续生效的模因遗物。",
+	}
+
+
+static func _make_cargo_choice(
+	catalog: Dictionary,
+	kind: String,
+	rng: RandomNumberGenerator,
+	fallback_name: String,
+	value: int
+) -> Dictionary:
+	var ids: Array[String] = []
+	for raw_id in catalog.keys():
+		ids.append(str(raw_id))
+	ids.sort()
+	if ids.is_empty():
+		return {}
+	var content_id := ids[rng.randi_range(0, ids.size() - 1)]
+	var definition: Dictionary = catalog.get(content_id, {})
+	return {
+		"id": "%s:%s" % [kind, content_id],
+		"kind": kind,
+		"content_id": content_id,
+		"name": str(definition.get("name", fallback_name)),
+		"description": (
+			"获得元精核心，成功撤离后永久解锁。"
+			if kind == "pet"
+			else "获得战术装备，成功撤离后送入仓库。"
+		),
+		"value": value,
+	}
+
+
 static func get_upgrade_choices(
 	state: Variant,
 	coord: Array,
@@ -563,40 +782,21 @@ static func _resolve_treasure(
 	var cell: Dictionary = state.board.cells[cell_index]
 	if str(cell.get("reward_state", "available")) not in ["available", "hidden"]:
 		return {"kind": "treasure", "claimed": false, "reason": "宝藏已被处理"}
-	var entry := _roll_loot_entry(state, cell, "mx_loot_treasure", loot_catalog)
-	var catalog := str(entry.get("catalog", "equipment"))
-	var content_id := str(entry.get("id", ""))
-	var definition: Dictionary = (
-		equipment_catalog.get(content_id, {})
-		if catalog == "equipment"
-		else pet_catalog.get(content_id, {})
+	var reward_choices := queue_reward_choices(
+		state,
+		"treasure:%s" % state.board.coord_key(cell.coord),
+		"treasure",
+		Config.cards,
+		equipment_catalog,
+		pet_catalog,
+		cell.coord
 	)
-	var reward := {
-		"catalog": catalog,
-		"content_id": content_id,
-		"name": str(definition.get("name", content_id)),
-		"quantity": 1,
-		"stack_limit": 1,
-		"slots": 1,
-		"value": 80 if catalog == "pets" else 60,
-		"source": "treasure",
-	}
-	var cargo_result := CargoSystemScript.add_reward(state, reward)
 	PressureSystemScript.add_global_hunt(state, 4)
-	if bool(cargo_result.get("added", false)):
-		state.board.cells[cell_index]["reward_state"] = "claimed"
-		ContractSystemScript.add_progress(state, "open_treasure", 1)
-	else:
-		state.board.cells[cell_index]["reward_state"] = "pending"
-		state.inventory["pending_node_reward"] = {
-			"coord": (cell.coord as Array).duplicate(),
-			"reward": reward,
-		}
+	state.board.cells[cell_index]["reward_state"] = "pending"
 	return {
 		"kind": "treasure",
-		"claimed": bool(cargo_result.get("added", false)),
-		"reward": reward,
-		"cargo": cargo_result,
+		"claimed": false,
+		"reward_choices": reward_choices.get("choices", []),
 		"hunt_gain": 4,
 	}
 

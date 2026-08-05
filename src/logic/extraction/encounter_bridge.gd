@@ -78,14 +78,22 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 				"recovered_loot": recovered_loot,
 			})
 			state.inventory["pending_loot"] = pending_loot
-			drop_result = NodeEconomyScript.grant_enemy_drop(
+			drop_result = NodeEconomyScript.queue_reward_choices(
 				state,
 				result.result_id,
-				result.loot_table_id,
-				Config.items,
+				(
+					"boss"
+					if enemy != null and str(enemy.enemy_type) == "boss"
+					else (
+						"elite"
+						if enemy != null and str(enemy.enemy_type) == "elite"
+						else "battle"
+					)
+				),
+				Config.cards,
 				Config.equipment,
 				Config.pets,
-				Config.loot_tables
+				state.player.get("coord", [])
 			)
 		var receipt_gold := SupportSystemScript.get_relic_effect(state, "kill_gold")
 		if receipt_gold > 0:

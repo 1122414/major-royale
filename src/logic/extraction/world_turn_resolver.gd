@@ -34,6 +34,12 @@ static func resolve_action(
 	if not bool(movement_preview.get("valid", false)):
 		return _failure_from_preview(movement_preview)
 	var ap_cost := int(movement_preview.get("ap_cost", 0))
+	var available_ap := int(state.player.get("action_points", 0))
+	if ap_cost > available_ap:
+		return _failure_from_preview(
+			movement_preview,
+			"行动力不足：需要%d AP，当前仅%d AP" % [ap_cost, available_ap]
+		)
 	var destination: Array = movement_preview.get("destination", target_coord)
 	var item_rule := {"consume": true, "reason": ""}
 	if bool(movement_preview.get("consumes_item", false)):
@@ -47,14 +53,6 @@ static func resolve_action(
 		)
 
 	var pressure_result := PressureSystemScript.apply_action_cost(state, ap_cost)
-	if bool(pressure_result.get("lethal", false)):
-		return {
-			"success": false,
-			"reason": "过载行动造成致命伤害",
-			"movement": movement_preview,
-			"pressure": pressure_result,
-			"tick_advanced": 0,
-		}
 	if bool(movement_preview.get("consumes_item", false)) and bool(item_rule.consume):
 		var movement_items: Array = state.inventory.get("movement_items", [])
 		movement_items.erase(consumable_id)

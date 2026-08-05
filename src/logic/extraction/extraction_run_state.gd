@@ -84,6 +84,7 @@ static func create(
 		"next_cargo_serial": 1,
 		"shop_inventories": {},
 		"pending_node_reward": {},
+		"pending_reward_choices": {},
 		"equipped_run_gear": {},
 		"active_pet_id": "",
 		"pet_cooldown_until_tick": 0,
@@ -253,6 +254,7 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 	var cargo_capacity := clampi(int(source.get("cargo_capacity", DEFAULT_CARGO_SLOTS)), 1, 12)
 	var shops = source.get("shop_inventories", {})
 	var pending_node_reward = source.get("pending_node_reward", {})
+	var pending_reward_choices = source.get("pending_reward_choices", {})
 	return {
 		"deck": _sanitize_id_array(source.get("deck", [])),
 		"upgraded_indices": _sanitize_int_array(source.get("upgraded_indices", []), 0, 999),
@@ -269,6 +271,11 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 		"pending_node_reward": (
 			(pending_node_reward as Dictionary).duplicate(true)
 			if pending_node_reward is Dictionary
+			else {}
+		),
+		"pending_reward_choices": (
+			(pending_reward_choices as Dictionary).duplicate(true)
+			if pending_reward_choices is Dictionary
 			else {}
 		),
 		"equipped_run_gear": SupportSystemScript.sanitize_run_gear(equipped),

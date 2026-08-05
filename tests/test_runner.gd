@@ -509,6 +509,18 @@ func _test_extraction_movement_semantics() -> void:
 	assert(bool(dash_result.get("success", false)), "直线推进应可执行")
 	assert(state.world_tick == 1 and int(dash_result.get("tick_advanced", 0)) == 1, "多格移动只能推进一次世界Tick")
 	assert(bool(state.board.get_cell([2, 1]).get("revealed", false)), "trace必须揭示沿途节点")
+	var hp_before_insufficient_ap := int(state.player.hp)
+	var tick_before_insufficient_ap := int(state.world_tick)
+	state.player["action_points"] = 0
+	var rejected_walk: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		walk,
+		[3, 1]
+	)
+	assert(not bool(rejected_walk.get("success", false)), "行动力不足时地图移动必须拒绝执行")
+	assert(int(state.player.hp) == hp_before_insufficient_ap, "行动力不足不得再通过移动扣除生命")
+	assert(int(state.world_tick) == tick_before_insufficient_ap, "被拒绝的移动不得推进世界Tick")
+	state.player["action_points"] = 18
 
 	var jump: Dictionary = Config.get_catalog_entry("movement", "mx_phase_jump")
 	var jump_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [4, 1], [3, 3], jump)
@@ -815,10 +827,21 @@ func _test_extraction_encounter_roundtrip() -> void:
 	assert(active_state.board.entities.is_empty(), "胜利后必须移除对应地图实体")
 	assert(active_state.defeated_entity_ids == ["active-target"], "击败实体只能登记一次")
 	assert(int(active_state.player.get("run_xp", 0)) == 12, "胜利应发放敌人的局内经验")
+	assert(not active_state.inventory.pending_reward_choices.is_empty(), "击杀敌人必须生成可选择奖励")
 	assert(active_state.world_tick == tick_before_result, "战斗返回不得重复推进世界Tick")
 	var repeated_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
 	assert(bool(repeated_apply.get("already_applied", false)), "同一BattleResult必须幂等拒绝重复结算")
 	assert(int(active_state.player.get("run_xp", 0)) == 12 and active_state.inventory.pending_loot.size() == 1, "经验与掉落职责不得重复发放")
+	var battle_choices: Array = active_state.inventory.pending_reward_choices.get("choices", [])
+	assert(battle_choices.size() == 3, "击杀奖励必须提供三选一")
+	var battle_claim := ExtractionNodeEconomyScript.claim_reward_choice(
+		active_state,
+		str(battle_choices[0].get("id", "")),
+		Config.cards,
+		Config.equipment,
+		Config.pets
+	)
+	assert(bool(battle_claim.get("claimed", false)), "击杀奖励选项必须可领取")
 	var settled_restore: Variant = ExtractionRunStateScript.from_dict(active_state.to_dict())
 	assert(settled_restore != null and settled_restore.to_dict() == active_state.to_dict(), "战斗结算后的幂等键必须随存档恢复")
 
@@ -840,6 +863,7 @@ func _test_extraction_encounter_roundtrip() -> void:
 	var failed_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(failed_state, failed_result)
 	assert(bool(failed_apply.get("applied", false)) and failed_state.extraction.status == "failed", "战败必须进入带出失败状态")
 	assert(failed_state.board.entities.size() == 1, "战败不得错误移除地图敌人或结算掉落")
+	assert(not GameState.is_extraction_run_resumable(failed_state), "战败存档不得再显示为可继续远征")
 
 	var previous_world_id := GameState.current_world_id
 	var previous_major_id := GameState.player_major_id
@@ -1212,7 +1236,7 @@ func _test_extraction_node_economy_and_escape() -> void:
 	ExtractionContractSystemScript.initialize(treasure_state, Config.contracts)
 	ExtractionBoardGeneratorScript.generate_into_state(treasure_state, Config.map_templates)
 	for coord in treasure_state.board.get_coords_by_node_type("treasure"):
-		ExtractionNodeEconomyScript.enter_node(
+		var treasure_result := ExtractionNodeEconomyScript.enter_node(
 			treasure_state,
 			coord,
 			Config.cards,
@@ -1220,6 +1244,18 @@ func _test_extraction_node_economy_and_escape() -> void:
 			Config.equipment,
 			Config.pets,
 			Config.loot_tables
+		)
+		var treasure_choices: Array = treasure_result.get("reward_choices", [])
+		assert(treasure_choices.size() == 3, "宝藏房必须弹出三选一奖励")
+		assert(
+			bool(ExtractionNodeEconomyScript.claim_reward_choice(
+				treasure_state,
+				str(treasure_choices[0].get("id", "")),
+				Config.cards,
+				Config.equipment,
+				Config.pets
+			).claimed),
+			"宝藏房奖励必须在选择后结算"
 		)
 	assert(bool(treasure_state.contract.completed), "两个宝藏节点应完成宝藏合同")
 
@@ -1283,7 +1319,24 @@ func _test_extraction_node_economy_and_escape() -> void:
 		Config.pets,
 		Config.loot_tables
 	)
-	assert(not bool(pending_result.claimed), "满货物栏的宝藏必须进入待处理状态")
+	assert(not bool(pending_result.claimed), "宝藏必须等待玩家选择奖励")
+	var pending_choices: Array = pending_result.get("reward_choices", [])
+	var pending_pet_choice: Dictionary = {}
+	for raw_choice in pending_choices:
+		if raw_choice is Dictionary and str(raw_choice.get("kind", "")) == "pet":
+			pending_pet_choice = raw_choice
+			break
+	assert(not pending_pet_choice.is_empty(), "宝藏三选一必须包含元精")
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_reward_choice(
+			pending_state,
+			str(pending_pet_choice.get("id", "")),
+			Config.cards,
+			Config.equipment,
+			Config.pets
+		).claimed),
+		"满货舱时仍应先确认宝藏奖励"
+	)
 	assert(not pending_state.inventory.pending_node_reward.is_empty(), "待替换宝藏不得丢失")
 	var replacement_cargo_id := str(pending_state.inventory.cargo_items[0].cargo_id)
 	assert(
@@ -1294,7 +1347,7 @@ func _test_extraction_node_economy_and_escape() -> void:
 		).claimed),
 		"待处理宝藏必须支持替换已有货物"
 	)
-	ExtractionNodeEconomyScript.enter_node(
+	var second_pending_result := ExtractionNodeEconomyScript.enter_node(
 		pending_state,
 		pending_treasures[1],
 		Config.cards,
@@ -1302,6 +1355,18 @@ func _test_extraction_node_economy_and_escape() -> void:
 		Config.equipment,
 		Config.pets,
 		Config.loot_tables
+	)
+	var second_pending_pet: Dictionary = {}
+	for raw_choice in second_pending_result.get("reward_choices", []):
+		if raw_choice is Dictionary and str(raw_choice.get("kind", "")) == "pet":
+			second_pending_pet = raw_choice
+			break
+	ExtractionNodeEconomyScript.claim_reward_choice(
+		pending_state,
+		str(second_pending_pet.get("id", "")),
+		Config.cards,
+		Config.equipment,
+		Config.pets
 	)
 	assert(
 		bool(ExtractionNodeEconomyScript.claim_pending_reward(pending_state, "abandon").claimed),
@@ -2549,8 +2614,10 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.is_card_recommended(response_player.hand[0]), "防御牌应被标为当前推荐")
 	assert(not response_battle.is_card_recommended(response_player.hand[1]), "未应对攻击意图时不应推荐攻击牌")
 	var response_hp_before := response_player.hp
+	var missed_preview: Dictionary = response_battle.get_enemy_intent_preview()
 	response_battle.end_player_turn()
 	assert(response_hp_before - response_player.hp == 50, "忽略攻击意图应承受五倍伤害")
+	assert(int(missed_preview.get("hp_loss", -1)) == 50, "意图预览必须与忽略应对后的实际生命损失一致")
 
 	GameState.start_run("computer")
 	response_player = GameState.create_battle_player()
@@ -2561,8 +2628,10 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.play_card(0), "防御牌应能完成攻击意图应对")
 	assert(response_battle.is_intent_response_met(), "打出对应类型后应记录本回合应对")
 	response_hp_before = response_player.hp
+	var defended_preview: Dictionary = response_battle.get_enemy_intent_preview()
 	response_battle.end_player_turn()
 	assert(response_hp_before - response_player.hp == 5, "完成应对后只承受原始伤害并由护盾抵消")
+	assert(int(defended_preview.get("hp_loss", -1)) == 5, "完成应对后意图预览必须同步护盾后的实际损失")
 
 	GameState.start_run("computer")
 	response_player = GameState.create_battle_player()

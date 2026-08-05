@@ -157,7 +157,6 @@ func _ready() -> void:
 			"battle_enter"
 		)
 		if not tutorial_step.is_empty():
-			message_label.text = "◇ 接战提示：本战只处理卡牌与敌方意图，地图 Tick 已结算。"
 			GameState.save_extraction_checkpoint()
 	for trigger in _battle.get_relic_trigger_history():
 		_queue_relic_toast(str(trigger.get("relic_id", "")), str(trigger.get("message", "")))
