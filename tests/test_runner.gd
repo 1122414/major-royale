@@ -66,6 +66,7 @@ func _ready() -> void:
 	_test_extraction_catalog_contract()
 	_test_extraction_run_state_contract()
 	_test_extraction_save_store_contract()
+	_test_extraction_resume_migration()
 	_test_extraction_board_generation()
 	_test_extraction_movement_semantics()
 	_test_extraction_enemy_contract()
@@ -364,6 +365,45 @@ func _test_extraction_save_store_contract() -> void:
 	assert(recovered != null and recovered.world_tick == 1, "主档损坏时必须从备份恢复")
 	store.clear()
 	assert(not store.has_valid_save(), "清理后不得残留测试存档")
+
+
+func _test_extraction_resume_migration() -> void:
+	var previous_store: Variant = GameState._extraction_save_store
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	var store := ExtractionSaveStoreScript.new(
+		"user://test_meme_extraction_legacy_resume.json",
+		"user://test_meme_extraction_legacy_resume.backup.json",
+		"user://test_meme_extraction_legacy_resume.tmp.json"
+	)
+	store.clear()
+	var legacy: Variant = ExtractionRunStateScript.create(778800, 0, "pity", "", "legacy-resume")
+	ExtractionBoardGeneratorScript.generate_into_state(legacy, Config.map_templates, "mx_double_ring")
+	var legacy_cells: Array[Dictionary] = []
+	for index in range(28):
+		legacy_cells.append((legacy.board.cells[index] as Dictionary).duplicate(true))
+	var legacy_coord: Array = legacy_cells[0].coord.duplicate()
+	legacy.board.cells = legacy_cells
+	legacy.player["coord"] = legacy_coord.duplicate()
+	legacy.player["last_safe_coord"] = legacy_coord.duplicate()
+	legacy.board.entities.clear()
+	legacy.extraction["sites"] = []
+	assert(legacy.validate(), "迁移测试的旧版存档必须先通过基础状态校验")
+	assert(store.save_state(legacy), "迁移测试旧版存档写入失败")
+	GameState._extraction_save_store = store
+	GameState.extraction_save_enabled = true
+	GameState.extraction_run_state = null
+	assert(GameState.resume_extraction_run(), "主菜单恢复路径必须接受旧版搜打撤存档")
+	assert(
+		GameState.extraction_run_state.board.cells.size() == 81
+		and GameState.extraction_run_state.board.get_active_coords().size() == 81,
+		"主菜单恢复后必须得到81点真实地图"
+	)
+	assert(GameState.extraction_run_state.validate(), "迁移后的恢复状态必须通过完整校验")
+	GameState._extraction_save_store = previous_store
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
+	store.clear()
 
 
 func _test_extraction_board_generation() -> void:
