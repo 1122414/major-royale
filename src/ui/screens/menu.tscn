@@ -1,8 +1,33 @@
-[gd_scene load_steps=4 format=3 uid="uid://b1qkvnu0jq2qm"]
+[gd_scene load_steps=7 format=3 uid="uid://b1qkvnu0jq2qm"]
 
 [ext_resource type="Script" path="res://src/ui/screens/menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/scene_background.gd" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/chars/player_mimo_extraction.png" id="4_mimo"]
+
+[sub_resource type="StyleBoxFlat" id="MenuGlass"]
+bg_color = Color(0.012, 0.043, 0.057, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.28, 0.72, 0.74, 0.72)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="ArchiveGlass"]
+bg_color = Color(0.025, 0.04, 0.055, 0.82)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 0.61, 0.3, 0.68)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="MenuScreen" type="Control"]
 layout_mode = 3
@@ -24,8 +49,20 @@ grow_vertical = 2
 mouse_filter = 2
 texture_filter = 1
 script = ExtResource("3_bg")
-texture_path = "res://assets/sprites/bg/menu_campus.png"
-dim = 0.2
+texture_path = "res://assets/sprites/bg/meme_extraction_archive_hall.png"
+dim = 0.32
+
+[node name="MimoFigure" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 458.0
+offset_top = 96.0
+offset_right = 872.0
+offset_bottom = 708.0
+mouse_filter = 2
+texture = ExtResource("4_mimo")
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 1
 
 [node name="MenuSidebar" type="PanelContainer" parent="."]
 layout_mode = 0
@@ -33,6 +70,7 @@ offset_left = 24.0
 offset_top = 24.0
 offset_right = 354.0
 offset_bottom = 696.0
+theme_override_styles/panel = SubResource("MenuGlass")
 
 [node name="Margin" type="MarginContainer" parent="MenuSidebar"]
 layout_mode = 2
@@ -49,14 +87,14 @@ theme_override_constants/separation = 9
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
 theme_override_font_sizes/font_size = 40
-text = "专业大逃杀"
+text = "模因远征"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.878, 0.271, 0.271, 1)
 theme_override_font_sizes/font_size = 15
-text = "活到毕业，成为唯一上岸者"
+text = "专业大逃杀 7.27 · 回收 / 接战 / 撤离"
 horizontal_alignment = 1
 
 [node name="Separator" type="HSeparator" parent="MenuSidebar/Margin/VBox"]
@@ -131,12 +169,13 @@ offset_top = 24.0
 offset_right = 1216.0
 offset_bottom = 88.0
 theme_type_variation = &"PanelGold"
+theme_override_styles/panel = SubResource("ArchiveGlass")
 
 [node name="Label" type="Label" parent="ThreatBanner"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.61, 0.24, 1)
 theme_override_font_sizes/font_size = 22
-text = "⚠  生存压力区已覆盖异化校园"
+text = "◇  版本档案图谱已开启 // 世界追猎在线"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -146,6 +185,7 @@ offset_left = 826.0
 offset_top = 470.0
 offset_right = 1248.0
 offset_bottom = 696.0
+theme_override_styles/panel = SubResource("MenuGlass")
 
 [node name="Margin" type="MarginContainer" parent="MajorCallout"]
 layout_mode = 2
@@ -162,7 +202,7 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
 theme_override_font_sizes/font_size = 20
-text = "中枢档案"
+text = "回收中枢"
 
 [node name="Stats" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
