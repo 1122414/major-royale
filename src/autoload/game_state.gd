@@ -608,7 +608,10 @@ func resume_extraction_run() -> bool:
 	run_seed = restored.seed
 	run_difficulty = restored.difficulty
 	run_instance_id = restored.run_id
-	ensure_extraction_board()
+	var generation := ensure_extraction_board()
+	var topology_migration: Dictionary = generation.get("topology_migration", {})
+	if bool(topology_migration.get("migrated", false)):
+		save_extraction_checkpoint()
 	current_screen = Screen.EXTRACTION_MAP
 	return true
 

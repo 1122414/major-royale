@@ -102,6 +102,10 @@ func _ready() -> void:
 	var generation := GameState.ensure_extraction_board()
 	if not bool(generation.get("valid", false)):
 		action_feedback.text = "地图生成失败：%s" % generation.get("reason", "未知错误")
+	else:
+		var topology_migration: Dictionary = generation.get("topology_migration", {})
+		if bool(topology_migration.get("migrated", false)):
+			GameState.save_extraction_checkpoint()
 	back_button.pressed.connect(_return_to_world_select)
 	board_view.target_hovered.connect(_preview_target)
 	board_view.target_selected.connect(_select_target)
