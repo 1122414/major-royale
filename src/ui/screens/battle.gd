@@ -80,11 +80,21 @@ var _last_ai_actions_selected := "__uninitialized__"
 var _world_choice_panel: PanelContainer = null
 var _relic_toast_queue: Array[Dictionary] = []
 var _relic_toast_active := false
+var _target_curve_layer: Control = null
 var _target_line: Line2D = null
 var _target_arrow: Polygon2D = null
 var _target_card: Control = null
+var _target_pointer_global := Vector2.ZERO
+var _card_drag_active := false
+var _compact_combat_hud: Control = null
+var _player_vitals_row: HBoxContainer = null
+var _enemy_vitals_row: HBoxContainer = null
+var _enemy_intent_badge: PanelContainer = null
+var _enemy_intent_value: Label = null
 var _decision_mode := "idle"
 var _decision_reset_tween: Tween = null
+
+const TARGET_CURVE_SAMPLES := 25
 
 
 func _ready() -> void:
@@ -176,6 +186,15 @@ func _build_decision_feedback() -> void:
 	ribbon_style.set_border_width_all(1)
 	ribbon_style.set_corner_radius_all(3)
 	decision_ribbon.add_theme_stylebox_override("panel", ribbon_style)
+	_target_curve_layer = Control.new()
+	_target_curve_layer.name = "CardTargetCurveLayer"
+	_target_curve_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_target_curve_layer.offset_top = 54.0
+	_target_curve_layer.offset_bottom = -220.0
+	_target_curve_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_target_curve_layer.clip_contents = true
+	_target_curve_layer.z_index = 10
+	add_child(_target_curve_layer)
 	_target_line = Line2D.new()
 	_target_line.name = "CardTargetLine"
 	_target_line.width = 3.0
@@ -183,16 +202,215 @@ func _build_decision_feedback() -> void:
 	_target_line.joint_mode = Line2D.LINE_JOINT_ROUND
 	_target_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	_target_line.end_cap_mode = Line2D.LINE_CAP_ROUND
-	_target_line.z_index = 16
+	_target_line.z_index = 0
 	_target_line.visible = false
-	add_child(_target_line)
+	_target_curve_layer.add_child(_target_line)
 	_target_arrow = Polygon2D.new()
 	_target_arrow.name = "CardTargetArrow"
 	_target_arrow.color = Color("#f1bd55")
-	_target_arrow.z_index = 17
+	_target_arrow.z_index = 1
 	_target_arrow.visible = false
-	add_child(_target_arrow)
+	_target_curve_layer.add_child(_target_arrow)
 	_set_decision_state("idle")
+
+
+func _build_compact_combat_hud() -> void:
+	if _compact_combat_hud != null:
+		return
+	_compact_combat_hud = Control.new()
+	_compact_combat_hud.name = "CompactCombatHUD"
+	_compact_combat_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_compact_combat_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compact_combat_hud.z_index = 15
+	add_child(_compact_combat_hud)
+
+	_player_vitals_row = HBoxContainer.new()
+	_player_vitals_row.name = "PlayerVitals"
+	_player_vitals_row.position = Vector2(174.0, 442.0)
+	_player_vitals_row.size = Vector2(384.0, 38.0)
+	_player_vitals_row.add_theme_constant_override("separation", 5)
+	_compact_combat_hud.add_child(_player_vitals_row)
+
+	_enemy_vitals_row = HBoxContainer.new()
+	_enemy_vitals_row.name = "EnemyVitals"
+	_enemy_vitals_row.position = Vector2(794.0, 432.0)
+	_enemy_vitals_row.size = Vector2(356.0, 38.0)
+	_enemy_vitals_row.add_theme_constant_override("separation", 5)
+	_compact_combat_hud.add_child(_enemy_vitals_row)
+
+	_enemy_intent_badge = PanelContainer.new()
+	_enemy_intent_badge.name = "EnemyIntentBadge"
+	_enemy_intent_badge.position = Vector2(928.0, 88.0)
+	_enemy_intent_badge.size = Vector2(82.0, 58.0)
+	_enemy_intent_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	_compact_combat_hud.add_child(_enemy_intent_badge)
+	_enemy_intent_value = Label.new()
+	_enemy_intent_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enemy_intent_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_enemy_intent_value.add_theme_font_size_override("font_size", 20)
+	_enemy_intent_value.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	_enemy_intent_value.add_theme_constant_override("shadow_offset_x", 2)
+	_enemy_intent_value.add_theme_constant_override("shadow_offset_y", 2)
+	_enemy_intent_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemy_intent_badge.add_child(_enemy_intent_value)
+
+
+func _make_compact_chip(
+	glyph: String,
+	value: Variant,
+	accent: Color,
+	detail: String
+) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(50.0, 34.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.tooltip_text = detail
+	var style := _make_hud_style(Color(0.012, 0.035, 0.05, 0.9), accent)
+	style.content_margin_left = 7.0
+	style.content_margin_top = 3.0
+	style.content_margin_right = 7.0
+	style.content_margin_bottom = 3.0
+	panel.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = "%s%s" % [glyph, value]
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", accent)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(label)
+	return panel
+
+
+func _clear_compact_row(row: HBoxContainer) -> void:
+	for child in row.get_children():
+		row.remove_child(child)
+		child.queue_free()
+
+
+func _status_glyph(status_id: String) -> String:
+	return {
+		"bug": "⌁",
+		"举证失败": "×",
+		"vulnerable": "◇",
+		"bleed": "滴",
+		"pressure": "●",
+		"shield": "◆",
+		"resistance": "▣",
+		"adrenaline": "↑",
+		"counter": "↶",
+		"charged": "⚡",
+	}.get(status_id, "◎")
+
+
+func _intent_glyph(intent_id: String) -> String:
+	if intent_id in ["attack", "heavy_attack", "bleed_attack", "ask_algorithm", "resume_challenge", "question_method", "desk_reject"]:
+		return "⚔"
+	return {
+		"shield": "◆",
+		"defend": "◆",
+		"heal": "+",
+		"stack_pressure": "●",
+		"charge": "⚡",
+		"counter": "↶",
+		"hand_limit": "▥",
+	}.get(intent_id, "◎")
+
+
+func _append_status_chips(row: HBoxContainer, statuses: Dictionary) -> void:
+	var ids := statuses.keys()
+	ids.sort()
+	for status_id_variant in ids:
+		var status_id := str(status_id_variant)
+		var stacks := int(statuses[status_id_variant])
+		var info := Status.get_status_info(status_id)
+		var accent := UIColors.DANGER_RED if bool(info.get("is_debuff", false)) else UIColors.SUCCESS_GREEN
+		row.add_child(_make_compact_chip(
+			_status_glyph(status_id),
+			stacks,
+			accent,
+			"%s ×%d\n%s" % [info.get("name", status_id), stacks, info.get("description", "")]
+		))
+
+
+func _refresh_compact_combat_hud() -> void:
+	if _compact_combat_hud == null or not extraction_hud.visible:
+		return
+	_clear_compact_row(_player_vitals_row)
+	_clear_compact_row(_enemy_vitals_row)
+	_player_vitals_row.add_child(_make_compact_chip(
+		"♥", _battle.player.hp, Color("#ffaaa3"),
+		"生命 %d/%d" % [_battle.player.hp, _battle.player.max_hp]
+	))
+	_player_vitals_row.add_child(_make_compact_chip(
+		"◆", _battle.player.shield, UIColors.BORDER_CYAN_BRIGHT,
+		"护盾 %d\n优先抵消本次受到的伤害。" % _battle.player.shield
+	))
+	_player_vitals_row.add_child(_make_compact_chip(
+		"⚡", _battle.energy, UIColors.ACCENT_GOLD_BRIGHT,
+		"能量 %d/%d\n打出卡牌会消耗能量。" % [_battle.energy, _battle.max_energy]
+	))
+	var run_state = GameState.extraction_run_state
+	var resource := _battle.get_world_resource_snapshot()
+	match str(run_state.protocol_id):
+		"record":
+			_player_vitals_row.add_child(_make_compact_chip(
+				"▣", int(resource.get("script_strength", 60)), UIColors.AI_PURPLE,
+				"脚本：%s\n复演强度 %d%%" % [resource.get("script_label", "空槽"), resource.get("script_strength", 60)]
+			))
+		"trending":
+			_player_vitals_row.add_child(_make_compact_chip(
+				"●", int(resource.get("heat", 0)), UIColors.DANGER_RED,
+				"热度 %d/%d\n达到阈值后可执行话题引爆。" % [resource.get("heat", 0), resource.get("heat_cap", 10)]
+			))
+		_:
+			_player_vitals_row.add_child(_make_compact_chip(
+				"✧", int(resource.get("pity", 0)), UIColors.AI_PURPLE,
+				"保底 %d/%d\n最近结果：%s" % [
+					resource.get("pity", 0),
+					resource.get("pity_cap", 6),
+					{"miss": "歪", "hit": "出货"}.get(str(resource.get("last_fate_outcome", "")), "—"),
+				]
+			))
+	_append_status_chips(_player_vitals_row, _battle.player.statuses)
+
+	_enemy_vitals_row.add_child(_make_compact_chip(
+		"♥", _battle.enemy.hp, Color("#ff7979"),
+		"%s\n生命 %d/%d" % [_battle.enemy.display_name, _battle.enemy.hp, _battle.enemy.max_hp]
+	))
+	_enemy_vitals_row.add_child(_make_compact_chip(
+		"◆", _battle.enemy.shield, Color("#ffb075"),
+		"%s护盾 %d" % [_battle.enemy.display_name, _battle.enemy.shield]
+	))
+	_append_status_chips(_enemy_vitals_row, _battle.enemy.statuses)
+
+	var preview := _battle.get_enemy_intent_preview()
+	var intent_id := str(preview.get("intent_id", ""))
+	var is_attack := bool(preview.get("is_attack", false))
+	var accent := UIColors.DANGER_RED if is_attack else UIColors.ACCENT_GOLD
+	var badge_style := _make_hud_style(Color(0.045, 0.018, 0.026, 0.94), accent)
+	badge_style.set_border_width_all(2)
+	_enemy_intent_badge.add_theme_stylebox_override("panel", badge_style)
+	_enemy_intent_value.add_theme_color_override("font_color", accent)
+	_enemy_intent_value.text = "%s %d" % [_intent_glyph(intent_id), int(preview.get("hp_loss", 0))] if is_attack else _intent_glyph(intent_id)
+	var specialty := str(_enemy_res.specialty) if _enemy_res != null else ""
+	if is_attack:
+		_enemy_intent_badge.tooltip_text = (
+			"%s：%s\n本次生命损失 %d\n结算伤害 %d，护盾吸收 %d\n%s"
+		) % [
+			_battle.enemy.display_name,
+			_battle.get_enemy_intent_text(),
+			int(preview.get("hp_loss", 0)),
+			int(preview.get("incoming_damage", 0)),
+			int(preview.get("shield_absorbed", 0)),
+			specialty,
+		]
+	else:
+		_enemy_intent_badge.tooltip_text = "%s：%s\n%s" % [
+			_battle.enemy.display_name,
+			_battle.get_enemy_intent_text(),
+			specialty,
+		]
 
 
 func _set_decision_state(mode: String, detail: String = "") -> void:
@@ -225,12 +443,12 @@ func _on_card_hover(card_view: Control) -> void:
 	if _defense_active or not is_instance_valid(card_view):
 		return
 	_target_card = card_view
-	_set_decision_state("targeting", _card_display_name(card_view))
-	_update_target_line()
+	if not extraction_hud.visible:
+		_set_decision_state("targeting", _card_display_name(card_view))
 
 
 func _on_card_unhover(card_view: Control) -> void:
-	if _target_card != card_view:
+	if _target_card != card_view or _card_drag_active:
 		return
 	_target_card = null
 	_hide_target_line()
@@ -239,18 +457,39 @@ func _on_card_unhover(card_view: Control) -> void:
 
 
 func _update_target_line() -> void:
-	if _target_line == null or not is_instance_valid(_target_card) or not _target_card.visible:
+	if (
+		_target_line == null
+		or _target_curve_layer == null
+		or not _card_drag_active
+		or not is_instance_valid(_target_card)
+		or not _target_card.visible
+	):
 		_hide_target_line()
 		return
-	var source: Vector2 = _target_card.get_global_rect().get_center()
-	var target: Vector2 = $EnemyPanel.get_global_rect().get_center()
-	if not $EnemyPanel.visible:
-		target = battle_stage.get_global_rect().get_center() + Vector2(250, -50)
-	var source_local: Vector2 = source
-	var target_local: Vector2 = target
-	_target_line.points = PackedVector2Array([source_local, target_local])
+	var layer_rect := _target_curve_layer.get_global_rect()
+	var source: Vector2 = _target_pointer_global
+	source.x = clampf(source.x, layer_rect.position.x + 8.0, layer_rect.end.x - 8.0)
+	source.y = clampf(source.y, layer_rect.position.y + 8.0, layer_rect.end.y - 4.0)
+	var enemy_rect := battle_stage.enemy_figure.get_global_rect()
+	var target := Vector2(enemy_rect.get_center().x, enemy_rect.position.y + enemy_rect.size.y * 0.48)
+	var source_local: Vector2 = source - layer_rect.position
+	var target_local: Vector2 = target - layer_rect.position
+	var control := Vector2(
+		lerpf(source_local.x, target_local.x, 0.54),
+		minf(source_local.y, target_local.y) - clampf(absf(source_local.x - target_local.x) * 0.18, 44.0, 118.0)
+	)
+	var points := PackedVector2Array()
+	for sample in TARGET_CURVE_SAMPLES:
+		var t := float(sample) / float(TARGET_CURVE_SAMPLES - 1)
+		var inverse := 1.0 - t
+		points.append(
+			inverse * inverse * source_local
+			+ 2.0 * inverse * t * control
+			+ t * t * target_local
+		)
+	_target_line.points = points
 	_target_line.visible = true
-	var direction := (target_local - source_local).normalized()
+	var direction := (points[-1] - points[-2]).normalized()
 	var perpendicular := Vector2(-direction.y, direction.x)
 	var arrow_tip := target_local - direction * 9.0
 	_target_arrow.polygon = PackedVector2Array([
@@ -259,6 +498,38 @@ func _update_target_line() -> void:
 		arrow_tip - direction * 14.0 - perpendicular * 6.0,
 	])
 	_target_arrow.visible = true
+
+
+func _on_card_drag_started(index: int, pointer_global: Vector2, card_view: Control) -> void:
+	if _defense_active or index < 0 or index >= _battle.player.hand.size():
+		return
+	_card_drag_active = true
+	_target_card = card_view
+	_target_pointer_global = pointer_global
+	_set_decision_state("targeting", _card_display_name(card_view))
+	_update_target_line()
+
+
+func _on_card_drag_moved(_index: int, pointer_global: Vector2, card_view: Control) -> void:
+	if not _card_drag_active or _target_card != card_view:
+		return
+	_target_pointer_global = pointer_global
+	_update_target_line()
+
+
+func _on_card_drag_ended(index: int, pointer_global: Vector2, _affordable: bool, card_view: Control) -> void:
+	if _target_card != card_view:
+		return
+	var dropped_in_arena := battle_stage.get_global_rect().has_point(pointer_global)
+	_card_drag_active = false
+	_hide_target_line()
+	if dropped_in_arena and _battle.can_play_card(index):
+		_on_card_clicked(index)
+	else:
+		_target_card = null
+		_set_decision_state("idle")
+		if dropped_in_arena and index >= 0 and index < _battle.player.hand.size():
+			_on_card_rejected(index)
 
 
 func _hide_target_line() -> void:
@@ -457,74 +728,66 @@ func _apply_mode_visuals() -> void:
 	battle_stage.apply_extraction_layout(is_extraction)
 	if not is_extraction:
 		return
+	_build_compact_combat_hud()
 	var glass_style := _make_hud_style(
 		Color(0.012, 0.035, 0.05, 0.84),
 		Color(0.24, 0.72, 0.76, 0.72)
-	)
-	var danger_style := _make_hud_style(
-		Color(0.045, 0.025, 0.035, 0.86),
-		Color(0.92, 0.3, 0.28, 0.78)
 	)
 	var action_style := _make_hud_style(
 		Color(0.018, 0.07, 0.073, 0.92),
 		Color(0.32, 0.86, 0.76, 0.9)
 	)
-	for panel: PanelContainer in [$TopBar, $BuffPanel, $PlayerPanel, $DeckPanel]:
+	for panel: PanelContainer in [$TopBar, $DeckPanel]:
 		panel.add_theme_stylebox_override("panel", glass_style)
-	$EnemyPanel.add_theme_stylebox_override("panel", danger_style)
 	$ActionPanel.add_theme_stylebox_override("panel", action_style)
 	$RelicToast.add_theme_stylebox_override("panel", glass_style)
 	$PixelBackground.modulate = Color(0.86, 0.9, 0.94, 1.0)
 	$BottomShade.color = Color(0.004, 0.014, 0.022, 0.72)
-	$BottomShade.offset_top = 482.0
+	$BottomShade.offset_top = 496.0
 	$TopBar.offset_left = 0.0
 	$TopBar.offset_top = 0.0
 	$TopBar.offset_right = 1280.0
 	$TopBar.offset_bottom = 54.0
 	$TopBar/Margin.add_theme_constant_override("margin_left", 24)
 	$TopBar/Margin.add_theme_constant_override("margin_right", 18)
-	player_title.custom_minimum_size = Vector2(210.0, player_title.custom_minimum_size.y)
-	player_title.add_theme_font_size_override("font_size", 15)
-	battle_title.add_theme_font_size_override("font_size", 20)
-	pressure_label.custom_minimum_size = Vector2(150.0, pressure_label.custom_minimum_size.y)
-	turn_label.custom_minimum_size = Vector2(164.0, turn_label.custom_minimum_size.y)
+	player_title.custom_minimum_size = Vector2(110.0, player_title.custom_minimum_size.y)
+	player_title.add_theme_font_size_override("font_size", 13)
+	battle_title.add_theme_font_size_override("font_size", 18)
+	pressure_label.visible = false
+	turn_label.custom_minimum_size = Vector2(72.0, turn_label.custom_minimum_size.y)
+	cargo_label.custom_minimum_size = Vector2(72.0, cargo_label.custom_minimum_size.y)
 	settings_button.custom_minimum_size = Vector2(44, 38)
 	$Arena.offset_top = 54.0
 	$Arena.offset_bottom = 500.0
-	$BuffPanel.offset_left = 24.0
-	$BuffPanel.offset_top = 78.0
-	$BuffPanel.offset_right = 208.0
-	$BuffPanel.offset_bottom = 202.0
-	$BuffPanel/BuffCol/BuffTitle.text = "状态档案"
-	$PlayerPanel.offset_left = 36.0
-	$PlayerPanel.offset_top = 350.0
-	$PlayerPanel.offset_right = 330.0
-	$PlayerPanel.offset_bottom = 478.0
-	$EnemyPanel.offset_left = 846.0
-	$EnemyPanel.offset_top = 326.0
-	$EnemyPanel.offset_right = 1248.0
-	$EnemyPanel.offset_bottom = 472.0
-	$MessageLabel.offset_left = 330.0
-	$MessageLabel.offset_top = 454.0
-	$MessageLabel.offset_right = 846.0
-	$MessageLabel.offset_bottom = 490.0
+	$BuffPanel.visible = false
+	$PlayerPanel.visible = false
+	$EnemyPanel.visible = false
+	$MessageLabel.visible = false
+	$DecisionRibbon.visible = false
 	$RelicToast.offset_left = 426.0
 	$RelicToast.offset_top = 66.0
 	$RelicToast.offset_right = 854.0
 	$RelicToast.offset_bottom = 122.0
 	$RelicToast/ToastLabel.add_theme_font_size_override("font_size", 12)
-	$DeckPanel.offset_left = 24.0
-	$DeckPanel.offset_top = 520.0
-	$DeckPanel.offset_right = 158.0
+	$DeckPanel.offset_left = 18.0
+	$DeckPanel.offset_top = 622.0
+	$DeckPanel.offset_right = 150.0
 	$DeckPanel.offset_bottom = 708.0
-	$ActionPanel.offset_left = 1122.0
-	$ActionPanel.offset_top = 518.0
+	$DeckPanel/VBox/DeckHeader.visible = false
+	$DeckPanel/VBox/DeckRule.visible = false
+	$DeckPanel/VBox/RelicHeader.visible = false
+	$DeckPanel/VBox/RelicGrid.visible = false
+	$ActionPanel.offset_left = 1132.0
+	$ActionPanel.offset_top = 572.0
 	$ActionPanel.offset_right = 1264.0
 	$ActionPanel.offset_bottom = 708.0
-	$ActionPanel/VBox/ActionTitle.text = "协议执行"
-	$ActionPanel/VBox/PotionHeader.text = "战术物资"
-	$DeckPanel/VBox/DeckHeader.text = "回收牌库"
-	$DeckPanel/VBox/RelicHeader.text = "遗物 / 构筑"
+	$ActionPanel/VBox/ActionTitle.visible = false
+	$ActionPanel/VBox/PotionHeader.visible = false
+	$ActionPanel/VBox/SkillButton.custom_minimum_size = Vector2(0, 38)
+	$ActionPanel/VBox/SkillButton.add_theme_font_size_override("font_size", 13)
+	$ActionPanel/VBox/EndTurnButton.custom_minimum_size = Vector2(0, 44)
+	$ActionPanel/VBox/EndTurnButton.add_theme_font_size_override("font_size", 15)
+	$ActionPanel/VBox/EndTurnButton.text = "结束"
 
 
 func _make_hud_style(background: Color, border: Color) -> StyleBoxFlat:
@@ -643,31 +906,32 @@ func _update_ui() -> void:
 		var phase := ExtractionPressureSystem.get_hunt_phase(
 			int(run_state.hunt.get("global", 0))
 		)
-		battle_title.text = "模因远征 · %s协议" % {
+		battle_title.text = "%s协议" % {
 			"pity": "垫池",
 			"record": "录制",
 			"trending": "嗯呢",
 		}.get(run_state.protocol_id, "垫池")
-		player_title.text = "弥默 · 模因回收员"
-		turn_label.text = "战斗回合 %d　连猎 %d/5" % [
-			_battle.turn_count,
-			int(run_state.hunt.get("combo", 0)),
-		]
-		cargo_label.text = "携带 %d/%d" % [
+		player_title.text = "弥默"
+		player_title.tooltip_text = "弥默 · 模因回收员"
+		turn_label.text = "↻ %d" % _battle.turn_count
+		turn_label.tooltip_text = "战斗回合 %d" % _battle.turn_count
+		cargo_label.text = "▣ %d/%d" % [
 			CargoSystemScript.used_slots(run_state),
 			int(run_state.inventory.get("cargo_capacity", 6)),
 		]
-		pressure_label.text = "追猎 %d · %s" % [
+		cargo_label.tooltip_text = "携带空间 %d/%d" % [
+			CargoSystemScript.used_slots(run_state),
+			int(run_state.inventory.get("cargo_capacity", 6)),
+		]
+		pressure_label.text = "◉ %d%%" % [
 			int(run_state.hunt.get("global", 0)),
-			str(phase.get("name", "潜伏")),
 		]
 		global_hunt_bar.value = int(run_state.hunt.get("global", 0))
-		global_hunt_value.text = "世界追猎 %d%% · %s" % [
-			int(run_state.hunt.get("global", 0)),
-			str(phase.get("name", "潜伏")),
-		]
+		global_hunt_value.text = "◉ %d%%" % int(run_state.hunt.get("global", 0))
+		global_hunt_value.tooltip_text = "世界追猎 %d%% · %s" % [int(run_state.hunt.get("global", 0)), str(phase.get("name", "潜伏"))]
 		combo_hunt_bar.value = int(run_state.hunt.get("combo", 0))
-		combo_hunt_value.text = "连猎 %d/5" % int(run_state.hunt.get("combo", 0))
+		combo_hunt_value.text = "✦ %d/5" % int(run_state.hunt.get("combo", 0))
+		combo_hunt_value.tooltip_text = "连续狩猎 %d/5" % int(run_state.hunt.get("combo", 0))
 		character_resource_label.visible = true
 		var script_label := str(resource.get("script_label", "空槽"))
 		character_resource_label.text = (
@@ -726,10 +990,12 @@ func _update_ui() -> void:
 		cargo_label.text = ""
 		character_resource_label.visible = false
 	var deck_total := _battle.player.deck.size()
-	draw_pile_label.text = "抽牌堆 %d" % _battle.player.draw_pile.size()
-	deck_total_label.text = "牌库 %d" % deck_total
+	draw_pile_label.text = "▤ %d" % _battle.player.draw_pile.size()
+	deck_total_label.text = "▦ %d" % deck_total
 	draw_pile_label.tooltip_text = "开局会先抽到手牌；抽完后从弃牌堆洗回。"
-	discard_pile_label.text = "弃牌堆 %d" % _battle.player.discard_pile.size()
+	deck_total_label.tooltip_text = "牌库共 %d 张牌" % deck_total
+	discard_pile_label.text = "▥ %d" % _battle.player.discard_pile.size()
+	discard_pile_label.tooltip_text = "弃牌堆 %d 张；抽牌堆为空时会洗回。" % _battle.player.discard_pile.size()
 	relic_grid.refresh(GameState.run_relic_ids)
 	var usable_potion_slots: Array[bool] = []
 	for slot_index in GameState.POTION_CAPACITY:
@@ -739,7 +1005,8 @@ func _update_ui() -> void:
 	_update_status_icons(enemy_status_container, _battle.enemy.statuses)
 	_update_status_icons(player_status_container, _battle.player.statuses)
 	if extraction_hud.visible:
-		buff_panel.visible = not _battle.player.statuses.is_empty()
+		buff_panel.visible = false
+		_refresh_compact_combat_hud()
 	if not _defense_active and not _battle.has_world_choice_pending():
 		message_label.text = _battle.get_turn_guide()
 	if _decision_mode == "idle":
@@ -753,9 +1020,9 @@ func _update_ui() -> void:
 
 func _rebuild_hand() -> void:
 	## 手牌始终相对底部居中；牌多时自动缩宽，避免挤向右侧。
+	_card_drag_active = false
 	_target_card = null
-	if _decision_mode == "targeting":
-		_hide_target_line()
+	_hide_target_line()
 	while hand_container.get_child_count() > 0:
 		var child: Node = hand_container.get_child(0)
 		hand_container.remove_child(child)
@@ -793,6 +1060,9 @@ func _rebuild_hand() -> void:
 		card_view.set_recommended(_battle.is_card_recommended(_battle.player.hand[i]))
 		card_view.card_clicked.connect(_on_card_clicked)
 		card_view.card_rejected.connect(_on_card_rejected)
+		card_view.drag_started.connect(_on_card_drag_started.bind(card_view))
+		card_view.drag_moved.connect(_on_card_drag_moved.bind(card_view))
+		card_view.drag_ended.connect(_on_card_drag_ended.bind(card_view))
 		card_view.mouse_entered.connect(_on_card_hover.bind(card_view))
 		card_view.mouse_exited.connect(_on_card_unhover.bind(card_view))
 		var fan_center := float(n - 1) * 0.5
@@ -903,7 +1173,7 @@ func _on_card_clicked(index: int) -> void:
 	var card: Resource = _battle.player.hand[index]
 	var card_type: String = str(card.type)
 	_set_decision_state("targeting", str(card.name))
-	_update_target_line()
+	_hide_target_line()
 	var before := _combat_snapshot()
 	if _battle.play_card(index):
 		var after := _combat_snapshot()

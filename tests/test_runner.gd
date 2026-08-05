@@ -2382,11 +2382,12 @@ func _test_battle_presentation() -> void:
 	stage.apply_extraction_layout(true)
 	var extraction_player := stage.get_node("PlayerFigure") as TextureRect
 	var extraction_enemy := stage.get_node("EnemyFigure") as TextureRect
-	assert(extraction_player.size.y >= 400.0, "模因远征玩家立绘必须达到主视觉尺寸")
-	assert(extraction_enemy.size.x >= 400.0, "模因远征敌人立绘必须达到主视觉尺寸")
+	assert(extraction_player.size.y <= 360.0, "模因远征玩家立绘不得挤占卡牌和脚下 HUD")
+	assert(extraction_enemy.size.x <= 340.0, "模因远征敌人立绘不得挤占意图与卡牌区")
 	assert(stage.get_node_or_null("EnemyFigure") is TextureRect, "舞台应包含敌人立绘层")
 	var player_art := ArtCatalog.player_battle_texture("mimo_extraction")
 	var enemy_art := ArtCatalog.enemy_battle_texture("mx_cache_hound")
+	assert(player_art != null and player_art.get_size().y >= 1500.0, "模因远征战斗必须使用高清弥默立绘")
 	stage.setup_art(player_art, enemy_art)
 	assert(stage.player_figure.texture == player_art, "战斗舞台必须接收目录返回的玩家纹理")
 	assert(stage.enemy_figure.texture == enemy_art, "战斗舞台必须接收目录返回的敌人纹理")
@@ -2469,6 +2470,24 @@ func _test_professional_asset_coverage() -> void:
 	accept_event.pressed = true
 	card_view._on_gui_input(accept_event)
 	assert(controller_activations == [0], "焦点卡牌应响应手柄确认操作")
+	var drag_events: Array[String] = []
+	card_view.drag_started.connect(func(_index: int, _pointer: Vector2) -> void: drag_events.append("start"))
+	card_view.drag_moved.connect(func(_index: int, _pointer: Vector2) -> void: drag_events.append("move"))
+	card_view.drag_ended.connect(func(_index: int, _pointer: Vector2, _committed: bool) -> void: drag_events.append("end"))
+	var press_event := InputEventMouseButton.new()
+	press_event.button_index = MOUSE_BUTTON_LEFT
+	press_event.pressed = true
+	press_event.global_position = Vector2(20, 20)
+	card_view._on_gui_input(press_event)
+	var drag_event := InputEventMouseMotion.new()
+	drag_event.global_position = Vector2(60, 60)
+	card_view._on_gui_input(drag_event)
+	var release_event := InputEventMouseButton.new()
+	release_event.button_index = MOUSE_BUTTON_LEFT
+	release_event.pressed = false
+	release_event.global_position = Vector2(80, 70)
+	card_view._on_gui_input(release_event)
+	assert(drag_events == ["start", "move", "end"], "卡牌拖动必须发出完整的开始、移动与释放事件")
 	card_view.queue_free()
 
 	var major_packed := load("res://src/ui/widgets/major_card.tscn") as PackedScene

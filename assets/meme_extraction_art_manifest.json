@@ -60,7 +60,7 @@
     "mx_global_comeback": "res://assets/sprites/cards/mx_global_comeback.png"
   },
   "mimo": {
-    "battle": "res://assets/sprites/chars/player_mimo_extraction.png",
+    "battle": "res://assets/sprites/chars/mimo/key_art.png",
     "portrait": "res://assets/sprites/chars/mimo/portrait_neutral.png",
     "directions": {
       "south": "res://assets/sprites/map/mimo/mimo_south.png",

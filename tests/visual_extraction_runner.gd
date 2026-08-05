@@ -62,6 +62,21 @@ func _apply_interaction_state(screen: Node) -> void:
 		if hand != null and hand.get_child_count() > 0:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
+	elif interaction_state == "drag" and screen_id == "battle":
+		var hand := screen.get_node_or_null("HandContainer") as Control
+		if hand != null and hand.get_child_count() > 0:
+			var card := hand.get_child(0) as Control
+			var pointer := Vector2(650.0, 410.0)
+			card.global_position = pointer - card.size * 0.5
+			screen._on_card_drag_started(0, pointer, card)
+			screen._on_card_drag_moved(0, pointer, card)
+			await get_tree().process_frame
+			var curve_layer := screen.get_node_or_null("CardTargetCurveLayer") as Control
+			var target_line: Line2D = null
+			if curve_layer != null:
+				target_line = curve_layer.get_node_or_null("CardTargetLine") as Line2D
+			assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
+			assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
 	elif interaction_state == "resolution" and screen_id == "battle":
 		screen._on_card_clicked(0)
 		await get_tree().process_frame
@@ -136,7 +151,7 @@ func _validate_layout(screen: Node) -> void:
 		"menu": ["MenuSidebar", "MajorCallout"],
 		"prep": ["Center"],
 		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
-		"battle": ["TopBar", "ExtractionHUD", "HandContainer", "ActionPanel"],
+		"battle": ["TopBar", "ExtractionHUD", "CompactCombatHUD", "HandContainer", "ActionPanel"],
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
 	}
 	for path in critical_paths.get(screen_id, []):

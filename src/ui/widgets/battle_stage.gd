@@ -31,14 +31,14 @@ func setup_art(player_texture: Texture2D, enemy_texture: Texture2D) -> void:
 
 func apply_extraction_layout(enabled: bool) -> void:
 	if enabled:
-		player_figure.position = Vector2(122.0, 18.0)
-		player_figure.size = Vector2(390.0, 410.0)
-		enemy_figure.position = Vector2(714.0, 68.0)
-		enemy_figure.size = Vector2(430.0, 350.0)
-		$PlayerGround.position = Vector2(164.0, 390.0)
-		$PlayerGround.size = Vector2(300.0, 24.0)
-		$EnemyGround.position = Vector2(760.0, 390.0)
-		$EnemyGround.size = Vector2(346.0, 24.0)
+		player_figure.position = Vector2(178.0, 34.0)
+		player_figure.size = Vector2(284.0, 354.0)
+		enemy_figure.position = Vector2(790.0, 76.0)
+		enemy_figure.size = Vector2(334.0, 300.0)
+		$PlayerGround.position = Vector2(190.0, 378.0)
+		$PlayerGround.size = Vector2(260.0, 20.0)
+		$EnemyGround.position = Vector2(814.0, 370.0)
+		$EnemyGround.size = Vector2(286.0, 20.0)
 	else:
 		player_figure.position = _legacy_player_rect.position
 		player_figure.size = _legacy_player_rect.size

@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal card_clicked(card_index: int)
 signal card_rejected(card_index: int)
+signal drag_started(card_index: int, pointer_global: Vector2)
+signal drag_moved(card_index: int, pointer_global: Vector2)
+signal drag_ended(card_index: int, pointer_global: Vector2, committed: bool)
 
 var card_index: int = -1
 var _card: Resource = null
@@ -19,6 +22,13 @@ var _affordable := true
 var _play_cost := -1
 var _hover_tween: Tween
 var _recommended := false
+var _drag_pressed := false
+var _drag_active := false
+var _drag_press_global := Vector2.ZERO
+var _drag_pointer_offset := Vector2.ZERO
+var _drag_origin_global := Vector2.ZERO
+
+const DRAG_THRESHOLD := 8.0
 
 var _type_colors := {
 	"attack": UIColors.CARD_ATTACK,
@@ -246,6 +256,8 @@ func _on_hover() -> void:
 
 
 func _on_unhover() -> void:
+	if _drag_active:
+		return
 	if has_focus():
 		return
 	if _hover_tween and _hover_tween.is_valid():
@@ -267,16 +279,56 @@ func _type_name(card_type: String) -> String:
 
 
 func _on_gui_input(event: InputEvent) -> void:
-	var activated := event.is_action_pressed("ui_accept")
-	if event is InputEventMouseButton:
-		activated = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if activated:
+	if event.is_action_pressed("ui_accept") and event is not InputEventMouseButton:
 		accept_event()
 		if _affordable:
 			card_clicked.emit(card_index)
 		else:
 			_play_rejected_feedback()
 			card_rejected.emit(card_index)
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		if event.pressed:
+			_drag_pressed = true
+			_drag_active = false
+			_drag_press_global = event.global_position
+			_drag_pointer_offset = event.global_position - global_position
+			_drag_origin_global = global_position
+			return
+		var was_dragging := _drag_active
+		_drag_pressed = false
+		_drag_active = false
+		if was_dragging:
+			drag_ended.emit(card_index, event.global_position, _affordable)
+			_restore_drag_position()
+		elif _affordable:
+			card_clicked.emit(card_index)
+		else:
+			_play_rejected_feedback()
+			card_rejected.emit(card_index)
+		return
+	if event is InputEventMouseMotion and _drag_pressed:
+		accept_event()
+		if not _drag_active and event.global_position.distance_to(_drag_press_global) >= DRAG_THRESHOLD:
+			_drag_active = true
+			z_index = 40
+			drag_started.emit(card_index, event.global_position)
+		if _drag_active:
+			global_position = event.global_position - _drag_pointer_offset
+			drag_moved.emit(card_index, event.global_position)
+
+
+func _restore_drag_position() -> void:
+	if _drag_origin_global == Vector2.ZERO:
+		return
+	if Settings.reduced_motion:
+		global_position = _drag_origin_global
+		z_index = 0
+		return
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", _drag_origin_global, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void: z_index = 0)
 
 
 func _play_rejected_feedback() -> void:
