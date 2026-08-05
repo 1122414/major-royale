@@ -12,7 +12,7 @@ fi
 
 mkdir -p "$output_dir"
 for resolution in 1280x720 1600x900 1920x1080; do
-  for screen in menu world prep map battle summary; do
+  for screen in menu world prep map battle summary progression achievements; do
     target="$output_dir/${screen}_${resolution}.png"
     "$godot_bin" \
       --path "$project_root" \

@@ -3883,23 +3883,42 @@ func _test_delivery_screen_flow() -> void:
 	await get_tree().process_frame
 
 	MetaProgression.reset_profile()
-	MetaProgression.grant_gold(500)
+	var extraction_growth_snapshot := MetaProgression.create_profile_snapshot()
+	var extraction_growth_profile := ExtractionMetaProfileScript.create_profile()
+	extraction_growth_profile["recovery_credits"] = 180
+	extraction_growth_profile["meme_samples"] = 7
+	extraction_growth_profile["account_xp"] = 245
+	extraction_growth_profile["settlements"] = {
+		"delivery-success": {
+			"success": true,
+			"method": "fast",
+			"credits_gain": 80,
+			"samples_gain": 7,
+			"account_xp_gain": 35,
+			"settled_at": 2,
+		},
+		"delivery-failed": {
+			"success": false,
+			"method": "",
+			"credits_gain": 0,
+			"samples_gain": 0,
+			"account_xp_gain": 5,
+			"settled_at": 1,
+		},
+	}
+	extraction_growth_snapshot["extraction_profile"] = extraction_growth_profile
+	assert(MetaProgression.restore_profile_snapshot(extraction_growth_snapshot), "成长界面测试档案必须可恢复")
 	var progression := (load("res://src/ui/screens/meta_progression.tscn") as PackedScene).instantiate()
 	add_child(progression)
 	await get_tree().process_frame
-	assert(progression.talent_list.get_child_count() == MetaProgression.TALENTS.size(), "成长界面应展示全部永久天赋")
-	assert(progression.equipment_list.get_child_count() == MetaProgression.EQUIPMENT.size() + MetaProgression.EQUIPMENT_SLOTS.size(), "成长界面应按三槽展示全部装备")
-	assert(progression.upgrade_list.get_child_count() == MetaProgression.UPGRADES.size(), "成长界面应展示四条永久强化")
-	assert("500" in progression.gold_label.text, "成长界面应展示当前永久金币")
-	progression._on_talent_action("healthy_routine")
-	assert(MetaProgression.is_talent_equipped("healthy_routine"), "成长界面应能购买并自动装配天赋")
-	progression._on_equipment_action("graphing_calculator")
-	assert(MetaProgression.get_equipped_equipment().get("tool") == "graphing_calculator", "成长界面应能购买并装配装备")
-	progression._on_upgrade_action("survival_training")
-	assert(MetaProgression.get_upgrade_level("survival_training") == 1, "成长界面应能购买永久强化")
+	assert(progression.talent_list.get_child_count() == 3, "成长界面应展示账号等级、带出率与下级权限")
+	assert(progression.equipment_list.get_child_count() == 4, "成长界面应展示远征装备、蓝图、元精与三槽整备")
+	assert(progression.upgrade_list.get_child_count() == 2, "成长界面应读取真实的最近远征结算")
+	assert("回收信用 180" in progression.gold_label.text, "成长界面应展示模因远征回收信用")
+	assert("成功带出 1 局" in progression.status_label.text, "成长界面应展示真实带出统计")
+	assert(progression.armory_button is Button, "成长界面应提供远征仓库入口")
 	progression.queue_free()
 	await get_tree().process_frame
-	MetaProgression.reset_profile()
 
 	var major_select := (load("res://src/ui/screens/major_select.tscn") as PackedScene).instantiate()
 	add_child(major_select)
@@ -3940,10 +3959,13 @@ func _test_delivery_screen_flow() -> void:
 	var achievements_screen := (load("res://src/ui/screens/achievements.tscn") as PackedScene).instantiate()
 	add_child(achievements_screen)
 	await get_tree().process_frame
-	assert(achievements_screen.get_node("Tabs").get_child_count() == 4, "成就页应按四个难度分组")
+	assert(achievements_screen.get_node("Tabs").get_child_count() == 3, "成就页应按远征、档案、协议三个模因分类")
 	assert(achievements_screen.get_node("Scroll/List").get_child_count() > 0, "成就页应展示成就项目")
+	assert("成就档案" in achievements_screen.get_node("TitleLabel").text, "成就页不得继续显示校园挑战阶梯")
+	assert(Achievements.is_unlocked("mx_first_extraction"), "真实成功带出记录必须点亮模因远征成就")
 	achievements_screen.queue_free()
 	await get_tree().process_frame
+	MetaProgression.reset_profile()
 
 
 func _test_settings_overlay_preserves_run_scene() -> void:

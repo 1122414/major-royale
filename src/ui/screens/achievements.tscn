@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://src/ui/screens/achievements.gd" id="1"]
-[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2"]
+[ext_resource type="Script" path="res://src/ui/screens/achievements.gd" id="1_script"]
+[ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_archive_hall.png" id="3_archive"]
 
 [node name="AchievementsScreen" type="Control"]
 layout_mode = 3
@@ -10,66 +11,169 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = ExtResource("2")
-script = ExtResource("1")
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
 
-[node name="Bg" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.07, 0.1, 1)
+mouse_filter = 2
+modulate = Color(0.38, 0.48, 0.55, 1)
+texture = ExtResource("3_archive")
+expand_mode = 1
+stretch_mode = 6
+texture_filter = 1
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.003, 0.013, 0.023, 0.72)
+
+[node name="Header" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 1256.0
+offset_bottom = 92.0
+theme_type_variation = &"PanelGold"
 
 [node name="TitleLabel" type="Label" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 24.0
-offset_right = 720.0
-offset_bottom = 80.0
-theme_override_font_sizes/font_size = 36
-theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
-text = "成就"
+offset_left = 198.0
+offset_top = 30.0
+offset_right = 780.0
+offset_bottom = 63.0
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 25
+text = "成就档案　0 / 12"
+
+[node name="HeaderHint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 198.0
+offset_top = 62.0
+offset_right = 920.0
+offset_bottom = 84.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 12
+text = "真实带出、回收资产与协议熟练度"
+
+[node name="BackButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 38.0
+offset_top = 30.0
+offset_right = 180.0
+offset_bottom = 82.0
+text = "◀  返回主页"
 
 [node name="Tabs" type="HBoxContainer" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 96.0
-offset_right = 700.0
-offset_bottom = 144.0
-theme_override_constants/separation = 12
+offset_left = 32.0
+offset_top = 108.0
+offset_right = 790.0
+offset_bottom = 154.0
+theme_override_constants/separation = 10
+
+[node name="ListPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 166.0
+offset_right = 806.0
+offset_bottom = 696.0
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 160.0
-offset_right = 700.0
-offset_bottom = 620.0
+offset_left = 38.0
+offset_top = 180.0
+offset_right = 792.0
+offset_bottom = 682.0
+horizontal_scroll_mode = 0
 
 [node name="List" type="VBoxContainer" parent="Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 9
 
 [node name="DetailPanel" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 740.0
-offset_top = 160.0
-offset_right = 1240.0
-offset_bottom = 420.0
+offset_left = 820.0
+offset_top = 108.0
+offset_right = 1256.0
+offset_bottom = 696.0
+theme_type_variation = &"PanelGold"
 
-[node name="DetailLabel" type="Label" parent="DetailPanel"]
+[node name="Margin" type="MarginContainer" parent="DetailPanel"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "点击成就查看详情"
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="DetailPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Eyebrow" type="Label" parent="DetailPanel/Margin/VBox"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 12
+text = "ACHIEVEMENT DOSSIER / 版本档案"
+
+[node name="Badge" type="Label" parent="DetailPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 72
+text = "◇"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Heading" type="Label" parent="DetailPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
+text = "远征记录"
+horizontal_alignment = 1
+
+[node name="Separator" type="HSeparator" parent="DetailPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="DetailLabel" type="Label" parent="DetailPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.8, 0.84, 1)
+theme_override_font_sizes/font_size = 15
+text = "选择左侧档案查看达成条件。"
+horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="BackButton" type="Button" parent="."]
-layout_mode = 0
-offset_left = 40.0
-offset_top = 640.0
-offset_right = 220.0
-offset_bottom = 700.0
-theme_override_font_sizes/font_size = 20
-text = "返回主页"
+[node name="Progress" type="ProgressBar" parent="DetailPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 12.0
+show_percentage = false
+
+[node name="State" type="Label" parent="DetailPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.71, 0.26, 1)
+theme_override_font_sizes/font_size = 15
+text = "总归档 0 / 12"
+horizontal_alignment = 1
+
+[node name="Footnote" type="Label" parent="DetailPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 10
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 12
+text = "成就只记录完成状态，不提供永久数值加成。\n消耗信用或样本不会让已归档成就失效。"
+horizontal_alignment = 1
+vertical_alignment = 2
+autowrap_mode = 3

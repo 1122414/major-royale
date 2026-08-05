@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://src/ui/screens/meta_progression.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
-[ext_resource type="Script" path="res://src/ui/scene_background.gd" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_archive_hall.png" id="3_archive"]
 
 [node name="MetaProgressionScreen" type="Control"]
 layout_mode = 3
@@ -22,10 +22,21 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+modulate = Color(0.38, 0.48, 0.55, 1)
+texture = ExtResource("3_archive")
+expand_mode = 1
+stretch_mode = 6
 texture_filter = 1
-script = ExtResource("3_bg")
-texture_path = "res://assets/sprites/bg/menu_campus.png"
-dim = 0.7
+
+[node name="Shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.003, 0.013, 0.023, 0.7)
 
 [node name="Header" type="PanelContainer" parent="."]
 layout_mode = 0
@@ -44,36 +55,41 @@ theme_override_constants/margin_bottom = 8
 
 [node name="Row" type="HBoxContainer" parent="Header/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="BackButton" type="Button" parent="Header/Margin/Row"]
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(142, 0)
 layout_mode = 2
 text = "◀  返回主页"
 
 [node name="TitleColumn" type="VBoxContainer" parent="Header/Margin/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+theme_override_constants/separation = 1
 
 [node name="Title" type="Label" parent="Header/Margin/Row/TitleColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
-theme_override_font_sizes/font_size = 25
-text = "◆ 局外成长中枢"
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 24
+text = "◆ 回收成长档案"
 
 [node name="StatusLabel" type="Label" parent="Header/Margin/Row/TitleColumn"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "配置会在开局时锁定；当前一局不会被中途换装影响。"
+text = "远征结算自动写入 · 已封存 0 局 / 成功带出 0 局"
+
+[node name="ArmoryButton" type="Button" parent="Header/Margin/Row"]
+custom_minimum_size = Vector2(148, 0)
+layout_mode = 2
+text = "▣  打开远征仓库"
 
 [node name="GoldLabel" type="Label" parent="Header/Margin/Row"]
-custom_minimum_size = Vector2(190, 0)
+custom_minimum_size = Vector2(195, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
-theme_override_font_sizes/font_size = 18
-text = "◆ 永久金币\n0"
+theme_override_font_sizes/font_size = 14
+text = "△ Lv.1　◆ 0\n回收信用 0"
 horizontal_alignment = 2
 vertical_alignment = 1
 
@@ -103,18 +119,17 @@ theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Content/TalentsPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
-theme_override_font_sizes/font_size = 23
-text = "天赋  2 槽"
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 21
+text = "△ 账号轨迹"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Content/TalentsPanel/Margin/VBox"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "购买后永久解锁；点击已装配项可卸下。"
+text = "经验、带出率与下级权限"
 horizontal_alignment = 1
-autowrap_mode = 3
 
 [node name="Separator" type="HSeparator" parent="Content/TalentsPanel/Margin/VBox"]
 layout_mode = 2
@@ -122,11 +137,12 @@ layout_mode = 2
 [node name="TalentScroll" type="ScrollContainer" parent="Content/TalentsPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="TalentList" type="VBoxContainer" parent="Content/TalentsPanel/Margin/VBox/TalentScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 7
+theme_override_constants/separation = 8
 
 [node name="EquipmentPanel" type="PanelContainer" parent="Content"]
 custom_minimum_size = Vector2(402, 0)
@@ -148,17 +164,16 @@ theme_override_constants/separation = 7
 [node name="Title" type="Label" parent="Content/EquipmentPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
-theme_override_font_sizes/font_size = 23
-text = "永久装备  3 槽"
+theme_override_font_sizes/font_size = 21
+text = "▣ 回收资产"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Content/EquipmentPanel/Margin/VBox"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "工具 / 徽章 / 纪念品；同槽换装会自动替换。"
+text = "装备、蓝图、元精与当前整备"
 horizontal_alignment = 1
-autowrap_mode = 3
 
 [node name="Separator" type="HSeparator" parent="Content/EquipmentPanel/Margin/VBox"]
 layout_mode = 2
@@ -166,11 +181,12 @@ layout_mode = 2
 [node name="EquipmentScroll" type="ScrollContainer" parent="Content/EquipmentPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="EquipmentList" type="VBoxContainer" parent="Content/EquipmentPanel/Margin/VBox/EquipmentScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 7
+theme_override_constants/separation = 8
 
 [node name="UpgradesPanel" type="PanelContainer" parent="Content"]
 custom_minimum_size = Vector2(390, 0)
@@ -190,18 +206,17 @@ theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Content/UpgradesPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
-theme_override_font_sizes/font_size = 23
-text = "永久强化  3 级"
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 21
+text = "◇ 最近远征"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Content/UpgradesPanel/Margin/VBox"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "逐级消耗金币，达到上限后不再继续叠加。"
+text = "幂等结算记录 · 最多显示最近五局"
 horizontal_alignment = 1
-autowrap_mode = 3
 
 [node name="Separator" type="HSeparator" parent="Content/UpgradesPanel/Margin/VBox"]
 layout_mode = 2
@@ -209,8 +224,9 @@ layout_mode = 2
 [node name="UpgradeScroll" type="ScrollContainer" parent="Content/UpgradesPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="UpgradeList" type="VBoxContainer" parent="Content/UpgradesPanel/Margin/VBox/UpgradeScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 9
+theme_override_constants/separation = 8

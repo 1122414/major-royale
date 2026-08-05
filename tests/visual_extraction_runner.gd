@@ -2,6 +2,7 @@ extends Node
 ## 阶段7截图运行器：同一入口捕获整备、地图、战斗和结算四个关键界面。
 
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
+const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
 
 var screen_id := "map"
 var output_path := ""
@@ -141,7 +142,52 @@ func _build_screen(target: String) -> Node:
 			GameState.current_world_id = "meme_extraction"
 			GameState.extraction_run_state = state
 			return (load("res://src/ui/screens/extraction_summary.tscn") as PackedScene).instantiate()
+		"progression":
+			_prepare_meta_visual_profile()
+			return (load("res://src/ui/screens/meta_progression.tscn") as PackedScene).instantiate()
+		"achievements":
+			_prepare_meta_visual_profile()
+			return (load("res://src/ui/screens/achievements.tscn") as PackedScene).instantiate()
 	return null
+
+
+func _prepare_meta_visual_profile() -> void:
+	MetaProgression.reset_profile()
+	var snapshot := MetaProgression.create_profile_snapshot()
+	var profile := ExtractionMetaProfileScript.create_profile()
+	profile["recovery_credits"] = 320
+	profile["meme_samples"] = 9
+	profile["account_xp"] = 245
+	profile["warehouse"] = [
+		{
+			"instance_id": "mxgear:000001:mx_calibration_lens",
+			"equipment_id": "mx_calibration_lens",
+			"durability": 5,
+			"max_durability": 5,
+			"insured": true,
+			"acquired_run_id": "visual-success-1",
+		},
+	]
+	profile["blueprint_ids"] = ["mx_calibration_lens"]
+	profile["equipped_instance_ids"] = {"combat_protocol": "mxgear:000001:mx_calibration_lens"}
+	profile["owned_pet_ids"] = ["mx_pet_path_moth"]
+	profile["active_pet_id"] = "mx_pet_path_moth"
+	profile["settlements"] = {
+		"visual-success-1": {
+			"success": true, "method": "fast", "credits_gain": 120,
+			"samples_gain": 6, "account_xp_gain": 35, "settled_at": 3,
+		},
+		"visual-success-2": {
+			"success": true, "method": "stable", "credits_gain": 95,
+			"samples_gain": 3, "account_xp_gain": 30, "settled_at": 2,
+		},
+		"visual-failed": {
+			"success": false, "method": "", "credits_gain": 0,
+			"samples_gain": 0, "account_xp_gain": 5, "settled_at": 1,
+		},
+	}
+	snapshot["extraction_profile"] = profile
+	assert(MetaProgression.restore_profile_snapshot(snapshot), "视觉回归局外档案必须可恢复")
 
 
 func _validate_layout(screen: Node) -> void:
@@ -157,6 +203,8 @@ func _validate_layout(screen: Node) -> void:
 		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
 		"battle": ["TopBar", "ExtractionHUD", "CompactCombatHUD", "HandContainer", "ActionPanel"],
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
+		"progression": ["Header", "Content/TalentsPanel", "Content/EquipmentPanel", "Content/UpgradesPanel"],
+		"achievements": ["Header", "Tabs", "ListPanel", "DetailPanel"],
 	}
 	for path in critical_paths.get(screen_id, []):
 		var control := screen.get_node_or_null(path) as Control

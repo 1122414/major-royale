@@ -37,6 +37,7 @@ func _ready() -> void:
 		return
 	var success := str(state.extraction.get("status", "")) == "complete"
 	settlement = MetaProgression.settle_extraction_run(state, success)
+	Achievements.sync_extraction_profile(MetaProgression.get_extraction_profile_snapshot())
 	run_summary = BehaviorLogScript.finalize(state, success, settlement)
 	GameState.save_extraction_checkpoint()
 	_render(success)

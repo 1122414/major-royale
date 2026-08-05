@@ -1,5 +1,7 @@
 extends Node
-## 局外成长页面人工验收入口，可生成稳定截图。
+## 回收成长档案人工验收入口，可生成稳定截图。
+
+const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
 
 
 func _ready() -> void:
@@ -10,17 +12,23 @@ func _ready() -> void:
 
 	MetaProgression.save_enabled = false
 	MetaProgression.reset_profile()
-	MetaProgression.grant_gold(680)
-	for talent_id in ["healthy_routine", "organized_notes", "pressure_drill"]:
-		MetaProgression.purchase_talent(talent_id)
-	MetaProgression.equip_talent("healthy_routine")
-	MetaProgression.equip_talent("organized_notes")
-	for equipment_id in ["graphing_calculator", "sports_pin", "family_photo"]:
-		MetaProgression.purchase_equipment(equipment_id)
-		MetaProgression.equip_equipment(equipment_id)
-	MetaProgression.purchase_upgrade("survival_training")
-	MetaProgression.purchase_upgrade("survival_training")
-	MetaProgression.purchase_upgrade("alumni_network")
+	var snapshot := MetaProgression.create_profile_snapshot()
+	var profile := ExtractionMetaProfileScript.create_profile()
+	profile["recovery_credits"] = 680
+	profile["meme_samples"] = 12
+	profile["account_xp"] = 245
+	profile["settlements"] = {
+		"visual-success": {
+			"success": true, "method": "core", "credits_gain": 180,
+			"samples_gain": 8, "account_xp_gain": 45, "settled_at": 2,
+		},
+		"visual-failed": {
+			"success": false, "method": "", "credits_gain": 0,
+			"samples_gain": 0, "account_xp_gain": 5, "settled_at": 1,
+		},
+	}
+	snapshot["extraction_profile"] = profile
+	assert(MetaProgression.restore_profile_snapshot(snapshot), "视觉验收成长档案必须可恢复")
 
 	var screen := (load("res://src/ui/screens/meta_progression.tscn") as PackedScene).instantiate()
 	add_child(screen)
