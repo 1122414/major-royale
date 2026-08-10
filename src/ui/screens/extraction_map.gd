@@ -90,6 +90,10 @@ var dossier_image: TextureRect = null
 var dossier_section: Label = null
 var dossier_route: Label = null
 var dossier_enter_button: Button = null
+var dossier_tabs: Array[Button] = []
+var dossier_route_from: Label = null
+var dossier_route_arrow: Label = null
+var dossier_route_to: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
 var dossier_tab := 0
@@ -150,7 +154,30 @@ func _ready() -> void:
 	):
 		call_deferred("_show_cargo_resolution")
 	board_view.grab_focus()
-	_preview_target(board_view.cursor_coord)
+	_preview_target(_initial_dossier_coord())
+
+
+func _initial_dossier_coord() -> Array:
+	if state == null or state.board == null:
+		return board_view.cursor_coord
+	var player_coord: Array = state.player.get("coord", [])
+	var movement_pattern := Config.get_catalog_entry("movement", selected_movement_id)
+	for coord in state.board.get_neighbor_coords(player_coord, true):
+		var cell: Dictionary = state.board.get_cell(coord)
+		if not bool(cell.get("revealed", false)):
+			continue
+		var preview: Dictionary = MovementResolverScript.preview(
+			state.board,
+			player_coord,
+			coord,
+			movement_pattern
+		)
+		if (
+			bool(preview.get("valid", false))
+			and int(preview.get("ap_cost", 0)) <= int(state.player.get("action_points", 0))
+		):
+			return coord.duplicate()
+	return board_view.cursor_coord
 
 
 func _build_archive_dossier() -> void:
@@ -165,62 +192,123 @@ func _build_archive_dossier() -> void:
 			(child as Label).add_theme_color_override("font_color", Color("#253b43"))
 	dossier_panel = PanelContainer.new()
 	dossier_panel.name = "ArchiveDossier"
-	dossier_panel.custom_minimum_size = Vector2(0, 468)
+	dossier_panel.custom_minimum_size = Vector2(0, 452)
 	dossier_panel.add_theme_stylebox_override("panel", _dossier_style())
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 15)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_right", 15)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.add_theme_constant_override("margin_left", 13)
+	margin.add_theme_constant_override("margin_top", 11)
+	margin.add_theme_constant_override("margin_right", 13)
+	margin.add_theme_constant_override("margin_bottom", 11)
 	dossier_panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 7)
+	column.add_theme_constant_override("separation", 5)
 	margin.add_child(column)
 	var archive_header := HBoxContainer.new()
 	archive_header.add_theme_constant_override("separation", 8)
 	column.add_child(archive_header)
-	var code := _dossier_label("节点档案 / ROUTE DOSSIER", 11, Color("#66777b"))
+	var code := _dossier_label("◈ 路线层 / ROUTE DOSSIER", 10, Color("#66777b"))
 	code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	archive_header.add_child(code)
-	dossier_version = _dossier_label("版本档案  VER.7.22", 11, Color("#66777b"))
+	dossier_version = _dossier_label("RECOVERED  VER.7.22", 10, Color("#66777b"))
 	dossier_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	archive_header.add_child(dossier_version)
-	dossier_title = _dossier_label("选择一个节点", 24, Color("#182b32"))
+	dossier_title = _dossier_label("选择一个节点", 23, Color("#182b32"))
 	column.add_child(dossier_title)
-	dossier_risk = _dossier_label("风险等级　◇◇◇◇◇", 13, Color("#c4524c"))
+	dossier_risk = _dossier_label("风险等级　◇◇◇◇◇", 12, Color("#b84945"))
 	column.add_child(dossier_risk)
-	dossier_meta = _dossier_label("距离 — 步　消耗 — AP", 12, Color("#344d54"))
-	column.add_child(dossier_meta)
+	var meta_panel := PanelContainer.new()
+	meta_panel.custom_minimum_size = Vector2(0, 27)
+	meta_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#849496"), Color("#e4e8e3")))
+	dossier_meta = _dossier_label("距离 — 步　│　消耗 — AP", 11, Color("#344d54"))
+	dossier_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dossier_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	meta_panel.add_child(dossier_meta)
+	column.add_child(meta_panel)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 3)
+	tabs.add_theme_constant_override("separation", 2)
 	column.add_child(tabs)
 	for index in 4:
 		var tab := Button.new()
-		tab.custom_minimum_size = Vector2(0, 32)
+		tab.custom_minimum_size = Vector2(0, 30)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.text = ["01 基础", "02 情报", "03 物资", "04 路线"][index]
-		tab.add_theme_font_size_override("font_size", 12)
+		tab.add_theme_font_size_override("font_size", 11)
+		_style_dossier_tab(tab, index, index == dossier_tab)
 		tab.pressed.connect(_select_dossier_tab.bind(index))
 		tabs.add_child(tab)
+		dossier_tabs.append(tab)
+	var image_frame := PanelContainer.new()
+	image_frame.custom_minimum_size = Vector2(0, 112)
+	image_frame.add_theme_stylebox_override("panel", _archive_box_style(Color("#839496"), Color("#cad2cf")))
 	dossier_image = TextureRect.new()
-	dossier_image.custom_minimum_size = Vector2(0, 124)
+	dossier_image.custom_minimum_size = Vector2(0, 108)
 	dossier_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dossier_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	dossier_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(dossier_image)
+	image_frame.add_child(dossier_image)
+	var image_stamp := _dossier_label("□ 回收版本影像　 ARCHIVE SCAN 07-22", 9, Color("#e2f1ec"))
+	image_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	image_stamp.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	image_stamp.add_theme_color_override("font_outline_color", Color("#142b31", 0.92))
+	image_stamp.add_theme_constant_override("outline_size", 3)
+	image_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image_frame.add_child(image_stamp)
+	column.add_child(image_frame)
+	var section_panel := PanelContainer.new()
+	section_panel.custom_minimum_size = Vector2(0, 68)
+	section_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#9aa5a1"), Color("#e7e9e4")))
+	var section_margin := MarginContainer.new()
+	section_margin.add_theme_constant_override("margin_left", 8)
+	section_margin.add_theme_constant_override("margin_top", 5)
+	section_margin.add_theme_constant_override("margin_right", 8)
+	section_margin.add_theme_constant_override("margin_bottom", 5)
+	section_panel.add_child(section_margin)
 	dossier_section = _dossier_label("回收档案尚未选定。", 12, Color("#344d54"))
-	dossier_section.custom_minimum_size = Vector2(0, 88)
+	dossier_section.custom_minimum_size = Vector2(0, 58)
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(dossier_section)
-	dossier_route = _dossier_label("下一回合走向：等待节点选择。", 11, Color("#5a6e74"))
+	section_margin.add_child(dossier_section)
+	column.add_child(section_panel)
+	var route_panel := PanelContainer.new()
+	route_panel.custom_minimum_size = Vector2(0, 58)
+	route_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#8f9d9c"), Color("#dde2de")))
+	var route_margin := MarginContainer.new()
+	route_margin.add_theme_constant_override("margin_left", 8)
+	route_margin.add_theme_constant_override("margin_top", 4)
+	route_margin.add_theme_constant_override("margin_right", 8)
+	route_margin.add_theme_constant_override("margin_bottom", 4)
+	route_panel.add_child(route_margin)
+	var route_column := VBoxContainer.new()
+	route_column.add_theme_constant_override("separation", 2)
+	route_margin.add_child(route_column)
+	dossier_route = _dossier_label("□ 下一回合走向 / ROUTE TRACE", 9, Color("#5a6e74"))
 	dossier_route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(dossier_route)
+	route_column.add_child(dossier_route)
+	var route_row := HBoxContainer.new()
+	route_row.add_theme_constant_override("separation", 5)
+	route_column.add_child(route_row)
+	dossier_route_from = _route_label("⌖ 当前", Color("#b84c49"))
+	route_row.add_child(dossier_route_from)
+	dossier_route_arrow = _dossier_label("━━━━━━▶", 11, Color("#59696c"))
+	dossier_route_arrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dossier_route_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dossier_route_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	route_row.add_child(dossier_route_arrow)
+	dossier_route_to = _route_label("◇ 未确认", Color("#8871b9"))
+	route_row.add_child(dossier_route_to)
+	column.add_child(route_panel)
 	dossier_enter_button = Button.new()
 	dossier_enter_button.custom_minimum_size = Vector2(0, 48)
 	dossier_enter_button.text = "进入（消耗 1 AP）"
 	dossier_enter_button.add_theme_font_size_override("font_size", 16)
+	dossier_enter_button.add_theme_color_override("font_color", Color("#edf7f4"))
+	dossier_enter_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	dossier_enter_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	dossier_enter_button.add_theme_color_override("font_disabled_color", Color("#667374"))
 	dossier_enter_button.add_theme_stylebox_override("normal", _enter_button_style(false))
 	dossier_enter_button.add_theme_stylebox_override("hover", _enter_button_style(true))
+	dossier_enter_button.add_theme_stylebox_override("pressed", _enter_button_style(true))
+	dossier_enter_button.add_theme_stylebox_override("focus", _enter_button_style(true))
+	dossier_enter_button.add_theme_stylebox_override("disabled", _enter_button_disabled_style())
 	dossier_enter_button.pressed.connect(_enter_dossier_target)
 	column.add_child(dossier_enter_button)
 	var insert_index := side_vbox.get_children().find(protocol_badge) + 1
@@ -241,13 +329,73 @@ func _dossier_label(text: String, font_size: int, color: Color) -> Label:
 	return label
 
 
+func _route_label(text: String, accent: Color) -> Label:
+	var label := _dossier_label(text, 10, accent)
+	label.custom_minimum_size = Vector2(76, 31)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _archive_box_style(border: Color, background: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 2
+	style.content_margin_right = 2
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	return style
+
+
+func _style_dossier_tab(button: Button, index: int, selected: bool) -> void:
+	button.add_theme_stylebox_override("normal", _dossier_tab_style(index, selected, false))
+	button.add_theme_stylebox_override("hover", _dossier_tab_style(index, selected, true))
+	button.add_theme_stylebox_override("pressed", _dossier_tab_style(index, true, true))
+	button.add_theme_stylebox_override("focus", _dossier_tab_style(index, true, true))
+	button.add_theme_color_override(
+		"font_color", Color("#f2f6f2") if selected else Color("#304348")
+	)
+	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	button.add_theme_color_override("font_pressed_color", Color("#ffffff"))
+
+
+func _dossier_tab_style(index: int, selected: bool, hovered: bool) -> StyleBoxFlat:
+	var accents: Array[Color] = [
+		Color("#748c8c"), Color("#8c7eae"), Color("#5d9687"), Color("#b16f68"),
+	]
+	var accent: Color = accents[clampi(index, 0, accents.size() - 1)]
+	var style := StyleBoxFlat.new()
+	style.bg_color = (
+		accent.lightened(0.08 if hovered else 0.0)
+		if selected
+		else Color("#d5dbd6").lightened(0.08 if hovered else 0.0)
+	)
+	style.border_color = accent
+	style.set_border_width_all(1)
+	style.border_width_bottom = 3
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	style.content_margin_top = 4
+	style.content_margin_bottom = 3
+	return style
+
+
 func _paper_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#dce1de")
-	style.border_color = Color("#9aa9a9")
+	style.bg_color = Color("#d2d9d5")
+	style.border_color = Color("#829594")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
-	style.content_margin_left = 8
+	style.border_width_left = 4
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(0, 0, 0, 0.36)
+	style.shadow_size = 7
+	style.shadow_offset = Vector2(-4, 1)
+	style.content_margin_left = 9
 	style.content_margin_right = 8
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
@@ -256,10 +404,14 @@ func _paper_style() -> StyleBoxFlat:
 
 func _dossier_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#f0f2ee")
-	style.border_color = Color("#9babab")
+	style.bg_color = Color("#eef0ea")
+	style.border_color = Color("#8a9b9a")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
+	style.border_width_top = 2
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(0.04, 0.08, 0.09, 0.2)
+	style.shadow_size = 3
+	style.shadow_offset = Vector2(0, 2)
 	style.content_margin_left = 2
 	style.content_margin_right = 2
 	style.content_margin_top = 2
@@ -282,10 +434,23 @@ func _tutorial_style() -> StyleBoxFlat:
 
 func _enter_button_style(hovered: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#2d867e") if not hovered else Color("#3ca99d")
-	style.border_color = Color("#8fe4ce")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(2)
+	style.bg_color = Color("#287a72") if not hovered else Color("#329a8e")
+	style.border_color = Color("#91d4c2")
+	style.set_border_width_all(1)
+	style.border_width_left = 5
+	style.set_corner_radius_all(1)
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+
+func _enter_button_disabled_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#aeb6b2")
+	style.border_color = Color("#899592")
+	style.set_border_width_all(1)
+	style.border_width_left = 5
+	style.set_corner_radius_all(1)
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	return style
@@ -293,6 +458,8 @@ func _enter_button_style(hovered: bool) -> StyleBoxFlat:
 
 func _select_dossier_tab(index: int) -> void:
 	dossier_tab = clampi(index, 0, 3)
+	for tab_index in dossier_tabs.size():
+		_style_dossier_tab(dossier_tabs[tab_index], tab_index, tab_index == dossier_tab)
 	_refresh_archive_dossier()
 
 
@@ -388,7 +555,7 @@ func _refresh_archive_dossier() -> void:
 		or not state.inventory.get("pending_node_reward", {}).is_empty()
 	)
 	dossier_title.text = node_name
-	dossier_version.text = "版本档案  %s" % ("VER.7.22" if is_revealed else "ALT.UNKNOWN")
+	dossier_version.text = "RECOVERED  %s" % ("VER.7.22" if is_revealed else "ALT.UNKNOWN")
 	var risk_text := "风险等级　"
 	if not dossier_known:
 		risk_text += "◇◇◇◇◇"
@@ -403,7 +570,7 @@ func _refresh_archive_dossier() -> void:
 	dossier_risk.text = risk_text
 	var distance := int(current_preview.get("distance", 0))
 	var ap_cost := int(current_preview.get("ap_cost", 0))
-	dossier_meta.text = "距离 %s 步　消耗 %s AP　%s" % [
+	dossier_meta.text = "距离 %s 步　│　消耗 %s AP　│　%s" % [
 		str(distance) if dossier_known else "—",
 		str(ap_cost) if dossier_known else "—",
 		"已解锁" if is_revealed else "待解码",
@@ -453,18 +620,30 @@ func _refresh_archive_dossier() -> void:
 				state.world_tick,
 				int(state.hunt.get("global", 0)),
 			]
-	dossier_route.text = "当前坐标：%s　·　%s" % [
-		("[%d, %d]" % [int(dossier_coord[0]), int(dossier_coord[1])]) if dossier_coord.size() == 2 else "—",
-		(
-			"可打开节点操作"
-			if can_open_current
-			else (
-				"可用 %d AP 进入" % ap_cost
-				if bool(current_preview.get("valid", false))
-				else "请选已确认节点"
-			)
-		),
-	]
+	var player_coord: Array = state.player.get("coord", [])
+	var coord_text := (
+		"[%d,%d]" % [int(player_coord[0]), int(player_coord[1])]
+		if player_coord.size() == 2
+		else "[—]"
+	)
+	dossier_route.text = "□ 下一回合走向 / ROUTE TRACE　%s" % (
+		"可执行" if bool(current_preview.get("valid", false)) or can_open_current else "未确认"
+	)
+	dossier_route_from.text = "⌖ 当前\n%s" % coord_text
+	dossier_route_to.text = "◇ 目标\n%s" % (
+		node_name if dossier_known else "未确认"
+	)
+	dossier_route_arrow.text = (
+		"━━ %d AP ━━▶" % ap_cost
+		if bool(current_preview.get("valid", false))
+		else ("━━━━ 打开 ━▶" if can_open_current else "┄ 路线未确认 ┄")
+	)
+	dossier_route_arrow.add_theme_color_override(
+		"font_color",
+		Color("#267f77")
+		if bool(current_preview.get("valid", false)) or can_open_current
+		else Color("#7d8584")
+	)
 	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
 	dossier_enter_button.text = (
 		"处理当前事件"
@@ -644,13 +823,15 @@ func _refresh_protocol_badge(protocol_name: String) -> void:
 		"trending": Color("#D660E8"),
 	}
 	var accent: Color = colors.get(str(state.protocol_id), Color("#36C7D8"))
-	protocol_badge_text.text = "◆ %s协议" % protocol_name
-	protocol_badge_text.add_theme_color_override("font_color", accent)
+	protocol_badge_text.text = "◆ %s协议　/　ACTIVE PROTOCOL" % protocol_name
+	protocol_badge_text.add_theme_color_override("font_color", accent.darkened(0.22))
+	protocol_badge_text.add_theme_font_size_override("font_size", 13)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(accent, 0.12)
-	style.border_color = accent
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
+	style.bg_color = Color(accent, 0.08)
+	style.border_color = accent.darkened(0.12)
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.set_corner_radius_all(1)
 	style.content_margin_left = 10
 	style.content_margin_right = 10
 	style.content_margin_top = 5

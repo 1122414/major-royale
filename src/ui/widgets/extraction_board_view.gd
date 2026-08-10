@@ -162,11 +162,12 @@ func _draw() -> void:
 		return
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.42, 0.54, 0.61, 0.78))
-		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.52), true)
+		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.48, 0.61, 0.67, 0.82))
+		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.47), true)
 	_draw_map_atmosphere(map_rect)
 	draw_rect(map_rect, Color("#8bc7c8", 0.24), false, 1.0)
 	_draw_region_field()
+	_draw_sector_labels(map_rect)
 	_draw_links()
 	_draw_preview()
 	_draw_cells()
@@ -199,6 +200,41 @@ func _draw_map_atmosphere(map_rect: Rect2) -> void:
 			Color(0.56, 0.78, 0.79, 0.035),
 			1.0,
 			true
+		)
+
+
+func _draw_sector_labels(map_rect: Rect2) -> void:
+	var sectors: Array[Dictionary] = [
+		{"anchor": Vector2(0.08, 0.17), "code": "01", "name": "回声浅滩"},
+		{"anchor": Vector2(0.52, 0.13), "code": "02", "name": "旧档残片"},
+		{"anchor": Vector2(0.42, 0.52), "code": "04", "name": "记录水庭"},
+		{"anchor": Vector2(0.12, 0.7), "code": "05", "name": "漂移边界"},
+		{"anchor": Vector2(0.58, 0.82), "code": "07", "name": "版本聚合"},
+		{"anchor": Vector2(0.82, 0.67), "code": "09", "name": "概率庭院"},
+	]
+	var font := ThemeDB.fallback_font
+	for sector in sectors:
+		var anchor: Vector2 = sector.get("anchor", Vector2.ZERO)
+		var position: Vector2 = map_rect.position + map_rect.size * anchor
+		var code := str(sector.get("code", "00"))
+		var name := str(sector.get("name", "未命名区"))
+		draw_string(
+			font,
+			position + Vector2(1, 1),
+			"%s  %s" % [code, name],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			12,
+			Color(0.0, 0.0, 0.0, 0.68)
+		)
+		draw_string(
+			font,
+			position,
+			"%s  %s" % [code, name],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			12,
+			Color(0.78, 0.86, 0.85, 0.58)
 		)
 
 
