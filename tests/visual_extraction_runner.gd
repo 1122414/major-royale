@@ -94,6 +94,12 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	elif interaction_state == "pressure" and screen_id == "map":
+		var map_state: Variant = GameState.extraction_run_state
+		map_state.player["action_points"] = 4
+		map_state.hunt["global"] = 76
+		screen._refresh_all()
+		await get_tree().process_frame
 
 
 func _build_screen(target: String) -> Node:
@@ -202,7 +208,13 @@ func _validate_layout(screen: Node) -> void:
 		"menu": ["MenuSidebar", "MajorCallout"],
 		"world": ["SelectorPanel"],
 		"prep": ["Center"],
-		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
+		"map": [
+			"Margin/VBox/Header/ActionBadge",
+			"Margin/VBox/Header/HuntBadge",
+			"Margin/VBox/Content/BoardPanel",
+			"Margin/VBox/Content/SidePanel",
+			"Margin/VBox/Footer",
+		],
 		"battle": ["TopBar", "ExtractionHUD", "CompactCombatHUD", "HandContainer", "ActionPanel"],
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
 		"progression": ["Header", "Content/TalentsPanel", "Content/EquipmentPanel", "Content/UpgradesPanel"],

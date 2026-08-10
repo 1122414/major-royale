@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
@@ -21,12 +21,12 @@ content_margin_right = 3.0
 content_margin_bottom = 3.0
 
 [sub_resource type="StyleBoxFlat" id="MapSidePanel"]
-bg_color = Color(0.86, 0.88, 0.86, 0.99)
+bg_color = Color(0.012, 0.035, 0.047, 0.98)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.58, 0.67, 0.67, 0.92)
+border_color = Color(0.25, 0.66, 0.69, 0.72)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
@@ -35,6 +35,38 @@ content_margin_left = 2.0
 content_margin_top = 2.0
 content_margin_right = 2.0
 content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="HeaderActionBadge"]
+bg_color = Color(0.02, 0.11, 0.13, 0.96)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2, 0.83, 0.81, 0.86)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="HeaderHuntBadge"]
+bg_color = Color(0.14, 0.035, 0.045, 0.96)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.91, 0.31, 0.33, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -56,7 +88,7 @@ grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
 
 [node name="WorldTexture" type="TextureRect" parent="."]
-modulate = Color(0.38, 0.52, 0.61, 0.22)
+modulate = Color(0.42, 0.59, 0.61, 0.3)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -108,7 +140,7 @@ theme_override_constants/separation = 5
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
@@ -121,8 +153,34 @@ vertical_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.72, 0.86, 0.86, 0.94)
-theme_override_font_sizes/font_size = 14
-text = "◎ 回合 01　│　♥ HP 72/72　│　✦ AP 18/18"
+theme_override_font_sizes/font_size = 13
+text = "◎ 回合 01　│　♥ HP 72/72　│　◇ 信号 7"
+vertical_alignment = 1
+
+[node name="ActionBadge" type="PanelContainer" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(154, 38)
+layout_mode = 2
+theme_override_styles/panel = SubResource("HeaderActionBadge")
+
+[node name="ActionState" type="Label" parent="Margin/VBox/Header/ActionBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 1, 0.94, 1)
+theme_override_font_sizes/font_size = 13
+text = "行动力 18/18  ▰▰▰▰▰▰"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HuntBadge" type="PanelContainer" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(168, 38)
+layout_mode = 2
+theme_override_styles/panel = SubResource("HeaderHuntBadge")
+
+[node name="HuntState" type="Label" parent="Margin/VBox/Header/HuntBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.72, 1)
+theme_override_font_sizes/font_size = 13
+text = "追猎 0% · 潜伏"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]

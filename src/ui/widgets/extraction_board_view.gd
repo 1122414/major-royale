@@ -19,9 +19,11 @@ const COLOR_FOG := Color("#314552")
 const COLOR_PLAYER := Color("#f4f7fb")
 const COLOR_CURSOR := Color("#f1f7f6")
 const COLOR_INVALID := Color("#d95365")
+const COLOR_REACHABLE := Color("#86f3dd")
 var board: Variant = null
 var player_coord: Array = []
 var cursor_coord: Array = []
+var reachable_coords: Array = []
 var movement_preview: Dictionary = {}
 var world_tick: int = 0
 var _hovered_coord: Array = []
@@ -56,6 +58,11 @@ func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick
 
 func set_preview(preview: Dictionary) -> void:
 	movement_preview = preview.duplicate(true)
+	queue_redraw()
+
+
+func set_reachable_coords(coords: Array) -> void:
+	reachable_coords = coords.duplicate(true)
 	queue_redraw()
 
 
@@ -162,18 +169,20 @@ func _draw() -> void:
 		return
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.48, 0.61, 0.67, 0.82))
-		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.47), true)
+		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.5, 0.64, 0.66, 0.88))
+		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.4), true)
 	_draw_map_atmosphere(map_rect)
 	draw_rect(map_rect, Color("#8bc7c8", 0.24), false, 1.0)
 	_draw_region_field()
 	_draw_sector_labels(map_rect)
 	_draw_links()
+	_draw_fog_pools(map_rect)
 	_draw_preview()
 	_draw_cells()
 	_draw_entities()
 	_draw_player()
 	_draw_region_legend()
+	_draw_scan_status()
 	_draw_map_legend()
 
 
@@ -293,6 +302,38 @@ func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 	)
 
 
+func _draw_scan_status() -> void:
+	if board == null:
+		return
+	var revealed_count := 0
+	for cell in board.cells:
+		if bool(cell.get("revealed", false)):
+			revealed_count += 1
+	var text := "观测 %02d/%02d　·　可达 %02d" % [
+		revealed_count,
+		board.get_active_coords().size(),
+		reachable_coords.size(),
+	]
+	var font := ThemeDB.fallback_font
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+	var rect := Rect2(
+		Vector2(size.x - text_size.x - 38.0, 7.0),
+		text_size + Vector2(22.0, 10.0)
+	)
+	draw_rect(rect, Color("#07131f", 0.94), true)
+	draw_rect(Rect2(rect.position, Vector2(3.0, rect.size.y)), COLOR_REACHABLE, true)
+	draw_rect(rect, Color(COLOR_REACHABLE, 0.5), false, 1.0)
+	draw_string(
+		font,
+		rect.position + Vector2(12.0, rect.size.y - 7.0),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		12,
+		Color("#c6e6e2")
+	)
+
+
 func _draw_links() -> void:
 	var drawn := {}
 	for cell in board.cells:
@@ -315,22 +356,72 @@ func _draw_links() -> void:
 			)
 			var start := _coord_to_position(coord)
 			var finish := _coord_to_position(neighbor)
+			var curve := _link_curve_points(start, finish, link_key)
 			if both_revealed:
 				var both_visited := (
 					bool(cell.get("visited", false))
 					and bool(neighbor_cell.get("visited", false))
 				)
 				var color := COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED
-				draw_line(start, finish, Color(color, 0.1), 7.0, true)
-				draw_line(start, finish, color, 2.1 if both_visited else 1.5, true)
-				var midpoint := start.lerp(finish, 0.5)
+				draw_polyline(curve, Color(color, 0.1), 7.0, true)
+				draw_polyline(curve, color, 2.1 if both_visited else 1.5, true)
+				var midpoint := curve[curve.size() / 2]
 				draw_colored_polygon(
 					_regular_polygon(midpoint, 2.3, 4, 0.0), Color(color, 0.82)
 				)
 			elif macro_route:
-				draw_dashed_line(start, finish, Color("#76c8d5", 0.28), 1.2, 9.0, true, true)
+				_draw_dashed_polyline(curve, Color("#76c8d5", 0.28), 1.2, 9.0)
 			else:
 				draw_dashed_line(start, finish, COLOR_LINK_HIDDEN, 0.8, 10.0, true, true)
+
+
+func _draw_fog_pools(map_rect: Rect2) -> void:
+	for cell in board.cells:
+		if bool(cell.get("revealed", false)):
+			continue
+		var position := _coord_to_position(cell.get("coord", []))
+		if not map_rect.grow(32.0).has_point(position):
+			continue
+		draw_circle(position, 34.0, Color(0.0, 0.015, 0.022, 0.08))
+		draw_circle(position, 24.0, Color(0.0, 0.012, 0.018, 0.11))
+
+
+func _link_curve_points(start: Vector2, finish: Vector2, link_key: String) -> PackedVector2Array:
+	var offset := finish - start
+	var perpendicular := Vector2(-offset.y, offset.x).normalized()
+	var bend_direction := -1.0 if abs(link_key.hash()) % 2 == 0 else 1.0
+	var bend := perpendicular * minf(12.0, offset.length() * 0.08) * bend_direction
+	var points := PackedVector2Array()
+	for index in 7:
+		var t := float(index) / 6.0
+		var point := start.lerp(finish, t) + bend * sin(t * PI)
+		points.append(point)
+	return points
+
+
+func _draw_dashed_polyline(
+	points: PackedVector2Array,
+	color: Color,
+	width: float,
+	dash_length: float
+) -> void:
+	var traveled := 0.0
+	for index in points.size() - 1:
+		var start := points[index]
+		var finish := points[index + 1]
+		var length := start.distance_to(finish)
+		if length <= 0.01:
+			continue
+		var direction := (finish - start) / length
+		var cursor := 0.0
+		while cursor < length:
+			var global_cursor := traveled + cursor
+			var in_dash := fmod(global_cursor, dash_length * 2.0) < dash_length
+			var step := minf(dash_length * 0.5, length - cursor)
+			if in_dash:
+				draw_line(start + direction * cursor, start + direction * (cursor + step), color, width, true)
+			cursor += step
+		traveled += length
 
 
 func _draw_preview() -> void:
@@ -388,6 +479,7 @@ func _draw_cells() -> void:
 		]
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
+		var reachable := revealed and coord in reachable_coords
 		var radius := 17.0 if emphasized else (13.0 if revealed else 9.0)
 		if selected:
 			radius += 2.0
@@ -424,6 +516,16 @@ func _draw_cells() -> void:
 			)
 		if revealed:
 			_draw_node_pictogram(position, node_type, Color("#eef6f5"), radius)
+		if reachable and not selected:
+			draw_arc(position, radius + 7.0, -PI * 0.82, PI * 0.82, 24, COLOR_REACHABLE, 1.7, true)
+			draw_colored_polygon(
+				PackedVector2Array([
+					position + Vector2(radius + 4.0, -4.0),
+					position + Vector2(radius + 10.0, 0.0),
+					position + Vector2(radius + 4.0, 4.0),
+				]),
+				COLOR_REACHABLE
+			)
 		if selected:
 			_draw_target_brackets(position, radius + 9.0, COLOR_CURSOR)
 		elif hovered:
@@ -776,7 +878,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 
 
 func _draw_map_legend() -> void:
-	var text := "◇ 已解码　· 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
+	var text := "◇ 已解码　◖ 可达节点　· 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
