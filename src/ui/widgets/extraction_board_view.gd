@@ -324,7 +324,9 @@ func _draw_links() -> void:
 				draw_line(start, finish, Color(color, 0.1), 7.0, true)
 				draw_line(start, finish, color, 2.1 if both_visited else 1.5, true)
 				var midpoint := start.lerp(finish, 0.5)
-				draw_circle(midpoint, 1.8, Color(color, 0.82))
+				draw_colored_polygon(
+					_regular_polygon(midpoint, 2.3, 4, 0.0), Color(color, 0.82)
+				)
 			elif macro_route:
 				draw_dashed_line(start, finish, Color("#76c8d5", 0.28), 1.2, 9.0, true, true)
 			else:
@@ -348,8 +350,9 @@ func _draw_preview() -> void:
 				draw_dashed_line(previous, next, color, 4.0, 12.0, true, true)
 			"teleport":
 				draw_dashed_line(previous, next, color, 3.0, 5.0, true, true)
-				draw_circle(next, 28.0, Color(color, 0.13))
-				draw_arc(next, 30.0, 0.0, TAU, 28, color, 3.0, true)
+				var echo := _regular_polygon(next, 29.0, 4, 0.0)
+				draw_colored_polygon(echo, Color(color, 0.1))
+				_draw_closed_polyline(echo, color, 2.4)
 			_:
 				draw_line(previous, next, Color(color, 0.16), 13.0, true)
 				draw_line(previous, next, color, 5.0, true)
@@ -357,7 +360,6 @@ func _draw_preview() -> void:
 
 
 func _draw_cells() -> void:
-	var font := ThemeDB.fallback_font
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for cell in board.cells:
 		var coord: Array = cell.get("coord", [])
@@ -369,7 +371,11 @@ func _draw_cells() -> void:
 		var node_color := (
 			_zone_color(str(cell.get("zone", "outer")))
 			if revealed
-			else Color(_zone_color(str(cell.get("zone", "outer"))), 0.52) if macro_route else COLOR_FOG
+			else (
+				Color(_zone_color(str(cell.get("zone", "outer"))), 0.62)
+				if macro_route
+				else Color("#8095a3", 0.5)
+			)
 		)
 		var node_type := str(cell.get("node_type", "empty"))
 		var emphasized := revealed and node_type in [
@@ -382,44 +388,123 @@ func _draw_cells() -> void:
 		]
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
-		var radius := 13.0 if emphasized else (10.0 if revealed else 6.0)
+		var radius := 17.0 if emphasized else (13.0 if revealed else 9.0)
 		if selected:
-			radius += 1.0
-		draw_circle(position, radius + 8.0, Color(node_color, 0.09 if revealed else 0.018))
+			radius += 2.0
+		var glow := _regular_polygon(position, radius + 8.0, 4, 0.0)
+		draw_colored_polygon(glow, Color(node_color, 0.075 if revealed else 0.026))
 		if node_type in ["boss", "elite", "exit_candidate"] and revealed:
-			var polygon := _regular_polygon(position, radius + 2.0, 6, PI / 6.0)
-			draw_colored_polygon(polygon, Color("#07121d"))
-			_draw_closed_polyline(polygon, node_color, 2.0)
+			var critical_frame := _regular_polygon(position, radius + 2.0, 6, PI / 6.0)
+			draw_colored_polygon(critical_frame, Color("#07121d", 0.94))
+			_draw_closed_polyline(critical_frame, Color(node_color, 0.96), 2.2)
+			_draw_closed_polyline(
+				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
+				Color(node_color, 0.42),
+				1.0
+			)
 		elif revealed:
-			var diamond := _regular_polygon(position, radius + 1.0, 4, PI / 4.0)
+			var diamond := _regular_polygon(position, radius + 1.0, 4, 0.0)
 			draw_colored_polygon(diamond, Color("#07141d", 0.92))
-			_draw_closed_polyline(diamond, node_color, 1.4)
+			_draw_closed_polyline(diamond, Color(node_color, 0.96), 1.8)
+			_draw_closed_polyline(
+				_regular_polygon(position, radius - 3.0, 4, 0.0),
+				Color(node_color, 0.38),
+				0.9
+			)
 		else:
-			draw_circle(position, radius + 1.0, Color("#06111a", 0.84))
-			draw_arc(position, radius, 0.0, TAU, 18, node_color, 1.0, true)
+			var unknown_frame := _regular_polygon(position, radius, 4, 0.0)
+			draw_colored_polygon(unknown_frame, Color("#07131c", 0.74))
+			_draw_closed_polyline(unknown_frame, node_color, 1.15)
+			draw_colored_polygon(
+				_regular_polygon(position, 2.7, 4, 0.0), Color(node_color, 0.78)
+			)
 		if bool(cell.get("visited", false)):
-			draw_arc(position, radius + 4.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.3, true)
+			_draw_closed_polyline(
+				_regular_polygon(position, radius + 5.0, 4, 0.0), COLOR_LINK_VISITED, 1.35
+			)
 		if revealed:
-			var glyph := _node_glyph(node_type)
-			if not glyph.is_empty():
-				var text_size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
-				draw_string(
-					font,
-					position - Vector2(text_size.x * 0.5, -text_size.y * 0.3),
-					glyph,
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1,
-					10,
-					Color("#f2f7f9")
-				)
-		else:
-			draw_circle(position, 1.3, Color("#8ba2ad", 0.72))
+			_draw_node_pictogram(position, node_type, Color("#eef6f5"), radius)
 		if selected:
-			_draw_target_brackets(position, radius + 8.0, COLOR_CURSOR)
+			_draw_target_brackets(position, radius + 9.0, COLOR_CURSOR)
 		elif hovered:
-			draw_arc(position, radius + 5.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.2, true)
+			_draw_closed_polyline(
+				_regular_polygon(position, radius + 5.0, 4, 0.0), COLOR_LINK_VISITED, 1.2
+			)
 		if revealed and (emphasized or selected):
 			_draw_node_label(position, _node_name(node_type), node_color)
+
+
+func _draw_node_pictogram(
+	position: Vector2,
+	node_type: String,
+	color: Color,
+	radius: float
+) -> void:
+	var scale := clampf(radius / 13.0, 0.9, 1.25)
+	var half := 5.0 * scale
+	match node_type:
+		"start":
+			_draw_closed_polyline(_regular_polygon(position, half + 1.0, 4, 0.0), color, 1.5)
+			draw_colored_polygon(_regular_polygon(position, 2.2 * scale, 4, 0.0), color)
+		"exit_candidate":
+			_draw_chevron(position + Vector2(-2.5 * scale, 0), scale, color)
+			_draw_chevron(position + Vector2(2.5 * scale, 0), scale, color)
+		"boss":
+			_draw_closed_polyline(_regular_polygon(position, half + 1.0, 4, 0.0), color, 1.6)
+			draw_line(position + Vector2(-half, -half), position + Vector2(half, half), color, 1.5, true)
+			draw_line(position + Vector2(half, -half), position + Vector2(-half, half), color, 1.5, true)
+		"battle", "elite":
+			draw_line(position + Vector2(-half, half), position + Vector2(half, -half), color, 1.7, true)
+			draw_line(position + Vector2(-half, -half), position + Vector2(half, half), color, 1.7, true)
+			draw_colored_polygon(_regular_polygon(position, 2.0 * scale, 4, 0.0), color)
+		"loot", "treasure":
+			var box := Rect2(position - Vector2(half, half * 0.72), Vector2(half * 2.0, half * 1.45))
+			draw_rect(box, Color("#07141d"), true)
+			draw_rect(box, color, false, 1.4)
+			draw_line(position + Vector2(-half, -half * 0.72), position, color, 1.0, true)
+			draw_line(position + Vector2(half, -half * 0.72), position, color, 1.0, true)
+		"merchant":
+			draw_line(position + Vector2(-half, half), position + Vector2(half, -half), color, 2.0, true)
+			draw_rect(Rect2(position + Vector2(half - 2.0, -half - 1.0), Vector2(3, 3)), color, false, 1.0)
+		"safe_house":
+			var shield := PackedVector2Array([
+				position + Vector2(0, -half - 1.0),
+				position + Vector2(half, -half * 0.45),
+				position + Vector2(half * 0.72, half * 0.65),
+				position + Vector2(0, half + 1.0),
+				position + Vector2(-half * 0.72, half * 0.65),
+				position + Vector2(-half, -half * 0.45),
+			])
+			_draw_closed_polyline(shield, color, 1.4)
+		"upgrade":
+			draw_line(position + Vector2(-half, 2), position, color, 1.7, true)
+			draw_line(position, position + Vector2(half, 2), color, 1.7, true)
+			draw_line(position, position + Vector2(0, half), color, 1.7, true)
+		"event":
+			draw_line(position + Vector2(0, -half), position + Vector2(0, 1), color, 1.8, true)
+			draw_colored_polygon(_regular_polygon(position + Vector2(0, half), 1.6, 4, 0.0), color)
+		"teleport":
+			var offsets: Array[Vector2] = [
+				Vector2(-half, 0), Vector2(half, 0), Vector2(0, -half), Vector2(0, half),
+			]
+			for offset in offsets:
+				draw_colored_polygon(_regular_polygon(position + offset, 1.7, 4, 0.0), color)
+		_:
+			_draw_closed_polyline(_regular_polygon(position, half, 4, 0.0), color, 1.35)
+			draw_colored_polygon(_regular_polygon(position, 1.8, 4, 0.0), color)
+
+
+func _draw_chevron(position: Vector2, scale: float, color: Color) -> void:
+	draw_polyline(
+		PackedVector2Array([
+			position + Vector2(-2.5, -4.0) * scale,
+			position + Vector2(2.0, 0.0) * scale,
+			position + Vector2(-2.5, 4.0) * scale,
+		]),
+		color,
+		1.6,
+		true
+	)
 
 
 func _draw_target_brackets(position: Vector2, radius: float, color: Color) -> void:
@@ -440,25 +525,15 @@ func _draw_player() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if not map_rect.grow(34.0).has_point(position):
 		return
-	draw_circle(position, 27.0, Color(COLOR_PLAYER, 0.09))
-	draw_arc(position, 23.0, 0.0, TAU, 28, Color(COLOR_PLAYER, 0.86), 1.4, true)
+	var outer := _regular_polygon(position, 22.0, 4, 0.0)
+	var inner := _regular_polygon(position, 13.0, 4, 0.0)
+	draw_colored_polygon(outer, Color(COLOR_PLAYER, 0.12))
+	_draw_closed_polyline(outer, Color(COLOR_PLAYER, 0.94), 2.2)
+	draw_colored_polygon(inner, Color("#17333b", 0.92))
+	_draw_closed_polyline(inner, Color(COLOR_OUTER, 0.95), 1.8)
+	draw_line(position + Vector2(-6, 0), position + Vector2(6, 0), COLOR_PLAYER, 1.6, true)
+	draw_line(position + Vector2(0, -6), position + Vector2(0, 6), COLOR_PLAYER, 1.6, true)
 	_draw_target_brackets(position, 28.0, Color(COLOR_OUTER, 0.92))
-	if _player_icon != null:
-		draw_texture_rect(
-			_player_icon,
-			Rect2(position - Vector2(21, 22), Vector2(42, 42)),
-			false,
-			Color.WHITE
-		)
-		return
-	var points := PackedVector2Array([
-		position + Vector2(0, -14),
-		position + Vector2(12, 0),
-		position + Vector2(0, 14),
-		position + Vector2(-12, 0),
-	])
-	draw_colored_polygon(points, COLOR_PLAYER)
-	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color("#0b1826"), 2.0, true)
 
 
 func _draw_entities() -> void:
@@ -481,14 +556,18 @@ func _draw_entities() -> void:
 		if next_coord.size() == 2 and next_coord != coord:
 			var next_position := _coord_to_position(next_coord)
 			draw_dashed_line(position, next_position, Color(color, 0.82), 2.2, 7.0, true, true)
-			draw_circle(next_position, 11.0, Color(color, 0.13))
-			draw_arc(next_position, 11.0, 0.0, TAU, 20, Color(color, 0.58), 1.5, true)
+			var next_marker := _regular_polygon(next_position, 11.0, 4, 0.0)
+			draw_colored_polygon(next_marker, Color(color, 0.1))
+			_draw_closed_polyline(next_marker, Color(color, 0.66), 1.5)
 		var icon := _get_enemy_icon(enemy_id)
-		draw_circle(position, 19.0, Color("#05090f"))
-		draw_circle(position, 17.0, Color(color, 0.18))
-		draw_arc(position, 18.0, 0.0, TAU, 24, color, 1.8, true)
+		var enemy_frame := _regular_polygon(position, 21.0, 4, 0.0)
+		var enemy_inner := _regular_polygon(position, 16.0, 4, 0.0)
+		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
+		_draw_closed_polyline(enemy_frame, color, 2.2)
+		draw_colored_polygon(enemy_inner, Color(color, 0.16))
+		_draw_closed_polyline(enemy_inner, Color(color, 0.62), 1.0)
 		if icon != null:
-			var icon_rect := Rect2(position - Vector2(15, 15), Vector2(30, 30))
+			var icon_rect := Rect2(position - Vector2(13, 13), Vector2(26, 26))
 			draw_texture_rect(icon, icon_rect, false, Color.WHITE)
 		else:
 			var rect := Rect2(position - Vector2(11, 11), Vector2(22, 22))
@@ -497,10 +576,13 @@ func _draw_entities() -> void:
 		_draw_intent_icon(position + Vector2(-17, -16), str(entity.get("behavior", "")), color)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			draw_circle(position + Vector2(16, -15), 8.0, Color("#07111c"))
+			var counter_position := position + Vector2(17, -16)
+			draw_colored_polygon(
+				_regular_polygon(counter_position, 8.0, 4, 0.0), Color("#07111c", 0.96)
+			)
 			draw_string(
 				ThemeDB.fallback_font,
-				position + Vector2(13, -12),
+				counter_position + Vector2(-3, 3),
 				str(remaining),
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
@@ -518,8 +600,9 @@ func _get_enemy_icon(enemy_id: String) -> Texture2D:
 
 
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
-	draw_circle(position, 9.0, Color("#07111c"))
-	draw_arc(position, 9.0, 0.0, TAU, 18, Color(color, 0.72), 1.2, true)
+	var frame := _regular_polygon(position, 9.0, 4, 0.0)
+	draw_colored_polygon(frame, Color("#07111c", 0.96))
+	_draw_closed_polyline(frame, Color(color, 0.76), 1.2)
 	match behavior:
 		"guard":
 			draw_arc(position, 5.5, PI, TAU, 8, color, 2.0, true)
