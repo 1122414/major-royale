@@ -593,15 +593,28 @@ func _test_extraction_map_scene() -> void:
 	board_view.reset_view()
 	assert(is_equal_approx(board_view.get_zoom_factor(), 1.0), "地图应支持一键复位视野")
 	var initial_cursor: Array = board_view.cursor_coord.duplicate()
+	var initial_cursor_position: Vector2 = board_view._coord_to_position(initial_cursor)
 	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
 	assert(not moved_cursor.is_empty(), "方向输入必须能移动棋盘游标")
 	assert(moved_cursor != initial_cursor or GameState.extraction_run_state.board.cells.size() > 0, "游标移动不得破坏节点选择")
+	if moved_cursor != initial_cursor:
+		assert(
+			board_view._coord_to_position(moved_cursor).x > initial_cursor_position.x,
+			"视觉重投影后，向右输入仍必须选择画面右侧节点"
+		)
 	var projected_positions: Array[Vector2] = []
 	for coord in GameState.extraction_run_state.board.get_active_coords():
 		projected_positions.append(board_view._coord_to_position(coord))
 	var projected_bounds := Rect2(projected_positions[0], Vector2.ZERO)
 	for position in projected_positions:
 		projected_bounds = projected_bounds.expand(position)
+	var projection_center: Vector2 = board_view._projection_metrics().get("rect", Rect2()).get_center()
+	var player_position: Vector2 = board_view._coord_to_position(state.player.get("coord", []))
+	assert(
+		absf(player_position.x - projection_center.x) <= board_view.size.x * 0.08
+		and absf(player_position.y - projection_center.y) <= board_view.size.y * 0.1,
+		"地图视觉投影必须把玩家行动簇稳定放在主画布中央"
+	)
 	assert(projected_bounds.size.x >= board_view.size.x * 0.78, "活跃路线必须铺满地图主画布宽度")
 	assert(projected_bounds.size.y >= board_view.size.y * 0.68, "活跃路线必须铺满地图主画布高度")
 	assert(

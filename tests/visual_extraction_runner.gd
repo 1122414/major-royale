@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(screen)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await get_tree().create_timer(0.08).timeout
+	await get_tree().create_timer(0.2).timeout
 	_validate_layout(screen)
 	await _apply_interaction_state(screen)
 	var image := get_viewport().get_texture().get_image()

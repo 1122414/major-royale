@@ -9,7 +9,7 @@ const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
-const COLOR_LINK_HIDDEN := Color(0.34, 0.46, 0.54, 0.075)
+const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
 const COLOR_LINK_VISITED := Color("#8be5cc")
 const COLOR_OUTER := Color("#67d7c2")
@@ -107,17 +107,14 @@ func move_cursor(direction: Vector2i) -> Array:
 	_refresh_displayed_coord_keys()
 	var best_coord: Array = []
 	var best_score := INF
-	var current := Vector2(float(cursor_coord[0]), float(cursor_coord[1]))
+	var current := _coord_to_position(cursor_coord)
 	var desired := Vector2(direction).normalized()
 	for candidate in board.get_active_coords():
 		if candidate == cursor_coord:
 			continue
 		if not displayed_coord_keys.has(board.coord_key(candidate)):
 			continue
-		var offset := Vector2(
-			float(int(candidate[0]) - int(cursor_coord[0])),
-			float(int(candidate[1]) - int(cursor_coord[1]))
-		)
+		var offset := _coord_to_position(candidate) - current
 		if offset.dot(desired) <= 0.15:
 			continue
 		var angle_penalty := 1.0 - offset.normalized().dot(desired)
@@ -175,8 +172,8 @@ func _draw() -> void:
 		return
 	_refresh_displayed_coord_keys()
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.58, 0.67, 0.73, 0.96))
-		draw_rect(world_rect, Color(0.004, 0.025, 0.046, 0.29), true)
+		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.52, 0.68, 0.82, 0.98))
+		draw_rect(world_rect, Color(0.003, 0.026, 0.052, 0.38), true)
 	_draw_map_atmosphere(world_rect)
 	_draw_region_field()
 	_draw_links()
@@ -194,20 +191,20 @@ func _draw_map_atmosphere(map_rect: Rect2) -> void:
 		map_rect.position + Vector2(map_rect.size.x, map_rect.size.y * 0.22),
 		map_rect.position + Vector2(0, map_rect.size.y * 0.34),
 	])
-	draw_colored_polygon(top_fade, Color(0.015, 0.055, 0.08, 0.36))
+	draw_colored_polygon(top_fade, Color(0.015, 0.055, 0.08, 0.24))
 	var lower_fade := PackedVector2Array([
 		map_rect.position + Vector2(0, map_rect.size.y * 0.72),
 		map_rect.position + map_rect.size,
 		map_rect.position + Vector2(map_rect.size.x, map_rect.size.y * 0.45),
 		map_rect.position + Vector2(0, map_rect.size.y * 0.58),
 	])
-	draw_colored_polygon(lower_fade, Color(0.002, 0.012, 0.023, 0.34))
+	draw_colored_polygon(lower_fade, Color(0.002, 0.012, 0.023, 0.22))
 	for index in 7:
 		var y := map_rect.position.y + map_rect.size.y * (0.12 + float(index) * 0.125)
 		draw_line(
 			Vector2(map_rect.position.x, y),
 			Vector2(map_rect.end.x, y - map_rect.size.y * 0.025),
-			Color(0.56, 0.78, 0.79, 0.035),
+			Color(0.56, 0.78, 0.79, 0.02),
 			1.0,
 			true
 		)
@@ -258,14 +255,14 @@ func _draw_region_field() -> void:
 	var core_radius := Vector2(x_step * 1.35, y_step * 1.35) * zoom_factor
 	var deep_points := _ellipse_points(center, deep_radius, 48)
 	var core_points := _ellipse_points(center, core_radius, 40)
-	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.025))
-	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.045))
+	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.014))
+	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.022))
 
 	if str(board.template_id) == "mx_central_fault":
 		var fault_start := map_rect.position + Vector2(map_rect.size.x * 0.08, map_rect.size.y * 0.72)
 		var fault_end := map_rect.position + Vector2(map_rect.size.x * 0.92, map_rect.size.y * 0.28)
-		draw_line(fault_start, fault_end, Color(COLOR_DEEP, 0.055), 22.0, true)
-		draw_dashed_line(fault_start, fault_end, Color(COLOR_DEEP, 0.2), 1.4, 12.0, true, true)
+		draw_line(fault_start, fault_end, Color(COLOR_DEEP, 0.025), 12.0, true)
+		draw_dashed_line(fault_start, fault_end, Color(COLOR_DEEP, 0.13), 1.1, 12.0, true, true)
 
 
 func _draw_region_legend() -> void:
@@ -307,11 +304,7 @@ func _refresh_displayed_coord_keys() -> void:
 		var coord: Array = cell.get("coord", [])
 		var key: String = board.coord_key(coord)
 		var node_type := str(cell.get("node_type", "empty"))
-		var terrain_tags: Array = cell.get("terrain_tags", [])
-		var macro_landmark: bool = (
-			"macro_route" in terrain_tags
-			and (int(coord[0]) * 3 + int(coord[1]) * 5) % 2 == 0
-		)
+		var macro_landmark := _is_macro_landmark(cell)
 		var entity: Dictionary = board.get_entity_at(coord)
 		var entity_visible := (
 			not entity.is_empty()
@@ -330,6 +323,34 @@ func _refresh_displayed_coord_keys() -> void:
 			or entity_visible
 		):
 			displayed_coord_keys[key] = true
+
+
+func _is_macro_landmark(cell: Dictionary) -> bool:
+	if bool(cell.get("revealed", false)):
+		return false
+	var coord: Array = cell.get("coord", [])
+	if coord.size() != 2:
+		return false
+	return (
+		"macro_route" in cell.get("terrain_tags", [])
+		and (int(coord[0]) * 3 + int(coord[1]) * 5) % 2 == 0
+	)
+
+
+func _is_inferred_signal(cell: Dictionary) -> bool:
+	if not _is_macro_landmark(cell):
+		return false
+	var coord: Array = cell.get("coord", [])
+	return (int(coord[0]) * 7 + int(coord[1]) * 11) % 3 != 0
+
+
+func _inferred_signal_color(coord: Array) -> Color:
+	var variant := absi(hash("signal:%d:%d" % [int(coord[0]), int(coord[1])])) % 8
+	if variant == 0:
+		return COLOR_CORE
+	if variant <= 2:
+		return COLOR_DEEP
+	return COLOR_OUTER
 
 
 func _draw_links() -> void:
@@ -354,7 +375,15 @@ func _draw_links() -> void:
 				bool(cell.get("revealed", false))
 				and bool(neighbor_cell.get("revealed", false))
 			)
-			if not both_revealed and not macro_route and absi(hash(link_key)) % 3 != 0:
+			var primary_link := (
+				_is_primary_visual_link(coord, neighbor)
+				or _is_primary_visual_link(neighbor, coord)
+			)
+			if (
+				not both_revealed
+				and not primary_link
+				and (not macro_route or absi(hash(link_key)) % 3 != 0)
+			):
 				continue
 			var start := _coord_to_position(coord)
 			var finish := _coord_to_position(neighbor)
@@ -371,9 +400,26 @@ func _draw_links() -> void:
 					_regular_polygon(midpoint, 2.3, 4, 0.0), Color(color, 0.82)
 				)
 			elif macro_route:
-				draw_dashed_line(start, finish, Color("#9bc6ce", 0.3), 1.25, 9.0, true, true)
+				var signal_color := _zone_color(str(cell.get("zone", "outer")))
+				draw_line(start, finish, Color(signal_color, 0.04), 3.0, true)
+				draw_dashed_line(start, finish, Color("#b3d1d3", 0.3), 1.05, 8.0, true, true)
 			else:
-				draw_dashed_line(start, finish, Color(COLOR_LINK_HIDDEN, 0.8), 1.0, 10.0, true, true)
+				draw_dashed_line(start, finish, Color(COLOR_LINK_HIDDEN, 0.22), 1.0, 10.0, true, true)
+
+
+func _is_primary_visual_link(coord: Array, candidate: Array) -> bool:
+	var nearest: Array = []
+	var nearest_distance := INF
+	var metrics := _projection_metrics()
+	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
+	var origin := _presentation_normalized_coord(coord, metrics) * rect.size
+	for neighbor in _visual_neighbor_coords(coord):
+		var neighbor_position := _presentation_normalized_coord(neighbor, metrics) * rect.size
+		var distance := origin.distance_squared_to(neighbor_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = neighbor
+	return nearest == candidate
 
 
 func _visual_neighbor_coords(coord: Array) -> Array[Array]:
@@ -404,21 +450,38 @@ func _draw_preview() -> void:
 	if not valid:
 		color = COLOR_INVALID
 	var previous := _coord_to_position(player_coord)
+	var route_start := previous
 	for coord in path:
 		var next := _coord_to_position(coord)
 		match str(movement_preview.get("path_mode", "trace")):
 			"jump":
-				draw_line(previous, next, Color(color, 0.14), 12.0, true)
-				draw_dashed_line(previous, next, color, 4.0, 12.0, true, true)
+				draw_line(previous, next, Color(color, 0.1), 8.0, true)
+				draw_dashed_line(previous, next, color, 3.0, 11.0, true, true)
 			"teleport":
 				draw_dashed_line(previous, next, color, 3.0, 5.0, true, true)
 				var echo := _regular_polygon(next, 29.0, 4, 0.0)
 				draw_colored_polygon(echo, Color(color, 0.1))
 				_draw_closed_polyline(echo, color, 2.4)
 			_:
-				draw_line(previous, next, Color(color, 0.16), 13.0, true)
-				draw_line(previous, next, color, 5.0, true)
+				draw_line(previous, next, Color(color, 0.12), 8.0, true)
+				draw_line(previous, next, color, 3.0, true)
 		previous = next
+	if path.size() == 1:
+		_draw_route_arrow(route_start, previous, color)
+
+
+func _draw_route_arrow(start: Vector2, finish: Vector2, color: Color) -> void:
+	var direction := (finish - start).normalized()
+	if direction == Vector2.ZERO:
+		return
+	var midpoint := start.lerp(finish, 0.62)
+	var side := direction.rotated(PI * 0.5)
+	var arrow := PackedVector2Array([
+		midpoint - direction * 7.0 + side * 5.0,
+		midpoint,
+		midpoint - direction * 7.0 - side * 5.0,
+	])
+	draw_polyline(arrow, color.lightened(0.12), 2.2, true)
 
 
 func _draw_cells() -> void:
@@ -432,6 +495,7 @@ func _draw_cells() -> void:
 		if not map_rect.grow(28.0).has_point(position):
 			continue
 		var revealed := bool(cell.get("revealed", false))
+		var inferred_signal := _is_inferred_signal(cell)
 		var node_type := str(cell.get("node_type", "empty"))
 		var entity: Dictionary = board.get_entity_at(coord)
 		if (
@@ -439,11 +503,11 @@ func _draw_cells() -> void:
 			and (not bool(entity.get("hidden", false)) or revealed)
 		):
 			continue
-		var node_color := (
-			_node_display_color(node_type, str(cell.get("zone", "outer")))
-			if revealed
-			else Color("#9187ad")
-		)
+		var node_color := Color("#9187ad")
+		if revealed:
+			node_color = _node_display_color(node_type, str(cell.get("zone", "outer")))
+		elif inferred_signal:
+			node_color = _inferred_signal_color(coord)
 		var emphasized := revealed and node_type in [
 			"start",
 			"exit_candidate",
@@ -455,25 +519,32 @@ func _draw_cells() -> void:
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
-		var radius := 20.0 if emphasized else (17.0 if revealed else 13.0)
+		var radius := 18.0 if emphasized else (15.0 if revealed else (13.0 if inferred_signal else 12.0))
 		if selected:
 			radius += 2.0
-		var glow := _regular_polygon(position, radius + 9.0, 6, PI / 6.0)
-		draw_colored_polygon(glow, Color(node_color, 0.1 if revealed else 0.04))
+		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
+		draw_colored_polygon(
+			glow,
+			Color(node_color, 0.08 if revealed else (0.035 if inferred_signal else 0.028))
+		)
 		if reachable and coord != player_coord:
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
 				Color(COLOR_OUTER, 0.66),
 				1.5
 			)
-		if revealed:
+		if revealed or inferred_signal:
 			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
-			draw_colored_polygon(frame, Color("#07141d", 0.91))
-			_draw_closed_polyline(frame, Color(node_color, 0.98), 2.2 if emphasized else 1.7)
+			draw_colored_polygon(frame, Color("#07141d", 0.88 if revealed else 0.68))
+			_draw_closed_polyline(
+				frame,
+				Color(node_color, 0.98 if revealed else 0.72),
+				1.9 if emphasized else (1.45 if revealed else 1.2)
+			)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
-				Color(node_color, 0.38),
-				0.9
+				Color(node_color, 0.38 if revealed else 0.24),
+				0.8
 			)
 		else:
 			draw_circle(position, radius, Color("#111426", 0.9))
@@ -484,11 +555,11 @@ func _draw_cells() -> void:
 			)
 			draw_string(
 				ThemeDB.fallback_font,
-				position + Vector2(-question_size.x * 0.5, question_size.y * 0.34),
+				position + Vector2(-question_size.x * 0.5, question_size.y * 0.32),
 				question,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				14,
+				13,
 				Color(node_color, 0.9)
 			)
 		if bool(cell.get("visited", false)):
@@ -497,12 +568,42 @@ func _draw_cells() -> void:
 			)
 		if revealed:
 			_draw_node_pictogram(position, node_type, node_color.lightened(0.34), radius)
+		elif inferred_signal:
+			_draw_signal_pictogram(position, coord, node_color.lightened(0.28), radius)
 		if selected:
-			_draw_target_brackets(position, radius + 9.0, COLOR_CURSOR)
+			_draw_target_brackets(position, radius + 8.0, COLOR_CURSOR)
 		elif hovered:
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 5.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.2
 			)
+
+
+func _draw_signal_pictogram(
+	position: Vector2,
+	coord: Array,
+	color: Color,
+	radius: float
+) -> void:
+	var variant := absi(hash("glyph:%d:%d" % [int(coord[0]), int(coord[1])])) % 4
+	var half := radius * 0.38
+	var width := 1.05
+	match variant:
+		0:
+			_draw_closed_polyline(_regular_polygon(position, half, 4, 0.0), color, width)
+			draw_circle(position, 1.6, color)
+		1:
+			draw_arc(position, half, 0.0, TAU, 16, color, width, true)
+			draw_line(position + Vector2(-half, 0), position + Vector2(half, 0), color, width, true)
+			draw_line(position + Vector2(0, -half), position + Vector2(0, half), color, width, true)
+		2:
+			_draw_spark(position, half, color, width)
+		3:
+			draw_polyline(PackedVector2Array([
+				position + Vector2(-half, half * 0.65),
+				position + Vector2(0, -half),
+				position + Vector2(half, half * 0.65),
+			]), color, width, true)
+			draw_circle(position + Vector2(0, half * 0.28), 1.5, color)
 
 
 func _node_display_color(node_type: String, zone: String) -> Color:
@@ -671,8 +772,8 @@ func _draw_player() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if not map_rect.grow(34.0).has_point(position):
 		return
-	var outer := _regular_polygon(position, 24.0, 4, 0.0)
-	var inner := _regular_polygon(position, 17.0, 4, 0.0)
+	var outer := _regular_polygon(position, 20.0, 4, 0.0)
+	var inner := _regular_polygon(position, 14.0, 4, 0.0)
 	draw_colored_polygon(outer, Color(COLOR_PLAYER, 0.12))
 	_draw_closed_polyline(outer, Color(COLOR_PLAYER, 0.94), 2.2)
 	draw_colored_polygon(inner, Color("#17333b", 0.92))
@@ -685,7 +786,7 @@ func _draw_player() -> void:
 		)
 		draw_texture_rect_region(
 			_player_icon,
-			Rect2(position - Vector2(14, 14), Vector2(28, 28)),
+			Rect2(position - Vector2(12, 12), Vector2(24, 24)),
 			portrait_region,
 			Color.WHITE,
 			false,
@@ -694,13 +795,7 @@ func _draw_player() -> void:
 	else:
 		draw_line(position + Vector2(-6, 0), position + Vector2(6, 0), COLOR_PLAYER, 1.6, true)
 		draw_line(position + Vector2(0, -6), position + Vector2(0, 6), COLOR_PLAYER, 1.6, true)
-	_draw_target_brackets(position, 30.0, Color(COLOR_OUTER, 0.92))
-	var player_cell: Dictionary = board.get_cell(player_coord)
-	_draw_node_label(
-		position,
-		_node_name(str(player_cell.get("node_type", "start"))),
-		COLOR_OUTER
-	)
+	_draw_target_brackets(position, 26.0, Color(COLOR_OUTER, 0.92))
 
 
 func _draw_entities() -> void:
@@ -720,42 +815,42 @@ func _draw_entities() -> void:
 		var next_coord: Array = entity.get("next_coord", coord)
 		if next_coord.size() == 2 and next_coord != coord:
 			var next_position := _coord_to_position(next_coord)
-			draw_dashed_line(position, next_position, Color(color, 0.82), 2.2, 7.0, true, true)
-			var next_marker := _regular_polygon(next_position, 11.0, 6, PI / 6.0)
+			draw_dashed_line(position, next_position, Color(color, 0.72), 1.6, 7.0, true, true)
+			var next_marker := _regular_polygon(next_position, 8.0, 6, PI / 6.0)
 			draw_colored_polygon(next_marker, Color(color, 0.1))
-			_draw_closed_polyline(next_marker, Color(color, 0.66), 1.5)
-		var enemy_frame := _regular_polygon(position, 21.0, 6, PI / 6.0)
-		var enemy_inner := _regular_polygon(position, 16.0, 6, PI / 6.0)
+			_draw_closed_polyline(next_marker, Color(color, 0.66), 1.2)
+		var enemy_frame := _regular_polygon(position, 17.5, 6, PI / 6.0)
+		var enemy_inner := _regular_polygon(position, 13.0, 6, PI / 6.0)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
-		_draw_closed_polyline(enemy_frame, color, 2.2)
-		draw_colored_polygon(enemy_inner, Color(color, 0.16))
-		_draw_closed_polyline(enemy_inner, Color(color, 0.62), 1.0)
+		_draw_closed_polyline(enemy_frame, color, 1.8)
+		draw_colored_polygon(enemy_inner, Color(color, 0.13))
+		_draw_closed_polyline(enemy_inner, Color(color, 0.58), 0.85)
 		_draw_enemy_symbol(
 			position,
 			enemy_id if not enemy_id.is_empty() else str(entity.get("behavior", "chase")),
 			color,
-			1.15
+			0.96
 		)
-		_draw_intent_icon(position + Vector2(-17, -16), str(entity.get("behavior", "")), color)
+		_draw_intent_icon(position + Vector2(-14, -13), str(entity.get("behavior", "")), color)
 		if coord == cursor_coord:
-			_draw_target_brackets(position, 31.0, COLOR_CURSOR)
+			_draw_target_brackets(position, 26.0, COLOR_CURSOR)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			var counter_position := position + Vector2(17, -16)
+			var counter_position := position + Vector2(14, -13)
 			draw_colored_polygon(
-				_regular_polygon(counter_position, 8.0, 4, 0.0), Color("#07111c", 0.96)
+				_regular_polygon(counter_position, 6.5, 4, 0.0), Color("#07111c", 0.96)
 			)
 			draw_string(
 				ThemeDB.fallback_font,
-				counter_position + Vector2(-3, 3),
+				counter_position + Vector2(-2.5, 3),
 				str(remaining),
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				10,
+				9,
 				color
 			)
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
-	var frame := _regular_polygon(position, 9.0, 4, 0.0)
+	var frame := _regular_polygon(position, 7.0, 4, 0.0)
 	draw_colored_polygon(frame, Color("#07111c", 0.96))
 	_draw_closed_polyline(frame, Color(color, 0.76), 1.2)
 	match behavior:
@@ -806,6 +901,12 @@ func _coord_at_position(position: Vector2) -> Array:
 func _coord_to_position(coord: Array) -> Vector2:
 	var metrics := _projection_metrics()
 	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
+	var normalized := _presentation_normalized_coord(coord, metrics)
+	normalized = _apply_visual_separation(coord, normalized, metrics)
+	return _transform_point(rect.position + normalized * rect.size, rect.get_center())
+
+
+func _presentation_normalized_coord(coord: Array, metrics: Dictionary) -> Vector2:
 	var minimum: Vector2 = metrics.get("minimum", Vector2.ZERO)
 	var span: Vector2 = metrics.get("span", Vector2.ONE)
 	var normalized := Vector2(
@@ -813,7 +914,80 @@ func _coord_to_position(coord: Array) -> Vector2:
 		(float(coord[1]) - minimum.y) / span.y
 	)
 	normalized = _warp_normalized_coord(normalized, coord)
-	return _transform_point(rect.position + normalized * rect.size, rect.get_center())
+	if player_coord.size() == 2:
+		var player_normalized := Vector2(
+			(float(player_coord[0]) - minimum.x) / span.x,
+			(float(player_coord[1]) - minimum.y) / span.y
+		)
+		player_normalized = _warp_normalized_coord(player_normalized, player_coord)
+		normalized = _focus_player_cluster(normalized, player_normalized)
+	return normalized
+
+
+func _apply_visual_separation(
+	coord: Array,
+	normalized: Vector2,
+	metrics: Dictionary
+) -> Vector2:
+	if board == null or coord == player_coord or not displayed_coord_keys.has(board.coord_key(coord)):
+		return normalized
+	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
+	var own_clearance := _visual_clearance(coord)
+	var push := Vector2.ZERO
+	for other_coord in board.get_active_coords():
+		if other_coord == coord or not displayed_coord_keys.has(board.coord_key(other_coord)):
+			continue
+		var other_normalized := _presentation_normalized_coord(other_coord, metrics)
+		var delta_pixels := (normalized - other_normalized) * rect.size
+		var distance := delta_pixels.length()
+		var minimum_distance := own_clearance + _visual_clearance(other_coord)
+		if distance >= minimum_distance:
+			continue
+		var direction := delta_pixels.normalized()
+		if distance < 0.01:
+			var angle := float(absi(hash(board.coord_key(coord)))) * 0.001
+			direction = Vector2(cos(angle), sin(angle))
+		var factor := 1.0 if other_coord == player_coord else 0.55
+		push += direction * (minimum_distance - distance) * factor
+	push = push.limit_length(48.0)
+	var separated := normalized + Vector2(
+		push.x / maxf(1.0, rect.size.x),
+		push.y / maxf(1.0, rect.size.y)
+	)
+	return Vector2(clampf(separated.x, 0.015, 0.985), clampf(separated.y, 0.015, 0.985))
+
+
+func _visual_clearance(coord: Array) -> float:
+	if coord == player_coord:
+		return 27.0
+	if coord == cursor_coord:
+		return 25.0
+	var cell: Dictionary = board.get_cell(coord)
+	var entity: Dictionary = board.get_entity_at(coord)
+	if not entity.is_empty() and (
+		not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))
+	):
+		return 22.0
+	if bool(cell.get("revealed", false)):
+		return 19.0
+	if _is_inferred_signal(cell):
+		return 16.0
+	return 15.0
+
+
+func _focus_player_cluster(normalized: Vector2, player_normalized: Vector2) -> Vector2:
+	# 只重排视觉坐标：玩家附近的可行动簇被拉到画面中心，远端拓扑仍保留原位置。
+	var focal_point := Vector2(0.5, 0.54)
+	var local := normalized - player_normalized
+	var distance := local.length()
+	var centered := focal_point + Vector2(-local.x, local.y) * 1.65
+	var influence := 1.0 - smoothstep(0.28, 0.72, distance)
+	var focused := normalized.lerp(centered, influence)
+	# 轻抬远端右侧分支，避免档案面板一侧的路线全部沉到画布底部。
+	var right_fold := smoothstep(0.58, 0.9, focused.x)
+	focused.y -= right_fold * 0.14
+	focused.y = 0.5 + (focused.y - 0.5) * 1.18
+	return Vector2(clampf(focused.x, 0.015, 0.985), clampf(focused.y, 0.015, 0.985))
 
 
 func _warp_normalized_coord(normalized: Vector2, coord: Array) -> Vector2:
@@ -826,10 +1000,10 @@ func _warp_normalized_coord(normalized: Vector2, coord: Array) -> Vector2:
 	var jitter := Vector2(
 		sin(float(x * 17 + y * 31) * 0.71),
 		cos(float(x * 29 - y * 13) * 0.63)
-	) * 0.046 * edge_fade
+	) * 0.062 * edge_fade
 	var route_bend := Vector2(
-		sin(normalized.y * TAU * 1.35) * 0.036,
-		cos(normalized.x * TAU * 1.15) * 0.03
+		sin(normalized.y * TAU * 1.35) * 0.048,
+		cos(normalized.x * TAU * 1.15) * 0.04
 	) * edge_fade
 	var warped := normalized + jitter + route_bend
 	return Vector2(clampf(warped.x, 0.01, 0.99), clampf(warped.y, 0.01, 0.99))
@@ -1006,9 +1180,9 @@ func _projection_metrics() -> Dictionary:
 		maxf(1.0, maximum.x - minimum.x),
 		maxf(1.0, maximum.y - minimum.y)
 	)
-	var horizontal_padding := clampf(size.x * 0.045, 30.0, 58.0)
+	var horizontal_padding := clampf(size.x * 0.07, 44.0, 78.0)
 	var top_padding := REGION_RAIL_HEIGHT + 20.0
-	var bottom_padding := 40.0
+	var bottom_padding := 54.0
 	var rect := Rect2(
 		Vector2(horizontal_padding, top_padding),
 		Vector2(
