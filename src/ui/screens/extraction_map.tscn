@@ -88,7 +88,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 8
 
@@ -97,9 +97,9 @@ layout_mode = 2
 theme_override_constants/separation = 5
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 18
 
 [node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
@@ -112,12 +112,13 @@ vertical_alignment = 1
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.54, 0.86, 0.88, 0.96)
-theme_override_font_sizes/font_size = 13
-text = "TICK 00　生命 72/72　AP 18/18　协议等级 1　追猎 0%　敌方信号 7"
+theme_override_font_sizes/font_size = 14
+text = "TICK 00　　生命 72/72　　协议等级 1　　敌方信号 7"
 vertical_alignment = 1
+clip_text = true
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(108, 38)
+custom_minimum_size = Vector2(100, 34)
 layout_mode = 2
 text = "返回中枢"
 
@@ -126,22 +127,28 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(760, 0)
+[node name="LeftColumn" type="VBoxContainer" parent="Margin/VBox/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 size_flags_stretch_ratio = 3.2
+theme_override_constants/separation = 5
+
+[node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_styles/panel = SubResource("MapBoardPanel")
 
-[node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
+[node name="BoardView" type="Control" parent="Margin/VBox/Content/LeftColumn/BoardPanel"]
 custom_minimum_size = Vector2(820, 530)
 layout_mode = 2
 mouse_filter = 0
 script = ExtResource("3_board")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(330, 0)
+custom_minimum_size = Vector2(350, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("MapSidePanel")
@@ -154,14 +161,16 @@ horizontal_scroll_mode = 0
 [node name="SideMargin" type="MarginContainer" parent="Margin/VBox/Content/SidePanel/SideScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 7
-theme_override_constants/margin_top = 7
-theme_override_constants/margin_right = 7
-theme_override_constants/margin_bottom = 7
+size_flags_vertical = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 18
 
 [node name="SideVBox" type="VBoxContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin"]
 layout_mode = 2
-theme_override_constants/separation = 7
+size_flags_vertical = 3
+theme_override_constants/separation = 16
 
 [node name="Template" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
@@ -248,31 +257,31 @@ theme_override_font_sizes/font_size = 13
 text = "键盘/手柄：方向键移动游标，确认键选择档案\n数字 1—4 切换移动；Esc 返回"
 autowrap_mode = 2
 
-[node name="Footer" type="HBoxContainer" parent="Margin/VBox"]
+[node name="Footer" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="EconomyState" type="Label" parent="Margin/VBox/Footer"]
+[node name="EconomyState" type="Label" parent="Margin/VBox/Content/LeftColumn/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.55, 0.88, 0.84, 1)
 text = "▣ 携带 0/6　◇ 估值 0　◎ 金币 0"
 vertical_alignment = 1
 
-[node name="ContractState" type="Label" parent="Margin/VBox/Footer"]
+[node name="ContractState" type="Label" parent="Margin/VBox/Content/LeftColumn/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.76, 0.7, 0.9, 1)
 text = "⌁ 当前合同　样本回收 0/3"
 vertical_alignment = 1
 
-[node name="SupportButton" type="Button" parent="Margin/VBox/Footer"]
+[node name="SupportButton" type="Button" parent="Margin/VBox/Content/LeftColumn/Footer"]
 custom_minimum_size = Vector2(160, 46)
 layout_mode = 2
 text = "支援 0 · 无元精"
 
-[node name="NodeActionButton" type="Button" parent="Margin/VBox/Footer"]
+[node name="NodeActionButton" type="Button" parent="Margin/VBox/Content/LeftColumn/Footer"]
 visible = false
 custom_minimum_size = Vector2(185, 46)
 layout_mode = 2

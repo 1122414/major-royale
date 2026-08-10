@@ -28,7 +28,7 @@ const MOVEMENT_ITEM_IDS := {
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
 @onready var world_texture: TextureRect = $WorldTexture
-@onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
+@onready var board_view: Control = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
 @onready var protocol_badge: PanelContainer = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge
 @onready var protocol_badge_text: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge/BadgeText
@@ -36,10 +36,10 @@ const MOVEMENT_ITEM_IDS := {
 @onready var target_info: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/TargetInfo
 @onready var cost_preview: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/CostPreview
 @onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ActionFeedback
-@onready var economy_state: Label = $Margin/VBox/Footer/EconomyState
-@onready var contract_state: Label = $Margin/VBox/Footer/ContractState
-@onready var support_button: Button = $Margin/VBox/Footer/SupportButton
-@onready var node_action_button: Button = $Margin/VBox/Footer/NodeActionButton
+@onready var economy_state: Label = $Margin/VBox/Content/LeftColumn/Footer/EconomyState
+@onready var contract_state: Label = $Margin/VBox/Content/LeftColumn/Footer/ContractState
+@onready var support_button: Button = $Margin/VBox/Content/LeftColumn/Footer/SupportButton
+@onready var node_action_button: Button = $Margin/VBox/Content/LeftColumn/Footer/NodeActionButton
 @onready var movement_buttons: Array[Button] = [
 	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/WalkButton,
 	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/DashButton,
@@ -95,6 +95,10 @@ var dossier_loot_icons: Array[TextureRect] = []
 var movement_rail: HBoxContainer = null
 var dossier_route_from: Label = null
 var dossier_route_arrow: Label = null
+var dossier_route_via: Label = null
+var dossier_route_link_b: Label = null
+var dossier_route_unknown: Label = null
+var dossier_route_link_c: Label = null
 var dossier_route_to: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
@@ -102,6 +106,7 @@ var dossier_known := false
 
 func _ready() -> void:
 	world_texture.texture = ArtCatalog.background_texture("map")
+	_configure_top_bar()
 	if GameState.extraction_run_state == null:
 		GameState.start_extraction_run()
 	state = GameState.extraction_run_state
@@ -116,6 +121,8 @@ func _ready() -> void:
 	# 悬停只负责棋盘高亮，档案与路线必须由明确选择更新。
 	board_view.target_selected.connect(_preview_target)
 	_build_archive_dossier()
+	resized.connect(_fit_side_dossier_height)
+	call_deferred("_fit_side_dossier_height")
 	for index in movement_buttons.size():
 		movement_buttons[index].pressed.connect(_select_movement.bind(MOVEMENT_IDS[index]))
 	_refresh_movement_art()
@@ -158,6 +165,34 @@ func _ready() -> void:
 	_preview_target(_initial_dossier_coord())
 
 
+func _fit_side_dossier_height() -> void:
+	var side_margin := $Margin/VBox/Content/SidePanel/SideScroll/SideMargin as MarginContainer
+	if side_margin == null or side_scroll == null:
+		return
+	side_margin.custom_minimum_size.y = maxf(0.0, side_scroll.size.y)
+
+
+func _configure_top_bar() -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.015, 0.035, 0.047, 0.82)
+	normal.border_color = Color("#72888b")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(1)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	normal.content_margin_top = 1
+	normal.content_margin_bottom = 1
+	var hovered := normal.duplicate() as StyleBoxFlat
+	hovered.bg_color = Color(0.04, 0.11, 0.13, 0.94)
+	hovered.border_color = Color("#67d7d8")
+	back_button.add_theme_stylebox_override("normal", normal)
+	back_button.add_theme_stylebox_override("hover", hovered)
+	back_button.add_theme_stylebox_override("pressed", hovered)
+	back_button.add_theme_stylebox_override("focus", hovered)
+	back_button.custom_minimum_size = Vector2(100, 34)
+	back_button.add_theme_font_size_override("font_size", 14)
+
+
 func _initial_dossier_coord() -> Array:
 	if state == null or state.board == null:
 		return board_view.cursor_coord
@@ -187,6 +222,7 @@ func _build_archive_dossier() -> void:
 	var side_vbox := protocol_badge.get_parent() as VBoxContainer
 	if side_vbox == null:
 		return
+	var compact_layout := size.y < 800.0
 	side_panel.add_theme_stylebox_override("panel", _side_shell_style())
 	template_label.visible = false
 	protocol_badge.visible = false
@@ -200,57 +236,74 @@ func _build_archive_dossier() -> void:
 	action_feedback.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	action_feedback.add_theme_font_size_override("font_size", 10)
 	action_feedback.add_theme_color_override("font_color", Color("#8ca3aa"))
+	action_feedback.visible = false
 	movement_rail = HBoxContainer.new()
 	movement_rail.name = "MovementRail"
 	movement_rail.add_theme_constant_override("separation", 2)
 	for button in movement_buttons:
 		button.reparent(movement_rail)
-		button.custom_minimum_size = Vector2(0, 30)
+		button.custom_minimum_size = Vector2(0, 30 if compact_layout else 39)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 9)
+		button.add_theme_font_size_override("font_size", 9 if compact_layout else 10)
 	for child in side_vbox.get_children():
 		if child is Label:
 			(child as Label).add_theme_color_override("font_color", Color("#253b43"))
 	dossier_panel = PanelContainer.new()
 	dossier_panel.name = "ArchiveDossier"
-	dossier_panel.custom_minimum_size = Vector2(0, 472)
+	dossier_panel.custom_minimum_size = Vector2(
+		0,
+		clampf(size.y - (200.0 if compact_layout else 210.0), 500.0, 690.0)
+	)
 	dossier_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dossier_panel.add_theme_stylebox_override("panel", _paper_style())
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_top", 9)
+	margin.add_theme_constant_override("margin_top", 20 if compact_layout else 32)
 	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_bottom", 9)
+	margin.add_theme_constant_override("margin_bottom", 9 if compact_layout else 25)
 	dossier_panel.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
 	margin.add_child(column)
 	var archive_header := HBoxContainer.new()
+	archive_header.custom_minimum_size = Vector2(0, 19 if compact_layout else 24)
 	archive_header.add_theme_constant_override("separation", 8)
 	column.add_child(archive_header)
-	dossier_category = _dossier_label("节点档案 / 未解析", 10, Color("#5d7075"))
+	dossier_category = _dossier_label("节点档案 / 未解析", 10 if compact_layout else 11, Color("#5d7075"))
 	dossier_category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	archive_header.add_child(dossier_category)
-	dossier_version = _dossier_label("VER 7.22", 10, Color("#66777b"))
+	dossier_version = _dossier_label("▥ ▥▥▥　VER 7.22", 9, Color("#66777b"))
 	dossier_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	archive_header.add_child(dossier_version)
-	dossier_title = _dossier_label("选择节点", 23, Color("#172a31"))
+	var archive_title_spacer := Control.new()
+	archive_title_spacer.custom_minimum_size = Vector2(0, 8 if compact_layout else 12)
+	archive_title_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(archive_title_spacer)
+	dossier_title = _dossier_label("选择节点", 21 if compact_layout else 24, Color("#172a31"))
 	column.add_child(dossier_title)
 	dossier_risk = _dossier_label("风险　◇◇◇◇◇", 11, Color("#b84945"))
+	dossier_risk.visible = false
 	column.add_child(dossier_risk)
+	var title_spacer := Control.new()
+	title_spacer.custom_minimum_size = Vector2(0, 5 if compact_layout else 11)
+	title_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(title_spacer)
 	var meta_panel := PanelContainer.new()
-	meta_panel.custom_minimum_size = Vector2(0, 26)
+	meta_panel.custom_minimum_size = Vector2(0, 34 if compact_layout else 44)
 	meta_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#849496"), Color("#e4e8e3")))
 	dossier_meta = _dossier_label("距离 —　│　AP —　│　Tick —　│　噪声 —", 10, Color("#344d54"))
 	dossier_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dossier_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	meta_panel.add_child(dossier_meta)
 	column.add_child(meta_panel)
+	var image_title := _dossier_label("回收版本影像", 10 if compact_layout else 11, Color("#30474e"))
+	image_title.custom_minimum_size = Vector2(0, 15 if compact_layout else 20)
+	column.add_child(image_title)
 	var image_frame := PanelContainer.new()
-	image_frame.custom_minimum_size = Vector2(0, 112)
+	image_frame.custom_minimum_size = Vector2(0, 112 if compact_layout else 155)
 	image_frame.add_theme_stylebox_override("panel", _archive_box_style(Color("#839496"), Color("#cad2cf")))
 	dossier_image = TextureRect.new()
-	dossier_image.custom_minimum_size = Vector2(0, 108)
+	dossier_image.custom_minimum_size = Vector2(0, 108 if compact_layout else 151)
 	dossier_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dossier_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	dossier_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,7 +317,7 @@ func _build_archive_dossier() -> void:
 	image_frame.add_child(image_stamp)
 	column.add_child(image_frame)
 	var section_panel := PanelContainer.new()
-	section_panel.custom_minimum_size = Vector2(0, 48)
+	section_panel.custom_minimum_size = Vector2(0, 48 if compact_layout else 58)
 	section_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#9aa5a1"), Color("#e7e9e4")))
 	var section_margin := MarginContainer.new()
 	section_margin.add_theme_constant_override("margin_left", 8)
@@ -273,21 +326,21 @@ func _build_archive_dossier() -> void:
 	section_margin.add_theme_constant_override("margin_bottom", 5)
 	section_panel.add_child(section_margin)
 	dossier_section = _dossier_label("回收档案尚未选定。", 10, Color("#344d54"))
-	dossier_section.custom_minimum_size = Vector2(0, 38)
+	dossier_section.custom_minimum_size = Vector2(0, 38 if compact_layout else 48)
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section_margin.add_child(dossier_section)
 	column.add_child(section_panel)
 	var loot_title := _dossier_label("可能物资", 10, Color("#30474e"))
 	column.add_child(loot_title)
 	var loot_row := HBoxContainer.new()
-	loot_row.custom_minimum_size = Vector2(0, 48)
+	loot_row.custom_minimum_size = Vector2(0, 48 if compact_layout else 72)
 	loot_row.add_theme_constant_override("separation", 4)
 	column.add_child(loot_row)
 	for item_id in [
 		"mx_coffee_cell", "mx_route_scanner", "mx_phase_key", "mx_emergency_beacon",
 	]:
 		var loot_frame := PanelContainer.new()
-		loot_frame.custom_minimum_size = Vector2(0, 46)
+		loot_frame.custom_minimum_size = Vector2(0, 46 if compact_layout else 70)
 		loot_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		loot_frame.add_theme_stylebox_override("panel", _loot_item_style())
 		var loot_icon := TextureRect.new()
@@ -299,9 +352,13 @@ func _build_archive_dossier() -> void:
 		loot_frame.add_child(loot_icon)
 		loot_row.add_child(loot_frame)
 		dossier_loot_icons.append(loot_icon)
+	var dossier_spacer := Control.new()
+	dossier_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dossier_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(dossier_spacer)
 	var route_panel := PanelContainer.new()
-	route_panel.custom_minimum_size = Vector2(0, 48)
-	route_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#8f9d9c"), Color("#dde2de")))
+	route_panel.custom_minimum_size = Vector2(0, 88 if compact_layout else 120)
+	route_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var route_margin := MarginContainer.new()
 	route_margin.add_theme_constant_override("margin_left", 8)
 	route_margin.add_theme_constant_override("margin_top", 4)
@@ -311,20 +368,29 @@ func _build_archive_dossier() -> void:
 	var route_column := VBoxContainer.new()
 	route_column.add_theme_constant_override("separation", 2)
 	route_margin.add_child(route_column)
-	dossier_route = _dossier_label("下一步", 10, Color("#5a6e74"))
+	dossier_route = _dossier_label("路线预览", 10 if compact_layout else 11, Color("#30474e"))
 	dossier_route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	route_column.add_child(dossier_route)
 	var route_row := HBoxContainer.new()
 	route_row.add_theme_constant_override("separation", 5)
 	route_column.add_child(route_row)
-	dossier_route_from = _route_label("⌖ 当前", Color("#b84c49"))
+	dossier_route_from = _route_label("◆", Color("#9c77ce"))
+	dossier_route_from.tooltip_text = "当前位置"
 	route_row.add_child(dossier_route_from)
-	dossier_route_arrow = _dossier_label("━━━━▶", 11, Color("#59696c"))
-	dossier_route_arrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dossier_route_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dossier_route_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dossier_route_arrow = _route_link_label("━━━━", Color("#2e9c98"))
 	route_row.add_child(dossier_route_arrow)
-	dossier_route_to = _route_label("◇ 未确认", Color("#8871b9"))
+	dossier_route_via = _route_label("▣", Color("#43b9b0"))
+	dossier_route_via.tooltip_text = "已确认节点"
+	route_row.add_child(dossier_route_via)
+	dossier_route_link_b = _route_link_label("┄┄┄", Color("#78858a"))
+	route_row.add_child(dossier_route_link_b)
+	dossier_route_unknown = _route_label("?", Color("#88869f"))
+	dossier_route_unknown.tooltip_text = "未知信号"
+	route_row.add_child(dossier_route_unknown)
+	dossier_route_link_c = _route_link_label("┄┄┄", Color("#a55b61"))
+	route_row.add_child(dossier_route_link_c)
+	dossier_route_to = _route_label("✣", Color("#d15354"))
+	dossier_route_to.tooltip_text = "路线目标"
 	route_row.add_child(dossier_route_to)
 	column.add_child(route_panel)
 	var movement_title := _dossier_label("移动协议", 10, Color("#30474e"))
@@ -334,9 +400,9 @@ func _build_archive_dossier() -> void:
 	side_vbox.add_child(dossier_panel)
 	side_vbox.move_child(dossier_panel, insert_index)
 	dossier_enter_button = Button.new()
-	dossier_enter_button.custom_minimum_size = Vector2(0, 50)
+	dossier_enter_button.custom_minimum_size = Vector2(0, 50 if compact_layout else 72)
 	dossier_enter_button.text = "进入（消耗 1 AP）"
-	dossier_enter_button.add_theme_font_size_override("font_size", 16)
+	dossier_enter_button.add_theme_font_size_override("font_size", 16 if compact_layout else 20)
 	dossier_enter_button.add_theme_color_override("font_color", Color("#edf7f4"))
 	dossier_enter_button.add_theme_color_override("font_hover_color", Color.WHITE)
 	dossier_enter_button.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -354,7 +420,15 @@ func _build_archive_dossier() -> void:
 	tutorial_panel.custom_minimum_size = Vector2(0, 172)
 	tutorial_panel.add_theme_stylebox_override("panel", _tutorial_style())
 	side_vbox.move_child(tutorial_panel, insert_index + 3)
-	dossier_image.texture = ArtCatalog.background_texture("battle_version_garden", PackedStringArray(["battle_corridor"]))
+	dossier_image.texture = ArtCatalog.background_texture("battle_zero_maintenance", PackedStringArray(["battle_corridor"]))
+
+
+func _route_link_label(text: String, accent: Color) -> Label:
+	var label := _dossier_label(text, 11, accent)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return label
 
 
 func _dossier_label(text: String, font_size: int, color: Color) -> Label:
@@ -366,10 +440,19 @@ func _dossier_label(text: String, font_size: int, color: Color) -> Label:
 
 
 func _route_label(text: String, accent: Color) -> Label:
-	var label := _dossier_label(text, 10, accent)
-	label.custom_minimum_size = Vector2(66, 27)
+	var label := _dossier_label(text, 18, accent.lightened(0.18))
+	label.custom_minimum_size = Vector2(42, 42)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#15252b")
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(21)
+	style.shadow_color = Color(accent, 0.22)
+	style.shadow_size = 3
+	label.add_theme_stylebox_override("normal", style)
 	return label
 
 
@@ -587,7 +670,7 @@ func _refresh_archive_dossier() -> void:
 		else "节点档案 / 未解析"
 	)
 	dossier_title.text = node_name
-	dossier_version.text = "VER 7.22" if is_revealed else "未解析"
+	dossier_version.text = "▥ ▥▥▥　VER 7.22" if is_revealed else "未解析"
 	var risk_text := "风险　"
 	if not dossier_known:
 		risk_text += "◇◇◇◇◇"
@@ -609,11 +692,13 @@ func _refresh_archive_dossier() -> void:
 		str(int(current_preview.get("noise", 0))) if dossier_known else "—",
 	]
 	if dossier_image != null:
-		var texture_name := "battle_version_garden"
+		var texture_name := "battle_zero_maintenance"
 		if node_type in ["boss", "elite"]:
 			texture_name = "battle_treasure"
-		elif node_type in ["loot", "treasure"]:
-			texture_name = "battle_nest_courtyard"
+		elif node_type in ["merchant", "safe_house", "upgrade"]:
+			texture_name = "archive_hall"
+		elif node_type in ["battle", "event"]:
+			texture_name = "battle_corridor"
 		dossier_image.texture = ArtCatalog.background_texture(texture_name, PackedStringArray(["battle_corridor"]))
 	var entity: Dictionary = state.board.get_entity_at(dossier_coord) if dossier_known else {}
 	var entity_name := "无已知敌方信号"
@@ -628,14 +713,12 @@ func _refresh_archive_dossier() -> void:
 	)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color.WHITE if is_revealed else Color(0.55, 0.6, 0.62, 0.42)
-	dossier_route.text = "下一步"
-	dossier_route_from.text = "⌖ 当前位置"
-	dossier_route_to.text = "◇ %s" % (node_name if dossier_known else "未确认")
-	dossier_route_arrow.text = (
-		"━━ %d AP ▶" % ap_cost
-		if bool(current_preview.get("valid", false))
-		else ("━━ 打开 ▶" if can_open_current else "┄ 未确认 ┄")
-	)
+	dossier_route.text = "路线预览"
+	dossier_route_from.text = "◆"
+	dossier_route_from.tooltip_text = "当前位置"
+	dossier_route_to.text = "✣" if node_type in ["battle", "elite", "boss"] else "◇"
+	dossier_route_to.tooltip_text = node_name if dossier_known else "未确认目标"
+	dossier_route_arrow.text = "━━━━" if bool(current_preview.get("valid", false)) else "┄┄┄"
 	dossier_route_arrow.add_theme_color_override(
 		"font_color",
 		Color("#267f77")
@@ -769,14 +852,11 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "TICK %02d　　生命 %d/%d　　AP %d/%d　　协议等级 %d　　追猎 %d%%　　敌方信号 %d" % [
+	state_label.text = "TICK %02d　　生命 %d/%d　　协议等级 %d　　敌方信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
-		int(state.player.get("action_points", 0)),
-		int(state.player.get("max_action_points", 18)),
 		int(state.player.get("run_level", 1)),
-		int(state.hunt.get("global", 0)),
 		state.board.entities.size(),
 	]
 	state_label.tooltip_text = "本局种子：%d" % state.seed

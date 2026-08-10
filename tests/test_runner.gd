@@ -578,7 +578,7 @@ func _test_extraction_map_scene() -> void:
 		),
 		"地图场景不得绕过美术目录绑定底图"
 	)
-	var board_view: Variant = scene.get_node("Margin/VBox/Content/BoardPanel/BoardView")
+	var board_view: Variant = scene.get_node("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
 	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")

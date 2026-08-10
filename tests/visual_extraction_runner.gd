@@ -85,7 +85,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
 	elif interaction_state == "zoom" and screen_id == "map":
-		var board := screen.get_node_or_null("Margin/VBox/Content/BoardPanel/BoardView")
+		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 		if board != null:
 			board.zoom_in()
 			board.pan_by(Vector2(-24, 12))
@@ -202,7 +202,11 @@ func _validate_layout(screen: Node) -> void:
 		"menu": ["MenuSidebar", "MajorCallout"],
 		"world": ["SelectorPanel"],
 		"prep": ["Center"],
-		"map": ["Margin/VBox/Content/BoardPanel", "Margin/VBox/Content/SidePanel", "Margin/VBox/Footer"],
+		"map": [
+			"Margin/VBox/Content/LeftColumn/BoardPanel",
+			"Margin/VBox/Content/SidePanel",
+			"Margin/VBox/Content/LeftColumn/Footer",
+		],
 		"battle": ["TopBar", "ExtractionHUD", "CompactCombatHUD", "HandContainer", "ActionPanel"],
 		"summary": ["Margin/VBox/Header", "Margin/VBox/DetailRow", "Margin/VBox/Actions"],
 		"progression": ["Header", "Content/TalentsPanel", "Content/EquipmentPanel", "Content/UpgradesPanel"],
