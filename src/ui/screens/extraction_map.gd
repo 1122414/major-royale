@@ -592,12 +592,13 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "回合 %02d　│　HP %d/%d　│　AP %d/%d　│　敌方信号 %d" % [
+	state_label.text = "◎ 回合 %02d　│　♥ HP %d/%d　│　✦ AP %d/%d　│　⌖ 追猎 %d%%　│　◇ 信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
 		int(state.player.get("action_points", 0)),
 		int(state.player.get("max_action_points", 18)),
+		int(state.hunt.get("global", 0)),
 		state.board.entities.size(),
 	]
 	state_label.tooltip_text = "本局种子：%d" % state.seed
@@ -621,13 +622,13 @@ func _refresh_all() -> void:
 			else "未激活"
 		),
 	]
-	economy_state.text = "货物 %d/%d · 估值 %d · 局内金币 %d" % [
+	economy_state.text = "▣ 携带 %d/%d　◇ 估值 %d　◎ 金币 %d" % [
 		CargoSystemScript.used_slots(state),
 		int(state.inventory.get("cargo_capacity", 6)),
 		CargoSystemScript.total_value(state),
 		int(state.inventory.get("local_gold", 0)),
 	]
-	contract_state.text = "合同：%s" % ContractSystemScript.summary(state, Config.contracts)
+	contract_state.text = "⌁ 当前合同　%s" % ContractSystemScript.summary(state, Config.contracts)
 	_refresh_support_button()
 	_refresh_node_action()
 	_refresh_movement_buttons()

@@ -7,17 +7,17 @@ const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
 const VISUAL_GRID_SIZE := 9
 const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
-const REGION_RAIL_HEIGHT := 48.0
-const COLOR_BG := Color(0.012, 0.031, 0.052, 0.96)
-const COLOR_LINK_HIDDEN := Color(0.36, 0.48, 0.58, 0.48)
-const COLOR_LINK_REVEALED := Color("#3f8fa8")
-const COLOR_LINK_VISITED := Color("#71e6ef")
-const COLOR_OUTER := Color("#2fc8d8")
-const COLOR_DEEP := Color("#b967ef")
-const COLOR_CORE := Color("#f2ab3d")
-const COLOR_FOG := Color("#17283a")
+const REGION_RAIL_HEIGHT := 44.0
+const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
+const COLOR_LINK_HIDDEN := Color(0.34, 0.46, 0.54, 0.15)
+const COLOR_LINK_REVEALED := Color("#78aeb8")
+const COLOR_LINK_VISITED := Color("#8be5cc")
+const COLOR_OUTER := Color("#67d7c2")
+const COLOR_DEEP := Color("#a78ad9")
+const COLOR_CORE := Color("#e6a95c")
+const COLOR_FOG := Color("#314552")
 const COLOR_PLAYER := Color("#f4f7fb")
-const COLOR_CURSOR := Color("#f8d15b")
+const COLOR_CURSOR := Color("#f1f7f6")
 const COLOR_INVALID := Color("#d95365")
 var board: Variant = null
 var player_coord: Array = []
@@ -162,9 +162,10 @@ func _draw() -> void:
 		return
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.72, 0.82, 0.88, 0.86))
-		draw_rect(map_rect, Color(0.006, 0.025, 0.043, 0.34), true)
-	draw_rect(map_rect, Color("#6bced8", 0.36), false, 1.0)
+		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.42, 0.54, 0.61, 0.78))
+		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.52), true)
+	_draw_map_atmosphere(map_rect)
+	draw_rect(map_rect, Color("#8bc7c8", 0.24), false, 1.0)
 	_draw_region_field()
 	_draw_links()
 	_draw_preview()
@@ -175,10 +176,36 @@ func _draw() -> void:
 	_draw_map_legend()
 
 
+func _draw_map_atmosphere(map_rect: Rect2) -> void:
+	var top_fade := PackedVector2Array([
+		map_rect.position,
+		map_rect.position + Vector2(map_rect.size.x, 0),
+		map_rect.position + Vector2(map_rect.size.x, map_rect.size.y * 0.22),
+		map_rect.position + Vector2(0, map_rect.size.y * 0.34),
+	])
+	draw_colored_polygon(top_fade, Color(0.015, 0.055, 0.08, 0.36))
+	var lower_fade := PackedVector2Array([
+		map_rect.position + Vector2(0, map_rect.size.y * 0.72),
+		map_rect.position + map_rect.size,
+		map_rect.position + Vector2(map_rect.size.x, map_rect.size.y * 0.45),
+		map_rect.position + Vector2(0, map_rect.size.y * 0.58),
+	])
+	draw_colored_polygon(lower_fade, Color(0.002, 0.012, 0.023, 0.34))
+	for index in 7:
+		var y := map_rect.position.y + map_rect.size.y * (0.12 + float(index) * 0.125)
+		draw_line(
+			Vector2(map_rect.position.x, y),
+			Vector2(map_rect.end.x, y - map_rect.size.y * 0.025),
+			Color(0.56, 0.78, 0.79, 0.035),
+			1.0,
+			true
+		)
+
+
 func _draw_region_field() -> void:
 	var metrics := _projection_metrics()
 	var map_rect: Rect2 = metrics.get("rect", Rect2())
-	draw_rect(map_rect.grow(22.0), Color(0.018, 0.055, 0.082, 0.16), true)
+	draw_rect(map_rect.grow(16.0), Color(0.018, 0.055, 0.082, 0.12), true)
 	var center := _coord_to_position([5, 5])
 	var x_step := float(metrics.get("x_step", 1.0))
 	var y_step := float(metrics.get("y_step", 1.0))
@@ -186,10 +213,10 @@ func _draw_region_field() -> void:
 	var core_radius := Vector2(x_step * 1.35, y_step * 1.35) * zoom_factor
 	var deep_points := _ellipse_points(center, deep_radius, 48)
 	var core_points := _ellipse_points(center, core_radius, 40)
-	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.055))
-	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.095))
-	_draw_closed_polyline(deep_points, Color(COLOR_DEEP, 0.2), 1.5)
-	_draw_closed_polyline(core_points, Color(COLOR_CORE, 0.38), 2.0)
+	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.04))
+	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.065))
+	_draw_closed_polyline(deep_points, Color(COLOR_DEEP, 0.16), 1.0)
+	_draw_closed_polyline(core_points, Color(COLOR_CORE, 0.3), 1.5)
 
 	if str(board.template_id) == "mx_central_fault":
 		var fault_start := map_rect.position + Vector2(map_rect.size.x * 0.08, map_rect.size.y * 0.72)
@@ -199,7 +226,7 @@ func _draw_region_field() -> void:
 
 
 func _draw_region_legend() -> void:
-	draw_rect(Rect2(0, 0, size.x, REGION_RAIL_HEIGHT), Color(0.006, 0.024, 0.04, 0.96), true)
+	draw_rect(Rect2(0, 0, size.x, REGION_RAIL_HEIGHT), Color(0.003, 0.014, 0.024, 0.94), true)
 	draw_line(
 		Vector2(0, REGION_RAIL_HEIGHT),
 		Vector2(size.x, REGION_RAIL_HEIGHT),
@@ -207,18 +234,18 @@ func _draw_region_legend() -> void:
 		1.0,
 		true
 	)
-	_draw_region_tag(Vector2(18, 9), "外缘回收带", COLOR_OUTER)
-	_draw_region_tag(Vector2(160, 9), "深层噪声带", COLOR_DEEP)
-	_draw_region_tag(Vector2(302, 9), "核心污染区", COLOR_CORE)
+	_draw_region_tag(Vector2(18, 7), "01  外缘回收带", COLOR_OUTER)
+	_draw_region_tag(Vector2(176, 7), "02  深层噪声带", COLOR_DEEP)
+	_draw_region_tag(Vector2(334, 7), "03  核心污染区", COLOR_CORE)
 
 
 func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
-	var rect := Rect2(position, text_size + Vector2(24, 10))
-	draw_rect(rect, Color("#07131f"), true)
-	draw_rect(Rect2(rect.position, Vector2(4, rect.size.y)), color, true)
-	draw_rect(rect, Color(color, 0.62), false, 1.0)
+	var rect := Rect2(position, text_size + Vector2(25, 10))
+	draw_rect(rect, Color("#07131f", 0.94), true)
+	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), color, true)
+	draw_rect(rect, Color(color, 0.5), false, 1.0)
 	draw_string(
 		font,
 		rect.position + Vector2(14, rect.size.y - 7),
@@ -258,14 +285,14 @@ func _draw_links() -> void:
 					and bool(neighbor_cell.get("visited", false))
 				)
 				var color := COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED
-				draw_line(start, finish, Color(color, 0.13), 9.0, true)
-				draw_line(start, finish, color, 2.6 if both_visited else 2.2, true)
+				draw_line(start, finish, Color(color, 0.1), 7.0, true)
+				draw_line(start, finish, color, 2.1 if both_visited else 1.5, true)
 				var midpoint := start.lerp(finish, 0.5)
-				draw_circle(midpoint, 2.4, Color(color, 0.9))
+				draw_circle(midpoint, 1.8, Color(color, 0.82))
 			elif macro_route:
-				draw_dashed_line(start, finish, Color("#76c8d5", 0.42), 2.2, 7.0, true, true)
+				draw_dashed_line(start, finish, Color("#76c8d5", 0.28), 1.2, 9.0, true, true)
 			else:
-				draw_dashed_line(start, finish, COLOR_LINK_HIDDEN, 1.5, 8.0, true, true)
+				draw_dashed_line(start, finish, COLOR_LINK_HIDDEN, 0.8, 10.0, true, true)
 
 
 func _draw_preview() -> void:
@@ -319,39 +346,55 @@ func _draw_cells() -> void:
 		]
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
-		var radius := 16.0 if selected else (14.0 if emphasized else (11.0 if revealed else 8.0))
-		draw_circle(position, radius + 7.0, Color(node_color, 0.1 if revealed else 0.035))
+		var radius := 13.0 if emphasized else (10.0 if revealed else 6.0)
+		if selected:
+			radius += 1.0
+		draw_circle(position, radius + 8.0, Color(node_color, 0.09 if revealed else 0.018))
 		if node_type in ["boss", "elite", "exit_candidate"] and revealed:
-			var polygon := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
+			var polygon := _regular_polygon(position, radius + 2.0, 6, PI / 6.0)
 			draw_colored_polygon(polygon, Color("#07121d"))
-			_draw_closed_polyline(polygon, node_color, 1.8)
+			_draw_closed_polyline(polygon, node_color, 2.0)
+		elif revealed:
+			var diamond := _regular_polygon(position, radius + 1.0, 4, PI / 4.0)
+			draw_colored_polygon(diamond, Color("#07141d", 0.92))
+			_draw_closed_polyline(diamond, node_color, 1.4)
 		else:
-			draw_circle(position, radius + 2.0, Color("#050b12"))
-			draw_circle(position, radius, Color("#0b1a27") if revealed else Color("#101b28"))
-			draw_arc(position, radius, 0.0, TAU, 24, node_color, 1.6, true)
+			draw_circle(position, radius + 1.0, Color("#06111a", 0.84))
+			draw_arc(position, radius, 0.0, TAU, 18, node_color, 1.0, true)
 		if bool(cell.get("visited", false)):
-			draw_arc(position, radius + 4.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.6, true)
+			draw_arc(position, radius + 4.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.3, true)
 		if revealed:
 			var glyph := _node_glyph(node_type)
 			if not glyph.is_empty():
-				var text_size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+				var text_size := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
 				draw_string(
 					font,
 					position - Vector2(text_size.x * 0.5, -text_size.y * 0.3),
 					glyph,
 					HORIZONTAL_ALIGNMENT_LEFT,
 					-1,
-					12,
+					10,
 					Color("#f2f7f9")
 				)
 		else:
-			draw_circle(position, 1.6, Color("#75899a"))
+			draw_circle(position, 1.3, Color("#8ba2ad", 0.72))
 		if selected:
-			draw_arc(position, radius + 6.0, 0.0, TAU, 28, COLOR_CURSOR, 2.4, true)
+			_draw_target_brackets(position, radius + 8.0, COLOR_CURSOR)
 		elif hovered:
-			draw_arc(position, radius + 5.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.5, true)
+			draw_arc(position, radius + 5.0, 0.0, TAU, 24, COLOR_LINK_VISITED, 1.2, true)
 		if revealed and (emphasized or selected):
 			_draw_node_label(position, _node_name(node_type), node_color)
+
+
+func _draw_target_brackets(position: Vector2, radius: float, color: Color) -> void:
+	var arm := 7.0
+	var corners: Array[Vector2] = [
+		Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1),
+	]
+	for corner in corners:
+		var origin: Vector2 = position + corner * radius
+		draw_line(origin, origin - Vector2(corner.x * arm, 0), color, 1.8, true)
+		draw_line(origin, origin - Vector2(0, corner.y * arm), color, 1.8, true)
 
 
 func _draw_player() -> void:
@@ -361,8 +404,9 @@ func _draw_player() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if not map_rect.grow(34.0).has_point(position):
 		return
-	draw_circle(position, 26.0, Color(COLOR_PLAYER, 0.13))
-	draw_arc(position, 24.0, 0.0, TAU, 28, COLOR_PLAYER, 2.0, true)
+	draw_circle(position, 27.0, Color(COLOR_PLAYER, 0.09))
+	draw_arc(position, 23.0, 0.0, TAU, 28, Color(COLOR_PLAYER, 0.86), 1.4, true)
+	_draw_target_brackets(position, 28.0, Color(COLOR_OUTER, 0.92))
 	if _player_icon != null:
 		draw_texture_rect(
 			_player_icon,
@@ -505,10 +549,10 @@ func _warp_normalized_coord(normalized: Vector2, coord: Array) -> Vector2:
 	var jitter := Vector2(
 		sin(float(x * 17 + y * 31) * 0.71),
 		cos(float(x * 29 - y * 13) * 0.63)
-	) * 0.032 * edge_fade
+	) * 0.046 * edge_fade
 	var route_bend := Vector2(
-		sin(normalized.y * TAU * 1.35) * 0.024,
-		cos(normalized.x * TAU * 1.15) * 0.02
+		sin(normalized.y * TAU * 1.35) * 0.036,
+		cos(normalized.x * TAU * 1.15) * 0.03
 	) * edge_fade
 	var warped := normalized + jitter + route_bend
 	return Vector2(clampf(warped.x, 0.01, 0.99), clampf(warped.y, 0.01, 0.99))
@@ -594,12 +638,12 @@ func _node_name(node_type: String) -> String:
 func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-	var vertical_offset := -34.0 if position.y > size.y - 72.0 else 20.0
+	var vertical_offset := -34.0 if position.y > size.y - 72.0 else 18.0
 	var rect := Rect2(
 		position + Vector2(-text_size.x * 0.5 - 9.0, vertical_offset),
 		text_size + Vector2(18.0, 8.0)
 	)
-	draw_rect(rect, Color(0.018, 0.047, 0.071, 0.96), true)
+	draw_rect(rect, Color(0.01, 0.032, 0.047, 0.94), true)
 	draw_rect(rect, Color(color, 0.8), false, 1.0)
 	draw_string(
 		font,
@@ -613,7 +657,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 
 
 func _draw_map_legend() -> void:
-	var text := "81 节点　实线 已解码　┄ 迷雾链路　◇ 弥默　滚轮缩放 · 中键拖拽"
+	var text := "◇ 已解码　· 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
