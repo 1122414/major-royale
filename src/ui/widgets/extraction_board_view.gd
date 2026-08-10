@@ -9,7 +9,7 @@ const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 44.0
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
-const COLOR_LINK_HIDDEN := Color(0.34, 0.46, 0.54, 0.15)
+const COLOR_LINK_HIDDEN := Color(0.34, 0.46, 0.54, 0.075)
 const COLOR_LINK_REVEALED := Color("#78aeb8")
 const COLOR_LINK_VISITED := Color("#8be5cc")
 const COLOR_OUTER := Color("#67d7c2")
@@ -23,6 +23,7 @@ var board: Variant = null
 var player_coord: Array = []
 var cursor_coord: Array = []
 var movement_preview: Dictionary = {}
+var reachable_coord_keys: Dictionary = {}
 var world_tick: int = 0
 var _hovered_coord: Array = []
 var _enemy_icon_cache: Dictionary = {}
@@ -56,6 +57,14 @@ func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick
 
 func set_preview(preview: Dictionary) -> void:
 	movement_preview = preview.duplicate(true)
+	queue_redraw()
+
+
+func set_reachable_coords(coords: Array) -> void:
+	reachable_coord_keys.clear()
+	if board != null:
+		for coord in coords:
+			reachable_coord_keys[board.coord_key(coord)] = true
 	queue_redraw()
 
 
@@ -157,15 +166,15 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), COLOR_BG, true)
+	var world_rect := Rect2(Vector2.ZERO, size)
+	draw_rect(world_rect, COLOR_BG, true)
 	if board == null:
 		return
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, map_rect, false, Color(0.48, 0.61, 0.67, 0.82))
-		draw_rect(map_rect, Color(0.006, 0.024, 0.04, 0.47), true)
-	_draw_map_atmosphere(map_rect)
-	draw_rect(map_rect, Color("#8bc7c8", 0.24), false, 1.0)
+		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.56, 0.69, 0.72, 0.92))
+		draw_rect(world_rect, Color(0.004, 0.02, 0.034, 0.34), true)
+	_draw_map_atmosphere(world_rect)
 	_draw_region_field()
 	_draw_sector_labels(map_rect)
 	_draw_links()
@@ -241,7 +250,6 @@ func _draw_sector_labels(map_rect: Rect2) -> void:
 func _draw_region_field() -> void:
 	var metrics := _projection_metrics()
 	var map_rect: Rect2 = metrics.get("rect", Rect2())
-	draw_rect(map_rect.grow(16.0), Color(0.018, 0.055, 0.082, 0.12), true)
 	var center := _coord_to_position([5, 5])
 	var x_step := float(metrics.get("x_step", 1.0))
 	var y_step := float(metrics.get("y_step", 1.0))
@@ -249,24 +257,21 @@ func _draw_region_field() -> void:
 	var core_radius := Vector2(x_step * 1.35, y_step * 1.35) * zoom_factor
 	var deep_points := _ellipse_points(center, deep_radius, 48)
 	var core_points := _ellipse_points(center, core_radius, 40)
-	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.04))
-	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.065))
-	_draw_closed_polyline(deep_points, Color(COLOR_DEEP, 0.16), 1.0)
-	_draw_closed_polyline(core_points, Color(COLOR_CORE, 0.3), 1.5)
+	draw_colored_polygon(deep_points, Color(COLOR_DEEP, 0.025))
+	draw_colored_polygon(core_points, Color(COLOR_CORE, 0.045))
 
 	if str(board.template_id) == "mx_central_fault":
 		var fault_start := map_rect.position + Vector2(map_rect.size.x * 0.08, map_rect.size.y * 0.72)
 		var fault_end := map_rect.position + Vector2(map_rect.size.x * 0.92, map_rect.size.y * 0.28)
-		draw_line(fault_start, fault_end, Color(COLOR_DEEP, 0.08), 28.0, true)
-		draw_dashed_line(fault_start, fault_end, Color(COLOR_DEEP, 0.3), 2.0, 12.0, true, true)
+		draw_line(fault_start, fault_end, Color(COLOR_DEEP, 0.055), 22.0, true)
+		draw_dashed_line(fault_start, fault_end, Color(COLOR_DEEP, 0.2), 1.4, 12.0, true, true)
 
 
 func _draw_region_legend() -> void:
-	draw_rect(Rect2(0, 0, size.x, REGION_RAIL_HEIGHT), Color(0.003, 0.014, 0.024, 0.94), true)
 	draw_line(
-		Vector2(0, REGION_RAIL_HEIGHT),
-		Vector2(size.x, REGION_RAIL_HEIGHT),
-		Color(COLOR_OUTER, 0.42),
+		Vector2(0, REGION_RAIL_HEIGHT + 1.0),
+		Vector2(size.x, REGION_RAIL_HEIGHT + 1.0),
+		Color(COLOR_OUTER, 0.12),
 		1.0,
 		true
 	)
@@ -279,9 +284,9 @@ func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
 	var rect := Rect2(position, text_size + Vector2(25, 10))
-	draw_rect(rect, Color("#07131f", 0.94), true)
+	draw_rect(rect, Color("#07131f", 0.82), true)
 	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), color, true)
-	draw_rect(rect, Color(color, 0.5), false, 1.0)
+	draw_rect(rect, Color(color, 0.42), false, 1.0)
 	draw_string(
 		font,
 		rect.position + Vector2(14, rect.size.y - 7),
@@ -321,14 +326,14 @@ func _draw_links() -> void:
 					and bool(neighbor_cell.get("visited", false))
 				)
 				var color := COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED
-				draw_line(start, finish, Color(color, 0.1), 7.0, true)
-				draw_line(start, finish, color, 2.1 if both_visited else 1.5, true)
+				draw_line(start, finish, Color(color, 0.08), 6.0, true)
+				draw_line(start, finish, Color(color, 0.86), 2.0 if both_visited else 1.35, true)
 				var midpoint := start.lerp(finish, 0.5)
 				draw_colored_polygon(
 					_regular_polygon(midpoint, 2.3, 4, 0.0), Color(color, 0.82)
 				)
 			elif macro_route:
-				draw_dashed_line(start, finish, Color("#76c8d5", 0.28), 1.2, 9.0, true, true)
+				draw_dashed_line(start, finish, Color("#76c8d5", 0.2), 1.1, 9.0, true, true)
 			else:
 				draw_dashed_line(start, finish, COLOR_LINK_HIDDEN, 0.8, 10.0, true, true)
 
@@ -368,15 +373,9 @@ func _draw_cells() -> void:
 			continue
 		var revealed := bool(cell.get("revealed", false))
 		var macro_route: bool = "macro_route" in cell.get("terrain_tags", [])
-		var node_color := (
-			_zone_color(str(cell.get("zone", "outer")))
-			if revealed
-			else (
-				Color(_zone_color(str(cell.get("zone", "outer"))), 0.62)
-				if macro_route
-				else Color("#8095a3", 0.5)
-			)
-		)
+		var node_color := _zone_color(str(cell.get("zone", "outer"))) if revealed else Color("#8793a5")
+		if not revealed and macro_route:
+			node_color = Color("#8a83a9")
 		var node_type := str(cell.get("node_type", "empty"))
 		var emphasized := revealed and node_type in [
 			"start",
@@ -388,39 +387,46 @@ func _draw_cells() -> void:
 		]
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
-		var radius := 17.0 if emphasized else (13.0 if revealed else 9.0)
+		var reachable := reachable_coord_keys.has(board.coord_key(coord))
+		var radius := 18.0 if emphasized else (15.0 if revealed else 11.0)
 		if selected:
 			radius += 2.0
-		var glow := _regular_polygon(position, radius + 8.0, 4, 0.0)
-		draw_colored_polygon(glow, Color(node_color, 0.075 if revealed else 0.026))
-		if node_type in ["boss", "elite", "exit_candidate"] and revealed:
-			var critical_frame := _regular_polygon(position, radius + 2.0, 6, PI / 6.0)
-			draw_colored_polygon(critical_frame, Color("#07121d", 0.94))
-			_draw_closed_polyline(critical_frame, Color(node_color, 0.96), 2.2)
+		var glow := _regular_polygon(position, radius + 9.0, 6, PI / 6.0)
+		draw_colored_polygon(glow, Color(node_color, 0.075 if revealed else 0.025))
+		if reachable and coord != player_coord:
+			_draw_closed_polyline(
+				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
+				Color(COLOR_OUTER, 0.5),
+				1.2
+			)
+		if revealed:
+			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
+			draw_colored_polygon(frame, Color("#07141d", 0.94))
+			_draw_closed_polyline(frame, Color(node_color, 0.98), 2.2 if emphasized else 1.7)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
-				Color(node_color, 0.42),
-				1.0
-			)
-		elif revealed:
-			var diamond := _regular_polygon(position, radius + 1.0, 4, 0.0)
-			draw_colored_polygon(diamond, Color("#07141d", 0.92))
-			_draw_closed_polyline(diamond, Color(node_color, 0.96), 1.8)
-			_draw_closed_polyline(
-				_regular_polygon(position, radius - 3.0, 4, 0.0),
 				Color(node_color, 0.38),
 				0.9
 			)
 		else:
-			var unknown_frame := _regular_polygon(position, radius, 4, 0.0)
-			draw_colored_polygon(unknown_frame, Color("#07131c", 0.74))
-			_draw_closed_polyline(unknown_frame, node_color, 1.15)
-			draw_colored_polygon(
-				_regular_polygon(position, 2.7, 4, 0.0), Color(node_color, 0.78)
+			draw_circle(position, radius, Color("#09131d", 0.82))
+			draw_arc(position, radius, 0.0, TAU, 32, Color(node_color, 0.74), 1.2, true)
+			var question := "?"
+			var question_size := ThemeDB.fallback_font.get_string_size(
+				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 13
+			)
+			draw_string(
+				ThemeDB.fallback_font,
+				position + Vector2(-question_size.x * 0.5, question_size.y * 0.34),
+				question,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				13,
+				Color(node_color, 0.9)
 			)
 		if bool(cell.get("visited", false)):
 			_draw_closed_polyline(
-				_regular_polygon(position, radius + 5.0, 4, 0.0), COLOR_LINK_VISITED, 1.35
+				_regular_polygon(position, radius + 4.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.35
 			)
 		if revealed:
 			_draw_node_pictogram(position, node_type, Color("#eef6f5"), radius)
@@ -428,7 +434,7 @@ func _draw_cells() -> void:
 			_draw_target_brackets(position, radius + 9.0, COLOR_CURSOR)
 		elif hovered:
 			_draw_closed_polyline(
-				_regular_polygon(position, radius + 5.0, 4, 0.0), COLOR_LINK_VISITED, 1.2
+				_regular_polygon(position, radius + 5.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.2
 			)
 		if revealed and (emphasized or selected):
 			_draw_node_label(position, _node_name(node_type), node_color)
@@ -525,15 +531,23 @@ func _draw_player() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if not map_rect.grow(34.0).has_point(position):
 		return
-	var outer := _regular_polygon(position, 22.0, 4, 0.0)
-	var inner := _regular_polygon(position, 13.0, 4, 0.0)
+	var outer := _regular_polygon(position, 24.0, 4, 0.0)
+	var inner := _regular_polygon(position, 17.0, 4, 0.0)
 	draw_colored_polygon(outer, Color(COLOR_PLAYER, 0.12))
 	_draw_closed_polyline(outer, Color(COLOR_PLAYER, 0.94), 2.2)
 	draw_colored_polygon(inner, Color("#17333b", 0.92))
 	_draw_closed_polyline(inner, Color(COLOR_OUTER, 0.95), 1.8)
-	draw_line(position + Vector2(-6, 0), position + Vector2(6, 0), COLOR_PLAYER, 1.6, true)
-	draw_line(position + Vector2(0, -6), position + Vector2(0, 6), COLOR_PLAYER, 1.6, true)
-	_draw_target_brackets(position, 28.0, Color(COLOR_OUTER, 0.92))
+	if _player_icon != null:
+		draw_texture_rect(
+			_player_icon,
+			Rect2(position - Vector2(13, 13), Vector2(26, 26)),
+			false,
+			Color.WHITE
+		)
+	else:
+		draw_line(position + Vector2(-6, 0), position + Vector2(6, 0), COLOR_PLAYER, 1.6, true)
+		draw_line(position + Vector2(0, -6), position + Vector2(0, 6), COLOR_PLAYER, 1.6, true)
+	_draw_target_brackets(position, 30.0, Color(COLOR_OUTER, 0.92))
 
 
 func _draw_entities() -> void:
@@ -556,12 +570,12 @@ func _draw_entities() -> void:
 		if next_coord.size() == 2 and next_coord != coord:
 			var next_position := _coord_to_position(next_coord)
 			draw_dashed_line(position, next_position, Color(color, 0.82), 2.2, 7.0, true, true)
-			var next_marker := _regular_polygon(next_position, 11.0, 4, 0.0)
+			var next_marker := _regular_polygon(next_position, 11.0, 6, PI / 6.0)
 			draw_colored_polygon(next_marker, Color(color, 0.1))
 			_draw_closed_polyline(next_marker, Color(color, 0.66), 1.5)
 		var icon := _get_enemy_icon(enemy_id)
-		var enemy_frame := _regular_polygon(position, 21.0, 4, 0.0)
-		var enemy_inner := _regular_polygon(position, 16.0, 4, 0.0)
+		var enemy_frame := _regular_polygon(position, 21.0, 6, PI / 6.0)
+		var enemy_inner := _regular_polygon(position, 16.0, 6, PI / 6.0)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
 		_draw_closed_polyline(enemy_frame, color, 2.2)
 		draw_colored_polygon(enemy_inner, Color(color, 0.16))
@@ -776,12 +790,11 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 
 
 func _draw_map_legend() -> void:
-	var text := "◇ 已解码　· 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
+	var text := "⬡ 已解码　○ 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
-	draw_rect(legend_rect, Color(0.008, 0.025, 0.042, 0.88), true)
-	draw_rect(legend_rect, Color(COLOR_OUTER, 0.32), false, 1.0)
+	draw_rect(legend_rect, Color(0.008, 0.025, 0.042, 0.7), true)
 	draw_string(
 		font,
 		legend_rect.position + Vector2(10, legend_rect.size.y - 7),

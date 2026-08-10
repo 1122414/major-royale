@@ -5,20 +5,11 @@
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
 
 [sub_resource type="StyleBoxFlat" id="MapBoardPanel"]
-bg_color = Color(0.004, 0.016, 0.027, 0.62)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.66, 0.69, 0.42)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-content_margin_left = 3.0
-content_margin_top = 3.0
-content_margin_right = 3.0
-content_margin_bottom = 3.0
+bg_color = Color(0.004, 0.016, 0.027, 0.14)
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxFlat" id="MapSidePanel"]
 bg_color = Color(0.86, 0.88, 0.86, 0.99)
@@ -56,7 +47,7 @@ grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
 
 [node name="WorldTexture" type="TextureRect" parent="."]
-modulate = Color(0.38, 0.52, 0.61, 0.22)
+modulate = Color(0.42, 0.56, 0.63, 0.3)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -75,7 +66,7 @@ anchor_right = 1.0
 offset_bottom = 58.0
 grow_horizontal = 2
 mouse_filter = 2
-color = Color(0.002, 0.01, 0.017, 0.97)
+color = Color(0.002, 0.01, 0.017, 0.95)
 
 [node name="FooterBand" type="ColorRect" parent="."]
 layout_mode = 1
@@ -87,7 +78,7 @@ offset_top = -62.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
-color = Color(0.002, 0.011, 0.018, 0.94)
+color = Color(0.002, 0.011, 0.018, 0.92)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -108,39 +99,39 @@ theme_override_constants/separation = 5
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 22
 
 [node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.92, 0.91, 1)
-theme_override_font_sizes/font_size = 23
-text = "≡  版本档案图谱"
+theme_override_font_sizes/font_size = 22
+text = "模因远征 // 漂移数据海"
 vertical_alignment = 1
 
 [node name="RunState" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.72, 0.86, 0.86, 0.94)
-theme_override_font_sizes/font_size = 14
-text = "◎ 回合 01　│　♥ HP 72/72　│　✦ AP 18/18"
+theme_override_colors/font_color = Color(0.54, 0.86, 0.88, 0.96)
+theme_override_font_sizes/font_size = 13
+text = "TICK 00　生命 72/72　AP 18/18　协议等级 1　追猎 0%　敌方信号 7"
 vertical_alignment = 1
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(112, 40)
+custom_minimum_size = Vector2(108, 38)
 layout_mode = 2
 text = "返回中枢"
 
 [node name="Content" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
 custom_minimum_size = Vector2(760, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-size_flags_stretch_ratio = 2.0
+size_flags_stretch_ratio = 3.2
 theme_override_styles/panel = SubResource("MapBoardPanel")
 
 [node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
@@ -150,7 +141,7 @@ mouse_filter = 0
 script = ExtResource("3_board")
 
 [node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(382, 0)
+custom_minimum_size = Vector2(330, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("MapSidePanel")
@@ -163,10 +154,10 @@ horizontal_scroll_mode = 0
 [node name="SideMargin" type="MarginContainer" parent="Margin/VBox/Content/SidePanel/SideScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_left = 7
+theme_override_constants/margin_top = 7
+theme_override_constants/margin_right = 7
+theme_override_constants/margin_bottom = 7
 
 [node name="SideVBox" type="VBoxContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin"]
 layout_mode = 2
@@ -258,7 +249,7 @@ text = "键盘/手柄：方向键移动游标，确认键选择档案\n数字 1�
 autowrap_mode = 2
 
 [node name="Footer" type="HBoxContainer" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_constants/separation = 12
 
@@ -282,6 +273,7 @@ layout_mode = 2
 text = "支援 0 · 无元精"
 
 [node name="NodeActionButton" type="Button" parent="Margin/VBox/Footer"]
+visible = false
 custom_minimum_size = Vector2(185, 46)
 layout_mode = 2
 text = "当前节点"
