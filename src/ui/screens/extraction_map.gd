@@ -648,7 +648,7 @@ func _refresh_archive_dossier() -> void:
 	)
 	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
 	dossier_enter_button.text = (
-		"处理事件"
+		"处理当前事件"
 		if can_open_current and node_type == "event"
 		else (
 			"打开节点"
