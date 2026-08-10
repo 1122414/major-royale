@@ -27,8 +27,6 @@ const MOVEMENT_ITEM_IDS := {
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
-@onready var action_state_label: Label = $Margin/VBox/Header/ActionBadge/ActionState
-@onready var hunt_state_label: Label = $Margin/VBox/Header/HuntBadge/HuntState
 @onready var world_texture: TextureRect = $WorldTexture
 @onready var board_view: Control = $Margin/VBox/Content/BoardPanel/BoardView
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
@@ -199,7 +197,6 @@ func _build_archive_dossier() -> void:
 	action_feedback.custom_minimum_size = Vector2(0, 24)
 	action_feedback.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	action_feedback.add_theme_font_size_override("font_size", 11)
-	action_feedback.add_theme_color_override("font_color", Color("#8bd8d2"))
 	var movement_rail := HBoxContainer.new()
 	movement_rail.name = "MovementRail"
 	movement_rail.add_theme_constant_override("separation", 3)
@@ -210,6 +207,9 @@ func _build_archive_dossier() -> void:
 		button.custom_minimum_size = Vector2(0, 31)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 11)
+	for child in side_vbox.get_children():
+		if child is Label:
+			(child as Label).add_theme_color_override("font_color", Color("#253b43"))
 	dossier_panel = PanelContainer.new()
 	dossier_panel.name = "ArchiveDossier"
 	dossier_panel.custom_minimum_size = Vector2(0, 438)
@@ -406,14 +406,14 @@ func _dossier_tab_style(index: int, selected: bool, hovered: bool) -> StyleBoxFl
 
 func _paper_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#07161d")
-	style.border_color = Color("#318d8d")
+	style.bg_color = Color("#d2d9d5")
+	style.border_color = Color("#829594")
 	style.set_border_width_all(1)
-	style.border_width_left = 2
-	style.set_corner_radius_all(2)
-	style.shadow_color = Color(0, 0, 0, 0.52)
-	style.shadow_size = 9
-	style.shadow_offset = Vector2(-5, 2)
+	style.border_width_left = 4
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(0, 0, 0, 0.36)
+	style.shadow_size = 7
+	style.shadow_offset = Vector2(-4, 1)
 	style.content_margin_left = 9
 	style.content_margin_right = 8
 	style.content_margin_top = 8
@@ -423,10 +423,10 @@ func _paper_style() -> StyleBoxFlat:
 
 func _dossier_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#e5e8e1")
-	style.border_color = Color("#718c8b")
+	style.bg_color = Color("#eef0ea")
+	style.border_color = Color("#8a9b9a")
 	style.set_border_width_all(1)
-	style.border_width_top = 3
+	style.border_width_top = 2
 	style.set_corner_radius_all(1)
 	style.shadow_color = Color(0.04, 0.08, 0.09, 0.2)
 	style.shadow_size = 3
@@ -497,7 +497,6 @@ func _select_movement(movement_id: String) -> void:
 		return
 	selected_movement_id = movement_id
 	_refresh_movement_buttons()
-	_refresh_reachable_nodes()
 	_preview_target(dossier_coord if dossier_known else board_view.cursor_coord)
 	board_view.grab_focus()
 
@@ -759,7 +758,6 @@ func _refresh_all() -> void:
 	if state == null:
 		return
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
-	_refresh_reachable_nodes()
 	var template: Dictionary = Config.get_catalog_entry("maps", state.board.template_id)
 	var active_count: int = state.board.get_active_coords().size()
 	var revealed_count: int = 0
@@ -775,32 +773,15 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "◎ 回合 %02d　│　♥ HP %d/%d　│　◇ 信号 %d" % [
+	state_label.text = "◎ 回合 %02d　│　♥ HP %d/%d　│　✦ AP %d/%d　│　⌖ 追猎 %d%%　│　◇ 信号 %d" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
+		int(state.hunt.get("global", 0)),
 		state.board.entities.size(),
 	]
-	var current_ap := int(state.player.get("action_points", 0))
-	var max_ap := int(state.player.get("max_action_points", 18))
-	var ap_ratio := clampf(float(current_ap) / float(maxi(1, max_ap)), 0.0, 1.0)
-	action_state_label.text = "行动力 %d/%d  %s" % [
-		current_ap,
-		max_ap,
-		_segmented_meter(current_ap, max_ap, 6),
-	]
-	action_state_label.add_theme_color_override(
-		"font_color",
-		Color("#ffc46d") if ap_ratio <= 0.35 else Color("#b8fff1")
-	)
-	var hunt_value := int(state.hunt.get("global", 0))
-	hunt_state_label.text = "追猎 %d%% · %s" % [hunt_value, str(phase.get("name", "潜伏"))]
-	hunt_state_label.add_theme_color_override(
-		"font_color",
-		Color("#ff8586")
-		if hunt_value >= 70
-		else (Color("#f2b36d") if hunt_value >= 35 else Color("#b9d0cf"))
-	)
 	state_label.tooltip_text = "本局种子：%d" % state.seed
 	pressure_state.text = (
 		"%s协议　XP %d/%d\n"
@@ -837,41 +818,6 @@ func _refresh_all() -> void:
 	_maybe_show_extraction_tutorial()
 
 
-func _refresh_reachable_nodes() -> void:
-	if state == null or state.board == null:
-		board_view.set_reachable_coords([])
-		return
-	var player_coord: Array = state.player.get("coord", [])
-	var available_ap := int(state.player.get("action_points", 0))
-	var movement_pattern: Dictionary = Config.get_catalog_entry("movement", selected_movement_id)
-	var reachable: Array = []
-	for coord in state.board.get_active_coords():
-		if coord == player_coord:
-			continue
-		var cell: Dictionary = state.board.get_cell(coord)
-		if not bool(cell.get("revealed", false)):
-			continue
-		var preview: Dictionary = MovementResolverScript.preview(
-			state.board,
-			player_coord,
-			coord,
-			movement_pattern
-		)
-		if bool(preview.get("valid", false)) and int(preview.get("ap_cost", 0)) <= available_ap:
-			reachable.append(coord.duplicate())
-	board_view.set_reachable_coords(reachable)
-
-
-func _segmented_meter(current: int, maximum: int, segments: int) -> String:
-	var safe_segments := maxi(1, segments)
-	var ratio := clampf(float(current) / float(maxi(1, maximum)), 0.0, 1.0)
-	var filled := clampi(ceili(ratio * safe_segments), 0, safe_segments)
-	var meter := ""
-	for index in safe_segments:
-		meter += "▰" if index < filled else "▱"
-	return meter
-
-
 func _refresh_protocol_badge(protocol_name: String) -> void:
 	var colors := {
 		"pity": Color("#F0A83A"),
@@ -880,11 +826,11 @@ func _refresh_protocol_badge(protocol_name: String) -> void:
 	}
 	var accent: Color = colors.get(str(state.protocol_id), Color("#36C7D8"))
 	protocol_badge_text.text = "◆ %s协议" % protocol_name
-	protocol_badge_text.add_theme_color_override("font_color", accent.lightened(0.2))
+	protocol_badge_text.add_theme_color_override("font_color", accent.darkened(0.22))
 	protocol_badge_text.add_theme_font_size_override("font_size", 13)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(accent, 0.12)
-	style.border_color = accent
+	style.bg_color = Color(accent, 0.08)
+	style.border_color = accent.darkened(0.12)
 	style.set_border_width_all(1)
 	style.border_width_left = 4
 	style.set_corner_radius_all(1)
