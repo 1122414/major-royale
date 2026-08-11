@@ -111,6 +111,8 @@ func _ready() -> void:
 	)
 	back_button.pressed.connect(func(): GameState.change_screen(GameState.Screen.WORLD_SELECT))
 	_select_protocol("pity")
+	_configure_focus_navigation()
+	start_button.tooltip_text = "使用当前玩法、难度与合同创建一局新远征。"
 
 
 func _select_protocol(protocol_id: String) -> void:
@@ -125,6 +127,33 @@ func _select_protocol(protocol_id: String) -> void:
 	]
 	protocol_detail.tooltip_text = "%s\n%s\n战斗主动：%s" % [str(info.name), str(info.summary), str(info.skill)]
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
+
+
+func _configure_focus_navigation() -> void:
+	## 键盘与手柄按画面阅读顺序移动：玩法 → 配置 → 合同 → 开始。
+	for index in protocol_buttons.size():
+		var button := protocol_buttons[index]
+		button.focus_neighbor_left = protocol_buttons[maxi(0, index - 1)].get_path()
+		button.focus_neighbor_right = protocol_buttons[mini(protocol_buttons.size() - 1, index + 1)].get_path()
+		button.focus_neighbor_bottom = difficulty_option.get_path()
+	difficulty_option.focus_neighbor_top = protocol_buttons[0].get_path()
+	difficulty_option.focus_neighbor_right = advanced_button.get_path()
+	difficulty_option.focus_neighbor_bottom = contract_option.get_path()
+	advanced_button.focus_neighbor_left = difficulty_option.get_path()
+	advanced_button.focus_neighbor_top = protocol_buttons[2].get_path()
+	advanced_button.focus_neighbor_bottom = contract_option.get_path()
+	contract_option.focus_neighbor_top = difficulty_option.get_path()
+	contract_option.focus_neighbor_bottom = start_button.get_path()
+
+	var action_buttons: Array[Button] = [back_button, armory_button]
+	if resume_button.visible:
+		action_buttons.append(resume_button)
+	action_buttons.append(start_button)
+	for index in action_buttons.size():
+		var button := action_buttons[index]
+		button.focus_neighbor_left = action_buttons[maxi(0, index - 1)].get_path()
+		button.focus_neighbor_right = action_buttons[mini(action_buttons.size() - 1, index + 1)].get_path()
+		button.focus_neighbor_top = contract_option.get_path()
 
 
 func _toggle_advanced_config(enabled: bool) -> void:

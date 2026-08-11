@@ -100,6 +100,7 @@ var _feedback_lock := false
 var _feedback_release_tween: Tween = null
 var _pending_outcome_impact_delay := 0.0
 var _impact_display_snapshot: Dictionary = {}
+var _initial_card_focus_assigned := false
 
 const TARGET_CURVE_SAMPLES := 25
 
@@ -503,7 +504,7 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	match mode:
 		"targeting":
 			text = (
-				"步骤 2/2 · 打出【%s】\n点击立即结算；攻击牌也可拖向敌人" % (detail if not detail.is_empty() else "所选卡牌")
+				"步骤 2/2 · 打出【%s】\n点击或按确认键立即打出；攻击牌也可拖向敌人" % (detail if not detail.is_empty() else "所选卡牌")
 				if is_extraction
 				else "瞄准 · %s" % (detail if not detail.is_empty() else "锁定敌方节点")
 			)
@@ -1135,6 +1136,12 @@ func _rebuild_hand() -> void:
 	_card_drag_active = false
 	_target_card = null
 	_hide_target_line()
+	var previous_focus_owner := get_viewport().gui_get_focus_owner()
+	var should_restore_card_focus := (
+		not _initial_card_focus_assigned
+		or previous_focus_owner == null
+		or hand_container.is_ancestor_of(previous_focus_owner)
+	)
 	while hand_container.get_child_count() > 0:
 		var child: Node = hand_container.get_child(0)
 		hand_container.remove_child(child)
@@ -1156,11 +1163,9 @@ func _rebuild_hand() -> void:
 	hand_container.offset_bottom = 708.0
 
 	hand_container.add_theme_constant_override("separation", int(sep))
-	var first_card_view: Control = null
+	var card_views: Array[Control] = []
 	for i in n:
 		var card_view: Control = CARD_VIEW_SCENE.instantiate()
-		if first_card_view == null:
-			first_card_view = card_view
 		card_view.custom_minimum_size = Vector2(
 			card_w,
 			188.0 if GameState.current_world_id == "meme_extraction" else 200.0
@@ -1177,12 +1182,52 @@ func _rebuild_hand() -> void:
 		card_view.drag_ended.connect(_on_card_drag_ended.bind(card_view))
 		card_view.mouse_entered.connect(_on_card_hover.bind(card_view))
 		card_view.mouse_exited.connect(_on_card_unhover.bind(card_view))
+		card_view.focus_entered.connect(_on_card_hover.bind(card_view))
+		card_view.focus_exited.connect(_on_card_unhover.bind(card_view))
 		var fan_center := float(n - 1) * 0.5
 		card_view.rotation = deg_to_rad(clampf((float(i) - fan_center) * 3.6, -10.0, 10.0))
 		hand_container.add_child(card_view)
+		card_views.append(card_view)
 	call_deferred("_apply_hand_fan")
-	if first_card_view != null and not Input.get_connected_joypads().is_empty():
-		first_card_view.call_deferred("grab_focus")
+	_configure_hand_focus_navigation(card_views)
+	var preferred_index := _preferred_card_focus_index()
+	if (
+		should_restore_card_focus
+		and preferred_index >= 0
+		and preferred_index < card_views.size()
+	):
+		_initial_card_focus_assigned = true
+		card_views[preferred_index].call_deferred("grab_focus")
+
+
+func _preferred_card_focus_index() -> int:
+	for index in _battle.player.hand.size():
+		if _battle.can_play_card(index) and _battle.is_card_recommended(_battle.player.hand[index]):
+			return index
+	for index in _battle.player.hand.size():
+		if _battle.can_play_card(index):
+			return index
+	return 0 if not _battle.player.hand.is_empty() else -1
+
+
+func _configure_hand_focus_navigation(card_views: Array[Control]) -> void:
+	if card_views.is_empty():
+		return
+	for index in card_views.size():
+		var card := card_views[index]
+		card.focus_neighbor_left = card_views[maxi(0, index - 1)].get_path()
+		card.focus_neighbor_right = (
+			end_turn_button.get_path()
+			if index == card_views.size() - 1
+			else card_views[index + 1].get_path()
+		)
+		card.focus_neighbor_top = skill_button.get_path()
+		card.focus_neighbor_bottom = end_turn_button.get_path()
+	var last_card: Control = card_views.back() as Control
+	skill_button.focus_neighbor_left = last_card.get_path()
+	skill_button.focus_neighbor_bottom = end_turn_button.get_path()
+	end_turn_button.focus_neighbor_left = last_card.get_path()
+	end_turn_button.focus_neighbor_top = skill_button.get_path()
 
 
 func _apply_hand_fan() -> void:

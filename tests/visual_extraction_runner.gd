@@ -95,6 +95,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
 		await get_tree().create_timer(0.1).timeout
 		assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
+		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
+		assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -280,8 +282,12 @@ func _validate_layout(screen: Node) -> void:
 		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
 		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
 		if interaction_state.is_empty():
-			assert("步骤 1/2" in decision_label.text, "战斗首帧必须告诉玩家先做什么")
-			assert("★" in decision_label.text, "战斗引导必须引用卡牌实际使用的★推荐标记")
+			var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
+			assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
+			var focused_index := int(focus_owner.get("card_index"))
+			assert(focused_index == screen._preferred_card_focus_index(), "战斗首帧必须优先聚焦推荐且可支付的手牌")
+			assert("步骤 2/2" in decision_label.text and "确认键" in decision_label.text, "聚焦推荐牌后必须直接告诉玩家如何打出")
+			assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":
 		var board_view := screen.get_node_or_null(
@@ -309,8 +315,12 @@ func _validate_layout(screen: Node) -> void:
 		var seed_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Seed") as LineEdit
 		var tester_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Tester") as LineEdit
 		assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
+		assert("第 2 步" in subtitle.text and "开始远征" in subtitle.text, "行前整备必须一次展示完整两步流程")
 		assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
 		assert(advanced_button != null and advanced_button.visible, "种子与测试编号必须保留可发现的高级入口")
+		assert(screen.protocol_buttons[0].focus_neighbor_right == screen.protocol_buttons[1].get_path(), "玩法选择必须支持横向焦点导航")
+		assert(screen.protocol_buttons[0].focus_neighbor_bottom == screen.difficulty_option.get_path(), "玩法选择必须能向下进入配置")
+		assert(screen.contract_option.focus_neighbor_bottom == screen.start_button.get_path(), "合同确认后必须能直接到达开始按钮")
 		if interaction_state == "advanced":
 			assert(seed_edit != null and seed_edit.visible, "展开高级设置后必须显示世界种子")
 			assert(tester_edit != null and tester_edit.visible, "展开高级设置后必须显示记录编号")

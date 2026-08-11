@@ -592,6 +592,10 @@ func _test_extraction_map_scene() -> void:
 	var board_view: Variant = scene.get_node("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
+	var initial_objective_detail := scene.get_node(
+		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
+	) as Label
+	assert("确认键" in initial_objective_detail.text, "地图首帧第二步必须同时说明鼠标与键盘确认入口")
 	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")
 	assert(
 		board_view._player_icon.resource_path.ends_with("mimo_south.png"),
@@ -736,6 +740,7 @@ func _test_extraction_map_scene() -> void:
 	state.board.cells[event_index]["payload_id"] = "mx_event_broken_index"
 	state.board.cells[event_index]["reward_state"] = "available"
 	state.board.cells[event_index]["revealed"] = true
+	state.board.cells[event_index]["zone"] = "outer"
 	var tick_before_click: int = state.world_tick
 	var selected_before_hover: Array = scene.dossier_coord.duplicate()
 	var hover := InputEventMouseMotion.new()

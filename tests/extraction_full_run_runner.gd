@@ -191,7 +191,10 @@ func _start_controlled_battle(state: Variant, entity_id: String) -> void:
 
 func _assert_battle_guidance(battle: Node) -> void:
 	var decision := battle.get_node("DecisionRibbon/StateLabel") as Label
-	assert("步骤 1/2" in decision.text, "战斗首帧必须告诉玩家先选牌")
+	var focus_owner := battle.get_viewport().gui_get_focus_owner() as Control
+	assert("步骤 2/2" in decision.text and "确认键" in decision.text, "战斗首帧必须直接告诉玩家如何打出推荐牌")
+	assert(focus_owner != null and battle.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须把焦点放在可操作手牌上")
+	assert(int(focus_owner.get("card_index")) == battle._preferred_card_focus_index(), "战斗首帧必须聚焦推荐且可支付的手牌")
 	assert(not battle._enemy_intent_value.text.is_empty(), "战斗必须显示敌方行动名称")
 	assert(not battle._enemy_intent_detail.text.is_empty(), "战斗必须显示敌方行动结果")
 	assert(not battle._enemy_intent_hint.text.is_empty(), "战斗必须显示风险或应对建议")

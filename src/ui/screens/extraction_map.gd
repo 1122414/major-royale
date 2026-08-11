@@ -816,11 +816,11 @@ func _refresh_objective_guide() -> void:
 		}.get(str(current_preview.get("risk", "medium")), "未知"))
 		objective_step.text = "步骤 2/2"
 		objective_title.text = "%s：%s" % ["确认接战" if target_has_enemy else "确认进入", dossier_title.text]
-		objective_detail.text = "消耗 %d AP · 推进 %d Tick · %s风险；点击右侧“%s”" % [
+		objective_detail.text = "右侧“%s”或再按确认键 · %d AP · %d Tick · %s风险" % [
+			"接战" if target_has_enemy else "进入",
 			int(current_preview.get("ap_cost", 0)),
 			int(current_preview.get("world_ticks", 0)),
 			str(risk_name),
-			"接战" if target_has_enemy else "进入",
 		]
 		return
 	objective_step.text = "步骤 1/2"
