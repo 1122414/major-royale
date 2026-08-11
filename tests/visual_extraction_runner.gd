@@ -280,7 +280,12 @@ func _apply_interaction_state(screen: Node) -> void:
 	elif interaction_state == "feedback" and screen_id == "map":
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 		if board != null:
-			var destination: Array = screen.dossier_coord.duplicate()
+			var destination: Array = (
+				screen.dossier_coord.duplicate()
+				if screen.dossier_known
+				else screen._initial_dossier_coord()
+			)
+			screen._preview_target(destination)
 			var origin: Array = GameState.extraction_run_state.player.get("coord", []).duplicate()
 			board.play_route_feedback(origin, destination, str(screen.current_preview.get("path_mode", "trace")))
 			board.pulse_selection(destination)
@@ -741,6 +746,12 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
 		_visual_assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
 		_visual_assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
+		if interaction_state.is_empty():
+			_visual_assert(screen.current_preview.is_empty(), "地图首帧不得替玩家自动选择路线")
+			_visual_assert(not screen.dossier_known, "地图首帧档案必须等待玩家选择")
+			_visual_assert(screen.objective_step.text == "步骤 1/2", "地图首帧必须先教玩家选择节点")
+			_visual_assert(screen.dossier_enter_button.disabled, "选择节点前进入按钮必须禁用")
+			_visual_assert(screen.dossier_enter_button.text == "先选择青色节点", "等待态按钮必须说明第一步")
 		if interaction_state == "tutorial":
 			var tutorial_rect: Rect2 = screen.tutorial_panel.get_global_rect()
 			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()

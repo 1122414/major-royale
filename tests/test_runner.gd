@@ -625,7 +625,15 @@ func _test_extraction_map_scene() -> void:
 	var initial_objective_detail := scene.get_node(
 		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 	) as Label
-	assert("确认键" in initial_objective_detail.text, "地图首帧第二步必须同时说明鼠标与键盘确认入口")
+	assert(scene.objective_step.text == "步骤 1/2", "地图首帧必须从玩家主动选择开始")
+	assert(scene.current_preview.is_empty(), "地图首帧不得替玩家自动完成节点预览")
+	assert(not scene.dossier_known, "地图首帧档案必须等待玩家选择目标")
+	assert(scene.dossier_enter_button.disabled, "玩家选择目标前不得提前开放进入按钮")
+	assert(scene.dossier_enter_button.text == "先选择青色节点", "等待态主按钮必须说明第一步")
+	assert(
+		"鼠标" in initial_objective_detail.text and "方向键" in initial_objective_detail.text,
+		"地图首帧必须同时说明鼠标与键盘选择入口"
+	)
 	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
 	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
 	for index in range(1, scene.movement_buttons.size()):
@@ -663,6 +671,11 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.dossier_coord == idle_dossier_before, "空闲提示不得改变节点选择")
 	assert(get_viewport().gui_get_focus_owner() == idle_focus_before, "空闲提示不得抢走键盘或手柄焦点")
 	scene._cancel_objective_feedback()
+	var first_target: Array = scene._initial_dossier_coord()
+	scene._preview_target_from_input(first_target)
+	assert(bool(scene.current_preview.get("valid", false)), "首局推荐节点必须可执行")
+	assert(scene.objective_step.text == "步骤 2/2", "玩家主动选择节点后才可进入确认步骤")
+	assert(not scene.dossier_enter_button.disabled, "玩家主动选择合法节点后必须开放进入按钮")
 	scene._preview_target(entity_coord)
 	assert(scene.dossier_category.text.contains("敌方棋子"), "选中敌人时档案必须明确这是会行动的棋子")
 	assert(
@@ -1077,8 +1090,9 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 					)
 					assert(
 						node_clearance >= -0.25,
-						"布局种子%d的敌方棋子外框不得覆盖其他固定节点：%s / %s，净距 %.2f" % [
+						"布局种子%d的敌方棋子%s外框不得覆盖其他固定节点：%s / %s，净距 %.2f" % [
 							int(layout_seed),
+							str(entity.get("id", "")),
 							str(entity_coord),
 							str(other_coord),
 							node_clearance,

@@ -21,6 +21,7 @@ const ENTITY_TOKEN_RADIUS := 12.5
 const ENTITY_COMPACT_RADIUS := 9.5
 const ENTITY_TOKEN_MIN_SPACING := 40.0
 const ENTITY_PLAYER_MIN_SPACING := 40.0
+const ENTITY_NODE_SELECTION_MARGIN := 2.5
 const ENTITY_COUNTER_FONT_SIZE := 12
 const ENTITY_COUNTER_HEIGHT := 19.0
 const ENTITY_BADGE_FONT_SIZE := 10
@@ -1764,7 +1765,10 @@ func _active_node_visual_radii() -> Dictionary:
 		if not bool(cell.get("active", false)):
 			continue
 		var coord: Array = cell.get("coord", [])
-		radii[board.coord_key(coord)] = _cell_visual_radius(cell, coord == cursor_coord)
+		# 敌方棋子位置不能随游标重排，因此统一为每个节点预留选中态增量。
+		radii[board.coord_key(coord)] = (
+			_cell_visual_radius(cell, false) + ENTITY_NODE_SELECTION_MARGIN
+		)
 	return radii
 
 
@@ -1800,6 +1804,11 @@ func _entity_token_candidates(
 	for direction_index in 8:
 		var angle := -PI * 0.375 + TAU * float(direction_index) / 8.0
 		offsets.append(Vector2(cos(angle), sin(angle)) * far_radius)
+	# 极密簇只在近环与远环都无合法位置时使用逃逸环，宁可拉长归属线也不覆盖节点。
+	var escape_radius := ENTITY_TOKEN_OFFSET * 3.35
+	for direction_index in 24:
+		var angle := -PI * 0.5 + TAU * float(direction_index) / 24.0
+		offsets.append(Vector2(cos(angle), sin(angle)) * escape_radius)
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-(ENTITY_TOKEN_RADIUS + 3.0))
 	var coord_key: String = board.coord_key(coord)

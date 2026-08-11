@@ -230,6 +230,9 @@ func _on_idle_hint_timeout() -> void:
 			dossier_title.text,
 		]
 		detail_text = "按确认键或点击右侧按钮；等待不会自动推进世界 Tick"
+	elif _is_first_move_guided():
+		# 首局只提示推荐节点，不替玩家完成选择。第一次选择必须由玩家自己做出。
+		pulse_coord = _initial_dossier_coord()
 	if not pulse_coord.is_empty():
 		board_view.pulse_selection(pulse_coord)
 	_show_objective_feedback(
@@ -907,6 +910,9 @@ func _preview_target(coord: Array) -> void:
 func _refresh_archive_dossier() -> void:
 	if dossier_panel == null or state == null:
 		return
+	if not dossier_known:
+		_refresh_empty_dossier()
+		return
 	var cell: Dictionary = state.board.get_cell(dossier_coord) if dossier_known else {}
 	var is_revealed := dossier_known and not cell.is_empty() and bool(cell.get("revealed", false))
 	var node_type := str(cell.get("node_type", "empty")) if not cell.is_empty() else ""
@@ -1052,6 +1058,29 @@ func _refresh_archive_dossier() -> void:
 	)
 
 
+func _refresh_empty_dossier() -> void:
+	dossier_category.text = "节点档案 / 等待选择"
+	dossier_title.text = "选择青色节点"
+	dossier_version.text = "ROUTE PREVIEW"
+	dossier_risk.visible = false
+	dossier_meta.text = "距离 —　·　消耗 — AP\nTick +—　·　噪声 +—"
+	dossier_section.text = (
+		"地图节点整局固定。单击任一青色发光节点，先查看路线代价与敌方行动，"
+		+ "再确认是否进入。"
+	)
+	for loot_icon in dossier_loot_icons:
+		loot_icon.modulate = Color(0.55, 0.6, 0.62, 0.28)
+	dossier_route.text = "路线预览 · 等待目标"
+	dossier_route_from.text = "◆"
+	dossier_route_from.tooltip_text = "当前位置"
+	dossier_route_to.text = "?"
+	dossier_route_to.tooltip_text = "尚未选择目标"
+	dossier_route_arrow.text = "┄┄┄"
+	dossier_route_arrow.add_theme_color_override("font_color", Color("#7d8584"))
+	dossier_enter_button.text = "先选择青色节点"
+	dossier_enter_button.disabled = true
+
+
 func _refresh_objective_guide() -> void:
 	if objective_ribbon == null or state == null:
 		return
@@ -1116,7 +1145,7 @@ func _refresh_objective_guide() -> void:
 		return
 	objective_step.text = "步骤 1/2"
 	objective_title.text = "选择一个青色发光节点"
-	objective_detail.text = "青色描边=当前可达；节点位置整局固定，红色五边形敌人会行动"
+	objective_detail.text = "鼠标单击青色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"
 
 
 func _select_target(coord: Array) -> void:
@@ -1395,7 +1424,10 @@ func _refresh_all() -> void:
 		)
 		else _initial_dossier_coord()
 	)
-	_preview_target(recommended_coord)
+	if _is_first_move_guided() and recommended_coord != state.player.get("coord", []):
+		_preview_target([])
+	else:
+		_preview_target(recommended_coord)
 	_refresh_archive_dossier()
 	_refresh_objective_guide()
 	_maybe_show_extraction_tutorial()
