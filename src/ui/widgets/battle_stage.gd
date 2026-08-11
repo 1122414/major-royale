@@ -6,6 +6,7 @@ const ATTACK_IMPACT_DELAY_SECONDS := 0.14
 const FEEDBACK_ANCHOR_Y_RATIO := 0.52
 const FEEDBACK_MIN_ANCHOR_Y := 120.0
 const FEEDBACK_RISE_DISTANCE := 46.0
+const FEEDBACK_STACK_SPACING := 40.0
 
 @onready var player_figure: TextureRect = $PlayerFigure
 @onready var enemy_figure: TextureRect = $EnemyFigure
@@ -147,12 +148,30 @@ func play_attack(from_player: bool, impact_callback: Callable = Callable()) -> v
 	hit_tween.tween_property(defender, "modulate", Color.WHITE, 0.12)
 
 
+func _next_feedback_slot(on_enemy: bool) -> int:
+	var occupied_slots := {}
+	for child in get_children():
+		if (
+			child is Label
+			and child.has_meta("battle_feedback_enemy")
+			and bool(child.get_meta("battle_feedback_enemy")) == on_enemy
+		):
+			occupied_slots[int(child.get_meta("battle_feedback_slot", 0))] = true
+	var slot := 0
+	while occupied_slots.has(slot):
+		slot += 1
+	return slot
+
+
 func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
 	var target: Control = enemy_figure if on_enemy else player_figure
 	if not is_instance_valid(target):
 		return
+	var stack_slot := _next_feedback_slot(on_enemy)
 	var label := Label.new()
 	label.text = text
+	label.set_meta("battle_feedback_enemy", on_enemy)
+	label.set_meta("battle_feedback_slot", stack_slot)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
@@ -167,7 +186,7 @@ func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
 	)
 	label.global_position = target.global_position + Vector2(
 		target.size.x * 0.35,
-		feedback_anchor_y
+		feedback_anchor_y + float(stack_slot) * FEEDBACK_STACK_SPACING
 	)
 	var end_position := label.position + Vector2(0, -FEEDBACK_RISE_DISTANCE)
 	var tween := create_tween().set_parallel(true)

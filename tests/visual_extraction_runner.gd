@@ -263,6 +263,49 @@ func _apply_interaction_state(screen: Node) -> void:
 			and not feedback_label.get_global_rect().intersects(decision_safe_rect),
 			"敌方结算数字整个上浮轨迹都必须避开常驻战斗信息"
 		)
+	elif interaction_state == "feedback_stack" and screen_id == "battle":
+		var compound_hand: Array[Resource] = [Config.cards["satire"] as Resource]
+		screen._battle.player.hand = compound_hand
+		screen._battle.energy = 3
+		screen._battle.enemy.shield = 0
+		screen._battle.enemy.statuses.clear()
+		screen._update_ui()
+		await get_tree().process_frame
+		screen._on_card_clicked(0)
+		await get_tree().create_timer(0.17).timeout
+		await get_tree().process_frame
+		var feedback_labels: Array[Label] = []
+		for child in screen.battle_stage.get_children():
+			if child is Label:
+				feedback_labels.append(child as Label)
+		_visual_assert(feedback_labels.size() >= 2, "复合攻击必须同时显示数值与状态两条结算反馈")
+		var intent_safe_rect: Rect2 = screen._enemy_intent_badge.get_global_rect().grow(8.0)
+		var decision_safe_rect: Rect2 = screen.decision_ribbon.get_global_rect().grow(8.0)
+		for feedback_label in feedback_labels:
+			_visual_assert(
+				not feedback_label.get_global_rect().intersects(intent_safe_rect)
+				and not feedback_label.get_global_rect().intersects(decision_safe_rect),
+				"复合攻击的每条浮动反馈都必须避开常驻战斗信息"
+			)
+		for first_index in feedback_labels.size():
+			for second_index in range(first_index + 1, feedback_labels.size()):
+				_visual_assert(
+					not feedback_labels[first_index].get_global_rect().grow(4.0).intersects(
+						feedback_labels[second_index].get_global_rect().grow(4.0)
+					),
+					"同一目标的数值与状态浮字之间必须保留至少8px间距"
+				)
+		await get_tree().create_timer(0.5).timeout
+		for first_index in feedback_labels.size():
+			for second_index in range(first_index + 1, feedback_labels.size()):
+				_visual_assert(
+					is_instance_valid(feedback_labels[first_index])
+					and is_instance_valid(feedback_labels[second_index])
+					and not feedback_labels[first_index].get_global_rect().grow(4.0).intersects(
+						feedback_labels[second_index].get_global_rect().grow(4.0)
+					),
+					"并发战斗反馈整个上浮轨迹都不得互相覆盖"
+				)
 	elif interaction_state == "post_resolution" and screen_id == "battle":
 		var attack_index := 0
 		for index in screen._battle.player.hand.size():
