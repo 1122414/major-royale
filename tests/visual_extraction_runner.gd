@@ -816,6 +816,10 @@ func _apply_interaction_state(screen: Node) -> void:
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()
 		await get_tree().process_frame
+		screen._select_movement("mx_line_dash")
+		await get_tree().process_frame
+		_visual_assert(screen.selected_movement_id == "mx_line_dash", "高级移动视觉态必须实际选中直线推进")
+		_visual_assert(screen.objective_step.text == "移动协议", "切换高级移动后必须显示协议确认反馈")
 	elif interaction_state == "advanced" and screen_id == "prep":
 		screen.advanced_button.button_pressed = true
 		screen._toggle_advanced_config(true)
@@ -1109,7 +1113,9 @@ func _validate_layout(screen: Node) -> void:
 			if not movement_button.visible:
 				continue
 			_visual_assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
-			_visual_assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
+			_visual_assert(movement_button.size.y >= 40.0, "PC地图移动协议双行点击目标不得低于40px")
+			_visual_assert("\n" in movement_button.text, "移动协议必须用第二行持续展示关键规则")
+			_visual_assert("AP" in movement_button.tooltip_text and "Tick" in movement_button.tooltip_text and "噪声" in movement_button.tooltip_text, "移动协议悬浮说明必须展示完整行动成本")
 		_visual_assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
 		_visual_assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
 		if interaction_state.is_empty():

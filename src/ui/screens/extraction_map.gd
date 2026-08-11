@@ -337,7 +337,7 @@ func _build_archive_dossier() -> void:
 	movement_rail.add_theme_constant_override("separation", 3)
 	for button in movement_buttons:
 		button.reparent(movement_rail)
-		button.custom_minimum_size = Vector2(0, 32 if compact_layout else 40)
+		button.custom_minimum_size = Vector2(0, 42 if compact_layout else 46)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 12 if compact_layout else 13)
 	for child in side_vbox.get_children():
@@ -1340,6 +1340,13 @@ func _select_movement(movement_id: String) -> void:
 	_preview_target(dossier_coord if dossier_known else board_view.cursor_coord)
 	if dossier_known:
 		board_view.pulse_selection(dossier_coord)
+	_show_objective_feedback(
+		"移动协议",
+		"已选：%s" % str(pattern.get("display_name", movement_id)),
+		_movement_rule_detail(movement_id),
+		Color("#65d8cb"),
+		1.2
+	)
 	board_view.grab_focus()
 
 
@@ -2156,15 +2163,21 @@ func _refresh_movement_buttons() -> void:
 		var available := index == 0 or charges > 0
 		var suffix := ""
 		if bool(pattern.get("consumes_item", false)):
-			suffix = "×%d" % charges
+			suffix = " ×%d" % charges
 		movement_buttons[index].visible = index == 0 or (not first_move_guided and available)
 		movement_buttons[index].text = (
-			"八邻步行 · 首次推荐"
+			"八邻步行\n1格 · 首次推荐"
 			if first_move_guided and index == 0
-			else "%s%s" % [compact_names[index], suffix]
+			else "%s%s\n%s" % [
+				compact_names[index],
+				suffix,
+				_movement_button_summary(movement_id),
+			]
 		)
-		movement_buttons[index].tooltip_text = "%d · %s" % [
-			index + 1, str(pattern.get("display_name", movement_id)),
+		movement_buttons[index].tooltip_text = "%d · %s\n%s" % [
+			index + 1,
+			str(pattern.get("display_name", movement_id)),
+			_movement_rule_detail(movement_id),
 		]
 		movement_buttons[index].disabled = (
 			bool(pattern.get("consumes_item", false))
@@ -2195,6 +2208,47 @@ func _refresh_movement_buttons() -> void:
 		movement_buttons[index].add_theme_color_override("font_pressed_color", Color.WHITE)
 		movement_buttons[index].add_theme_color_override("font_disabled_color", Color("#6f7c7d"))
 	_refresh_board_reachability()
+
+
+func _movement_button_summary(movement_id: String) -> String:
+	match movement_id:
+		"mx_walk":
+			return "邻近1格 · 噪0"
+		"mx_line_dash":
+			return "2–3格 · 噪+1"
+		"mx_phase_jump":
+			return "2–3格 · 噪+2"
+		"mx_anchor_teleport":
+			return "已揭示 · AP0"
+	return "规则见说明"
+
+
+func _movement_rule_detail(movement_id: String) -> String:
+	var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
+	if pattern.is_empty():
+		return "协议规则不可用"
+	var target_rule := "选择合法节点"
+	match str(pattern.get("target_rule", "")):
+		"adjacent_8":
+			target_rule = "邻近八方向1格"
+		"line":
+			target_rule = "八方向直线2–3格，路径须贯通"
+		"radius":
+			target_rule = "任意方向2–3格，目标须已揭示"
+		"any_revealed":
+			target_rule = "任意已揭示节点，不能落在敌人处"
+	var noise := int(pattern.get("noise", 0))
+	var detail := "%s · %d AP · +%d Tick · 噪声%s" % [
+		target_rule,
+		int(pattern.get("ap_cost", 0)),
+		int(pattern.get("world_ticks", 0)),
+		("+%d" % noise) if noise > 0 else "0",
+	]
+	if bool(pattern.get("consumes_item", false)):
+		var item_id := str(MOVEMENT_ITEM_IDS.get(movement_id, ""))
+		var item_name := str(Config.items.get(item_id, {}).get("name", "移动道具"))
+		detail += " · 消耗%s（持有%d）" % [item_name, _movement_item_count(movement_id)]
+	return detail
 
 
 func _is_first_move_guided() -> bool:
