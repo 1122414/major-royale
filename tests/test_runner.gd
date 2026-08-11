@@ -980,10 +980,21 @@ func _test_extraction_map_scene() -> void:
 		"地图行动后必须先显示真实世界结算回执，再恢复下一步引导"
 	)
 	assert(not scene._is_first_move_guided(), "首次移动完成后必须结束基础移动教学阶段")
-	for movement_button in scene.movement_buttons:
-		assert(movement_button.visible, "首次移动完成后必须解锁全部高级移动协议")
-	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
+	assert(scene.movement_buttons[0].visible, "首次移动完成后必须保留基础步行")
+	assert(scene.movement_buttons[1].visible, "首次移动后只应解锁已携带加速券的直线推进")
+	assert(not scene.movement_buttons[2].visible and not scene.movement_buttons[3].visible, "未持有道具的高级协议不得抢占首局界面")
+	assert("当前可用" in scene.movement_title_label.text, "移动栏必须说明只显示可用协议")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
+	scene._select_movement("mx_phase_jump")
+	assert(scene.selected_movement_id == "mx_walk", "数字快捷键不得选中未持有道具的隐藏协议")
+	assert(scene.objective_step.text == "协议未就绪", "误按隐藏协议必须说明如何解锁")
+	state.inventory.movement_items.append("mx_phase_key")
+	scene._refresh_movement_buttons()
+	assert(scene.movement_buttons[2].visible, "获得相位钥匙后必须自动显示相位跳跃")
+	assert(not scene.movement_buttons[3].visible, "获得相位钥匙不得顺带暴露锚点传送")
+	state.inventory.movement_items.erase("mx_phase_key")
+	scene._refresh_movement_buttons()
+	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
 	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
 	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
 	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
@@ -1761,6 +1772,10 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 		assert(started.inventory.deck.count(module_cards[protocol_id]) == 1, "协议模块牌必须且只能替换一张弹幕")
 		assert(started.inventory.deck.count("mx_barrage") == 3, "协议选择不得改变基础牌组规模")
 		assert(started.protocol.get("protocol_id") == protocol_id, "协议状态与一局选择必须一致")
+		assert(
+			started.inventory.movement_items == ["mx_acceleration_ticket"],
+			"首局必须只携带一张加速券，不得同时塞入三种高级位移"
+		)
 
 	GameState.start_extraction_run(81001, 0, "pity")
 	var pity_battle := _make_extraction_protocol_battle()

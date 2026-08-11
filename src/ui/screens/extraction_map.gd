@@ -820,7 +820,20 @@ func _select_movement(movement_id: String) -> void:
 		_show_objective_feedback(
 			"首次行动",
 			"先完成一次八邻步行",
-			"进入任一青色节点后，直线推进、相位跳跃与锚点传送会立即解锁",
+			"完成后显示已携带的直线推进；其他协议获得道具后再出现",
+			Color("#f0bc55")
+		)
+		board_view.grab_focus()
+		return
+	var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
+	if bool(pattern.get("consumes_item", false)) and not _has_movement_item(movement_id):
+		var item_id := str(MOVEMENT_ITEM_IDS.get(movement_id, ""))
+		var item_name := str(Config.items.get(item_id, {}).get("name", "对应移动道具"))
+		action_feedback.text = "未持有%s，%s尚未就绪。" % [item_name, str(pattern.get("display_name", movement_id))]
+		_show_objective_feedback(
+			"协议未就绪",
+			"先获得%s" % item_name,
+			"探索节点获得道具后，对应协议会自动出现",
 			Color("#f0bc55")
 		)
 		board_view.grab_focus()
@@ -1591,22 +1604,31 @@ func _refresh_protocol_badge(protocol_name: String) -> void:
 func _refresh_movement_buttons() -> void:
 	var compact_names: Array[String] = ["八邻步行", "直线推进", "相位跳跃", "锚点传送"]
 	var first_move_guided := _is_first_move_guided()
-	if first_move_guided:
+	if first_move_guided or (
+		selected_movement_id != "mx_walk"
+		and not _has_movement_item(selected_movement_id)
+	):
 		selected_movement_id = "mx_walk"
+	var available_advanced_count := 0
+	for movement_id_value in MOVEMENT_IDS.slice(1):
+		if _has_movement_item(str(movement_id_value)):
+			available_advanced_count += 1
 	if movement_title_label != null:
-		movement_title_label.text = (
-			"首次行动 · 先用基础移动"
-			if first_move_guided
-			else "移动协议"
-		)
+		if first_move_guided:
+			movement_title_label.text = "首次行动 · 先用基础移动"
+		elif available_advanced_count == 0:
+			movement_title_label.text = "移动方式 · 高级协议需道具"
+		else:
+			movement_title_label.text = "移动协议 · 仅显示当前可用"
 	for index in movement_buttons.size():
 		var movement_id := str(MOVEMENT_IDS[index])
 		var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
 		var charges := _movement_item_count(movement_id)
+		var available := index == 0 or charges > 0
 		var suffix := ""
 		if bool(pattern.get("consumes_item", false)):
 			suffix = "×%d" % charges
-		movement_buttons[index].visible = not first_move_guided or index == 0
+		movement_buttons[index].visible = index == 0 or (not first_move_guided and available)
 		movement_buttons[index].text = (
 			"八邻步行 · 首次推荐"
 			if first_move_guided and index == 0

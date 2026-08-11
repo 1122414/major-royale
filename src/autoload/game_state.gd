@@ -282,11 +282,8 @@ func start_extraction_run(
 			extraction_run_state.inventory.deck[barrage_index] = str(
 				module_cards.get(extraction_run_state.protocol_id, "mx_missed")
 			)
-	extraction_run_state.inventory["movement_items"] = [
-		"mx_acceleration_ticket",
-		"mx_phase_key",
-		"mx_teleport_beacon",
-	]
+	# 首局只教一种高级位移；其余协议在实际获得对应道具后再出现。
+	extraction_run_state.inventory["movement_items"] = ["mx_acceleration_ticket"]
 	extraction_run_state.inventory["battle_potion_ids"] = ["emergency_bandage"]
 	ExtractionSupportSystemScript.apply_profile_loadout(
 		extraction_run_state,

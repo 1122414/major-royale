@@ -840,7 +840,14 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
 		for index in screen.movement_buttons.size():
 			var movement_button := screen.movement_buttons[index] as Button
-			_visual_assert(movement_button.visible == (not first_move_guided or index == 0), "高级移动必须在首次移动后统一解锁")
+			var expected_movement_visible: bool = (
+				index == 0
+				or (
+					not first_move_guided
+					and screen._movement_item_count(str(screen.MOVEMENT_IDS[index])) > 0
+				)
+			)
+			_visual_assert(movement_button.visible == expected_movement_visible, "高级移动只能在持有对应道具时显示")
 			if not movement_button.visible:
 				continue
 			_visual_assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")

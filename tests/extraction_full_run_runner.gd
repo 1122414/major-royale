@@ -166,8 +166,9 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	assert(state.player.get("coord", []) == target and state.player.get("coord", []) != start_coord, "确认进入必须真实移动玩家")
 	assert(int(state.world_tick) == tick_before + 1, "一次地图移动只能推进一个Tick")
 	assert(not map._is_first_move_guided(), "完整流程首次移动后必须解除基础移动教学")
-	for movement_button in map.movement_buttons:
-		assert(movement_button.visible, "完整流程首次移动后必须开放全部高级移动协议")
+	assert(map.movement_buttons[0].visible, "完整流程首次移动后必须保留基础步行")
+	assert(map.movement_buttons[1].visible, "完整流程首步后必须只开放已携带的直线推进")
+	assert(not map.movement_buttons[2].visible and not map.movement_buttons[3].visible, "完整流程不得显示尚未获得道具的相位与传送")
 	assert(map.current_preview.is_empty(), "地图结算后不得替玩家自动预览下一段路线")
 	assert(not map.dossier_known, "地图结算后必须等待玩家重新选择节点")
 	assert(map.dossier_enter_button.disabled, "重新选择节点前不得允许连续确认自动赶路")
