@@ -312,8 +312,29 @@ func _apply_interaction_state(screen: Node) -> void:
 	elif interaction_state == "zoom" and screen_id == "map":
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 		if board != null:
+			var full_view_position: Vector2 = board._coord_to_position(
+				GameState.extraction_run_state.player.get("coord", [])
+			)
+			for _zoom_step in 8:
+				board.zoom_out()
+			board.pan_by(Vector2(-24, 12))
+			_visual_assert(
+				is_equal_approx(board.get_zoom_factor(), 1.0),
+				"完整路线网不得缩到节点互相覆盖的比例"
+			)
+			_visual_assert(board.pan_offset == Vector2.ZERO, "100%完整视野不得允许拖动固定节点网络")
+			_visual_assert(
+				board._coord_to_position(
+					GameState.extraction_run_state.player.get("coord", [])
+				).distance_to(full_view_position) <= 0.01,
+				"无效缩小与平移不得改变固定节点位置"
+			)
 			board.zoom_in()
 			board.pan_by(Vector2(-24, 12))
+			_visual_assert(
+				board.get_zoom_factor() > 1.0 and board.pan_offset != Vector2.ZERO,
+				"放大后必须保留地图平移能力"
+			)
 			await get_tree().process_frame
 	elif interaction_state == "feedback" and screen_id == "map":
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")

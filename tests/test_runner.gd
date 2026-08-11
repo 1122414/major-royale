@@ -908,6 +908,35 @@ func _test_extraction_map_scene() -> void:
 				]
 			)
 	assert(minimum_node_spacing >= 24.0, "可见地图节点不得堆叠，最小间距 %.2f" % minimum_node_spacing)
+	for _zoom_step in 8:
+		board_view.zoom_out()
+	assert(is_equal_approx(board_view.get_zoom_factor(), 1.0), "完整地图视野不得缩到100%以下")
+	var minimum_zoom_clearance := INF
+	var nearest_zoom_pair := ""
+	for first_index in displayed_coords.size():
+		for second_index in range(first_index + 1, displayed_coords.size()):
+			var zoom_clearance: float = (
+				board_view._coord_to_position(displayed_coords[first_index]).distance_to(
+					board_view._coord_to_position(displayed_coords[second_index])
+				)
+				- board_view._visual_clearance(displayed_coords[first_index])
+				- board_view._visual_clearance(displayed_coords[second_index])
+			)
+			if zoom_clearance < minimum_zoom_clearance:
+				minimum_zoom_clearance = zoom_clearance
+				nearest_zoom_pair = "%s / %s" % [
+					str(displayed_coords[first_index]),
+					str(displayed_coords[second_index]),
+				]
+	assert(
+		minimum_zoom_clearance >= -0.25,
+		"滚轮缩小后固定节点外框不得堆叠：净距 %.2f，最近 %s" % [
+			minimum_zoom_clearance,
+			nearest_zoom_pair,
+		]
+	)
+	print("TEST: 地图最小视野固定节点净距 %.2f" % minimum_zoom_clearance)
+	board_view.reset_view()
 	_test_extraction_layout_seed_coverage(board_view.size)
 	var objective_ribbon := scene.get_node(
 		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon"
@@ -928,9 +957,12 @@ func _test_extraction_map_scene() -> void:
 	shifted_pan.shift_pressed = true
 	shifted_pan.pressed = true
 	scene._unhandled_input(shifted_pan)
-	assert(board_view.pan_offset != pan_before, "Shift+WASD 必须只负责地图平移")
-	assert(board_view.cursor_coord == cursor_before_pan, "平移地图不得同时移动节点游标")
-	board_view.pan_offset = pan_before
+	assert(board_view.pan_offset == pan_before, "100%完整视野不得允许平移造成固定节点漂移")
+	board_view.zoom_in()
+	scene._unhandled_input(shifted_pan)
+	assert(board_view.pan_offset != pan_before, "放大后 Shift+WASD 必须平移地图")
+	assert(board_view.cursor_coord == cursor_before_pan, "放大后平移地图不得同时移动节点游标")
+	board_view.reset_view()
 	var movement_target: Array = []
 	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
 		if state.board.get_entity_at(candidate).is_empty():

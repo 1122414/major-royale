@@ -8,7 +8,7 @@ const VISUAL_GRID_SIZE := 9
 const LAYOUT_RELAXATION_STEPS := 144
 const LAYOUT_OVERLAP_EPSILON := 0.2
 const LAYOUT_CLEARANCE_MARGIN := 1.5
-const MIN_ZOOM := 0.72
+const MIN_ZOOM := 1.0
 const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
 const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
@@ -2461,8 +2461,11 @@ func _clamp_pan(value: Vector2) -> Vector2:
 	var rect: Rect2 = _projection_cache.get("rect", Rect2())
 	if rect.size == Vector2.ZERO:
 		return value
-	var max_x := maxf(0.0, (zoom_factor - 1.0) * rect.size.x * 0.5 + 36.0)
-	var max_y := maxf(0.0, (zoom_factor - 1.0) * rect.size.y * 0.5 + 36.0)
+	# 100% 已经展示完整路线网，继续缩小会压缩节点中心距，默认平移又会让固定节点
+	# 看起来像在漂移。只有放大后才开放平移，并保留少量边缘余量。
+	var overscroll := 36.0 if zoom_factor > MIN_ZOOM + 0.001 else 0.0
+	var max_x := maxf(0.0, (zoom_factor - 1.0) * rect.size.x * 0.5 + overscroll)
+	var max_y := maxf(0.0, (zoom_factor - 1.0) * rect.size.y * 0.5 + overscroll)
 	return Vector2(clampf(value.x, -max_x, max_x), clampf(value.y, -max_y, max_y))
 
 
@@ -2592,7 +2595,7 @@ func _node_label_rect(position: Vector2, text: String) -> Rect2:
 
 
 func _draw_map_legend() -> void:
-	var text := "⬡ 已解码　○ 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮缩放 · 中键拖拽"
+	var text := "⬡ 已解码　○ 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮放大 · 放大后中键拖拽"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
