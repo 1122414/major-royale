@@ -1621,6 +1621,10 @@ func _test_extraction_map_ai_and_deployment() -> void:
 
 func _test_extraction_encounter_roundtrip() -> void:
 	var active_state: Variant = _make_extraction_ai_state([1, 1])
+	var contested_safe_house_index: int = active_state.board.get_cell_index([2, 1])
+	assert(contested_safe_house_index >= 0, "追猎接战测试必须存在目标安全屋节点")
+	active_state.board.cells[contested_safe_house_index]["node_type"] = "safe_house"
+	active_state.board.cells[contested_safe_house_index]["reward_state"] = "available"
 	_add_extraction_test_entity(active_state, "active-target", "mx_cache_hound", [2, 1], 0)
 	active_state.inventory["movement_items"] = []
 	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
@@ -1665,6 +1669,10 @@ func _test_extraction_encounter_roundtrip() -> void:
 		Config.pets
 	)
 	assert(bool(battle_claim.get("claimed", false)), "击杀奖励选项必须可领取")
+	assert(
+		str(active_state.board.cells[contested_safe_house_index].get("reward_state", "")) == "available",
+		"追猎敌人在功能节点接战时，战后奖励不得顺带消耗安全屋服务"
+	)
 	var settled_restore: Variant = ExtractionRunStateScript.from_dict(active_state.to_dict())
 	assert(settled_restore != null and settled_restore.to_dict() == active_state.to_dict(), "战斗结算后的幂等键必须随存档恢复")
 

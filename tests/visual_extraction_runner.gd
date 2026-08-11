@@ -560,6 +560,51 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "事件记录必须降为次级按钮")
 		_visual_assert(not screen.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
 		_visual_assert(screen.objective_step.text == "步骤 1/2", "已处理事件后必须引导下一段路线")
+	elif interaction_state == "reward_receipt" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		_visual_assert(current_index >= 0, "奖励回执视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "safe_house"
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "available"
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.inventory["pending_reward_choices"] = {
+			"source_id": "visual-battle-reward",
+			"source_kind": "battle",
+			"coord": player_coord.duplicate(),
+			"choices": [{
+				"id": "visual-card-reward",
+				"kind": "card",
+				"content_id": "mx_barrage",
+				"card_type": "attack",
+				"name": "弹幕",
+				"description": "造成8点伤害。",
+			}],
+		}
+		screen._refresh_all()
+		screen._show_reward_choices()
+		await get_tree().process_frame
+		screen._select_interaction(0)
+		await get_tree().process_frame
+		_visual_assert(screen.objective_step.text == "战利回执", "奖励选择后必须显示战利回执")
+		_visual_assert("卡牌已入列：弹幕" in screen.objective_title.text, "奖励回执必须显示获得的卡牌")
+		_visual_assert("本局牌库" in screen.objective_detail.text, "奖励回执必须显示牌库变化")
+		_visual_assert("选择安全屋服务" in screen.objective_detail.text, "奖励回执必须衔接脚下安全屋的下一步")
+		_visual_assert(
+			str(GameState.extraction_run_state.board.cells[current_index].get("reward_state", "")) == "available",
+			"战斗奖励不得消费脚下安全屋服务"
+		)
+		_visual_assert(screen.node_action_button.visible, "仍可用的安全屋必须保留当前节点入口")
+	elif interaction_state == "resolved_safe_house" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		_visual_assert(current_index >= 0, "已耗尽安全屋视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "safe_house"
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "claimed"
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.inventory["cargo_items"] = []
+		screen._refresh_all()
+		_visual_assert(not screen.node_action_button.visible, "无装备可管理的已耗尽安全屋不得占用当前主任务")
+		_visual_assert(screen.objective_step.text == "步骤 1/2", "已耗尽安全屋必须直接引导下一段路线")
 	elif interaction_state == "current_start" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		screen._preview_target(player_coord)

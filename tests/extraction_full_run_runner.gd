@@ -235,11 +235,23 @@ func _claim_battle_card_reward(map: Node, state: Variant) -> void:
 			reward_index = index
 			break
 	assert(reward_index >= 0, "首场战斗必须给出可加入构筑的卡牌奖励")
+	var reward_content_id := str(map.interaction_actions[reward_index].get("content_id", ""))
+	var reward_card: Resource = Config.cards.get(reward_content_id) as Resource
+	var reward_name := str(reward_card.name) if reward_card != null else reward_content_id
 	var deck_size_before: int = int(state.inventory.get("deck", []).size())
 	map._select_interaction(reward_index)
 	await _wait_frames(2)
 	assert(state.inventory.get("deck", []).size() == deck_size_before + 1, "选择卡牌奖励必须立即强化本局牌组")
 	assert(state.inventory.get("pending_reward_choices", {}).is_empty(), "奖励选择后必须解除地图行动锁")
+	assert(map.objective_step.text == "战利回执", "奖励返回地图后必须保留可读的结算回执")
+	assert("卡牌已入列" in map.objective_title.text, "卡牌奖励回执必须明确已经加入本局牌库")
+	assert(
+		"本局牌库 %d 张" % int(state.inventory.get("deck", []).size()) in map.objective_detail.text,
+		"奖励回执必须给出变化后的牌库数量"
+	)
+	assert("下一步" in map.objective_detail.text, "奖励回执必须继续说明地图下一步")
+	assert(reward_name in map.objective_title.text, "奖励回执必须保留玩家刚选择的奖励名称")
+	assert(map.get_viewport().gui_get_focus_owner() == map.board_view, "奖励覆盖层关闭后必须把键盘焦点交还地图")
 
 
 func _complete_stable_extraction(map: Node, state: Variant) -> void:

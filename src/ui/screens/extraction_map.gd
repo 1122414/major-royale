@@ -1087,6 +1087,11 @@ func _current_node_action_text(node_type: String, cell: Dictionary) -> String:
 func _is_record_only_node_action(node_type: String, cell: Dictionary) -> bool:
 	if node_type == "loot" or node_type == "boss":
 		return true
+	if node_type == "safe_house" and str(cell.get("reward_state", "available")) != "available":
+		for raw_cargo in state.inventory.get("cargo_items", []) if state != null else []:
+			if raw_cargo is Dictionary and str(raw_cargo.get("catalog", "")) == "equipment":
+				return false
+		return true
 	return (
 		node_type in ["upgrade", "event", "treasure"]
 		and str(cell.get("reward_state", "available")) != "available"
@@ -1164,9 +1169,16 @@ func _refresh_objective_guide() -> void:
 				objective_detail.text = "货物已经带出，正在生成本局结算"
 		return
 	if node_action_button.visible and not node_action_button.disabled:
+		var current_coord: Array = state.player.get("coord", [])
+		var current_cell: Dictionary = state.board.get_cell(current_coord)
+		var current_node_type := str(current_cell.get("node_type", "empty"))
 		objective_step.text = "当前节点"
-		objective_title.text = node_action_button.text
-		objective_detail.text = "先处理脚下节点，再规划下一段路线"
+		objective_title.text = _current_node_action_text(current_node_type, current_cell)
+		objective_detail.text = (
+			"进入节点的 Tick 已结算；选择一项服务后再规划路线"
+			if current_node_type == "safe_house"
+			else "先处理脚下节点，再规划下一段路线"
+		)
 		return
 	if dossier_known and bool(current_preview.get("valid", false)):
 		var target_entity: Dictionary = state.board.get_entity_at(dossier_coord)
@@ -2142,6 +2154,62 @@ func _interaction_action_texture(action: Dictionary) -> Texture2D:
 	return null
 
 
+func _reward_claim_receipt(claimed: Dictionary) -> Dictionary:
+	var choice: Dictionary = claimed.get("choice", {})
+	var result: Dictionary = claimed.get("result", {})
+	var reward_name := str(choice.get("name", "回收奖励"))
+	var next_step := _next_step_after_reward()
+	match str(choice.get("kind", "")):
+		"card":
+			return {
+				"title": "卡牌已入列：%s" % reward_name,
+				"detail": "本局牌库 %d 张 · %s" % [
+					state.inventory.get("deck", []).size(),
+					next_step,
+				],
+			}
+		"relic":
+			return {
+				"title": "遗物已生效：%s" % reward_name,
+				"detail": "本局遗物 %d 件 · %s" % [
+					state.inventory.get("relic_ids", []).size(),
+					next_step,
+				],
+			}
+		"gold":
+			return {
+				"title": "回收代币已到账：+%d" % int(result.get("gold", choice.get("value", 0))),
+				"detail": "局内金币 %d · %s" % [
+					int(state.inventory.get("local_gold", 0)),
+					next_step,
+				],
+			}
+		"equipment", "pet":
+			if not state.inventory.get("pending_node_reward", {}).is_empty():
+				return {
+					"title": "货物待整理：%s" % reward_name,
+					"detail": "货舱空间不足 · 下一步：选择替换或放弃",
+				}
+			return {
+				"title": "回收物已封装：%s" % reward_name,
+				"detail": "已进入货舱，成功撤离后入库 · %s" % next_step,
+			}
+	return {
+		"title": "已获得：%s" % reward_name,
+		"detail": next_step,
+	}
+
+
+func _next_step_after_reward() -> String:
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		return "下一步：整理待装货物"
+	if node_action_button.visible and not node_action_button.disabled:
+		var coord: Array = state.player.get("coord", [])
+		var cell: Dictionary = state.board.get_cell(coord)
+		return "下一步：%s" % _current_node_action_text(str(cell.get("node_type", "empty")), cell)
+	return "下一步：选择一个青色发光节点继续路线"
+
+
 func _select_interaction(index: int) -> void:
 	if index < 0 or index >= interaction_actions.size():
 		return
@@ -2160,11 +2228,13 @@ func _select_interaction(index: int) -> void:
 			AudioManager.play_sfx("reward")
 			_close_interaction()
 			_refresh_all()
+			var receipt := _reward_claim_receipt(claimed)
 			_show_objective_feedback(
-				"回收完成",
-				"已获得：%s" % reward_name,
-				"奖励已经写入本局配置，地图行动重新开放",
-				Color("#f3c761")
+				"战利回执",
+				str(receipt.get("title", "已获得：%s" % reward_name)),
+				str(receipt.get("detail", "奖励已经写入本局配置")),
+				Color("#f3c761"),
+				2.6
 			)
 			if not state.inventory.get("pending_node_reward", {}).is_empty():
 				_show_cargo_resolution()

@@ -451,8 +451,16 @@ static func claim_reward_choice(
 	var coord: Array = pending.get("coord", [])
 	var index: int = state.board.get_cell_index(coord) if not coord.is_empty() else -1
 	if index >= 0:
-		state.board.cells[index]["reward_state"] = "claimed"
-		if str(pending.get("source_kind", "")) == "treasure":
+		var source_kind := str(pending.get("source_kind", ""))
+		var node_type := str(state.board.cells[index].get("node_type", "empty"))
+		# 追猎敌人可能在安全屋、商店等功能节点追上玩家。战后奖励只能结算敌人本身，
+		# 不能顺带消耗脚下节点的独立服务；固定战斗节点和秘藏才共享该结算状态。
+		if source_kind == "treasure" or (
+			source_kind in ["battle", "elite", "boss"]
+			and node_type in ["battle", "elite", "boss"]
+		):
+			state.board.cells[index]["reward_state"] = "claimed"
+		if source_kind == "treasure":
 			ContractSystemScript.add_progress(state, "open_treasure", 1)
 	state.inventory["pending_reward_choices"] = {}
 	return {"claimed": true, "choice": choice, "result": result}
