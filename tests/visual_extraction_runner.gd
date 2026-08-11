@@ -455,10 +455,16 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.reachable_coord_keys.size() > board.focus_reachable_coord_keys.size(),
 			"其余合法路线必须保留为次级可选状态"
 		)
-		_visual_assert(screen.objective_title.text.contains("3个重点候选"), "中央步骤必须把八选一压缩为三项重点选择")
+		_visual_assert(screen.objective_title.text.contains("候选A—C"), "中央步骤必须把三项重点候选对应到地图标签")
 		_visual_assert(screen.objective_detail.text.contains("细青仍可选"), "中央步骤必须说明次级节点并未被禁用")
 		_visual_assert(screen.dossier_route.text.contains("条可执行"), "等待态档案必须显示合法路线总数")
-		_visual_assert(screen.dossier_route_comparison.text.contains("重点高亮3条"), "等待态档案必须显示重点候选数量")
+		_visual_assert(screen.dossier_route_comparison.text.contains("候选A—C"), "等待态档案必须使用与地图相同的重点候选标签")
+		for focus_index in screen.focus_route_coords.size():
+			_visual_assert(
+				board.focus_candidate_label(screen.focus_route_coords[focus_index])
+					== ["A", "B", "C"][focus_index],
+				"地图必须完整绘制稳定的A—C候选标签"
+			)
 	elif interaction_state == "goal_exit" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.world_tick = 8
@@ -1102,6 +1108,10 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(
 			board_view.focus_reachable_coord_keys.size() == screen.focus_route_coords.size(),
 			"棋盘强高亮数量必须与流程候选清单一致"
+		)
+		_visual_assert(
+			board_view.focus_reachable_coord_order == screen.focus_route_coords,
+			"地图A—C候选标签顺序必须与路线评分顺序一致"
 		)
 		_visual_assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
 		if bool(screen.current_preview.get("valid", false)):

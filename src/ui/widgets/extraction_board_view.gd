@@ -26,6 +26,9 @@ const ENTITY_COUNTER_FONT_SIZE := 12
 const ENTITY_COUNTER_HEIGHT := 19.0
 const ENTITY_BADGE_FONT_SIZE := 10
 const ENTITY_BADGE_RADIUS := 5.8
+const FOCUS_CANDIDATE_BADGE_RADIUS := 10.0
+const FOCUS_CANDIDATE_BADGE_FONT_SIZE := 12
+const FOCUS_CANDIDATE_LABELS := ["A", "B", "C"]
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
@@ -51,6 +54,7 @@ var cursor_coord: Array = []
 var movement_preview: Dictionary = {}
 var reachable_coord_keys: Dictionary = {}
 var focus_reachable_coord_keys: Dictionary = {}
+var focus_reachable_coord_order: Array[Array] = []
 var displayed_coord_keys: Dictionary = {}
 var world_tick: int = 0
 var _hovered_coord: Array = []
@@ -116,6 +120,7 @@ func set_preview(preview: Dictionary) -> void:
 func set_reachable_coords(coords: Array, focus_coords: Array = []) -> void:
 	reachable_coord_keys.clear()
 	focus_reachable_coord_keys.clear()
+	focus_reachable_coord_order.clear()
 	if board != null:
 		for coord in coords:
 			reachable_coord_keys[board.coord_key(coord)] = true
@@ -124,7 +129,19 @@ func set_reachable_coords(coords: Array, focus_coords: Array = []) -> void:
 			var key: String = board.coord_key(coord)
 			if reachable_coord_keys.has(key):
 				focus_reachable_coord_keys[key] = true
+				focus_reachable_coord_order.append((coord as Array).duplicate())
 	queue_redraw()
+
+
+func focus_candidate_label(coord: Array) -> String:
+	for index in focus_reachable_coord_order.size():
+		if focus_reachable_coord_order[index] == coord:
+			return (
+				str(FOCUS_CANDIDATE_LABELS[index])
+				if index < FOCUS_CANDIDATE_LABELS.size()
+				else ""
+			)
+	return ""
 
 
 func set_cursor_coord(coord: Array) -> void:
@@ -609,7 +626,7 @@ func _draw_mobility_legend() -> void:
 
 
 func _mobility_legend_text() -> String:
-	return "灰线连接固定节点 · 红棋随 Tick 行动"
+	return "A—C 优先候选 · 灰线固定 · 红棋随 Tick 行动"
 
 
 func _refresh_displayed_coord_keys() -> void:
@@ -1063,6 +1080,7 @@ func _draw_cells() -> void:
 				2.2,
 				true
 			)
+	_draw_focus_candidate_badges(map_rect)
 	var focus_coord: Array = (
 		_hovered_coord.duplicate()
 		if not _hovered_coord.is_empty()
@@ -1099,6 +1117,53 @@ func _draw_cells() -> void:
 			_coord_to_position(focus_coord),
 			focus_text,
 			focus_color
+		)
+
+
+func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
+	var font := ThemeDB.fallback_font
+	for index in focus_reachable_coord_order.size():
+		if index >= FOCUS_CANDIDATE_LABELS.size():
+			break
+		var coord: Array = focus_reachable_coord_order[index]
+		if coord == player_coord or not displayed_coord_keys.has(board.coord_key(coord)):
+			continue
+		var position := _coord_to_position(coord)
+		var node_radius := _node_visual_radius(coord)
+		var badge_center := position + Vector2(node_radius * 0.78, -node_radius * 0.78)
+		badge_center.x = clampf(
+			badge_center.x,
+			map_rect.position.x + FOCUS_CANDIDATE_BADGE_RADIUS,
+			map_rect.end.x - FOCUS_CANDIDATE_BADGE_RADIUS
+		)
+		badge_center.y = clampf(
+			badge_center.y,
+			map_rect.position.y + FOCUS_CANDIDATE_BADGE_RADIUS,
+			map_rect.end.y - FOCUS_CANDIDATE_BADGE_RADIUS
+		)
+		var badge := _regular_polygon(
+			badge_center,
+			FOCUS_CANDIDATE_BADGE_RADIUS,
+			6,
+			PI / 6.0
+		)
+		draw_colored_polygon(badge, Color("#07151c", 0.98))
+		_draw_closed_polyline(badge, Color("#b8fff4", 0.98), 1.8)
+		var label := str(FOCUS_CANDIDATE_LABELS[index])
+		var label_size := font.get_string_size(
+			label,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			FOCUS_CANDIDATE_BADGE_FONT_SIZE
+		)
+		draw_string(
+			font,
+			badge_center + Vector2(-label_size.x * 0.5, label_size.y * 0.32),
+			label,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			FOCUS_CANDIDATE_BADGE_FONT_SIZE,
+			Color("#e8fffb")
 		)
 
 

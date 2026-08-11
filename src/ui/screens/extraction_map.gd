@@ -225,13 +225,14 @@ func _on_idle_hint_timeout() -> void:
 		_restart_idle_hint_timer()
 		return
 	var pulse_coord: Array = []
+	var focus_range := _focus_candidate_range_text()
 	var title_text := (
-		"从%d个重点候选中选择" % focus_route_coords.size()
+		"优先查看%s" % focus_range
 		if not focus_route_coords.is_empty()
 		else "选择一个青色发光节点"
 	)
 	var detail_text := (
-		"亮青是重点候选，细青仍可选；确认键查看，再次确认进入"
+		"地图上的%s是优先候选，细青仍可选；确认键查看，再次确认进入" % focus_range
 		if reachable_route_count > focus_route_coords.size()
 		else "方向键或鼠标选择；确认键查看，再次确认进入"
 	)
@@ -897,6 +898,18 @@ func _focus_route_choices(previews: Array[Dictionary]) -> Array[Array]:
 		if output.size() >= FOCUS_ROUTE_LIMIT:
 			break
 	return output
+
+
+func _focus_candidate_range_text() -> String:
+	var candidate_count := mini(focus_route_coords.size(), FOCUS_ROUTE_LIMIT)
+	if candidate_count <= 0:
+		return ""
+	var labels := ["A", "B", "C"]
+	return (
+		"候选A"
+		if candidate_count == 1
+		else "候选A—%s" % str(labels[candidate_count - 1])
+	)
 
 
 func _route_target_glyph(node_type: String, revealed: bool, entity_visible: bool) -> String:
@@ -1651,18 +1664,22 @@ func _current_node_complete_hint(node_type: String) -> String:
 
 
 func _refresh_empty_dossier() -> void:
+	var focus_range := _focus_candidate_range_text()
 	dossier_category.text = "节点档案 / 等待选择"
 	dossier_title.text = "选择青色节点"
 	dossier_version.text = "ROUTE PREVIEW"
 	dossier_risk.visible = false
 	dossier_meta.text = "距离 —　·　消耗 — AP\nTick +—　·　噪声 +—"
-	dossier_section.text = (
-		"地图节点整局固定。单击任一青色发光节点，先查看路线代价与敌方行动，"
-		+ "再确认是否进入。"
-	)
+	if not focus_range.is_empty():
+		dossier_section.text = (
+			"地图节点整局固定。先看%s；单击青色节点比较代价与敌方行动，再确认进入。"
+			% focus_range
+		)
+	else:
+		dossier_section.text = "地图节点整局固定。单击青色节点比较代价与敌方行动，再确认进入。"
 	_refresh_dossier_rewards("empty", {}, false, {}, false)
 	dossier_route.text = (
-		"本步取舍 · %d条可执行" % reachable_route_count
+		"本步取舍 · %s优先 / 共%d条可执行" % [focus_range, reachable_route_count]
 		if reachable_route_count > 0
 		else "本步取舍 · 等待目标"
 	)
@@ -1673,14 +1690,18 @@ func _refresh_empty_dossier() -> void:
 	_set_route_label_accent(dossier_route_to, Color("#88869f"))
 	dossier_route_arrow.text = "┄┄┄"
 	dossier_route_arrow.add_theme_color_override("font_color", Color("#7d8584"))
-	dossier_route_comparison.text = (
-		"重点高亮%d条 · 其余%d条仍可选" % [
-			focus_route_coords.size(),
-			maxi(0, reachable_route_count - focus_route_coords.size()),
+	if reachable_route_count > focus_route_coords.size():
+		dossier_route_comparison.text = "%s为优先 · 其余%d条仍可选" % [
+			focus_range,
+			maxi(
+				0,
+				reachable_route_count - focus_route_coords.size()
+			),
 		]
-		if reachable_route_count > focus_route_coords.size()
-		else "选择节点后比较替代路线风险"
-	)
+	elif not focus_range.is_empty():
+		dossier_route_comparison.text = "%s均可选 · 选择后比较风险" % focus_range
+	else:
+		dossier_route_comparison.text = "选择节点后比较替代路线风险"
 	dossier_enter_button.text = "先选择青色节点"
 	dossier_enter_button.disabled = true
 
@@ -1755,9 +1776,18 @@ func _refresh_objective_guide() -> void:
 		]
 		return
 	objective_step.text = "步骤 1/2"
-	if reachable_route_count > focus_route_coords.size() and not focus_route_coords.is_empty():
-		objective_title.text = "从%d个重点候选中选择" % focus_route_coords.size()
-		objective_detail.text = "鼠标/方向键选择 · 亮青重点，细青仍可选 · 红棋随 Tick 行动"
+	var focus_range := _focus_candidate_range_text()
+	if not focus_route_coords.is_empty():
+		objective_title.text = (
+			"优先查看%s" % focus_range
+			if reachable_route_count > focus_route_coords.size()
+			else "从%s中选择" % focus_range
+		)
+		objective_detail.text = (
+			"鼠标/方向键选择%s · 细青仍可选 · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")
+			if reachable_route_count > focus_route_coords.size()
+			else "鼠标/方向键选择%s · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")
+		)
 	else:
 		objective_title.text = "选择一个青色发光节点"
 		objective_detail.text = "鼠标单击青色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"

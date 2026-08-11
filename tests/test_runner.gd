@@ -733,6 +733,23 @@ func _test_extraction_map_scene() -> void:
 		"鼠标" in initial_objective_detail.text and "方向键" in initial_objective_detail.text,
 		"地图首帧必须同时说明鼠标与键盘选择入口"
 	)
+	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
+		assert(scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT, "复杂选路必须收束为三个重点候选")
+		assert(
+			"候选A—C" in scene.objective_title.text,
+			"中央步骤必须把三个重点候选对应为地图标签A—C"
+		)
+		assert(
+			"候选A—C" in scene.dossier_route_comparison.text,
+			"右侧档案必须使用与地图相同的重点候选标签"
+		)
+		var original_focus_routes: Array[Array] = scene.focus_route_coords.duplicate(true)
+		scene.focus_route_coords.assign([original_focus_routes[0]])
+		assert(scene._focus_candidate_range_text() == "候选A", "单一路线不得显示不存在的B、C候选")
+		scene.focus_route_coords.assign([original_focus_routes[0], original_focus_routes[1]])
+		assert(scene._focus_candidate_range_text() == "候选A—B", "双路线只能显示A—B候选")
+		scene.focus_route_coords.assign(original_focus_routes)
+		assert(scene._focus_candidate_range_text() == "候选A—C", "三条重点路线必须显示A—C候选")
 	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
 	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
 	for index in range(1, scene.movement_buttons.size()):
@@ -776,6 +793,22 @@ func _test_extraction_map_scene() -> void:
 		board_view.ENTITY_COMPACT_RADIUS >= 12.0,
 		"远端已知敌方棋子不得低于24px无标签图标下限"
 	)
+	assert(
+		board_view.FOCUS_CANDIDATE_BADGE_FONT_SIZE >= 12
+		and board_view.FOCUS_CANDIDATE_BADGE_RADIUS >= 10.0,
+		"A—C候选标签必须达到PC地图可扫读尺寸"
+	)
+	if scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT:
+		assert(
+			board_view.focus_reachable_coord_order == scene.focus_route_coords,
+			"棋盘候选标签顺序必须与路线评分顺序一致"
+		)
+		for focus_index in scene.focus_route_coords.size():
+			assert(
+				board_view.focus_candidate_label(scene.focus_route_coords[focus_index])
+					== ["A", "B", "C"][focus_index],
+				"重点候选必须稳定映射为A、B、C"
+			)
 	var idle_tick_before := int(state.world_tick)
 	var idle_dossier_before: Array = scene.dossier_coord.duplicate()
 	var idle_focus_before := get_viewport().gui_get_focus_owner()
@@ -1155,7 +1188,7 @@ func _test_extraction_map_scene() -> void:
 		"棋盘重点高亮必须与流程层候选清单一致"
 	)
 	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
-		assert(scene.objective_title.text.contains("3个重点候选"), "首次移动后必须先引导三个重点候选")
+		assert(scene.objective_title.text.contains("候选A—C"), "首次移动后必须先引导地图上的A—C候选")
 		assert(
 			scene.objective_detail.text.contains("细青仍可选"),
 			"降级显示的合法节点必须明确保持可选，不能伪装成禁用"
