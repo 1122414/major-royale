@@ -826,6 +826,42 @@ func _test_extraction_map_scene() -> void:
 		and board_view.FOCUS_CANDIDATE_BADGE_RADIUS >= 10.0,
 		"A—C候选标签必须达到PC地图可扫读尺寸"
 	)
+	board_view._refresh_displayed_coord_keys()
+	var remote_unknown_count := 0
+	var remote_unknown_probe: Array = []
+	for cell in state.board.cells:
+		var remote_coord: Array = cell.get("coord", [])
+		if (
+			bool(cell.get("revealed", false))
+			or not board_view.displayed_coord_keys.has(state.board.coord_key(remote_coord))
+			or board_view._unknown_node_attention_tier(remote_coord) != "remote"
+		):
+			continue
+		remote_unknown_count += 1
+		if remote_unknown_probe.is_empty():
+			remote_unknown_probe = remote_coord.duplicate()
+		assert(board_view._node_visual_radius(remote_coord) <= 9.0, "远端未知节点不得继续使用主节点尺寸")
+		assert(board_view._unknown_node_visual_alpha(remote_coord) <= 0.3, "远端未知节点必须退到环境层")
+		assert(board_view._unknown_node_glyph(remote_coord) == "·", "远端未知节点必须使用点状信号而不是完整问号")
+		assert(board_view._node_hit_radius(remote_coord) <= 15.0, "远端小节点不得保留覆盖大片空白的隐形热区")
+	assert(remote_unknown_count >= 6, "默认地图必须存在足够远端未知节点验证层级降噪")
+	var remote_probe_position: Vector2 = board_view._coord_to_position(remote_unknown_probe)
+	board_view._hovered_coord = remote_unknown_probe.duplicate()
+	assert(board_view._unknown_node_attention_tier(remote_unknown_probe) == "primary", "悬停远端信号必须恢复完整交互层")
+	assert(board_view._node_visual_radius(remote_unknown_probe) >= board_view.NODE_RADIUS_UNKNOWN, "悬停远端信号必须原地放大为可读节点")
+	assert(board_view._unknown_node_glyph(remote_unknown_probe) == "?", "悬停远端信号必须恢复完整问号语义")
+	assert(board_view._coord_to_position(remote_unknown_probe).is_equal_approx(remote_probe_position), "悬停强调不得重新排布或移动地图节点")
+	assert(board_view._coord_at_position(remote_probe_position) == remote_unknown_probe, "远端信号中心仍必须可点击")
+	board_view._hovered_coord.clear()
+	if not scene.focus_route_coords.is_empty():
+		var focus_probe: Array = scene.focus_route_coords[0]
+		var focus_probe_index: int = state.board.get_cell_index(focus_probe)
+		var focus_probe_revealed := bool(state.board.cells[focus_probe_index].get("revealed", false))
+		state.board.cells[focus_probe_index]["revealed"] = false
+		assert(board_view._unknown_node_attention_tier(focus_probe) == "primary", "可执行未知节点必须保留主操作层")
+		assert(board_view._node_visual_radius(focus_probe) >= board_view.NODE_RADIUS_UNKNOWN, "可执行未知节点不得随远端信号一起缩小")
+		assert(board_view._unknown_node_glyph(focus_probe) == "?", "可执行未知节点必须保留完整未知语义")
+		state.board.cells[focus_probe_index]["revealed"] = focus_probe_revealed
 	if scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT:
 		assert(
 			board_view.focus_reachable_coord_order == scene.focus_route_coords,

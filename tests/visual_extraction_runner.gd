@@ -621,12 +621,68 @@ func _apply_interaction_state(screen: Node) -> void:
 			),
 			"路线比较不得被底部主操作遮挡"
 		)
+		var remote_unknown_count := 0
+		for cell in GameState.extraction_run_state.board.cells:
+			var remote_coord: Array = cell.get("coord", [])
+			if (
+				bool(cell.get("revealed", false))
+				or not board.displayed_coord_keys.has(
+					GameState.extraction_run_state.board.coord_key(remote_coord)
+				)
+				or board._unknown_node_attention_tier(remote_coord) != "remote"
+			):
+				continue
+			remote_unknown_count += 1
+			_visual_assert(
+				board._node_visual_radius(remote_coord) <= 9.0
+				and board._unknown_node_visual_alpha(remote_coord) <= 0.3
+				and board._unknown_node_glyph(remote_coord) == "·",
+				"远端未知节点必须缩小、降透明并改为点状环境信号"
+			)
+			_visual_assert(
+				board._node_hit_radius(remote_coord) <= 15.0,
+				"远端环境信号不得保留大面积隐形点击热区"
+			)
+		_visual_assert(remote_unknown_count >= 6, "复杂选路画面必须覆盖至少六个远端环境信号")
 		for focus_index in screen.focus_route_coords.size():
 			_visual_assert(
 				board.focus_candidate_label(screen.focus_route_coords[focus_index])
 					== ["A", "B", "C"][focus_index],
 				"地图必须完整绘制稳定的A—C候选标签"
 			)
+	elif interaction_state == "remote_focus" and screen_id == "map":
+		var board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		board._refresh_displayed_coord_keys()
+		var remote_probe: Array = []
+		for cell in GameState.extraction_run_state.board.cells:
+			var coord: Array = cell.get("coord", [])
+			if (
+				not bool(cell.get("revealed", false))
+				and board.displayed_coord_keys.has(
+					GameState.extraction_run_state.board.coord_key(coord)
+				)
+				and board._unknown_node_attention_tier(coord) == "remote"
+			):
+				remote_probe = coord.duplicate()
+				break
+		_visual_assert(not remote_probe.is_empty(), "远端交互视觉状态必须找到环境信号")
+		var stable_position: Vector2 = board._coord_to_position(remote_probe)
+		board._hovered_coord = remote_probe.duplicate()
+		board.queue_redraw()
+		await get_tree().process_frame
+		_visual_assert(board._unknown_node_attention_tier(remote_probe) == "primary", "悬停远端信号必须提升到交互层")
+		_visual_assert(
+			board._node_visual_radius(remote_probe) >= board.NODE_RADIUS_UNKNOWN
+			and board._unknown_node_glyph(remote_probe) == "?",
+			"悬停远端信号必须恢复完整尺寸与问号语义"
+		)
+		_visual_assert(
+			board._coord_to_position(remote_probe).is_equal_approx(stable_position),
+			"悬停强调不得移动或重新堆叠固定节点"
+		)
+		_visual_assert(board._coord_at_position(stable_position) == remote_probe, "远端信号中心必须保持可点击")
 	elif interaction_state == "goal_exit" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.world_tick = 8

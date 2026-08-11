@@ -33,8 +33,14 @@ const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
 const NODE_RADIUS_UNKNOWN := 14.5
+const NODE_RADIUS_CONTEXT_UNKNOWN := 11.0
+const NODE_RADIUS_REMOTE_UNKNOWN := 8.0
 const NODE_RADIUS_REVEALED := 18.0
 const NODE_RADIUS_EMPHASIZED := 21.0
+const UNKNOWN_CONTEXT_GRID_DISTANCE := 3
+const UNKNOWN_ALPHA_PRIMARY := 0.9
+const UNKNOWN_ALPHA_CONTEXT := 0.56
+const UNKNOWN_ALPHA_REMOTE := 0.24
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -67,6 +73,8 @@ var _drag_button := MOUSE_BUTTON_MIDDLE
 var _layout_anchor_coord: Array = []
 var _layout_normalized_cache: Dictionary = {}
 var _layout_cache_viewport_size := Vector2.ZERO
+var _active_node_screen_position_cache: Dictionary = {}
+var _active_node_visual_radius_cache: Dictionary = {}
 var _entity_token_position_cache: Dictionary = {}
 var _entity_token_slot_memory: Dictionary = {}
 var _selection_feedback_coord: Array = []
@@ -105,6 +113,7 @@ func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick
 	if board_changed:
 		_entity_token_slot_memory.clear()
 	_projection_cache.clear()
+	_clear_static_node_geometry_cache()
 	_entity_token_position_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	if cursor_coord.is_empty() or board == null or not board.has_active_coord(cursor_coord):
@@ -336,12 +345,14 @@ func zoom_out(pivot: Vector2 = Vector2(-1, -1)) -> void:
 func reset_view() -> void:
 	zoom_factor = 1.0
 	pan_offset = Vector2.ZERO
+	_clear_static_node_geometry_cache()
 	_entity_token_position_cache.clear()
 	queue_redraw()
 
 
 func pan_by(delta: Vector2) -> void:
 	pan_offset = _clamp_pan(pan_offset + delta)
+	_clear_static_node_geometry_cache()
 	_entity_token_position_cache.clear()
 	queue_redraw()
 
@@ -382,6 +393,8 @@ func _gui_input(event: InputEvent) -> void:
 		)
 		if _dragging:
 			pan_offset = _clamp_pan(pan_offset + motion.relative)
+			_clear_static_node_geometry_cache()
+			_entity_token_position_cache.clear()
 			queue_redraw()
 			accept_event()
 			return
@@ -626,7 +639,7 @@ func _draw_mobility_legend() -> void:
 
 
 func _mobility_legend_text() -> String:
-	return "A—C 优先候选 · 灰线固定 · 红棋随 Tick 行动"
+	return "A—C 优先 · 小点为远端信号 · 灰线固定 · 红棋随 Tick 行动"
 
 
 func _refresh_displayed_coord_keys() -> void:
@@ -716,6 +729,10 @@ func _draw_links() -> void:
 				continue
 			var start := _coord_to_position(coord)
 			var finish := _coord_to_position(neighbor)
+			var fog_attention := maxf(
+				_node_network_attention(coord),
+				_node_network_attention(neighbor)
+			)
 			if both_revealed:
 				var both_visited := (
 					bool(cell.get("visited", false))
@@ -752,14 +769,20 @@ func _draw_links() -> void:
 					var action_finish := finish if coord == player_coord else start
 					_draw_action_arrow(action_start, action_finish, color)
 			elif macro_route:
-				# 全局路线先读成连续网络，亮虚线再表达“尚未解码”。
-				draw_line(start, finish, Color(COLOR_ROUTE_UNKNOWN, 0.15), 4.6, true)
+				# 远端宏观路线只保留地图骨架；靠近玩家后才提升为可读迷雾链路。
+				draw_line(
+					start,
+					finish,
+					Color(COLOR_ROUTE_UNKNOWN, 0.025 + fog_attention * 0.11),
+					2.2 + fog_attention * 2.4,
+					true
+				)
 				draw_dashed_line(
 					start,
 					finish,
-					Color(COLOR_ROUTE_UNKNOWN, 0.62),
-					1.45,
-					7.0,
+					Color(COLOR_ROUTE_UNKNOWN, 0.08 + fog_attention * 0.5),
+					0.8 + fog_attention * 0.65,
+					8.5 - fog_attention * 1.5,
 					true,
 					true
 				)
@@ -767,9 +790,9 @@ func _draw_links() -> void:
 				draw_dashed_line(
 					start,
 					finish,
-					Color(COLOR_ROUTE_UNKNOWN, 0.46),
-					1.2,
-					9.0,
+					Color(COLOR_ROUTE_UNKNOWN, 0.06 + fog_attention * 0.4),
+					0.75 + fog_attention * 0.45,
+					10.0 - fog_attention,
 					true,
 					true
 				)
@@ -778,6 +801,18 @@ func _draw_links() -> void:
 func _is_primary_visual_link(coord: Array, candidate: Array) -> bool:
 	var neighbors := _visual_neighbor_coords(coord)
 	return not neighbors.is_empty() and neighbors[0] == candidate
+
+
+func _node_network_attention(coord: Array) -> float:
+	if board == null or coord.size() != 2:
+		return UNKNOWN_ALPHA_REMOTE
+	var cell: Dictionary = board.get_cell(coord)
+	if bool(cell.get("revealed", false)):
+		return 0.72
+	match _unknown_node_attention_tier(coord):
+		"primary": return 1.0
+		"context": return 0.46
+	return 0.18
 
 
 func _visual_neighbor_coords(coord: Array) -> Array[Array]:
@@ -1010,10 +1045,11 @@ func _draw_cells() -> void:
 		var reachable := reachable_coord_keys.has(key)
 		var focus_reachable := focus_reachable_coord_keys.has(key)
 		var radius := _node_visual_radius(coord)
+		var unknown_alpha := _unknown_node_visual_alpha(coord) if not revealed else 1.0
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
 		draw_colored_polygon(
 			glow,
-			Color(node_color, 0.08 if revealed else 0.026)
+			Color(node_color, 0.08 if revealed else 0.026 * unknown_alpha)
 		)
 		if reachable and coord != player_coord:
 			draw_colored_polygon(
@@ -1039,21 +1075,38 @@ func _draw_cells() -> void:
 				0.8
 			)
 		else:
-			draw_circle(position, radius, Color("#111426", 0.88))
-			draw_arc(position, radius, 0.0, TAU, 32, Color(COLOR_UNRESOLVED, 0.86), 1.5, true)
-			var question := _unresolved_node_glyph()
-			var question_size := ThemeDB.fallback_font.get_string_size(
-				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 14
+			var unknown_tier := _unknown_node_attention_tier(coord)
+			var fill_alpha := 0.82 if unknown_tier == "primary" else (
+				0.48 if unknown_tier == "context" else 0.22
 			)
-			draw_string(
-				ThemeDB.fallback_font,
-				position + Vector2(-question_size.x * 0.5, question_size.y * 0.32),
-				question,
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1,
-				14,
-				Color("#c2bdcf", 0.9)
+			draw_circle(position, radius, Color("#111426", fill_alpha))
+			draw_arc(
+				position,
+				radius,
+				0.0,
+				TAU,
+				24 if unknown_tier == "remote" else 32,
+				Color(COLOR_UNRESOLVED, unknown_alpha),
+				1.5 if unknown_tier == "primary" else (1.1 if unknown_tier == "context" else 0.8),
+				true
 			)
+			var unknown_glyph := _unknown_node_glyph(coord)
+			if unknown_tier == "remote":
+				draw_circle(position, 1.45, Color("#c2bdcf", 0.46))
+			else:
+				var glyph_size := 14 if unknown_tier == "primary" else 12
+				var question_size := ThemeDB.fallback_font.get_string_size(
+					unknown_glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size
+				)
+				draw_string(
+					ThemeDB.fallback_font,
+					position + Vector2(-question_size.x * 0.5, question_size.y * 0.32),
+					unknown_glyph,
+					HORIZONTAL_ALIGNMENT_LEFT,
+					-1,
+					glyph_size,
+					Color("#c2bdcf", minf(0.94, unknown_alpha + 0.08))
+				)
 		if bool(cell.get("visited", false)):
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 4.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.35
@@ -1186,11 +1239,59 @@ func _unresolved_node_glyph() -> String:
 	return "?"
 
 
+func _unknown_node_attention_tier(coord: Array) -> String:
+	if board == null or coord.size() != 2:
+		return "remote"
+	var cell: Dictionary = board.get_cell(coord)
+	if bool(cell.get("revealed", false)):
+		return "primary"
+	var key: String = board.coord_key(coord)
+	if (
+		coord == player_coord
+		or coord == cursor_coord
+		or coord == _hovered_coord
+		or coord == _selection_feedback_coord
+		or reachable_coord_keys.has(key)
+		or focus_reachable_coord_keys.has(key)
+	):
+		return "primary"
+	if player_coord.size() == 2 and _grid_distance(coord, player_coord) <= UNKNOWN_CONTEXT_GRID_DISTANCE:
+		return "context"
+	return "remote"
+
+
+func _unknown_node_visual_alpha(coord: Array) -> float:
+	match _unknown_node_attention_tier(coord):
+		"primary": return UNKNOWN_ALPHA_PRIMARY
+		"context": return UNKNOWN_ALPHA_CONTEXT
+	return UNKNOWN_ALPHA_REMOTE
+
+
+func _unknown_node_glyph(coord: Array) -> String:
+	return "·" if _unknown_node_attention_tier(coord) == "remote" else _unresolved_node_glyph()
+
+
 func _node_visual_radius(coord: Array) -> float:
 	var cell: Dictionary = board.get_cell(coord) if board != null else {}
 	if cell.is_empty():
 		return NODE_RADIUS_UNKNOWN
+	if not bool(cell.get("revealed", false)):
+		match _unknown_node_attention_tier(coord):
+			"context": return NODE_RADIUS_CONTEXT_UNKNOWN
+			"remote": return NODE_RADIUS_REMOTE_UNKNOWN
 	return _cell_visual_radius(cell, coord == cursor_coord)
+
+
+func _node_hit_radius(coord: Array) -> float:
+	if board == null or coord.size() != 2:
+		return 0.0
+	var cell: Dictionary = board.get_cell(coord)
+	if bool(cell.get("revealed", false)):
+		return maxf(18.0, _node_visual_radius(coord) + 7.0)
+	match _unknown_node_attention_tier(coord):
+		"primary": return maxf(18.0, _node_visual_radius(coord) + 7.0)
+		"context": return 16.0
+	return 14.0
 
 
 func _cell_visual_radius(cell: Dictionary, selected: bool = false) -> float:
@@ -1946,27 +2047,36 @@ func _best_entity_token_candidate(
 
 
 func _active_node_screen_positions() -> Dictionary:
-	var positions := {}
+	if not _active_node_screen_position_cache.is_empty():
+		return _active_node_screen_position_cache
 	if board == null:
-		return positions
+		return {}
 	for active_coord in board.get_active_coords():
-		positions[board.coord_key(active_coord)] = _coord_to_position(active_coord)
-	return positions
+		_active_node_screen_position_cache[board.coord_key(active_coord)] = _coord_to_position(
+			active_coord
+		)
+	return _active_node_screen_position_cache
 
 
 func _active_node_visual_radii() -> Dictionary:
-	var radii := {}
+	if not _active_node_visual_radius_cache.is_empty():
+		return _active_node_visual_radius_cache
 	if board == null:
-		return radii
+		return {}
 	for cell in board.cells:
 		if not bool(cell.get("active", false)):
 			continue
 		var coord: Array = cell.get("coord", [])
 		# 敌方棋子位置不能随游标重排，因此统一为每个节点预留选中态增量。
-		radii[board.coord_key(coord)] = (
+		_active_node_visual_radius_cache[board.coord_key(coord)] = (
 			_cell_visual_radius(cell, false) + ENTITY_NODE_SELECTION_MARGIN
 		)
-	return radii
+	return _active_node_visual_radius_cache
+
+
+func _clear_static_node_geometry_cache() -> void:
+	_active_node_screen_position_cache.clear()
+	_active_node_visual_radius_cache.clear()
 
 
 func _entity_token_candidates(
@@ -2211,7 +2321,7 @@ func _coord_at_position(position: Vector2) -> Array:
 		return []
 	_refresh_displayed_coord_keys()
 	var best_coord: Array = []
-	var best_distance := clampf(38.0 * zoom_factor, 17.0, 68.0)
+	var best_distance := INF
 	for entity in board.entities:
 		var entity_coord: Array = entity.get("coord", [])
 		var entity_cell: Dictionary = board.get_cell(entity_coord)
@@ -2225,7 +2335,7 @@ func _coord_at_position(position: Vector2) -> Array:
 		if not displayed_coord_keys.has(board.coord_key(coord)):
 			continue
 		var distance := position.distance_to(_coord_to_position(coord))
-		if distance < best_distance:
+		if distance <= _node_hit_radius(coord) and distance < best_distance:
 			best_distance = distance
 			best_coord = coord.duplicate()
 	return best_coord
@@ -2516,6 +2626,7 @@ func _adjust_zoom(delta: float, pivot: Vector2 = Vector2(-1, -1)) -> void:
 	zoom_factor = next_zoom
 	pan_offset = focus - center - (base_focus - center) * zoom_factor
 	pan_offset = _clamp_pan(pan_offset)
+	_clear_static_node_geometry_cache()
 	_entity_token_position_cache.clear()
 	queue_redraw()
 
@@ -2660,7 +2771,7 @@ func _node_label_rect(position: Vector2, text: String) -> Rect2:
 
 
 func _draw_map_legend() -> void:
-	var text := "⬡ 已解码　○ 未知信号　┄ 迷雾链路　⌖ 玩家位置　滚轮放大 · 放大后中键拖拽"
+	var text := "⬡ 已解码　○ 近域未知　· 远端信号　┄ 迷雾链路　⌖ 玩家位置　滚轮放大 · 放大后中键拖拽"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
@@ -2752,6 +2863,7 @@ func _draw_closed_polyline(points: PackedVector2Array, color: Color, width: floa
 func _invalidate_projection() -> void:
 	_projection_cache.clear()
 	_layout_normalized_cache.clear()
+	_clear_static_node_geometry_cache()
 	_entity_token_position_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	queue_redraw()
