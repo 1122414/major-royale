@@ -27,6 +27,8 @@ const COLOR_OUTER := Color("#67d7c2")
 const COLOR_DEEP := Color("#a78ad9")
 const COLOR_CORE := Color("#e6a95c")
 const COLOR_FOG := Color("#314552")
+const COLOR_UNRESOLVED := Color("#9187ad")
+const COLOR_ROUTE_UNKNOWN := Color("#b4c1cb")
 const COLOR_PLAYER := Color("#f4f7fb")
 const COLOR_CURSOR := Color("#f1f7f6")
 const COLOR_INVALID := Color("#d95365")
@@ -490,22 +492,6 @@ func _is_layout_macro_landmark(cell: Dictionary) -> bool:
 	return "macro_route" in cell.get("terrain_tags", [])
 
 
-func _is_inferred_signal(cell: Dictionary) -> bool:
-	if not _is_macro_landmark(cell):
-		return false
-	var coord: Array = cell.get("coord", [])
-	return (int(coord[0]) * 7 + int(coord[1]) * 11) % 3 != 0
-
-
-func _inferred_signal_color(coord: Array) -> Color:
-	var variant := absi(hash("signal:%d:%d" % [int(coord[0]), int(coord[1])])) % 8
-	if variant == 0:
-		return COLOR_CORE
-	if variant <= 2:
-		return COLOR_DEEP
-	return COLOR_OUTER
-
-
 func _draw_links() -> void:
 	var drawn := {}
 	for cell in board.cells:
@@ -539,7 +525,7 @@ func _draw_links() -> void:
 			if (
 				not both_revealed
 				and not primary_link
-				and (not macro_route or absi(hash(link_key)) % 3 != 0)
+				and not macro_route
 			):
 				continue
 			var start := _coord_to_position(coord)
@@ -575,45 +561,84 @@ func _draw_links() -> void:
 					_regular_polygon(midpoint, 2.6 if actionable_link else 2.0, 4, 0.0),
 					Color(color, 0.94 if actionable_link else 0.72)
 				)
+				if actionable_link:
+					var action_start := start if coord == player_coord else finish
+					var action_finish := finish if coord == player_coord else start
+					_draw_action_arrow(action_start, action_finish, color)
 			elif macro_route:
-				var signal_color := _zone_color(str(cell.get("zone", "outer")))
-				draw_line(start, finish, Color(signal_color, 0.04), 3.0, true)
-				draw_dashed_line(start, finish, Color("#b3d1d3", 0.3), 1.05, 8.0, true, true)
+				draw_line(start, finish, Color(COLOR_ROUTE_UNKNOWN, 0.08), 3.4, true)
+				draw_dashed_line(
+					start,
+					finish,
+					Color(COLOR_ROUTE_UNKNOWN, 0.46),
+					1.2,
+					7.0,
+					true,
+					true
+				)
 			else:
-				draw_dashed_line(start, finish, Color(COLOR_LINK_HIDDEN, 0.22), 1.0, 10.0, true, true)
+				draw_dashed_line(
+					start,
+					finish,
+					Color(COLOR_ROUTE_UNKNOWN, 0.34),
+					1.05,
+					9.0,
+					true,
+					true
+				)
 
 
 func _is_primary_visual_link(coord: Array, candidate: Array) -> bool:
-	var nearest: Array = []
-	var nearest_distance := INF
-	var metrics := _projection_metrics()
-	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
-	var origin := _presentation_normalized_coord(coord, metrics) * rect.size
-	for neighbor in _visual_neighbor_coords(coord):
-		var neighbor_position := _presentation_normalized_coord(neighbor, metrics) * rect.size
-		var distance := origin.distance_squared_to(neighbor_position)
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = neighbor
-	return nearest == candidate
+	var neighbors := _visual_neighbor_coords(coord)
+	return not neighbors.is_empty() and neighbors[0] == candidate
 
 
 func _visual_neighbor_coords(coord: Array) -> Array[Array]:
 	var output: Array[Array] = []
-	var directions: Array[Vector2i] = [
-		Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1),
-	]
-	for direction in directions:
-		for distance in range(1, 4):
-			var candidate := [
-				int(coord[0]) + direction.x * distance,
-				int(coord[1]) + direction.y * distance,
-			]
-			if not board.has_active_coord(candidate):
-				break
-			if displayed_coord_keys.has(board.coord_key(candidate)):
-				output.append(candidate)
-				break
+	if board == null or coord.size() != 2:
+		return output
+	var actionable: Array[Array] = []
+	var candidates: Array[Dictionary] = []
+	var origin_position := _coord_to_position(coord)
+	for candidate in board.get_active_coords():
+		if candidate == coord or not displayed_coord_keys.has(board.coord_key(candidate)):
+			continue
+		var delta := Vector2i(
+			int(candidate[0]) - int(coord[0]),
+			int(candidate[1]) - int(coord[1])
+		)
+		var logical_distance := maxi(absi(delta.x), absi(delta.y))
+		var aligned := delta.x == 0 or delta.y == 0 or absi(delta.x) == absi(delta.y)
+		if logical_distance < 1 or logical_distance > 3 or not aligned:
+			continue
+		var is_actionable: bool = (
+			(coord == player_coord and reachable_coord_keys.has(board.coord_key(candidate)))
+			or (
+				candidate == player_coord
+				and reachable_coord_keys.has(board.coord_key(coord))
+			)
+		)
+		if is_actionable:
+			actionable.append(candidate.duplicate())
+			continue
+		candidates.append({
+			"coord": candidate.duplicate(),
+			"score": origin_position.distance_to(_coord_to_position(candidate))
+				+ float(logical_distance - 1) * 10.0,
+		})
+	actionable.sort_custom(func(first: Array, second: Array) -> bool:
+		return board.coord_key(first) < board.coord_key(second)
+	)
+	output.append_array(actionable)
+	candidates.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		var first_score := float(first.get("score", INF))
+		var second_score := float(second.get("score", INF))
+		if not is_equal_approx(first_score, second_score):
+			return first_score < second_score
+		return board.coord_key(first.get("coord", [])) < board.coord_key(second.get("coord", []))
+	)
+	if not candidates.is_empty():
+		output.append((candidates[0].get("coord", []) as Array).duplicate())
 	return output
 
 
@@ -660,6 +685,20 @@ func _draw_route_arrow(start: Vector2, finish: Vector2, color: Color) -> void:
 	draw_polyline(arrow, color.lightened(0.12), 2.2, true)
 
 
+func _draw_action_arrow(start: Vector2, finish: Vector2, color: Color) -> void:
+	var direction := (finish - start).normalized()
+	if direction == Vector2.ZERO:
+		return
+	var center := start.lerp(finish, 0.54)
+	var side := direction.rotated(PI * 0.5)
+	var arrow := PackedVector2Array([
+		center + direction * 6.5,
+		center - direction * 4.5 + side * 4.2,
+		center - direction * 4.5 - side * 4.2,
+	])
+	draw_colored_polygon(arrow, Color(color.lightened(0.12), 0.96))
+
+
 func _draw_route_feedback() -> void:
 	if (
 		_route_feedback_from.is_empty()
@@ -697,13 +736,10 @@ func _draw_cells() -> void:
 		if not map_rect.grow(28.0).has_point(position):
 			continue
 		var revealed := bool(cell.get("revealed", false))
-		var inferred_signal := _is_inferred_signal(cell)
 		var node_type := str(cell.get("node_type", "empty"))
-		var node_color := Color("#9187ad")
+		var node_color := COLOR_UNRESOLVED
 		if revealed:
 			node_color = _node_display_color(node_type, str(cell.get("zone", "outer")))
-		elif inferred_signal:
-			node_color = _inferred_signal_color(coord)
 		var emphasized := revealed and node_type in [
 			"start",
 			"exit_candidate",
@@ -715,19 +751,23 @@ func _draw_cells() -> void:
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
-		var radius := 18.0 if emphasized else (15.0 if revealed else (13.0 if inferred_signal else 10.5))
+		var radius := 18.0 if emphasized else (15.0 if revealed else 11.5)
 		if selected:
 			radius += 2.0
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
 		draw_colored_polygon(
 			glow,
-			Color(node_color, 0.08 if revealed else (0.035 if inferred_signal else 0.028))
+			Color(node_color, 0.08 if revealed else 0.026)
 		)
 		if reachable and coord != player_coord:
+			draw_colored_polygon(
+				_regular_polygon(position, radius + 7.0, 6, PI / 6.0),
+				Color(COLOR_OUTER, 0.1)
+			)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
-				Color(COLOR_OUTER, 0.66),
-				1.5
+				Color(COLOR_OUTER, 0.9),
+				1.9
 			)
 		if revealed:
 			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
@@ -744,18 +784,7 @@ func _draw_cells() -> void:
 			)
 		else:
 			draw_circle(position, radius, Color("#111426", 0.78))
-			draw_arc(position, radius, 0.0, TAU, 32, Color("#9187ad", 0.64), 1.25, true)
-			if inferred_signal:
-				draw_arc(
-					position,
-					radius + 2.0,
-					-PI * 0.82,
-					-PI * 0.18,
-					12,
-					Color(node_color, 0.82),
-					1.6,
-					true
-				)
+			draw_arc(position, radius, 0.0, TAU, 32, Color(COLOR_UNRESOLVED, 0.7), 1.25, true)
 			var question := _unresolved_node_glyph()
 			var question_size := ThemeDB.fallback_font.get_string_size(
 				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 12

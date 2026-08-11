@@ -910,6 +910,61 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 					and absf(start_position.y - projection_center.y) <= layout_size.y * 0.1,
 				"布局种子%d必须把投放点稳定放在行动画布中央" % int(layout_seed)
 			)
+			var visual_edges: Array[Dictionary] = []
+			var visual_edge_keys := {}
+			for coord in active_coords:
+				var coord_key: String = layout_state.board.coord_key(coord)
+				if not probe.displayed_coord_keys.has(coord_key):
+					continue
+				var visual_neighbors: Array[Array] = probe._visual_neighbor_coords(coord)
+				assert(
+					not visual_neighbors.is_empty(),
+					"布局种子%d的可见节点%s不得成为视觉孤岛" % [
+						int(layout_seed),
+						str(coord),
+					]
+				)
+				for neighbor in visual_neighbors:
+					var pair := [coord_key, layout_state.board.coord_key(neighbor)]
+					pair.sort()
+					var edge_key := "%s>%s" % pair
+					if visual_edge_keys.has(edge_key):
+						continue
+					visual_edge_keys[edge_key] = true
+					var edge_start: Vector2 = probe._coord_to_position(coord)
+					var edge_finish: Vector2 = probe._coord_to_position(neighbor)
+					assert(
+						edge_start.distance_to(edge_finish) <= layout_size.length() * 0.34,
+						"布局种子%d出现跨越半张地图的视觉链路：%s" % [
+							int(layout_seed),
+							edge_key,
+						]
+					)
+					visual_edges.append({
+						"keys": pair,
+						"start": edge_start,
+						"finish": edge_finish,
+					})
+			var crossing_count := 0
+			for first_edge_index in visual_edges.size():
+				for second_edge_index in range(first_edge_index + 1, visual_edges.size()):
+					var first_edge: Dictionary = visual_edges[first_edge_index]
+					var second_edge: Dictionary = visual_edges[second_edge_index]
+					var first_keys: Array = first_edge.get("keys", [])
+					var second_keys: Array = second_edge.get("keys", [])
+					if first_keys.any(func(key): return key in second_keys):
+						continue
+					if _segments_cross_strict(
+						first_edge.get("start", Vector2.ZERO),
+						first_edge.get("finish", Vector2.ZERO),
+						second_edge.get("start", Vector2.ZERO),
+						second_edge.get("finish", Vector2.ZERO)
+					):
+						crossing_count += 1
+			assert(
+				crossing_count <= 6,
+				"布局种子%d的视觉链路交叉过多：%d" % [int(layout_seed), crossing_count]
+			)
 			var minimum_spacing := INF
 			var nearest_pair := ""
 			for first_index in positions.size():
@@ -934,6 +989,19 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 				]
 			)
 	probe.free()
+
+
+func _segments_cross_strict(
+	first_start: Vector2,
+	first_finish: Vector2,
+	second_start: Vector2,
+	second_finish: Vector2
+) -> bool:
+	var first_side_a := (first_finish - first_start).cross(second_start - first_start)
+	var first_side_b := (first_finish - first_start).cross(second_finish - first_start)
+	var second_side_a := (second_finish - second_start).cross(first_start - second_start)
+	var second_side_b := (second_finish - second_start).cross(first_finish - second_start)
+	return first_side_a * first_side_b < -0.01 and second_side_a * second_side_b < -0.01
 
 
 func _test_main_menu_entry() -> void:

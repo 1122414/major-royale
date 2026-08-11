@@ -23,8 +23,21 @@ func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
 	await _apply_interaction_state(screen)
 	_validate_layout(screen)
-	var image := get_viewport().get_texture().get_image()
-	assert(image != null and not image.is_empty(), "无法取得视觉回归截图")
+	var image: Image = null
+	for _attempt in 4:
+		await RenderingServer.frame_post_draw
+		image = get_viewport().get_texture().get_image()
+		if _capture_has_content(image):
+			break
+		await get_tree().create_timer(0.12, true).timeout
+	if not _capture_has_content(image):
+		push_error("视觉回归截图没有有效内容，重试4次后仍疑似黑屏或单色帧")
+		print("VISUAL_EXTRACTION_FAILED %s" % screen_id)
+		AudioManager.prepare_shutdown()
+		screen.queue_free()
+		await get_tree().process_frame
+		get_tree().quit(1)
+		return
 	if output_path.is_empty():
 		output_path = "user://visual-regression/%s.png" % screen_id
 	var absolute_path := (
@@ -45,6 +58,30 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().create_timer(0.5, true).timeout
 	get_tree().quit(0)
+
+
+func _capture_has_content(capture: Image) -> bool:
+	if capture == null or capture.is_empty():
+		return false
+	var horizontal_step := maxi(1, capture.get_width() / 32)
+	var vertical_step := maxi(1, capture.get_height() / 18)
+	var minimum_luminance := 1.0
+	var maximum_luminance := 0.0
+	var sampled := 0
+	var visible_samples := 0
+	for y in range(vertical_step / 2, capture.get_height(), vertical_step):
+		for x in range(horizontal_step / 2, capture.get_width(), horizontal_step):
+			var pixel := capture.get_pixel(x, y)
+			var luminance := pixel.r * 0.2126 + pixel.g * 0.7152 + pixel.b * 0.0722
+			minimum_luminance = minf(minimum_luminance, luminance)
+			maximum_luminance = maxf(maximum_luminance, luminance)
+			sampled += 1
+			if pixel.a >= 0.8 and luminance >= 0.045:
+				visible_samples += 1
+	return (
+		maximum_luminance - minimum_luminance >= 0.12
+		and visible_samples >= maxi(8, sampled / 20)
+	)
 
 
 func _parse_args() -> void:
@@ -391,6 +428,12 @@ func _validate_layout(screen: Node) -> void:
 			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()
 			var visible_tutorial := tutorial_rect.intersection(scroll_rect)
 			assert(visible_tutorial.size.y >= tutorial_rect.size.y - 4.0, "渐进教学卡出现后必须完整滚入右侧可视区域")
+			assert(
+				"可边看边行动" in screen.tutorial_title.text,
+				"地图渐进教学必须明确说明它不是阻塞弹窗"
+			)
+			assert(board_view.has_focus(), "地图渐进教学出现后不得抢走棋盘焦点")
+			assert(not screen._is_map_action_blocked(), "右侧渐进教学不得阻塞地图选择与移动")
 	elif screen_id == "prep":
 		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
 		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label

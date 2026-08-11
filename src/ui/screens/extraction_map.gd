@@ -908,12 +908,7 @@ func _refresh_objective_guide() -> void:
 func _select_target(coord: Array) -> void:
 	if state == null or coord.is_empty():
 		return
-	if (
-		upgrade_panel.visible
-		or interaction_panel.visible
-		or tutorial_panel.visible
-		or not state.inventory.get("pending_reward_choices", {}).is_empty()
-	):
+	if _is_map_action_blocked():
 		action_feedback.text = "请先完成当前选择。"
 		return
 	_preview_target(coord)
@@ -1012,6 +1007,14 @@ func _select_target(coord: Array) -> void:
 	):
 		_open_current_node()
 	_show_tutorial("first_move")
+
+
+func _is_map_action_blocked() -> bool:
+	return (
+		upgrade_panel.visible
+		or interaction_panel.visible
+		or not state.inventory.get("pending_reward_choices", {}).is_empty()
+	)
 
 
 func _show_objective_feedback(
@@ -1331,7 +1334,7 @@ func _refresh_support_button() -> void:
 
 
 func _open_current_node() -> void:
-	if state == null or upgrade_panel.visible or tutorial_panel.visible:
+	if state == null or upgrade_panel.visible:
 		return
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
@@ -1843,15 +1846,15 @@ func _show_tutorial(trigger: String) -> void:
 	var step := TutorialSystemScript.claim_step(state, trigger)
 	if step.is_empty():
 		return
-	tutorial_title.text = str(step.get("title", "远征提示"))
+	tutorial_title.text = "%s · 可边看边行动" % str(step.get("title", "远征提示"))
 	tutorial_body.text = str(step.get("body", ""))
 	var progress := TutorialSystemScript.progress(state)
-	tutorial_ack_button.text = "知道了（%d/%d）" % [
+	tutorial_ack_button.text = "收起提示（%d/%d）" % [
 		int(progress.get("seen", 0)),
 		int(progress.get("total", 0)),
 	]
 	tutorial_panel.visible = true
-	tutorial_ack_button.grab_focus()
+	board_view.grab_focus()
 	GameState.save_extraction_checkpoint()
 	call_deferred("_scroll_tutorial_into_view")
 

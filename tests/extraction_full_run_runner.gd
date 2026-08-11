@@ -153,7 +153,14 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	var start_coord: Array = state.player.get("coord", []).duplicate()
 	var tick_before := int(state.world_tick)
 	map._preview_target(target)
-	assert("步骤 2/2" in map.objective_step.text, "选中合法节点后必须提示第二步确认")
+	assert(
+		"步骤 2/2" in map.objective_step.text,
+		"选中合法节点后必须提示第二步确认，实际：%s / %s / %s" % [
+			map.objective_step.text,
+			map.objective_title.text,
+			str(map.current_preview),
+		]
+	)
 	map._enter_dossier_target()
 	await _wait_frames(3)
 	assert(state.player.get("coord", []) == target and state.player.get("coord", []) != start_coord, "确认进入必须真实移动玩家")
