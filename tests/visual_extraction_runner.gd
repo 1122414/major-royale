@@ -675,6 +675,63 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "事件记录必须降为次级按钮")
 		_visual_assert(not screen.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
 		_visual_assert(screen.objective_step.text == "步骤 1/2", "已处理事件后必须引导下一段路线")
+	elif interaction_state == "reward_choice" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		GameState.extraction_run_state.inventory["pending_reward_choices"] = {
+			"source_id": "visual-battle-reward-choice",
+			"source_kind": "battle",
+			"coord": player_coord.duplicate(),
+			"choices": [
+				{
+					"id": "visual-card-reward-choice",
+					"kind": "card",
+					"content_id": "mx_barrage",
+					"card_type": "attack",
+					"name": "弹幕",
+					"description": "造成8点伤害。",
+				},
+				{
+					"id": "visual-relic-reward-choice",
+					"kind": "relic",
+					"content_id": "mx_discarded_index",
+					"name": "废弃索引",
+					"description": "游商商品价格 -4 局内金币。",
+				},
+				{
+					"id": "visual-equipment-reward-choice",
+					"kind": "equipment",
+					"content_id": "mx_calibration_lens",
+					"name": "概率校准镜",
+					"description": "低档随机结果额外获得1点保底。",
+				},
+			],
+		}
+		screen._refresh_all()
+		screen._show_reward_choices()
+		await get_tree().process_frame
+		_visual_assert(screen.interaction_title.text == "回收奖励 · 三选一", "战后奖励必须明确三选一规则")
+		_visual_assert(screen.interaction_close_button.disabled, "战后奖励选择完成前不得跳过")
+		_visual_assert(screen.interaction_actions.size() == 3, "战后奖励视觉状态必须提供三项可比较候选")
+		_visual_assert(screen.interaction_actions_grid.columns == 3, "三选一奖励必须在同一行横向比较")
+		_visual_assert(not screen.interaction_close_button.visible, "强制三选一不得出现伪装成第四项的关闭按钮")
+		_visual_assert(screen.interaction_scrim.visible, "强制奖励面板必须阻断背景地图点击")
+		_visual_assert(
+			screen.interaction_scrim.get_global_rect().encloses(screen.get_viewport_rect()),
+			"奖励模态遮罩必须覆盖整个视口"
+		)
+		for button_index in 3:
+			var reward_button: Button = screen.interaction_buttons[button_index] as Button
+			_visual_assert(reward_button.visible, "每项战后奖励都必须显示")
+			_visual_assert("生效" in reward_button.text or "入库" in reward_button.text, "每项奖励必须就地说明归属时机")
+		_visual_assert(screen.interaction_buttons[0].icon != null, "卡牌奖励必须显示真实卡面")
+		_visual_assert(screen.interaction_buttons[2].icon != null, "装备奖励必须显示真实装备图像")
+		_visual_assert("✦ 遗物" in screen.interaction_buttons[1].text, "无独立图片的遗物必须使用稳定类型字形")
+		_visual_assert("商品价格 -4" in screen.interaction_buttons[1].text, "遗物奖励必须公开真实规则效果")
+		var cancel_event := InputEventAction.new()
+		cancel_event.action = "ui_cancel"
+		cancel_event.pressed = true
+		screen._unhandled_input(cancel_event)
+		_visual_assert(screen.interaction_panel.visible, "强制奖励选择不得被取消键隐藏")
 	elif interaction_state == "reward_receipt" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
@@ -700,6 +757,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		screen._select_interaction(0)
 		await get_tree().process_frame
+		_visual_assert(not screen.interaction_panel.visible, "领取奖励后必须关闭三选一面板")
+		_visual_assert(not screen.interaction_scrim.visible, "领取奖励后必须释放地图模态遮罩")
 		_visual_assert(screen.objective_step.text == "战利回执", "奖励选择后必须显示战利回执")
 		_visual_assert("卡牌已入列：弹幕" in screen.objective_title.text, "奖励回执必须显示获得的卡牌")
 		_visual_assert("本局牌库" in screen.objective_detail.text, "奖励回执必须显示牌库变化")

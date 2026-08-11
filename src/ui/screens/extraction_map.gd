@@ -63,9 +63,11 @@ const FOCUS_ROUTE_LIMIT := 3
 	$UpgradePanel/Margin/VBox/Choices/Choice3,
 ]
 @onready var interaction_panel: PanelContainer = $InteractionPanel
+@onready var interaction_scrim: ColorRect = $InteractionScrim
 @onready var interaction_title: Label = $InteractionPanel/Margin/VBox/Title
 @onready var interaction_art: TextureRect = $InteractionPanel/Margin/VBox/EventArt
 @onready var interaction_detail: Label = $InteractionPanel/Margin/VBox/Detail
+@onready var interaction_actions_grid: GridContainer = $InteractionPanel/Margin/VBox/Actions
 @onready var interaction_buttons: Array[Button] = [
 	$InteractionPanel/Margin/VBox/Actions/Action1,
 	$InteractionPanel/Margin/VBox/Actions/Action2,
@@ -2562,14 +2564,24 @@ func _show_reward_choices() -> void:
 			"pet": "元精",
 			"gold": "代币",
 		}.get(kind, "奖励"))
+		var kind_glyph: String = str({
+			"card": "▤",
+			"relic": "✦",
+			"equipment": "▣",
+			"pet": "◇",
+			"gold": "◎",
+		}.get(kind, "◆"))
+		var ownership := "撤离入库" if kind in ["equipment", "pet"] else "立即生效"
 		actions.append({
 			"kind": "reward_choice",
 			"choice_id": str(choice.get("id", "")),
 			"reward_kind": kind,
 			"content_id": str(choice.get("content_id", "")),
 			"card_type": str(choice.get("card_type", "skill")),
-			"text": "%s  %s\n%s%s" % [
+			"text": "%s %s · %s\n%s\n%s%s" % [
+				kind_glyph,
 				str(kind_name),
+				ownership,
 				str(choice.get("name", "未知奖励")),
 				str(choice.get("description", "")),
 				(
@@ -2602,6 +2614,12 @@ func _show_interaction(
 	for raw_action in actions:
 		if raw_action is Dictionary and not (raw_action as Dictionary).is_empty():
 			interaction_actions.append((raw_action as Dictionary).duplicate(true))
+	var reward_choice_layout := not interaction_actions.is_empty()
+	for interaction_action in interaction_actions:
+		if str(interaction_action.get("kind", "")) != "reward_choice":
+			reward_choice_layout = false
+			break
+	_configure_interaction_layout(reward_choice_layout)
 	for index in interaction_buttons.size():
 		var button := interaction_buttons[index]
 		if index >= interaction_actions.size():
@@ -2611,12 +2629,13 @@ func _show_interaction(
 		var action: Dictionary = interaction_actions[index]
 		button.visible = true
 		button.icon = _interaction_action_texture(action)
-		button.add_theme_constant_override("icon_max_width", 48)
+		button.add_theme_constant_override("icon_max_width", 64 if reward_choice_layout else 48)
 		button.expand_icon = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = str(action.get("text", "选择"))
 		button.disabled = bool(action.get("disabled", false))
 	interaction_panel.visible = true
+	interaction_scrim.visible = true
 	if not interaction_actions.is_empty():
 		for button in interaction_buttons:
 			if button.visible and not button.disabled:
@@ -2624,6 +2643,33 @@ func _show_interaction(
 				break
 	else:
 		interaction_close_button.grab_focus()
+
+
+func _configure_interaction_layout(is_reward_choice: bool) -> void:
+	interaction_panel.offset_top = -190.0 if is_reward_choice else -300.0
+	interaction_panel.offset_bottom = 190.0 if is_reward_choice else 300.0
+	interaction_actions_grid.columns = 3 if is_reward_choice else 2
+	interaction_actions_grid.size_flags_vertical = (
+		Control.SIZE_SHRINK_CENTER if is_reward_choice else Control.SIZE_EXPAND_FILL
+	)
+	interaction_actions_grid.add_theme_constant_override("h_separation", 10 if is_reward_choice else 4)
+	interaction_actions_grid.add_theme_constant_override("v_separation", 10 if is_reward_choice else 4)
+	interaction_detail.custom_minimum_size.y = 54.0 if is_reward_choice else 76.0
+	for button in interaction_buttons:
+		button.custom_minimum_size = Vector2(
+			270.0 if is_reward_choice else 410.0,
+			150.0 if is_reward_choice else 76.0
+		)
+		if is_reward_choice:
+			button.add_theme_font_size_override("font_size", 15)
+		else:
+			button.remove_theme_font_size_override("font_size")
+	interaction_close_button.flat = is_reward_choice
+	interaction_close_button.visible = not is_reward_choice
+	interaction_close_button.custom_minimum_size = Vector2(
+		360.0 if is_reward_choice else 200.0,
+		32.0 if is_reward_choice else 44.0
+	)
 
 
 func _refresh_movement_art() -> void:
@@ -2855,6 +2901,7 @@ func _select_interaction(index: int) -> void:
 
 func _close_interaction() -> void:
 	interaction_panel.visible = false
+	interaction_scrim.visible = false
 	interaction_actions.clear()
 	interaction_close_button.disabled = false
 	interaction_close_button.text = "关闭"
@@ -3126,6 +3173,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if upgrade_panel.visible:
 			return
 		if interaction_panel.visible:
+			if interaction_close_button.disabled:
+				get_viewport().set_input_as_handled()
+				return
 			_close_interaction()
 			get_viewport().set_input_as_handled()
 			return

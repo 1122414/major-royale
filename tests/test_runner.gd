@@ -2213,6 +2213,11 @@ func _test_extraction_node_economy_and_escape() -> void:
 	assert(int(sample_state.inventory.cargo_items[0].quantity) == 3, "三份样本应堆叠在同一货物格")
 	var contract_refresh := ExtractionSystemScript.refresh_sites(sample_state)
 	assert(not contract_refresh.revealed.is_empty(), "完成合同应开放额外撤离点")
+	for relic in ExtractionNodeEconomyScript.MEME_RELICS:
+		assert(
+			not str(relic.get("description", "")).is_empty(),
+			"战后遗物三选一必须公开真实规则效果: %s" % str(relic.get("id", ""))
+		)
 
 	var treasure_state: Variant = ExtractionRunStateScript.create(
 		83004,

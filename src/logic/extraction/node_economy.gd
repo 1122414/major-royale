@@ -9,18 +9,18 @@ const SupportSystemScript := preload("res://src/logic/extraction/support_system.
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 
 const MEME_RELICS := [
-	{"id": "mx_discarded_index", "name": "废弃索引"},
-	{"id": "mx_pity_counter", "name": "保底计数器"},
-	{"id": "mx_backup_script_slot", "name": "备用脚本槽"},
-	{"id": "mx_trending_badge", "name": "热榜徽章"},
-	{"id": "mx_silent_scanner", "name": "静默扫描器"},
-	{"id": "mx_overload_fuse", "name": "过载保险丝"},
-	{"id": "mx_hunter_receipt", "name": "猎手回执"},
-	{"id": "mx_merchant_coupon", "name": "商人折扣券"},
-	{"id": "mx_cargo_seal", "name": "货舱封条"},
-	{"id": "mx_deployment_clock", "name": "部署时钟"},
-	{"id": "mx_protocol_bridge", "name": "跨协议桥"},
-	{"id": "mx_core_fragment", "name": "核心碎片"},
+	{"id": "mx_discarded_index", "name": "废弃索引", "description": "游商商品价格 -4 局内金币。"},
+	{"id": "mx_pity_counter", "name": "保底计数器", "description": "每场战斗开始时获得 1 点保底。"},
+	{"id": "mx_backup_script_slot", "name": "备用脚本槽", "description": "每场战斗首次录制的脚本可保留到下一回合。"},
+	{"id": "mx_trending_badge", "name": "热榜徽章", "description": "每场战斗开始时获得 1 点热度。"},
+	{"id": "mx_silent_scanner", "name": "静默扫描器", "description": "远征开始时额外揭示周围路线。"},
+	{"id": "mx_overload_fuse", "name": "过载保险丝", "description": "本局远征首次过载受到的伤害 -1。"},
+	{"id": "mx_hunter_receipt", "name": "猎手回执", "description": "每次击败敌人获得 3 局内金币。"},
+	{"id": "mx_merchant_coupon", "name": "商人折扣券", "description": "游商商品价格 -8 局内金币。"},
+	{"id": "mx_cargo_seal", "name": "货舱封条", "description": "成功撤离时，结算信用收益 +10%。"},
+	{"id": "mx_deployment_clock", "name": "部署时钟", "description": "本局远征首次敌方部署延后 1 Tick。"},
+	{"id": "mx_protocol_bridge", "name": "跨协议桥", "description": "每回合跨流派转译触发上限 +1。"},
+	{"id": "mx_core_fragment", "name": "核心碎片", "description": "对首领的每段卡牌伤害 +2。"},
 ]
 const EVENT_IDS := [
 	"mx_event_broken_index",
@@ -510,7 +510,7 @@ static func _make_relic_choice(state: Variant, rng: RandomNumberGenerator) -> Di
 		"kind": "relic",
 		"content_id": str(selected.id),
 		"name": str(selected.name),
-		"description": "获得一件本局持续生效的模因遗物。",
+		"description": str(selected.description),
 	}
 
 
