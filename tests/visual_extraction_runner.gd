@@ -248,6 +248,22 @@ func _apply_interaction_state(screen: Node) -> void:
 		assert(screen.side_scroll.scroll_vertical == 0, "收起教学后档案必须回到顶部")
 		for optional_section in screen.dossier_optional_sections:
 			assert(optional_section.visible, "收起教学后必须恢复完整节点档案")
+	elif interaction_state == "resolved_loot" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		assert(current_index >= 0, "已结算物资视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "loot"
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "claimed"
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.inventory["pending_reward_choices"] = {}
+		GameState.extraction_run_state.inventory["pending_node_reward"] = {}
+		screen._refresh_all()
+		screen._preview_target(player_coord)
+		assert(screen.dossier_enter_button.text == "查看回收记录", "已结算物资必须使用记录语义")
+		var record_style := screen.dossier_enter_button.get_theme_stylebox("normal") as StyleBoxFlat
+		assert(record_style != null and record_style.bg_color.v < 0.3, "回收记录必须降为次级按钮")
+		assert(not screen.node_action_button.visible, "已结算物资不得占用当前主任务入口")
+		assert(screen.objective_step.text == "步骤 1/2", "已结算物资后必须引导下一段路线")
 	elif interaction_state == "movement_unlocked" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()

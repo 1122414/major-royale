@@ -640,6 +640,18 @@ func _enter_button_disabled_style() -> StyleBoxFlat:
 	return style
 
 
+func _record_button_style(hovered: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#172a31") if not hovered else Color("#203d44")
+	style.border_color = Color("#6d8587") if not hovered else Color("#8bb5b3")
+	style.set_border_width_all(1)
+	style.border_width_left = 3
+	style.set_corner_radius_all(1)
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+
 func _movement_button_style(selected: bool, hovered: bool, disabled: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	if disabled:
@@ -857,9 +869,23 @@ func _refresh_archive_dossier() -> void:
 		if bool(current_preview.get("valid", false)) or can_open_current
 		else Color("#7d8584")
 	)
+	var has_pending_choice: bool = not state.inventory.get("pending_reward_choices", {}).is_empty()
+	var has_pending_cargo: bool = not state.inventory.get("pending_node_reward", {}).is_empty()
+	var record_only: bool = (
+		can_open_current
+		and node_type == "loot"
+		and not has_pending_choice
+		and not has_pending_cargo
+	)
 	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
-	if can_open_current and node_type == "event":
+	if can_open_current and has_pending_choice:
+		dossier_enter_button.text = "选择回收奖励"
+	elif can_open_current and has_pending_cargo:
+		dossier_enter_button.text = "处理待装货物"
+	elif can_open_current and node_type == "event":
 		dossier_enter_button.text = "处理当前事件"
+	elif can_open_current and node_type == "loot":
+		dossier_enter_button.text = "查看回收记录"
 	elif can_open_current:
 		dossier_enter_button.text = "打开节点"
 	elif not route_valid:
@@ -868,6 +894,18 @@ func _refresh_archive_dossier() -> void:
 		dossier_enter_button.text = "接战（消耗 %d AP）" % ap_cost
 	else:
 		dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost
+	dossier_enter_button.add_theme_stylebox_override(
+		"normal", _record_button_style(false) if record_only else _enter_button_style(false)
+	)
+	dossier_enter_button.add_theme_stylebox_override(
+		"hover", _record_button_style(true) if record_only else _enter_button_style(true)
+	)
+	dossier_enter_button.add_theme_stylebox_override(
+		"pressed", _record_button_style(true) if record_only else _enter_button_style(true)
+	)
+	dossier_enter_button.add_theme_stylebox_override(
+		"focus", _record_button_style(true) if record_only else _enter_button_style(true)
+	)
 
 
 func _refresh_objective_guide() -> void:
@@ -1330,6 +1368,8 @@ func _refresh_node_action() -> void:
 	node_action_button.disabled = node_type not in [
 		"merchant", "safe_house", "upgrade", "event", "teleport", "loot", "treasure", "boss",
 	]
+	if node_type == "loot" and str(cell.get("reward_state", "available")) != "available":
+		node_action_button.disabled = true
 	node_action_button.visible = not node_action_button.disabled
 
 

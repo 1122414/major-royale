@@ -825,6 +825,27 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
 	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
 	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
+	scene.interaction_panel.visible = false
+	state.board.cells[event_index]["node_type"] = "loot"
+	state.board.cells[event_index]["reward_state"] = "claimed"
+	scene._refresh_all()
+	scene._preview_target(movement_target)
+	assert(
+		scene.dossier_enter_button.text == "查看回收记录",
+		"已结算物资节点必须明确这是可选记录，不得伪装成未完成行动"
+	)
+	assert(not scene.node_action_button.visible, "已结算物资节点不得继续占用当前主任务入口")
+	assert(scene.objective_step.text == "步骤 1/2", "查看回收记录不得阻止下一段路线指引")
+	state.inventory["pending_node_reward"] = {
+		"coord": movement_target.duplicate(),
+		"reward": {"name": "溢出样本", "value": 18, "slots": 1},
+	}
+	scene._refresh_all()
+	scene._preview_target(movement_target)
+	assert(scene.dossier_enter_button.text == "处理待装货物", "待装货物必须恢复强制动作语义")
+	assert(scene.node_action_button.visible, "待装货物必须占用当前主任务入口")
+	assert(scene.objective_step.text == "必须处理", "待装货物必须阻止玩家误以为可以继续移动")
+	state.inventory["pending_node_reward"] = {}
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
