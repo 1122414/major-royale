@@ -188,6 +188,18 @@ func _apply_interaction_state(screen: Node) -> void:
 				target_line = curve_layer.get_node_or_null("CardTargetLine") as Line2D
 			_visual_assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
 			_visual_assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
+			var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
+			var target_global: Vector2 = target_line.get_global_transform() * target_line.points[-1]
+			var player_center: Vector2 = screen.battle_stage.player_figure.get_global_rect().get_center()
+			var enemy_center: Vector2 = screen.battle_stage.enemy_figure.get_global_rect().get_center()
+			_visual_assert(
+				target_global.distance_to(player_center) < target_global.distance_to(enemy_center),
+				"防守牌拖拽线必须指向我方角色，不能误导为给敌人施加护盾"
+			)
+			_visual_assert(
+				state_label != null and "拖向我方" in state_label.text,
+				"防守牌拖拽预演必须明确作用于我方"
+			)
 	elif interaction_state == "resolution" and screen_id == "battle":
 		for initial_card in screen.hand_container.get_children():
 			_visual_assert(

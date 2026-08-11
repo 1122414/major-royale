@@ -534,9 +534,10 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	match mode:
 		"targeting":
 			text = (
-				"预演【%s】· %s\n单击 / 确认打出；也可拖向敌人\n%s" % [
+				"预演【%s】· %s\n单击 / 确认打出；%s\n%s" % [
 					detail if not detail.is_empty() else "所选卡牌",
 					_card_immediate_preview_text(),
+					_card_drag_instruction(),
 					turn_summary,
 				]
 				if is_extraction
@@ -730,6 +731,35 @@ func _card_immediate_preview_text() -> String:
 	return " · ".join(segments)
 
 
+func _card_targets_enemy(card_index: int) -> bool:
+	if _battle == null or card_index < 0 or card_index >= _battle.player.hand.size():
+		return true
+	var preview := _battle.get_card_immediate_preview(card_index)
+	if not preview.is_empty():
+		if (
+			int(preview.enemy_hp_before) != int(preview.enemy_hp_after)
+			or int(preview.enemy_shield_before) != int(preview.enemy_shield_after)
+		):
+			return true
+		if (
+			int(preview.player_hp_before) != int(preview.player_hp_after)
+			or int(preview.player_shield_before) != int(preview.player_shield_after)
+		):
+			return false
+	var card: Resource = _battle.player.hand[card_index]
+	return str(card.type) in ["attack", "control", "finisher"]
+
+
+func _target_card_targets_enemy() -> bool:
+	if not is_instance_valid(_target_card):
+		return true
+	return _card_targets_enemy(int(_target_card.get("card_index")))
+
+
+func _card_drag_instruction() -> String:
+	return "也可拖向敌人" if _target_card_targets_enemy() else "也可拖向我方"
+
+
 func _on_card_hover(card_view: Control) -> void:
 	if (
 		_defense_active
@@ -765,8 +795,18 @@ func _update_target_line() -> void:
 	var source: Vector2 = _target_pointer_global
 	source.x = clampf(source.x, layer_rect.position.x + 8.0, layer_rect.end.x - 8.0)
 	source.y = clampf(source.y, layer_rect.position.y + 8.0, layer_rect.end.y - 4.0)
-	var enemy_rect := battle_stage.enemy_figure.get_global_rect()
-	var target := Vector2(enemy_rect.get_center().x, enemy_rect.position.y + enemy_rect.size.y * 0.48)
+	var targets_enemy := _target_card_targets_enemy()
+	var target_figure: TextureRect = (
+		battle_stage.enemy_figure if targets_enemy else battle_stage.player_figure
+	)
+	var target_rect := target_figure.get_global_rect()
+	var target := Vector2(
+		target_rect.get_center().x,
+		target_rect.position.y + target_rect.size.y * 0.48
+	)
+	var target_color := Color("#f1bd55") if targets_enemy else Color("#70cfc7")
+	_target_line.default_color = target_color
+	_target_arrow.color = target_color
 	var source_local: Vector2 = source - layer_rect.position
 	var target_local: Vector2 = target - layer_rect.position
 	var control := Vector2(

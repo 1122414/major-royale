@@ -209,15 +209,19 @@ func _assert_battle_guidance(battle: Node) -> void:
 	var decision := battle.get_node("DecisionRibbon/VBox/StateLabel") as Label
 	var steps := battle.get_node("DecisionRibbon/VBox/TurnSteps") as HBoxContainer
 	var focus_owner := battle.get_viewport().gui_get_focus_owner() as Control
+	assert(focus_owner != null and battle.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须把焦点放在可操作手牌上")
+	var focus_index := int(focus_owner.get("card_index"))
+	var expected_drag_target := (
+		"拖向敌人" if battle._card_targets_enemy(focus_index) else "拖向我方"
+	)
 	assert(
 		"单击 / 确认" in decision.text
-		and "拖向敌人" in decision.text
+		and expected_drag_target in decision.text
 		and "本回合目标" in decision.text
 		and steps.visible,
 		"战斗首帧必须同时告诉玩家三步顺序、输入方式与选择原因"
 	)
-	assert(focus_owner != null and battle.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须把焦点放在可操作手牌上")
-	assert(int(focus_owner.get("card_index")) == battle._preferred_card_focus_index(), "战斗首帧必须聚焦推荐且可支付的手牌")
+	assert(focus_index == battle._preferred_card_focus_index(), "战斗首帧必须聚焦推荐且可支付的手牌")
 	assert(not battle._enemy_intent_value.text.is_empty(), "战斗必须显示敌方行动名称")
 	assert(not battle._enemy_intent_detail.text.is_empty(), "战斗必须显示敌方行动结果")
 	assert(not battle._enemy_intent_hint.text.is_empty(), "战斗必须显示风险或应对建议")
