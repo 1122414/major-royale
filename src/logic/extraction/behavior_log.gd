@@ -15,6 +15,8 @@ static func create_metrics() -> Dictionary:
 		"started_at_unix": 0,
 		"battles_started": 0,
 		"battles_won": 0,
+		"last_battle_enemy_id": "",
+		"last_battle_victory": false,
 		"events_resolved": 0,
 		"nodes_resolved": 0,
 		"extraction_decisions": 0,
@@ -44,6 +46,8 @@ static func sanitize_metrics(value: Variant) -> Dictionary:
 		"started_at_unix": maxi(0, int(source.get("started_at_unix", 0))),
 		"battles_started": clampi(int(source.get("battles_started", 0)), 0, 10000),
 		"battles_won": clampi(int(source.get("battles_won", 0)), 0, 10000),
+		"last_battle_enemy_id": str(source.get("last_battle_enemy_id", "")).left(96),
+		"last_battle_victory": bool(source.get("last_battle_victory", false)),
 		"events_resolved": clampi(int(source.get("events_resolved", 0)), 0, 10000),
 		"nodes_resolved": clampi(int(source.get("nodes_resolved", 0)), 0, 10000),
 		"extraction_decisions": clampi(int(source.get("extraction_decisions", 0)), 0, 10000),
@@ -131,6 +135,8 @@ static func record_battle_result(state: Variant, victory: bool, result: Dictiona
 	var metrics := sanitize_metrics(state.inventory.get("run_metrics", {}))
 	if victory:
 		metrics["battles_won"] = int(metrics.battles_won) + 1
+	metrics["last_battle_enemy_id"] = str(result.get("enemy_id", "")).left(96)
+	metrics["last_battle_victory"] = victory
 	state.inventory["run_metrics"] = metrics
 	write_event(state, "battle_result", {
 		"victory": victory,
@@ -194,6 +200,8 @@ static func build_summary(
 	var death_enemy_id := ""
 	if not succeeded:
 		death_enemy_id = str(state.encounter.get("enemy_id", ""))
+		if death_enemy_id.is_empty():
+			death_enemy_id = str(metrics.get("last_battle_enemy_id", ""))
 		if death_enemy_id.is_empty():
 			death_enemy_id = str(settlement.get("last_enemy_id", ""))
 	return {

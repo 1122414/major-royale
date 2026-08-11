@@ -1,0 +1,283 @@
+extends Node
+## 模因远征默认入口整局回归：成功闭环、仓库回流、战败原因与快速重试。
+
+const SCENE_TIMEOUT_MSEC := 10000
+const EncounterBridgeScript := preload("res://src/logic/extraction/encounter_bridge.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+
+var _previous_ai_enabled := false
+var _previous_run_save_enabled := true
+var _previous_extraction_save_enabled := true
+var _previous_achievement_save_enabled := true
+var _previous_meta_save_enabled := true
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	call_deferred("_run_extraction_journey")
+
+
+func _run_extraction_journey() -> void:
+	_prepare_isolated_profile()
+	var menu := (load("res://src/ui/screens/menu.tscn") as PackedScene).instantiate()
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
+	await _wait_frames(2)
+	var start_button := menu.get_node("MenuSidebar/Margin/VBox/StartButton") as Button
+	assert(start_button.visible and "开始模因远征" in start_button.text, "默认入口必须直达模因远征")
+	start_button.pressed.emit()
+
+	var prep = await _wait_for_scene("ExtractionPrepScreen")
+	_assert_prep_guidance(prep)
+	prep.seed_edit.text = "9272701"
+	prep._select_protocol("pity")
+	prep._start_run()
+
+	var map = await _wait_for_scene("ExtractionMapScreen")
+	var state: Variant = GameState.extraction_run_state
+	assert(state != null and state.protocol_id == "pity", "整备选择必须写入真实远征状态")
+	await _complete_first_move(map, state)
+	if map.tutorial_panel.visible:
+		map._close_tutorial()
+	await _start_controlled_battle(state, "journey-success-hound")
+
+	var battle = await _wait_for_scene("BattleScreen")
+	_assert_battle_guidance(battle)
+	battle._battle.enemy.hp = 1
+	battle._battle.enemy.shield = 0
+	battle._battle.enemy.statuses.clear()
+	var winning_hand: Array[Resource] = [Config.cards["mx_barrage"] as Resource]
+	battle._battle.player.hand = winning_hand
+	battle._battle.energy = 3
+	battle._update_ui()
+	battle._on_card_clicked(0)
+
+	map = await _wait_for_scene("ExtractionMapScreen")
+	await _claim_battle_card_reward(map, state)
+	await _complete_stable_extraction(map, state)
+
+	var summary = await _wait_for_scene("ExtractionSummaryScreen")
+	assert("成功带出" in summary.outcome_label.text, "确认撤离后必须进入成功带出结算")
+	assert("下一步" in summary.notice_label.text, "成功结算必须明确后续目标")
+	assert(int(summary.run_summary.get("battles_won", 0)) == 1, "整局摘要必须记录真实战斗胜利")
+	assert(int(summary.run_summary.get("route_steps", 0)) >= 1, "整局摘要必须记录真实地图移动")
+	assert(int(summary.run_summary.get("extraction_decisions", 0)) >= 2, "整局摘要必须记录启动与确认撤离")
+	summary.armory_button.pressed.emit()
+
+	var armory = await _wait_for_scene("ExtractionArmoryScreen")
+	assert("账号 Lv." in armory.summary_label.text, "成功结算后必须能查看局外成长")
+	armory.back_button.pressed.emit()
+	prep = await _wait_for_scene("ExtractionPrepScreen")
+	_assert_prep_guidance(prep)
+
+	prep.seed_edit.text = "9272702"
+	prep._start_run()
+	map = await _wait_for_scene("ExtractionMapScreen")
+	state = GameState.extraction_run_state
+	await _start_controlled_battle(state, "journey-failure-hound")
+	battle = await _wait_for_scene("BattleScreen")
+	_assert_battle_guidance(battle)
+	battle._battle.player.hp = 1
+	battle._battle.player.shield = 0
+	battle._battle.player.statuses.clear()
+	battle._battle._apply_damage_to_player(999)
+	battle._battle._check_end_conditions()
+
+	summary = await _wait_for_scene("ExtractionSummaryScreen")
+	assert("带出失败" in summary.outcome_label.text, "生命归零后必须进入带出失败结算")
+	assert("仓检犬" in summary.notice_label.text, "失败结算必须保留可读的具体失败对象")
+	assert("下一步" in summary.notice_label.text, "失败结算必须说明如何调整后再试")
+	assert("再试一次" in summary.continue_button.text, "失败后必须提供明确快速重试入口")
+	var retry_started := Time.get_ticks_msec()
+	summary.continue_button.pressed.emit()
+	prep = await _wait_for_scene("ExtractionPrepScreen")
+	assert(Time.get_ticks_msec() - retry_started < 5000, "战败后回到可重试整备必须少于5秒")
+	_assert_prep_guidance(prep)
+
+	print("TEST: 模因远征默认入口成功闭环、失败原因与快速重试通过")
+	_restore_runtime_flags()
+	MetaProgression.reset_profile()
+	AudioManager.prepare_shutdown()
+	await get_tree().create_timer(0.2).timeout
+	get_tree().quit(0)
+
+
+func _prepare_isolated_profile() -> void:
+	_previous_ai_enabled = Settings.ai_enabled
+	_previous_run_save_enabled = GameState.run_save_enabled
+	_previous_extraction_save_enabled = GameState.extraction_save_enabled
+	_previous_achievement_save_enabled = Achievements.save_enabled
+	_previous_meta_save_enabled = MetaProgression.save_enabled
+	Settings.ai_enabled = false
+	GameState.run_save_enabled = false
+	GameState.extraction_save_enabled = false
+	Achievements.save_enabled = false
+	MetaProgression.save_enabled = false
+	MetaProgression.reset_profile()
+
+
+func _restore_runtime_flags() -> void:
+	Settings.ai_enabled = _previous_ai_enabled
+	GameState.run_save_enabled = _previous_run_save_enabled
+	GameState.extraction_save_enabled = _previous_extraction_save_enabled
+	Achievements.save_enabled = _previous_achievement_save_enabled
+	MetaProgression.save_enabled = _previous_meta_save_enabled
+
+
+func _assert_prep_guidance(prep: Node) -> void:
+	var subtitle := prep.get_node("Center/Margin/VBox/Subtitle") as Label
+	assert("第 1 步" in subtitle.text, "行前整备首帧必须给出第一步")
+	assert(not prep.seed_edit.visible and not prep.tester_edit.visible, "首次玩家不应被高级测试字段干扰")
+	assert(prep.start_button.visible and not prep.start_button.disabled, "整备页必须随时可开始远征")
+
+
+func _complete_first_move(map: Node, state: Variant) -> void:
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	state.hunt["deployment_progress"] = 0
+	var target: Array = []
+	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+		var index: int = int(state.board.get_cell_index(candidate))
+		if index < 0:
+			continue
+		state.board.cells[index]["revealed"] = true
+		state.board.cells[index]["node_type"] = "empty"
+		state.board.cells[index]["payload_id"] = ""
+		state.board.cells[index]["reward_state"] = ""
+		map._preview_target(candidate)
+		if bool(map.current_preview.get("valid", false)):
+			target = candidate.duplicate()
+			break
+	assert(not target.is_empty(), "默认地图起点必须存在可进入的相邻节点")
+	var start_coord: Array = state.player.get("coord", []).duplicate()
+	var tick_before := int(state.world_tick)
+	map._preview_target(target)
+	assert("步骤 2/2" in map.objective_step.text, "选中合法节点后必须提示第二步确认")
+	map._enter_dossier_target()
+	await _wait_frames(3)
+	assert(state.player.get("coord", []) == target and state.player.get("coord", []) != start_coord, "确认进入必须真实移动玩家")
+	assert(int(state.world_tick) == tick_before + 1, "一次地图移动只能推进一个Tick")
+
+
+func _start_controlled_battle(state: Variant, entity_id: String) -> void:
+	state.encounter.clear()
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	var coord: Array = state.player.get("coord", []).duplicate()
+	var entity := {
+		"id": entity_id,
+		"enemy_id": "mx_cache_hound",
+		"coord": coord,
+		"behavior": "chase",
+		"state": "idle",
+		"map_on_contact": "active_engage",
+		"carried_loot": {},
+	}
+	state.board.entities.append(entity)
+	var cell_index: int = int(state.board.get_cell_index(coord))
+	if cell_index >= 0:
+		state.board.cells[cell_index]["occupied_entity_id"] = entity_id
+	var context: Dictionary = EncounterBridgeScript.begin_encounter(
+		state,
+		entity_id,
+		"active_engage",
+		"journey_regression"
+	)
+	assert(not context.is_empty(), "地图敌人必须生成有效接战上下文")
+	assert(GameState.begin_extraction_encounter(context), "有效接战必须进入真实战斗场景")
+
+
+func _assert_battle_guidance(battle: Node) -> void:
+	var decision := battle.get_node("DecisionRibbon/StateLabel") as Label
+	assert("步骤 1/2" in decision.text, "战斗首帧必须告诉玩家先选牌")
+	assert(not battle._enemy_intent_value.text.is_empty(), "战斗必须显示敌方行动名称")
+	assert(not battle._enemy_intent_detail.text.is_empty(), "战斗必须显示敌方行动结果")
+	assert(not battle._enemy_intent_hint.text.is_empty(), "战斗必须显示风险或应对建议")
+
+
+func _claim_battle_card_reward(map: Node, state: Variant) -> void:
+	await _wait_frames(3)
+	if not map.interaction_panel.visible:
+		map._open_current_node()
+		await _wait_frames(2)
+	var reward_index := -1
+	for index in map.interaction_actions.size():
+		var action: Dictionary = map.interaction_actions[index]
+		if str(action.get("kind", "")) == "reward_choice" and str(action.get("reward_kind", "")) == "card":
+			reward_index = index
+			break
+	assert(reward_index >= 0, "首场战斗必须给出可加入构筑的卡牌奖励")
+	var deck_size_before: int = int(state.inventory.get("deck", []).size())
+	map._select_interaction(reward_index)
+	await _wait_frames(2)
+	assert(state.inventory.get("deck", []).size() == deck_size_before + 1, "选择卡牌奖励必须立即强化本局牌组")
+	assert(state.inventory.get("pending_reward_choices", {}).is_empty(), "奖励选择后必须解除地图行动锁")
+
+
+func _complete_stable_extraction(map: Node, state: Variant) -> void:
+	if map.tutorial_panel.visible:
+		map._close_tutorial()
+	state.world_tick = 8
+	state.hunt["global"] = 0
+	state.hunt["deployment_progress"] = 0
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	ExtractionSystemScript.refresh_sites(state)
+	var site: Dictionary = {}
+	for raw_site in state.extraction.get("sites", []):
+		if str(raw_site.get("reveal_rule", "")) == "tick" and str(raw_site.get("status", "")) == "revealed":
+			site = (raw_site as Dictionary).duplicate(true)
+			break
+	assert(not site.is_empty(), "标准远征必须在Tick 8揭示稳定撤离点")
+	state.player["coord"] = (site.get("coord", []) as Array).duplicate()
+	var site_index: int = int(state.board.get_cell_index(state.player.get("coord", [])))
+	assert(site_index >= 0, "稳定撤离点必须位于有效地图节点")
+	state.board.cells[site_index]["revealed"] = true
+	state.board.cells[site_index]["visited"] = true
+	map._refresh_all()
+	await _wait_frames(2)
+	assert(map.tutorial_panel.visible, "撤离点首次揭示时必须解释启动、等待与确认流程")
+	map._close_tutorial()
+	await _wait_frames(2)
+	await _select_extraction_action(map, "start")
+	assert(str(state.extraction.get("status", "")) in ["charging", "contested"], "启动稳定撤离后必须进入倒计时")
+	await _select_extraction_action(map, "wait")
+	assert(str(state.extraction.get("status", "")) == "awaiting_confirmation", "倒计时结束后必须等待玩家最终确认")
+	await _select_extraction_action(map, "confirm")
+
+
+func _select_extraction_action(map: Node, action_id: String) -> void:
+	map._open_current_node()
+	await _wait_frames(2)
+	assert(map.interaction_panel.visible, "撤离节点必须打开明确行动面板")
+	var action_index := -1
+	for index in map.interaction_actions.size():
+		var action: Dictionary = map.interaction_actions[index]
+		if str(action.get("kind", "")) == "extraction" and str(action.get("action", "")) == action_id:
+			action_index = index
+			break
+	assert(action_index >= 0, "撤离流程缺少行动：%s" % action_id)
+	map._select_interaction(action_index)
+	await _wait_frames(2)
+
+
+func _wait_frames(count: int) -> void:
+	for _index in maxi(1, count):
+		await get_tree().process_frame
+
+
+func _wait_for_scene(scene_name: String) -> Node:
+	var deadline := Time.get_ticks_msec() + SCENE_TIMEOUT_MSEC
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		var current := get_tree().current_scene
+		if current != null and current.name == scene_name:
+			return current
+	assert(false, "等待场景超时：%s" % scene_name)
+	_restore_runtime_flags()
+	get_tree().quit(1)
+	await get_tree().process_frame
+	return null

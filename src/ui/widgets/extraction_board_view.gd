@@ -5,6 +5,9 @@ extends Control
 signal target_selected(coord: Array)
 const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
 const VISUAL_GRID_SIZE := 9
+const LAYOUT_RELAXATION_STEPS := 144
+const LAYOUT_OVERLAP_EPSILON := 0.2
+const LAYOUT_CLEARANCE_MARGIN := 1.5
 const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
@@ -955,49 +958,111 @@ func _ensure_layout_cache(metrics: Dictionary) -> void:
 	_layout_cache_viewport_size = size
 	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
 	var coords: Array[Array] = board.get_active_coords()
-	for coord in coords:
-		_layout_normalized_cache[board.coord_key(coord)] = _presentation_normalized_coord(
-			coord, metrics
+	coords.sort_custom(func(first: Array, second: Array) -> bool:
+		return (
+			int(first[1]) < int(second[1])
+			or (int(first[1]) == int(second[1]) and int(first[0]) < int(second[0]))
 		)
-	# 所有节点共同让位，避免单点推开造成互相穿插；固定迭代次数保证同一棋盘结果可复现。
-	for _iteration in 12:
-		var pushes := {}
+	)
+	var anchor_key: String = (
+		board.coord_key(_layout_anchor_coord)
+		if _layout_anchor_coord.size() == 2
+		else ""
+	)
+	var positions: Array[Vector2] = []
+	var clearances: Array[float] = []
+	var anchor_index := -1
+	for coord_index in coords.size():
+		var coord: Array = coords[coord_index]
+		positions.append(_presentation_normalized_coord(coord, metrics))
+		clearances.append(_visual_clearance(coord))
+		if board.coord_key(coord) == anchor_key:
+			anchor_index = coord_index
+	# 顺序松弛直接修正每一对重叠节点。固定顺序和迭代上限保证同一棋盘可复现，
+	# 永久锚定投放点，避免玩家移动后整个路线簇产生视觉漂移。
+	for _iteration in LAYOUT_RELAXATION_STEPS:
+		var maximum_overlap := 0.0
 		for first_index in coords.size():
-			var first_coord: Array = coords[first_index]
-			var first_key: String = board.coord_key(first_coord)
-			var first_position: Vector2 = _layout_normalized_cache.get(first_key, Vector2.ZERO)
 			for second_index in range(first_index + 1, coords.size()):
-				var second_coord: Array = coords[second_index]
-				var second_key: String = board.coord_key(second_coord)
-				var second_position: Vector2 = _layout_normalized_cache.get(
-					second_key, Vector2.ZERO
-				)
+				var first_position: Vector2 = positions[first_index]
+				var second_position: Vector2 = positions[second_index]
 				var delta_pixels := (first_position - second_position) * rect.size
 				var distance := delta_pixels.length()
-				var minimum_distance := (
-					_visual_clearance(first_coord) + _visual_clearance(second_coord)
-				)
+				var minimum_distance := clearances[first_index] + clearances[second_index] + LAYOUT_CLEARANCE_MARGIN
 				if distance >= minimum_distance:
 					continue
+				var overlap := minimum_distance - distance
+				maximum_overlap = maxf(maximum_overlap, overlap)
 				var direction := delta_pixels.normalized()
 				if distance < 0.01:
-					var angle := float(absi(hash("%s>%s" % [first_key, second_key]))) * 0.001
+					var angle := float(absi(hash("%d>%d" % [first_index, second_index]))) * 0.001
 					direction = Vector2(cos(angle), sin(angle))
-				var correction := direction * (minimum_distance - distance) * 0.52
-				pushes[first_key] = (pushes.get(first_key, Vector2.ZERO) as Vector2) + correction
-				pushes[second_key] = (pushes.get(second_key, Vector2.ZERO) as Vector2) - correction
-		for coord in coords:
-			var key: String = board.coord_key(coord)
-			var position: Vector2 = _layout_normalized_cache.get(key, Vector2.ZERO)
-			var push: Vector2 = pushes.get(key, Vector2.ZERO)
-			position += Vector2(
-				push.x / maxf(1.0, rect.size.x),
-				push.y / maxf(1.0, rect.size.y)
-			)
-			_layout_normalized_cache[key] = Vector2(
-				clampf(position.x, 0.02, 0.98),
-				clampf(position.y, 0.02, 0.98)
-			)
+				direction = _edge_aware_separation_direction(
+					direction,
+					first_position,
+					second_position
+				)
+				var correction := direction * (overlap + 0.35)
+				if first_index == anchor_index:
+					positions[second_index] = _clamp_layout_position(
+						second_position, -correction, rect
+					)
+				elif second_index == anchor_index:
+					positions[first_index] = _clamp_layout_position(
+						first_position, correction, rect
+					)
+				else:
+					positions[first_index] = _clamp_layout_position(
+						first_position, correction * 0.5, rect
+					)
+					positions[second_index] = _clamp_layout_position(
+						second_position, -correction * 0.5, rect
+					)
+		if maximum_overlap <= LAYOUT_OVERLAP_EPSILON:
+			break
+	for coord_index in coords.size():
+		_layout_normalized_cache[board.coord_key(coords[coord_index])] = positions[coord_index]
+
+
+func _clamp_layout_position(
+	position: Vector2,
+	delta_pixels: Vector2,
+	rect: Rect2
+) -> Vector2:
+	position += Vector2(
+		delta_pixels.x / maxf(1.0, rect.size.x),
+		delta_pixels.y / maxf(1.0, rect.size.y)
+	)
+	return Vector2(_contain_layout_axis(position.x), _contain_layout_axis(position.y))
+
+
+func _edge_aware_separation_direction(
+	direction: Vector2,
+	first_position: Vector2,
+	second_position: Vector2
+) -> Vector2:
+	# 两点同时压到边缘时，纯切向推力会把整排节点挤在同一像素线上。
+	# 注入朝画布内的分量，让它们形成稳定错层而不是继续沿边互相推挤。
+	if first_position.y <= 0.025 and second_position.y <= 0.025 and absf(direction.y) < 0.32:
+		direction.y = 0.46
+	elif first_position.y >= 0.975 and second_position.y >= 0.975 and absf(direction.y) < 0.32:
+		direction.y = -0.46
+	if first_position.x <= 0.025 and second_position.x <= 0.025 and absf(direction.x) < 0.32:
+		direction.x = 0.46
+	elif first_position.x >= 0.975 and second_position.x >= 0.975 and absf(direction.x) < 0.32:
+		direction.x = -0.46
+	return direction.normalized()
+
+
+func _contain_layout_axis(value: float) -> float:
+	const EDGE_MIN := 0.02
+	const EDGE_MAX := 0.98
+	const REFLECTION := 0.58
+	if value < EDGE_MIN:
+		return clampf(EDGE_MIN + (EDGE_MIN - value) * REFLECTION, EDGE_MIN, EDGE_MAX)
+	if value > EDGE_MAX:
+		return clampf(EDGE_MAX - (value - EDGE_MAX) * REFLECTION, EDGE_MIN, EDGE_MAX)
+	return value
 
 
 func _visual_clearance(coord: Array) -> float:

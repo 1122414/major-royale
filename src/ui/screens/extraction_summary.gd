@@ -129,20 +129,30 @@ func _render(success: bool) -> void:
 		(run_summary.get("upgraded_card_ids", []) as Array).size(),
 		(run_summary.get("relic_ids", []) as Array).size(),
 		(
-			"　失联对象：%s" % str(run_summary.get("death_enemy_id", ""))
+			"　失联对象：%s" % _enemy_name(str(run_summary.get("death_enemy_id", "")))
 			if not success and not str(run_summary.get("death_enemy_id", "")).is_empty()
 			else ""
 		),
 	]
-	notice_label.text = (
+	var settlement_notice := (
 		"该 run_id 已结算；本页仅重放结果，不会重复发奖。"
 		if bool(settlement.get("already_settled", false))
 		else (
 			"成功结算已写入独立局外档案。"
 			if success
-			else "新货物已丢失；带入装备按规则损失耐久，仍获得少量账号经验。"
+			else _failure_notice()
 		)
 	)
+	notice_label.text = "%s\n%s" % [
+		settlement_notice,
+		(
+			"下一步：查看仓库处理新装备，或返回整备更换协议、合同后再次远征。"
+			if success
+			else "下一步：返回行前整备调整协议或装备，然后立即再试一次。"
+		),
+	]
+	armory_button.text = "查看新入库装备" if success else "检查装备耐久"
+	continue_button.text = "调整配置 · 再次远征" if success else "再试一次 · 返回整备"
 
 
 func _continue_to_prep() -> void:
@@ -181,3 +191,18 @@ func _zone_name(zone: String) -> String:
 		"core": return "核心区"
 		"deep": return "深层区"
 	return "外缘区"
+
+
+func _failure_notice() -> String:
+	var enemy_id := str(run_summary.get("death_enemy_id", ""))
+	var cause := (
+		"失联原因：在与「%s」交战时生命归零。" % _enemy_name(enemy_id)
+		if not enemy_id.is_empty()
+		else "失联原因：生命归零，未能完成撤离。"
+	)
+	return "%s 新货物已丢失；带入装备按规则损失耐久，少量账号经验仍已结算。" % cause
+
+
+func _enemy_name(enemy_id: String) -> String:
+	var enemy: Resource = Config.enemies.get(enemy_id) as Resource
+	return str(enemy.name) if enemy != null else enemy_id

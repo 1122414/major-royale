@@ -141,10 +141,15 @@ func _build_screen(target: String) -> Node:
 				"mx_contract_samples",
 				"visual-summary"
 			)
-			state.extraction["status"] = "complete"
-			state.extraction["method"] = "stable"
+			var failed := interaction_state == "failure"
+			state.extraction["status"] = "failed" if failed else "complete"
+			state.extraction["method"] = "" if failed else "stable"
 			state.world_tick = 24
-			state.contract["completed"] = true
+			state.contract["completed"] = not failed
+			if failed:
+				state.inventory["run_metrics"]["battles_started"] = 1
+				state.inventory["run_metrics"]["last_battle_enemy_id"] = "mx_cache_hound"
+				state.inventory["run_metrics"]["last_battle_victory"] = false
 			GameState.current_world_id = "meme_extraction"
 			GameState.extraction_run_state = state
 			return (load("res://src/ui/screens/extraction_summary.tscn") as PackedScene).instantiate()
@@ -256,3 +261,10 @@ func _validate_layout(screen: Node) -> void:
 		else:
 			assert(seed_edit != null and not seed_edit.visible, "首帧不得用世界种子干扰核心选择")
 			assert(tester_edit != null and not tester_edit.visible, "首帧不得显示外测记录编号")
+	elif screen_id == "summary":
+		var notice := screen.get_node_or_null("Margin/VBox/Notice") as Label
+		var continue_button := screen.get_node_or_null("Margin/VBox/Actions/ContinueButton") as Button
+		assert(notice != null and "下一步" in notice.text, "远征结算必须明确告诉玩家下一步")
+		if interaction_state == "failure":
+			assert("失联原因" in notice.text and "仓检犬" in notice.text, "战败结算必须显示可读的具体失败对象")
+			assert(continue_button != null and "再试一次" in continue_button.text, "战败后必须提供明确快速重试入口")

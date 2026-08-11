@@ -665,6 +665,7 @@ func _test_extraction_map_scene() -> void:
 				displayed_positions[first_index].distance_to(displayed_positions[second_index])
 			)
 	assert(minimum_node_spacing >= 24.0, "可见地图节点不得堆叠，最小间距 %.2f" % minimum_node_spacing)
+	_test_extraction_layout_seed_coverage(board_view.size)
 	var objective_ribbon := scene.get_node(
 		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon"
 	) as Control
@@ -717,6 +718,65 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
 	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
+	var probe := ExtractionBoardView.new()
+	var layout_sizes: Array[Vector2] = [
+		reference_size,
+		Vector2(
+			clampf(reference_size.x, 720.0, 900.0),
+			clampf(reference_size.y, 480.0, 560.0)
+		),
+	]
+	var layout_seeds := [
+		11, 29, 47, 83, 131, 197, 257, 389, 521, 677, 811, 977,
+		1201, 1597, 2027, 4093, 8191, 12289, 32749, 65521, 92727, 190081, 524287, 9272701,
+	]
+	for layout_size in layout_sizes:
+		probe.size = layout_size
+		for layout_seed in layout_seeds:
+			var layout_state: Variant = ExtractionRunStateScript.create(
+				int(layout_seed),
+				0,
+				"pity",
+				"mx_contract_samples",
+				"layout-%d" % int(layout_seed)
+			)
+			var generation: Dictionary = ExtractionBoardGeneratorScript.generate_into_state(
+				layout_state,
+				Config.map_templates
+			)
+			assert(bool(generation.get("valid", false)), "布局覆盖种子生成失败：%d" % int(layout_seed))
+			probe.set_snapshot(layout_state.board, layout_state.player.get("coord", []), 0)
+			var positions: Array[Vector2] = []
+			var active_coords: Array[Array] = layout_state.board.get_active_coords()
+			for coord in active_coords:
+				positions.append(probe._coord_to_position(coord))
+			var minimum_spacing := INF
+			var nearest_pair := ""
+			for first_index in positions.size():
+				for second_index in range(first_index + 1, positions.size()):
+					var spacing := positions[first_index].distance_to(positions[second_index])
+					if spacing < minimum_spacing:
+						minimum_spacing = spacing
+						nearest_pair = "%s@%s / %s@%s" % [
+							str(active_coords[first_index]),
+							str(positions[first_index]),
+							str(active_coords[second_index]),
+							str(positions[second_index]),
+						]
+			assert(
+				minimum_spacing >= 23.8,
+				"布局种子%d在%.0fx%.0f下节点堆叠，最小间距%.2f，最近%s" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					minimum_spacing,
+					nearest_pair,
+				]
+			)
+	probe.free()
 
 
 func _test_main_menu_entry() -> void:
@@ -2047,6 +2107,26 @@ func _test_extraction_delivery_content() -> void:
 	assert(int(summary.route_steps) == 1 and int(summary.unique_nodes) >= 1, "路线摘要必须记录移动与唯一节点")
 	assert(int(summary.battles_started) == 1 and int(summary.battles_won) == 1, "战斗摘要必须区分开战与胜利")
 	assert((summary.deck_ids as Array).is_empty(), "纯状态测试不得发明构筑内容")
+	var failed_summary_state: Variant = ExtractionRunStateScript.create(
+		85003,
+		0,
+		"pity",
+		"",
+		"delivery-failure-summary"
+	)
+	ExtractionBehaviorLogScript.record_battle_started(failed_summary_state, {
+		"enemy_id": "mx_cache_hound",
+		"contact_type": "pursued",
+	})
+	ExtractionBehaviorLogScript.record_battle_result(failed_summary_state, false, {
+		"enemy_id": "mx_cache_hound",
+	})
+	failed_summary_state.encounter.clear()
+	var failed_summary := ExtractionBehaviorLogScript.build_summary(failed_summary_state, false)
+	assert(
+		str(failed_summary.death_enemy_id) == "mx_cache_hound",
+		"战败接战上下文清空后，结算仍必须保留具体失败对象"
+	)
 
 	var required_art_paths := [
 		"res://assets/sprites/bg/meme_extraction_map.png",

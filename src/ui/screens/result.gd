@@ -20,8 +20,8 @@ func _ready() -> void:
 	)
 	if is_extraction_failure:
 		title_label.text = "带出失败"
-		desc_label.text = "你在模因远征中倒下了。本局新货物已标记为丢失，独立存档保留失败状态供结算读取。"
-		continue_button.text = "返回远征中枢 ▶"
+		desc_label.text = "生命归零，远征失联。新货物会丢失，但账号经验与装备耐久仍会结算；结算页会说明失败对象和下一步。"
+		continue_button.text = "查看损失与失败原因 ▶"
 		AudioManager.play_sfx("lose")
 		AudioManager.play_bgm_for_phase("menu")
 		continue_button.pressed.connect(_on_continue.bind(true))
