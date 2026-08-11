@@ -980,6 +980,13 @@ func _test_extraction_map_scene() -> void:
 	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
 	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
 	scene.interaction_panel.visible = false
+	state.board.cells[event_index]["reward_state"] = "claimed"
+	scene._refresh_all()
+	scene._preview_target(movement_target)
+	assert(scene.dossier_enter_button.text == "查看事件记录", "已处理事件必须切换为记录语义")
+	assert("已经处理并归档" in scene.dossier_section.text, "已处理事件档案不得继续声称尚未处理")
+	assert(not scene.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
+	assert(scene.objective_step.text == "步骤 1/2", "已处理事件后必须重新引导下一段路线")
 	state.board.cells[event_index]["node_type"] = "loot"
 	state.board.cells[event_index]["reward_state"] = "claimed"
 	scene._refresh_all()
@@ -990,6 +997,28 @@ func _test_extraction_map_scene() -> void:
 	)
 	assert(not scene.node_action_button.visible, "已结算物资节点不得继续占用当前主任务入口")
 	assert(scene.objective_step.text == "步骤 1/2", "查看回收记录不得阻止下一段路线指引")
+	var start_coords: Array[Array] = state.board.get_coords_by_node_type("start")
+	assert(start_coords.size() == 1, "地图状态必须保留唯一投放点")
+	var start_coord: Array = start_coords[0].duplicate()
+	state.player["coord"] = start_coord
+	scene._refresh_all()
+	scene._preview_target(start_coord)
+	assert(scene.dossier_enter_button.disabled, "已完成投放点不得伪装成可重复操作")
+	assert(scene.dossier_enter_button.text == "投放完成 · 选择下一步", "当前位置不得错误显示为当前不可达")
+	assert(
+		scene._current_node_action_text("teleport", {"reward_state": "available"})
+		== "使用跃迁（+1 Tick）",
+		"跃迁主操作必须直接公开世界推进成本"
+	)
+	assert(
+		"不推进 Tick" in scene._current_node_action_text("merchant", {"reward_state": "available"}),
+		"商店主操作必须直接公开浏览不推进世界"
+	)
+	assert(
+		scene._current_node_action_text("safe_house", {"reward_state": "claimed"}) == "管理安全屋",
+		"已使用安全屋仍可管理装备，不得伪装成待领取服务"
+	)
+	state.player["coord"] = movement_target.duplicate()
 	state.inventory["pending_node_reward"] = {
 		"coord": movement_target.duplicate(),
 		"reward": {"name": "溢出样本", "value": 18, "slots": 1},

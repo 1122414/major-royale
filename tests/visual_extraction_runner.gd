@@ -543,6 +543,29 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "回收记录必须降为次级按钮")
 		_visual_assert(not screen.node_action_button.visible, "已结算物资不得占用当前主任务入口")
 		_visual_assert(screen.objective_step.text == "步骤 1/2", "已结算物资后必须引导下一段路线")
+	elif interaction_state == "resolved_event" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		_visual_assert(current_index >= 0, "已处理事件视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "event"
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "claimed"
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.inventory["pending_reward_choices"] = {}
+		GameState.extraction_run_state.inventory["pending_node_reward"] = {}
+		screen._refresh_all()
+		screen._preview_target(player_coord)
+		_visual_assert(screen.dossier_enter_button.text == "查看事件记录", "已处理事件必须使用记录语义")
+		_visual_assert("已经处理并归档" in screen.dossier_section.text, "已处理事件档案必须明确结果已经结算")
+		var record_style := screen.dossier_enter_button.get_theme_stylebox("normal") as StyleBoxFlat
+		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "事件记录必须降为次级按钮")
+		_visual_assert(not screen.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
+		_visual_assert(screen.objective_step.text == "步骤 1/2", "已处理事件后必须引导下一段路线")
+	elif interaction_state == "current_start" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		screen._preview_target(player_coord)
+		_visual_assert(screen.dossier_enter_button.disabled, "投放点完成后不得重复操作")
+		_visual_assert(screen.dossier_enter_button.text == "投放完成 · 选择下一步", "当前投放点不得显示为不可达")
+		_visual_assert(screen.objective_step.text == "步骤 1/2", "投放完成后必须继续引导首次路线")
 	elif interaction_state == "movement_unlocked" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()

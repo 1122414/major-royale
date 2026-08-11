@@ -1000,7 +1000,8 @@ func _refresh_archive_dossier() -> void:
 			node_type,
 			is_revealed,
 			entity_name,
-			bool(current_preview.get("valid", false))
+			bool(current_preview.get("valid", false)),
+			str(cell.get("reward_state", "available"))
 		)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color.WHITE if is_revealed else Color(0.55, 0.6, 0.62, 0.42)
@@ -1020,9 +1021,9 @@ func _refresh_archive_dossier() -> void:
 	var has_pending_cargo: bool = not state.inventory.get("pending_node_reward", {}).is_empty()
 	var record_only: bool = (
 		can_open_current
-		and node_type == "loot"
 		and not has_pending_choice
 		and not has_pending_cargo
+		and _is_record_only_node_action(node_type, cell)
 	)
 	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
 	if can_open_current and has_pending_choice:
@@ -1032,12 +1033,10 @@ func _refresh_archive_dossier() -> void:
 	elif can_open_current and not current_site.is_empty():
 		dossier_enter_button.text = _extraction_primary_action_text(current_site)
 		dossier_enter_button.disabled = str(current_site.get("status", "hidden")) == "complete"
-	elif can_open_current and node_type == "event":
-		dossier_enter_button.text = "处理当前事件"
-	elif can_open_current and node_type == "loot":
-		dossier_enter_button.text = "查看回收记录"
 	elif can_open_current:
-		dossier_enter_button.text = "打开节点"
+		dossier_enter_button.text = _current_node_action_text(node_type, cell)
+	elif is_same_coord:
+		dossier_enter_button.text = _current_node_complete_hint(node_type)
 	elif not route_valid:
 		dossier_enter_button.text = "当前不可达"
 	elif entity_visible:
@@ -1056,6 +1055,36 @@ func _refresh_archive_dossier() -> void:
 	dossier_enter_button.add_theme_stylebox_override(
 		"focus", _record_button_style(true) if record_only else _enter_button_style(true)
 	)
+
+
+func _current_node_action_text(node_type: String, cell: Dictionary) -> String:
+	var service_available := str(cell.get("reward_state", "available")) == "available"
+	match node_type:
+		"merchant": return "浏览商店（不推进 Tick）"
+		"safe_house": return "选择安全屋服务" if service_available else "管理安全屋"
+		"upgrade": return "升级一张卡牌" if service_available else "查看升格记录"
+		"event": return "处理当前事件" if service_available else "查看事件记录"
+		"teleport": return "使用跃迁（+1 Tick）"
+		"loot": return "查看回收记录"
+		"treasure": return "打开秘藏奖励" if service_available else "查看秘藏记录"
+		"boss": return "查看核心档案"
+	return "查看节点记录"
+
+
+func _is_record_only_node_action(node_type: String, cell: Dictionary) -> bool:
+	if node_type == "loot" or node_type == "boss":
+		return true
+	return (
+		node_type in ["upgrade", "event", "treasure"]
+		and str(cell.get("reward_state", "available")) != "available"
+	)
+
+
+func _current_node_complete_hint(node_type: String) -> String:
+	match node_type:
+		"start": return "投放完成 · 选择下一步"
+		"battle", "elite": return "战斗完成 · 选择下一步"
+	return "已抵达 · 选择下一步"
 
 
 func _refresh_empty_dossier() -> void:
@@ -1694,7 +1723,7 @@ func _refresh_node_action() -> void:
 	node_action_button.disabled = node_type not in [
 		"merchant", "safe_house", "upgrade", "event", "teleport", "loot", "treasure", "boss",
 	]
-	if node_type == "loot" and str(cell.get("reward_state", "available")) != "available":
+	if _is_record_only_node_action(node_type, cell):
 		node_action_button.disabled = true
 	node_action_button.visible = not node_action_button.disabled
 
@@ -2373,7 +2402,8 @@ func _node_archive_description(
 	node_type: String,
 	is_revealed: bool,
 	entity_name: String,
-	valid_route: bool
+	valid_route: bool,
+	reward_state: String = "available"
 ) -> String:
 	if not is_revealed:
 		return "信号仍被漂移噪声覆盖。接近节点后，档案类型、风险与可回收物资才会完成解析。"
@@ -2382,9 +2412,17 @@ func _node_archive_description(
 		"start":
 			description = "投放协议已完成。该信标记录本次远征的起始坐标，并持续回传局内状态。"
 		"loot":
-			description = "旧式缓存节点。可搜索局内金币、道具与模因样本，货舱容量不足时需要现场取舍。"
+			description = (
+				"这处缓存已经结算，可查看本次回收记录；下一步请选择其他青色节点。"
+				if reward_state != "available"
+				else "旧式缓存节点。可搜索局内金币、道具与模因样本，货舱容量不足时需要现场取舍。"
+			)
 		"treasure":
-			description = "高价值秘藏信号。完成回收后可从卡牌、遗物或元精奖励中选择一项。"
+			description = (
+				"秘藏奖励已经领取，可查看记录；下一步请选择其他青色节点。"
+				if reward_state != "available"
+				else "高价值秘藏信号。完成回收后可从卡牌、遗物或元精奖励中选择一项。"
+			)
 		"battle", "elite":
 			description = "敌方信号：%s。进入后将触发作战，移动路径与世界 Tick 会继续结算。" % entity_name
 		"boss":
@@ -2392,11 +2430,23 @@ func _node_archive_description(
 		"merchant":
 			description = "灰域交易终端。可浏览与购买局内补给，交易本身不会推进世界 Tick。"
 		"safe_house":
-			description = "暂时稳定的安全节点。可选择恢复生命，或部署一次针对追猎压力的干扰。"
+			description = (
+				"安全屋服务已经使用，仍可管理本局找到的装备。"
+				if reward_state != "available"
+				else "暂时稳定的安全节点。可选择恢复生命，或部署一次针对追猎压力的干扰。"
+			)
 		"upgrade":
-			description = "确定性协议升格节点。抵达后可选择一张局内卡牌完成升级。"
+			description = (
+				"协议升格已经完成，可查看记录；下一步请选择其他青色节点。"
+				if reward_state != "available"
+				else "确定性协议升格节点。抵达后可选择一张局内卡牌完成升级。"
+			)
 		"event":
-			description = "异常记录尚未归档。抵达后可在稳定处理与冒险处理之间做出选择。"
+			description = (
+				"异常事件已经处理并归档，可查看结果；下一步请选择其他青色节点。"
+				if reward_state != "available"
+				else "异常记录尚未归档。抵达后可在稳定处理与冒险处理之间做出选择。"
+			)
 		"teleport":
 			description = "跨区传送中继。启动后可改变路线位置，并推进一个世界 Tick。"
 		"exit_candidate":
