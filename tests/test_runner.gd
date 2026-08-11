@@ -3719,6 +3719,31 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.enemy.shield == 5, "攻击应对应将敌方本次护盾减半")
 
 	GameState.start_run("computer")
+	var preview_player := GameState.create_battle_player()
+	var preview_battle := Battle.new(preview_player, Config.enemies["employment_pressure"])
+	preview_player.hand = [Config.cards["strike"]]
+	preview_battle.energy = 3
+	preview_battle.enemy.shield = 8
+	var card_preview := preview_battle.get_card_immediate_preview(0)
+	assert(int(card_preview.energy_after) == 2, "卡牌预演必须显示真实费用后的剩余能量")
+	assert(int(card_preview.enemy_shield_after) < 8, "攻击牌预演必须显示敌方护盾变化")
+	assert(preview_battle.energy == 3 and preview_battle.enemy.shield == 8, "卡牌预演不得提前修改战斗状态")
+	assert(preview_battle.play_card(0), "预演后的攻击牌必须仍可正常打出")
+	assert(preview_battle.energy == int(card_preview.energy_after), "攻击牌真实结算后的能量必须与预演一致")
+	assert(preview_battle.enemy.shield == int(card_preview.enemy_shield_after), "攻击牌真实结算后的护盾必须与预演一致")
+	assert(preview_battle.enemy.hp == int(card_preview.enemy_hp_after), "攻击牌真实结算后的生命必须与预演一致")
+
+	preview_player.hand = [Config.cards["mx_memo"]]
+	preview_player.shield = 2
+	preview_battle.energy = 0
+	card_preview = preview_battle.get_card_immediate_preview(0)
+	assert(not bool(card_preview.can_play), "费用不足的卡牌预演必须明确不可打出")
+	assert(int(card_preview.cost) == 1 and int(card_preview.energy_before) == 0, "不可打出预演必须公开真实费用与当前能量")
+	assert(int(card_preview.player_shield_after) == 5, "复合卡牌预演必须计算通用护盾效果")
+	assert(int(card_preview.draw_count) == 1, "复合卡牌预演必须计算抽牌数量")
+	assert(preview_player.shield == 2, "复合卡牌预演不得提前获得护盾")
+
+	GameState.start_run("computer")
 	var bug_battle := Battle.new(GameState.create_battle_player(), Config.enemies["employment_pressure"])
 	bug_battle.enemy.add_status("bug", 4)
 	assert(is_equal_approx(bug_battle.get_bug_failure_chance(), 0.6), "4 层 Bug 应提供 60% 行动失败率")

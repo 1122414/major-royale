@@ -149,15 +149,25 @@ func _apply_interaction_state(screen: Node) -> void:
 	elif interaction_state == "target" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
-			screen._on_card_hover(hand.get_child(0) as Control)
+			var attack_card: Control = null
+			for card_view in hand.get_children():
+				var card_index := int(card_view.get("card_index"))
+				if str(screen._battle.player.hand[card_index].type) == "attack":
+					attack_card = card_view as Control
+					break
+			_visual_assert(attack_card != null, "战斗视觉回归必须存在可预演的攻击牌")
+			screen._on_card_hover(attack_card)
 			await get_tree().process_frame
 			var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
 			_visual_assert(
 				state_label != null
+					and "预演" in state_label.text
+					and "能量" in state_label.text
+					and "敌盾" in state_label.text
 					and "单击 / 确认" in state_label.text
 					and "拖向敌人" in state_label.text
 					and "本回合目标" in state_label.text,
-				"卡牌悬停必须同时说明鼠标/确认操作与回合目标"
+				"卡牌悬停必须同时说明立即结果、鼠标/确认操作与回合目标"
 			)
 	elif interaction_state == "drag" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control

@@ -534,8 +534,9 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	match mode:
 		"targeting":
 			text = (
-				"打出【%s】· 单击 / 确认；也可拖向敌人\n%s" % [
+				"预演【%s】· %s\n单击 / 确认打出；也可拖向敌人\n%s" % [
 					detail if not detail.is_empty() else "所选卡牌",
+					_card_immediate_preview_text(),
 					turn_summary,
 				]
 				if is_extraction
@@ -664,6 +665,48 @@ func _decision_turn_summary() -> String:
 func _card_display_name(card_view: Control) -> String:
 	var label := card_view.get_node_or_null("Margin/VBox/TopRow/NameLabel") as Label
 	return label.text if label != null and not label.text.is_empty() else "协议卡"
+
+
+func _card_immediate_preview_text() -> String:
+	if _battle == null or not is_instance_valid(_target_card):
+		return "查看立即结果"
+	var card_index := int(_target_card.get("card_index"))
+	var preview := _battle.get_card_immediate_preview(card_index)
+	if preview.is_empty():
+		return "查看立即结果"
+	if not bool(preview.can_play):
+		return "能量 %d / 费用 %d · 当前不可打出" % [
+			int(preview.energy_before),
+			int(preview.cost),
+		]
+	var segments := PackedStringArray([
+		"能量 %d→%d" % [int(preview.energy_before), int(preview.energy_after)],
+	])
+	if int(preview.enemy_shield_before) != int(preview.enemy_shield_after):
+		segments.append("敌盾 %d→%d" % [
+			int(preview.enemy_shield_before),
+			int(preview.enemy_shield_after),
+		])
+	if int(preview.enemy_hp_before) != int(preview.enemy_hp_after):
+		segments.append("敌生命 %d→%d" % [
+			int(preview.enemy_hp_before),
+			int(preview.enemy_hp_after),
+		])
+	if int(preview.player_shield_before) != int(preview.player_shield_after):
+		segments.append("我方护盾 %d→%d" % [
+			int(preview.player_shield_before),
+			int(preview.player_shield_after),
+		])
+	if int(preview.player_hp_before) != int(preview.player_hp_after):
+		segments.append("生命 %d→%d" % [
+			int(preview.player_hp_before),
+			int(preview.player_hp_after),
+		])
+	if int(preview.draw_count) > 0:
+		segments.append("抽 %d 张" % int(preview.draw_count))
+	if bool(preview.has_unlisted_effects):
+		segments.append("另有卡面效果")
+	return " · ".join(segments)
 
 
 func _on_card_hover(card_view: Control) -> void:

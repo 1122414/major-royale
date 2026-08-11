@@ -205,6 +205,87 @@ func get_card_cost(card_index: int) -> int:
 	return maxi(0, _world_rules.get_card_cost(self, card, card.cost))
 
 
+func get_card_immediate_preview(card_index: int) -> Dictionary:
+	if card_index < 0 or card_index >= player.hand.size():
+		return {}
+	var card: Resource = player.hand[card_index]
+	var cost := get_card_cost(card_index)
+	var preview := {
+		"card_name": str(card.name),
+		"can_play": can_play_card(card_index),
+		"cost": cost,
+		"energy_before": energy,
+		"energy_after": energy - cost,
+		"enemy_hp_before": enemy.hp,
+		"enemy_hp_after": enemy.hp,
+		"enemy_shield_before": enemy.shield,
+		"enemy_shield_after": enemy.shield,
+		"player_hp_before": player.hp,
+		"player_hp_after": player.hp,
+		"player_shield_before": player.shield,
+		"player_shield_after": player.shield,
+		"draw_count": 0,
+		"has_unlisted_effects": false,
+	}
+	for effect in card.effects:
+		var effect_type := str(effect.type)
+		match effect_type:
+			"damage":
+				_preview_card_damage(card, effect, preview)
+			"shield":
+				_preview_card_shield(effect, preview)
+			"heal":
+				_preview_card_heal(effect, preview)
+			"draw":
+				preview.draw_count = int(preview.draw_count) + maxi(0, int(effect.value))
+			"energy":
+				preview.energy_after = int(preview.energy_after) + int(effect.value)
+			_:
+				preview.has_unlisted_effects = true
+	return preview
+
+
+func _preview_card_damage(card: Resource, effect: Resource, preview: Dictionary) -> void:
+	var targets_player := str(effect.target) == "self"
+	var target: Character = player if targets_player else enemy
+	var amount := int(effect.value)
+	if str(card.type) == "attack" and player.has_status("adrenaline"):
+		amount += player.get_status_stacks("adrenaline")
+	amount += int(GameState.get_effective_stat("学识") / 3)
+	if not targets_player:
+		var enemy_id := str(GameState.player_stats.get("current_enemy_id", ""))
+		var configured_enemy = Config.enemies.get(enemy_id)
+		if configured_enemy is EnemyResource and (configured_enemy as EnemyResource).spirit_weak:
+			amount = int(round(float(amount) * 1.3))
+	amount = maxi(0, modify_card_damage(card, player, target, amount))
+	if target.has_status("vulnerable"):
+		amount = int(amount * 1.5)
+	if targets_player:
+		var shield_loss := mini(int(preview.player_shield_after), amount)
+		preview.player_shield_after = int(preview.player_shield_after) - shield_loss
+		preview.player_hp_after = maxi(0, int(preview.player_hp_after) - (amount - shield_loss))
+		return
+	var shield_loss := mini(int(preview.enemy_shield_after), amount)
+	preview.enemy_shield_after = int(preview.enemy_shield_after) - shield_loss
+	preview.enemy_hp_after = maxi(0, int(preview.enemy_hp_after) - (amount - shield_loss))
+
+
+func _preview_card_shield(effect: Resource, preview: Dictionary) -> void:
+	if str(effect.target) not in ["", "self"]:
+		preview.has_unlisted_effects = true
+		return
+	var amount := maxi(0, modify_shield_amount(player, player, int(effect.value)))
+	preview.player_shield_after = int(preview.player_shield_after) + amount
+
+
+func _preview_card_heal(effect: Resource, preview: Dictionary) -> void:
+	if str(effect.target) not in ["", "self"]:
+		preview.has_unlisted_effects = true
+		return
+	var amount := maxi(0, modify_heal_amount(player, player, int(effect.value)))
+	preview.player_hp_after = mini(player.max_hp, int(preview.player_hp_after) + amount)
+
+
 func use_active_skill() -> bool:
 	if state != BattleState.PLAYER_TURN or _skill_used_this_battle or _defense_window_open or has_world_choice_pending():
 		return false
