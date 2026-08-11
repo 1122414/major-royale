@@ -101,6 +101,10 @@ var dossier_section: Label = null
 var dossier_route: Label = null
 var dossier_enter_button: Button = null
 var dossier_loot_icons: Array[TextureRect] = []
+var dossier_loot_glyphs: Array[Label] = []
+var dossier_loot_labels: Array[Label] = []
+var dossier_loot_frames: Array[PanelContainer] = []
+var dossier_reward_title: Label = null
 var dossier_optional_sections: Array[Control] = []
 var dossier_tutorial_image_sections: Array[Control] = []
 var dossier_normal_min_height := 0.0
@@ -423,28 +427,41 @@ func _build_archive_dossier() -> void:
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section_margin.add_child(dossier_section)
 	column.add_child(section_panel)
-	var loot_title := _dossier_label("可能物资", 12, Color("#30474e"))
-	column.add_child(loot_title)
+	dossier_reward_title = _dossier_label("节点产出", 12, Color("#30474e"))
+	column.add_child(dossier_reward_title)
 	var loot_row := HBoxContainer.new()
 	loot_row.custom_minimum_size = Vector2(0, 48 if compact_layout else 72)
 	loot_row.add_theme_constant_override("separation", 4)
 	column.add_child(loot_row)
-	for item_id in [
-		"mx_coffee_cell", "mx_route_scanner", "mx_phase_key", "mx_emergency_beacon",
-	]:
+	for slot_index in 4:
 		var loot_frame := PanelContainer.new()
 		loot_frame.custom_minimum_size = Vector2(0, 46 if compact_layout else 70)
 		loot_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		loot_frame.add_theme_stylebox_override("panel", _loot_item_style())
+		var loot_column := VBoxContainer.new()
+		loot_column.add_theme_constant_override("separation", 0)
+		loot_frame.add_child(loot_column)
 		var loot_icon := TextureRect.new()
-		loot_icon.texture = ArtCatalog.item_texture(item_id)
+		loot_icon.custom_minimum_size = Vector2(0, 29 if compact_layout else 48)
 		loot_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		loot_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		loot_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		loot_icon.tooltip_text = str(Config.items.get(item_id, {}).get("name", item_id))
-		loot_frame.add_child(loot_icon)
+		loot_icon.visible = false
+		loot_column.add_child(loot_icon)
+		var loot_glyph := _dossier_label("?", 18 if compact_layout else 24, Color("#b9d7d6"))
+		loot_glyph.custom_minimum_size = loot_icon.custom_minimum_size
+		loot_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		loot_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		loot_column.add_child(loot_glyph)
+		var loot_label := _dossier_label("待解析", 11 if compact_layout else 12, Color("#d9e7e2"))
+		loot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		loot_label.clip_text = true
+		loot_column.add_child(loot_label)
 		loot_row.add_child(loot_frame)
+		dossier_loot_frames.append(loot_frame)
 		dossier_loot_icons.append(loot_icon)
+		dossier_loot_glyphs.append(loot_glyph)
+		dossier_loot_labels.append(loot_label)
 	var dossier_spacer := Control.new()
 	dossier_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dossier_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -487,7 +504,7 @@ func _build_archive_dossier() -> void:
 	dossier_optional_sections.assign([
 		image_title,
 		image_frame,
-		loot_title,
+		dossier_reward_title,
 		loot_row,
 		dossier_spacer,
 		route_panel,
@@ -887,6 +904,252 @@ func _route_target_accent(node_type: String, revealed: bool, entity_visible: boo
 	return Color("#2e9c98")
 
 
+func _reward_preview_entry(
+	label: String,
+	glyph: String,
+	accent: Color,
+	catalog: String = "",
+	content_id: String = ""
+) -> Dictionary:
+	return {
+		"label": label,
+		"glyph": glyph,
+		"accent": accent,
+		"catalog": catalog,
+		"content_id": content_id,
+	}
+
+
+func _event_reward_preview_entries(event_id: String) -> Array[Dictionary]:
+	var output: Array[Dictionary] = []
+	var seen := {}
+	var event: Resource = Config.events.get(event_id) as Resource
+	if event == null:
+		return output
+	for raw_choice in event.choices:
+		if raw_choice is not Dictionary:
+			continue
+		for raw_effect in raw_choice.get("effects", []):
+			if raw_effect is not Dictionary:
+				continue
+			var effect: Dictionary = raw_effect
+			var effect_type := str(effect.get("type", ""))
+			var entry: Dictionary = {}
+			match effect_type:
+				"action_points":
+					entry = _reward_preview_entry("恢复AP", "AP", Color("#3b9892"))
+				"local_gold":
+					entry = _reward_preview_entry("金币变化", "◎", Color("#bd8630"))
+				"global_hunt":
+					entry = _reward_preview_entry("追猎变化", "猎", Color("#c45b4e"))
+				"deployment_progress":
+					entry = _reward_preview_entry("延缓部署", "缓", Color("#3b9892"))
+				"reveal_radius":
+					entry = _reward_preview_entry("揭示路线", "扫", Color("#8d6ab8"))
+				"utility_item":
+					var item_id := str(effect.get("id", ""))
+					entry = _reward_preview_entry(
+						str(Config.items.get(item_id, {}).get("name", "探索道具")),
+						"具",
+						Color("#3b9892"),
+						"items",
+						item_id
+					)
+				"reveal_extraction":
+					entry = _reward_preview_entry("提前出口", "撤", Color("#8d6ab8"))
+				"add_card":
+					entry = _reward_preview_entry("获得卡牌", "卡", Color("#8d6ab8"))
+				"add_relic":
+					entry = _reward_preview_entry("获得遗物", "遗", Color("#bd8630"))
+				"hit_points":
+					entry = _reward_preview_entry("修复生命", "♥", Color("#3b9892"))
+				"contract_core_event":
+					entry = _reward_preview_entry("合同进度", "约", Color("#8d6ab8"))
+			if entry.is_empty():
+				continue
+			var label := str(entry.get("label", ""))
+			if seen.has(label):
+				continue
+			seen[label] = true
+			output.append(entry)
+			if output.size() >= 4:
+				return output
+	return output
+
+
+func _dossier_reward_preview(
+	node_type: String,
+	cell: Dictionary,
+	revealed: bool,
+	entity: Dictionary,
+	entity_visible: bool
+) -> Dictionary:
+	var teal := Color("#3b9892")
+	var amber := Color("#bd8630")
+	var purple := Color("#8d6ab8")
+	var red := Color("#c45b4e")
+	var muted := Color("#71858a")
+	if not revealed and not entity_visible:
+		return {
+			"title": "节点产出 · 未解析",
+			"entries": [_reward_preview_entry("未知", "?", purple)],
+		}
+	if entity_visible:
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		var enemy_type := str(enemy.enemy_type) if enemy != null else "normal"
+		var special_label := "战术装备" if enemy_type == "elite" else (
+			"元精核心" if enemy_type == "boss" else "回收代币"
+		)
+		var special_glyph := "装" if enemy_type == "elite" else ("精" if enemy_type == "boss" else "◎")
+		return {
+			"title": "%s奖励 · 三选一" % ("首领" if enemy_type == "boss" else ("精英" if enemy_type == "elite" else "接战")),
+			"entries": [
+				_reward_preview_entry("战术卡牌", "卡", purple),
+				_reward_preview_entry("模因遗物", "遗", amber),
+				_reward_preview_entry(special_label, special_glyph, amber),
+			],
+		}
+	var reward_state := str(cell.get("reward_state", "available"))
+	if reward_state == "claimed" and node_type in [
+		"loot", "treasure", "safe_house", "upgrade", "event", "battle", "elite", "boss",
+	]:
+		return {
+			"title": "节点状态",
+			"entries": [_reward_preview_entry("已经处理", "✓", muted)],
+		}
+	match node_type:
+		"loot":
+			return {
+				"title": "随机1件 + 样本 + 金币",
+				"entries": [
+					_reward_preview_entry("加速券", "券", teal, "items", "mx_acceleration_ticket"),
+					_reward_preview_entry("路线探针", "扫", teal, "items", "mx_route_scanner"),
+					_reward_preview_entry("咖啡电池", "AP", teal, "items", "mx_coffee_cell"),
+					_reward_preview_entry("样本+金币", "样", amber),
+				],
+			}
+		"treasure":
+			return {
+				"title": "三选一奖励 · 追猎+4",
+				"entries": [
+					_reward_preview_entry("战术卡牌", "卡", purple),
+					_reward_preview_entry("模因遗物", "遗", amber),
+					_reward_preview_entry("元精核心", "精", purple),
+					_reward_preview_entry("追猎+4", "猎", red),
+				],
+			}
+		"battle", "elite", "boss":
+			var special_label := "战术装备" if node_type == "elite" else (
+				"元精核心" if node_type == "boss" else "回收代币"
+			)
+			return {
+				"title": "战后奖励 · 三选一",
+				"entries": [
+					_reward_preview_entry("战术卡牌", "卡", purple),
+					_reward_preview_entry("模因遗物", "遗", amber),
+					_reward_preview_entry(special_label, "装" if node_type == "elite" else ("精" if node_type == "boss" else "◎"), amber),
+				],
+			}
+		"merchant":
+			return {
+				"title": "游商服务 · 金币购买",
+				"entries": [
+					_reward_preview_entry("购买卡牌", "卡", purple),
+					_reward_preview_entry("购买遗物", "遗", amber),
+					_reward_preview_entry("购买道具", "具", teal),
+					_reward_preview_entry("购买服务", "服", teal),
+				],
+			}
+		"safe_house":
+			return {
+				"title": "安全屋服务 · 选择一项",
+				"entries": [
+					_reward_preview_entry("修复生命", "♥", teal),
+					_reward_preview_entry("恢复AP", "AP", teal),
+					_reward_preview_entry("延缓部署", "缓", purple),
+					_reward_preview_entry("不推进Tick", "0", teal),
+				],
+			}
+		"upgrade":
+			return {
+				"title": "升格服务 · 选择一张卡牌",
+				"entries": [
+					_reward_preview_entry("升级卡牌", "↑", amber),
+					_reward_preview_entry("一次服务", "1", purple),
+					_reward_preview_entry("不推进Tick", "0", teal),
+				],
+			}
+		"event":
+			return {
+				"title": "事件结果 · 进入后选择",
+				"entries": _event_reward_preview_entries(str(cell.get("payload_id", ""))),
+			}
+		"teleport":
+			return {
+				"title": "跃迁服务",
+				"entries": [
+					_reward_preview_entry("前往中继", "跃", purple),
+					_reward_preview_entry("世界+1Tick", "+1", red),
+				],
+			}
+		"exit_candidate":
+			return {
+				"title": "撤离结果",
+				"entries": [
+					_reward_preview_entry("带出货物", "舱", teal),
+					_reward_preview_entry("合同结算", "约", purple),
+					_reward_preview_entry("结束远征", "撤", amber),
+				],
+			}
+	return {
+		"title": "节点产出",
+		"entries": [_reward_preview_entry("无直接产出", "—", muted)],
+	}
+
+
+func _reward_preview_texture(entry: Dictionary) -> Texture2D:
+	var content_id := str(entry.get("content_id", ""))
+	if content_id.is_empty():
+		return null
+	match str(entry.get("catalog", "")):
+		"items": return ArtCatalog.item_texture(content_id)
+		"equipment": return ArtCatalog.equipment_texture(content_id)
+		"pets": return ArtCatalog.pet_texture(content_id)
+	return null
+
+
+func _refresh_dossier_rewards(
+	node_type: String,
+	cell: Dictionary,
+	revealed: bool,
+	entity: Dictionary,
+	entity_visible: bool
+) -> void:
+	if dossier_reward_title == null:
+		return
+	var preview := _dossier_reward_preview(node_type, cell, revealed, entity, entity_visible)
+	dossier_reward_title.text = str(preview.get("title", "节点产出"))
+	var entries: Array = preview.get("entries", [])
+	for index in dossier_loot_frames.size():
+		var has_entry := index < entries.size()
+		dossier_loot_frames[index].visible = has_entry
+		if not has_entry:
+			continue
+		var entry: Dictionary = entries[index]
+		var accent: Color = entry.get("accent", Color("#71858a"))
+		var texture := _reward_preview_texture(entry)
+		dossier_loot_icons[index].texture = texture
+		dossier_loot_icons[index].visible = texture != null
+		dossier_loot_glyphs[index].visible = texture == null
+		dossier_loot_glyphs[index].text = str(entry.get("glyph", "?"))
+		dossier_loot_glyphs[index].add_theme_color_override("font_color", accent.lightened(0.24))
+		dossier_loot_labels[index].text = str(entry.get("label", "未知"))
+		var tooltip := str(entry.get("label", "未知"))
+		dossier_loot_frames[index].tooltip_text = tooltip
+		dossier_loot_icons[index].tooltip_text = tooltip
+		dossier_loot_frames[index].add_theme_stylebox_override("panel", _loot_item_style(accent))
+
+
 func _visible_world_moves(ai_result: Dictionary) -> Array[Dictionary]:
 	var output: Array[Dictionary] = []
 	for raw_move in ai_result.get("moved", []):
@@ -918,10 +1181,10 @@ func _is_entity_known(entity_id: String) -> bool:
 	return false
 
 
-func _loot_item_style() -> StyleBoxFlat:
+func _loot_item_style(accent: Color = Color("#819393")) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#192c32")
-	style.border_color = Color("#819393")
+	style.bg_color = Color(accent.darkened(0.72), 0.98)
+	style.border_color = accent.darkened(0.08)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(1)
 	style.content_margin_left = 3
@@ -1247,8 +1510,7 @@ func _refresh_archive_dossier() -> void:
 			bool(current_preview.get("valid", false)),
 			str(cell.get("reward_state", "available"))
 		)
-	for loot_icon in dossier_loot_icons:
-		loot_icon.modulate = Color.WHITE if is_revealed else Color(0.55, 0.6, 0.62, 0.42)
+	_refresh_dossier_rewards(node_type, cell, is_revealed, entity, entity_visible)
 	var route_summary := _route_choice_summary(dossier_coord, route_valid, is_same_coord)
 	dossier_route.text = str(route_summary.get("title", "本步取舍"))
 	dossier_route_from.text = "◆"
@@ -1352,8 +1614,7 @@ func _refresh_empty_dossier() -> void:
 		"地图节点整局固定。单击任一青色发光节点，先查看路线代价与敌方行动，"
 		+ "再确认是否进入。"
 	)
-	for loot_icon in dossier_loot_icons:
-		loot_icon.modulate = Color(0.55, 0.6, 0.62, 0.28)
+	_refresh_dossier_rewards("empty", {}, false, {}, false)
 	dossier_route.text = (
 		"本步取舍 · %d条可执行" % reachable_route_count
 		if reachable_route_count > 0

@@ -665,6 +665,70 @@ func _test_extraction_map_scene() -> void:
 	assert(not scene.dossier_known, "地图首帧档案必须等待玩家选择目标")
 	assert(scene.dossier_enter_button.disabled, "玩家选择目标前不得提前开放进入按钮")
 	assert(scene.dossier_enter_button.text == "先选择青色节点", "等待态主按钮必须说明第一步")
+	var loot_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"loot",
+		{"node_type": "loot", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	var loot_reward_labels: Array[String] = []
+	for entry in loot_reward_preview.get("entries", []):
+		loot_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		loot_reward_labels == ["加速券", "路线探针", "咖啡电池", "样本+金币"],
+		"普通物资档案必须只展示真实掉落池与固定样本金币"
+	)
+	assert("相位钥匙" not in loot_reward_labels and "应急撤离信标" not in loot_reward_labels, "物资档案不得继续展示不属于掉落池的占位图标")
+	var safe_house_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"safe_house",
+		{"node_type": "safe_house", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	var safe_house_reward_labels: Array[String] = []
+	for entry in safe_house_reward_preview.get("entries", []):
+		safe_house_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		safe_house_reward_labels == ["修复生命", "恢复AP", "延缓部署", "不推进Tick"],
+		"安全屋档案必须在进入前显示真实三项服务和 Tick 规则"
+	)
+	var event_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"event",
+		{
+			"node_type": "event",
+			"revealed": true,
+			"reward_state": "available",
+			"payload_id": "mx_event_ownerless_vault",
+		},
+		true,
+		{},
+		false
+	)
+	var event_reward_labels: Array[String] = []
+	for entry in event_reward_preview.get("entries", []):
+		event_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		"修复生命" in event_reward_labels
+		and "金币变化" in event_reward_labels
+		and "追猎变化" in event_reward_labels
+		and "获得遗物" in event_reward_labels,
+		"事件档案必须从真实选项效果生成可能结果"
+	)
+	scene._refresh_dossier_rewards(
+		"loot",
+		{"node_type": "loot", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	assert(scene.dossier_reward_title.text == "随机1件 + 样本 + 金币", "产出栏标题必须说明随机与固定收益的关系")
+	for reward_slot_index in scene.dossier_loot_frames.size():
+		assert(scene.dossier_loot_frames[reward_slot_index].visible, "普通物资必须显示四个真实产出槽")
+		assert(scene.dossier_loot_labels[reward_slot_index].get_theme_font_size("font_size") >= 11, "节点产出标签不得退回微缩字")
+	assert(scene.dossier_loot_icons[0].visible and scene.dossier_loot_icons[1].visible and scene.dossier_loot_icons[2].visible, "确定物品必须使用对应实物图而不是抽象占位符")
+	scene._refresh_empty_dossier()
 	assert(
 		"鼠标" in initial_objective_detail.text and "方向键" in initial_objective_detail.text,
 		"地图首帧必须同时说明鼠标与键盘选择入口"

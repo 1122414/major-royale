@@ -443,6 +443,45 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
 		_visual_assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
 		_visual_assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
+	elif interaction_state.begins_with("outcome_") and screen_id == "map":
+		var state: Variant = GameState.extraction_run_state
+		var target: Array = []
+		for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+			if state.board.get_entity_at(candidate).is_empty():
+				target = candidate.duplicate()
+				break
+		_visual_assert(not target.is_empty(), "节点产出视觉状态必须存在可选择邻接节点")
+		var target_index: int = state.board.get_cell_index(target)
+		state.board.cells[target_index]["revealed"] = true
+		state.board.cells[target_index]["reward_state"] = "available"
+		match interaction_state:
+			"outcome_loot":
+				state.board.cells[target_index]["node_type"] = "loot"
+				state.board.cells[target_index]["payload_id"] = ""
+			"outcome_safe_house":
+				state.board.cells[target_index]["node_type"] = "safe_house"
+				state.board.cells[target_index]["payload_id"] = ""
+			"outcome_event":
+				state.board.cells[target_index]["node_type"] = "event"
+				state.board.cells[target_index]["payload_id"] = "mx_event_ownerless_vault"
+		screen._refresh_all()
+		screen._preview_target(target)
+		await get_tree().process_frame
+		var visible_reward_labels: Array[String] = []
+		for reward_index in screen.dossier_loot_frames.size():
+			if screen.dossier_loot_frames[reward_index].visible:
+				visible_reward_labels.append(screen.dossier_loot_labels[reward_index].text)
+		match interaction_state:
+			"outcome_loot":
+				_visual_assert(screen.dossier_reward_title.text == "随机1件 + 样本 + 金币", "物资节点必须说明随机与固定收益")
+				_visual_assert(visible_reward_labels == ["加速券", "路线探针", "咖啡电池", "样本+金币"], "物资节点必须展示真实掉落池")
+				_visual_assert(screen.dossier_loot_icons[0].visible and screen.dossier_loot_icons[1].visible and screen.dossier_loot_icons[2].visible, "物资节点的确定物品必须显示实物图")
+			"outcome_safe_house":
+				_visual_assert(screen.dossier_reward_title.text.contains("选择一项"), "安全屋必须说明服务互斥")
+				_visual_assert(visible_reward_labels == ["修复生命", "恢复AP", "延缓部署", "不推进Tick"], "安全屋必须显示真实服务与 Tick 规则")
+			"outcome_event":
+				_visual_assert(screen.dossier_reward_title.text == "事件结果 · 进入后选择", "事件必须说明结果需要进入后选择")
+				_visual_assert("修复生命" in visible_reward_labels and "获得遗物" in visible_reward_labels, "事件必须从真实效果生成结果标签")
 	elif interaction_state == "route_compare" and screen_id == "map":
 		var route_previews: Array[Dictionary] = screen._route_choice_previews()
 		_visual_assert(route_previews.size() >= 2, "路线取舍视觉状态必须至少存在两条可执行路线")
@@ -943,6 +982,11 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
 		_visual_assert(screen.dossier_route_comparison != null and screen.dossier_route_comparison.get_theme_font_size("font_size") >= 12, "替代路线摘要不得低于12px")
 		_visual_assert(screen.dossier_route_from.get_parent().get_child_count() == 3, "路线预览只允许显示真实起点、连线和目标")
+		_visual_assert(screen.dossier_reward_title != null and screen.dossier_reward_title.get_theme_font_size("font_size") >= 12, "节点产出标题不得低于12px")
+		for reward_index in screen.dossier_loot_frames.size():
+			if not screen.dossier_loot_frames[reward_index].visible:
+				continue
+			_visual_assert(screen.dossier_loot_labels[reward_index].get_theme_font_size("font_size") >= 11, "节点产出标签不得使用不可读微缩字")
 		_visual_assert(screen.focus_route_coords.size() <= screen.FOCUS_ROUTE_LIMIT, "地图不得同时强高亮超过三个重点候选")
 		_visual_assert(
 			board_view.focus_reachable_coord_keys.size() == screen.focus_route_coords.size(),
