@@ -4,27 +4,31 @@ extends Control
 const PROTOCOLS := [
 	{
 		"id": "pity",
-		"name": "垫池协议",
-		"summary": "命运起步 · 每区首次高价值奖励可重抽一次",
-		"skill": "概率校准：消耗2保底，下一次随机必定出货",
-		"visual": "✧ 命运重抽　·　概率校准",
+		"name": "概率校准",
+		"role": "稳健 · 首次推荐",
+		"summary": "每个区域首次遇到高价值奖励时，可以免费重抽一次。",
+		"skill": "主动：消耗 2 点保底，让下一次随机结果必定成功。",
 	},
 	{
 		"id": "record",
-		"name": "录制协议",
-		"summary": "脚本起步 · 每区首次移动道具不消耗",
-		"skill": "执行脚本：以60%强度复演脚本槽",
-		"visual": "▣ 移动复写　·　脚本复演",
+		"name": "脚本复演",
+		"role": "连携 · 规划牌序",
+		"summary": "每个区域首次使用移动道具时不消耗该道具。",
+		"skill": "主动：以 60% 强度再次执行当前脚本槽。",
 	},
 	{
 		"id": "trending",
-		"name": "嗯呢协议",
-		"summary": "热榜起步 · 连猎窗口+1 Tick，击杀追猎额外+1",
-		"skill": "话题引爆：消耗5热度，造成18伤害并获得6格挡",
-		"visual": "● 连猎续航　·　话题引爆",
+		"name": "话题热榜",
+		"role": "爆发 · 连续战斗",
+		"summary": "连续狩猎窗口延长 1 Tick，但击杀会额外提高 1 点追猎。",
+		"skill": "主动：消耗 5 点热度，造成 18 伤害并获得 6 护盾。",
 	},
 ]
-const DIFFICULTY_NAMES := ["标准远征", "高压搜捕", "坍缩边缘"]
+const DIFFICULTY_NAMES := [
+	"标准远征 · 推荐首次",
+	"高压搜捕 · 追猎更快",
+	"坍缩边缘 · 敌人更强",
+]
 const CONTRACT_OBJECTIVES := {
 	"collect_samples": "带出 %d 份样本",
 	"defeat_elite": "击败 %d 名精英",
@@ -43,6 +47,7 @@ const CONTRACT_OBJECTIVES := {
 @onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
 @onready var seed_edit: LineEdit = $Center/Margin/VBox/RunConfig/Seed
 @onready var tester_edit: LineEdit = $Center/Margin/VBox/RunConfig/Tester
+@onready var advanced_button: Button = $Center/Margin/VBox/RunConfig/AdvancedButton
 @onready var contract_art: TextureRect = $Center/Margin/VBox/ContractConfig/ContractArt
 @onready var contract_option: OptionButton = $Center/Margin/VBox/ContractConfig/Contract
 @onready var profile_summary: Label = $Center/Margin/VBox/ProfileSummary
@@ -58,6 +63,10 @@ var contract_ids: Array[String] = []
 func _ready() -> void:
 	for index in protocol_buttons.size():
 		protocol_buttons[index].pressed.connect(_select_protocol.bind(str(PROTOCOLS[index].id)))
+		protocol_buttons[index].text = "%s\n%s" % [
+			PROTOCOLS[index].role,
+			PROTOCOLS[index].name,
+		]
 		protocol_buttons[index].tooltip_text = "%s\n%s" % [
 			PROTOCOLS[index].summary,
 			PROTOCOLS[index].skill,
@@ -81,7 +90,7 @@ func _ready() -> void:
 	contract_option.item_selected.connect(_refresh_contract_art)
 	_refresh_contract_art(contract_option.selected)
 	seed_edit.text = str(int(Time.get_unix_time_from_system()))
-	profile_summary.text = "Lv.%d　✦%d　◈%d　◇%d" % [
+	profile_summary.text = "账号 Lv.%d　经验 %d　信用 %d　样本 %d" % [
 		MetaProgression.get_extraction_account_level(),
 		MetaProgression.get_extraction_account_xp(),
 		MetaProgression.get_extraction_recovery_credits(),
@@ -91,6 +100,8 @@ func _ready() -> void:
 	difficulty_option.tooltip_text = "远征难度会改变追猎速度和敌方伤害。"
 	seed_edit.tooltip_text = "相同世界种子会生成相同棋盘。"
 	tester_edit.tooltip_text = "可选的外测记录编号。"
+	advanced_button.toggled.connect(_toggle_advanced_config)
+	_toggle_advanced_config(false)
 	contract_option.tooltip_text = "合同提供额外撤离目标与局外奖励。"
 	resume_button.visible = GameState.has_extraction_run_save()
 	resume_button.pressed.connect(_resume_run)
@@ -107,9 +118,21 @@ func _select_protocol(protocol_id: String) -> void:
 	for index in protocol_buttons.size():
 		protocol_buttons[index].button_pressed = str(PROTOCOLS[index].id) == selected_protocol_id
 	var info: Dictionary = PROTOCOLS[["pity", "record", "trending"].find(selected_protocol_id)]
-	protocol_detail.text = str(info.visual)
+	protocol_detail.text = "%s\n%s\n%s" % [
+		str(info.role),
+		str(info.summary),
+		str(info.skill),
+	]
 	protocol_detail.tooltip_text = "%s\n%s\n战斗主动：%s" % [str(info.name), str(info.summary), str(info.skill)]
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
+
+
+func _toggle_advanced_config(enabled: bool) -> void:
+	$Center/Margin/VBox/RunConfig/SeedLabel.visible = enabled
+	seed_edit.visible = enabled
+	$Center/Margin/VBox/RunConfig/TesterLabel.visible = enabled
+	tester_edit.visible = enabled
+	advanced_button.text = "收起高级设置" if enabled else "高级设置"
 
 
 func _refresh_contract_art(index: int) -> void:

@@ -96,6 +96,10 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	elif interaction_state == "advanced" and screen_id == "prep":
+		screen.advanced_button.button_pressed = true
+		screen._toggle_advanced_config(true)
+		await get_tree().process_frame
 
 
 func _build_screen(target: String) -> Node:
@@ -237,3 +241,18 @@ func _validate_layout(screen: Node) -> void:
 		if interaction_state.is_empty():
 			assert("步骤 1/2" in decision_label.text, "战斗首帧必须告诉玩家先做什么")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
+	elif screen_id == "prep":
+		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
+		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label
+		var advanced_button := screen.get_node_or_null("Center/Margin/VBox/RunConfig/AdvancedButton") as Button
+		var seed_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Seed") as LineEdit
+		var tester_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Tester") as LineEdit
+		assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
+		assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
+		assert(advanced_button != null and advanced_button.visible, "种子与测试编号必须保留可发现的高级入口")
+		if interaction_state == "advanced":
+			assert(seed_edit != null and seed_edit.visible, "展开高级设置后必须显示世界种子")
+			assert(tester_edit != null and tester_edit.visible, "展开高级设置后必须显示记录编号")
+		else:
+			assert(seed_edit != null and not seed_edit.visible, "首帧不得用世界种子干扰核心选择")
+			assert(tester_edit != null and not tester_edit.visible, "首帧不得显示外测记录编号")

@@ -71,11 +71,10 @@ text = "行前整备"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/Margin/VBox"]
-visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.7, 0.76, 1)
-theme_override_font_sizes/font_size = 15
-text = "协议决定第一张模块卡、每战主动与地图被动，但不会锁定后续构筑。"
+theme_override_font_sizes/font_size = 14
+text = "第 1 步：选择一种战斗玩法。第一次远征推荐「概率校准」。"
 horizontal_alignment = 1
 
 [node name="ProfileSummary" type="Label" parent="Center/Margin/VBox"]
@@ -90,31 +89,31 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="PityButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 64)
+custom_minimum_size = Vector2(250, 72)
 layout_mode = 2
 toggle_mode = true
 theme_override_font_sizes/font_size = 16
-text = "✧\n垫池"
+text = "稳健 · 首次推荐\n概率校准"
 
 [node name="RecordButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 64)
+custom_minimum_size = Vector2(250, 72)
 layout_mode = 2
 toggle_mode = true
 theme_override_font_sizes/font_size = 16
-text = "▣\n录制"
+text = "连携 · 规划牌序\n脚本复演"
 
 [node name="TrendingButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 64)
+custom_minimum_size = Vector2(250, 72)
 layout_mode = 2
 toggle_mode = true
 theme_override_font_sizes/font_size = 16
-text = "●\n嗯呢"
+text = "爆发 · 连续战斗\n话题热榜"
 
 [node name="ProtocolDetail" type="Label" parent="Center/Margin/VBox"]
-custom_minimum_size = Vector2(0, 46)
+custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "协议说明"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -130,32 +129,42 @@ alignment = 1
 
 [node name="DifficultyLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
 layout_mode = 2
-text = "⚠"
+text = "难度"
 tooltip_text = "难度"
 vertical_alignment = 1
 
 [node name="Difficulty" type="OptionButton" parent="Center/Margin/VBox/RunConfig"]
-custom_minimum_size = Vector2(190, 42)
+custom_minimum_size = Vector2(240, 42)
 layout_mode = 2
 
-[node name="SeedLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+[node name="AdvancedButton" type="Button" parent="Center/Margin/VBox/RunConfig"]
+custom_minimum_size = Vector2(126, 42)
 layout_mode = 2
-text = "⌁"
+toggle_mode = true
+text = "高级设置"
+
+[node name="SeedLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+visible = false
+layout_mode = 2
+text = "世界种子"
 tooltip_text = "世界种子"
 vertical_alignment = 1
 
 [node name="Seed" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
+visible = false
 custom_minimum_size = Vector2(155, 42)
 layout_mode = 2
 placeholder_text = "留空则随机"
 
 [node name="TesterLabel" type="Label" parent="Center/Margin/VBox/RunConfig"]
+visible = false
 layout_mode = 2
 text = "ID"
 tooltip_text = "外测编号"
 vertical_alignment = 1
 
 [node name="Tester" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
+visible = false
 custom_minimum_size = Vector2(128, 42)
 layout_mode = 2
 placeholder_text = "如 T01（可空）"
@@ -176,7 +185,7 @@ stretch_mode = 5
 
 [node name="ContractLabel" type="Label" parent="Center/Margin/VBox/ContractConfig"]
 layout_mode = 2
-text = "▣"
+text = "本局合同"
 tooltip_text = "可选合同"
 vertical_alignment = 1
 
@@ -192,20 +201,20 @@ alignment = 1
 [node name="BackButton" type="Button" parent="Center/Margin/VBox/Actions"]
 custom_minimum_size = Vector2(132, 42)
 layout_mode = 2
-text = "← 世界"
+text = "← 返回"
 
 [node name="ArmoryButton" type="Button" parent="Center/Margin/VBox/Actions"]
 custom_minimum_size = Vector2(148, 42)
 layout_mode = 2
-text = "▣ 仓库"
+text = "查看仓库"
 
 [node name="ResumeButton" type="Button" parent="Center/Margin/VBox/Actions"]
 custom_minimum_size = Vector2(158, 42)
 layout_mode = 2
-text = "↻ 继续"
+text = "继续上次远征"
 
 [node name="StartButton" type="Button" parent="Center/Margin/VBox/Actions"]
 custom_minimum_size = Vector2(172, 42)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
-text = "▶ 开始"
+text = "▶ 开始远征"
