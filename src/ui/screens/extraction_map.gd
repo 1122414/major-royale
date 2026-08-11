@@ -102,6 +102,8 @@ var dossier_image: TextureRect = null
 var dossier_section: Label = null
 var dossier_route: Label = null
 var dossier_enter_button: Button = null
+var side_layout: VBoxContainer = null
+var dossier_action_dock: PanelContainer = null
 var dossier_loot_icons: Array[TextureRect] = []
 var dossier_loot_glyphs: Array[Label] = []
 var dossier_loot_labels: Array[Label] = []
@@ -259,7 +261,7 @@ func _on_idle_hint_timeout() -> void:
 
 
 func _fit_side_dossier_height() -> void:
-	var side_margin := $Margin/VBox/Content/SidePanel/SideScroll/SideMargin as MarginContainer
+	var side_margin := side_scroll.get_node_or_null("SideMargin") as MarginContainer
 	if side_margin == null or side_scroll == null:
 		return
 	side_margin.custom_minimum_size.y = maxf(0.0, side_scroll.size.y)
@@ -327,6 +329,15 @@ func _build_archive_dossier() -> void:
 	target_info.visible = false
 	cost_preview.visible = false
 	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help.visible = false
+	side_layout = VBoxContainer.new()
+	side_layout.name = "SideLayout"
+	side_layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_layout.add_theme_constant_override("separation", 0)
+	side_panel.add_child(side_layout)
+	side_scroll.reparent(side_layout)
+	side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	action_feedback.custom_minimum_size = Vector2(0, 18)
 	action_feedback.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	action_feedback.add_theme_font_size_override("font_size", 10)
@@ -536,13 +547,26 @@ func _build_archive_dossier() -> void:
 	dossier_enter_button.add_theme_stylebox_override("focus", _enter_button_style(true))
 	dossier_enter_button.add_theme_stylebox_override("disabled", _enter_button_disabled_style())
 	dossier_enter_button.pressed.connect(_enter_dossier_target)
-	side_vbox.add_child(dossier_enter_button)
-	side_vbox.move_child(dossier_enter_button, insert_index + 1)
-	side_vbox.move_child(action_feedback, insert_index + 2)
+	dossier_action_dock = PanelContainer.new()
+	dossier_action_dock.name = "ActionDock"
+	dossier_action_dock.custom_minimum_size = Vector2(0, 62 if compact_layout else 84)
+	dossier_action_dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dossier_action_dock.add_theme_stylebox_override("panel", _action_dock_style())
+	var action_margin := MarginContainer.new()
+	action_margin.name = "ActionMargin"
+	action_margin.add_theme_constant_override("margin_left", 5)
+	action_margin.add_theme_constant_override("margin_top", 6)
+	action_margin.add_theme_constant_override("margin_right", 5)
+	action_margin.add_theme_constant_override("margin_bottom", 6)
+	dossier_action_dock.add_child(action_margin)
+	dossier_enter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_margin.add_child(dossier_enter_button)
+	side_layout.add_child(dossier_action_dock)
+	side_vbox.move_child(action_feedback, insert_index + 1)
 	tutorial_panel.reparent(side_vbox)
 	tutorial_panel.custom_minimum_size = Vector2(0, 172)
 	tutorial_panel.add_theme_stylebox_override("panel", _tutorial_style())
-	side_vbox.move_child(tutorial_panel, insert_index + 3)
+	side_vbox.move_child(tutorial_panel, insert_index + 2)
 	dossier_image.texture = ArtCatalog.background_texture("battle_zero_maintenance", PackedStringArray(["battle_corridor"]))
 
 
@@ -1209,6 +1233,19 @@ func _side_shell_style() -> StyleBoxFlat:
 	style.content_margin_right = 2
 	style.content_margin_top = 2
 	style.content_margin_bottom = 2
+	return style
+
+
+func _action_dock_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.018, 0.055, 0.066, 0.98)
+	style.border_color = Color("#4daeb3", 0.62)
+	style.set_border_width_all(1)
+	style.border_width_top = 2
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(0, 0, 0, 0.42)
+	style.shadow_size = 5
+	style.shadow_offset = Vector2(-2, -1)
 	return style
 
 

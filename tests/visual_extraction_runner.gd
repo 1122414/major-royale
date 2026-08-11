@@ -1118,9 +1118,27 @@ func _validate_layout(screen: Node) -> void:
 				or "伏击" in objective_detail.text,
 				"地图中央确认步骤必须同步移动后的敌方后果"
 			)
-		var help := screen.get_node_or_null(
-			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
-		) as Label
+		var help := screen.side_scroll.get_node_or_null("SideMargin/SideVBox/Help") as Label
+		var action_dock := screen.dossier_action_dock as PanelContainer
+		var action_button := screen.dossier_enter_button as Button
+		_visual_assert(action_dock != null and action_dock.visible, "地图节点主操作必须常驻在独立行动坞")
+		_visual_assert(
+			action_button != null and not screen.side_scroll.is_ancestor_of(action_button),
+			"地图节点主操作不得随档案内容滚动"
+		)
+		var action_rect: Rect2 = action_button.get_global_rect()
+		var side_rect: Rect2 = screen.side_panel.get_global_rect()
+		var visible_action_rect: Rect2 = action_rect.intersection(side_rect)
+		_visual_assert(
+			visible_action_rect.size.x >= action_rect.size.x - 1.0
+			and visible_action_rect.size.y >= action_rect.size.y - 1.0,
+			"地图节点主操作必须完整显示在右侧栏内"
+		)
+		_visual_assert(action_rect.size.y >= 50.0, "地图节点主操作点击目标不得低于50px")
+		_visual_assert(
+			screen.side_scroll.get_global_rect().end.y <= action_dock.get_global_rect().position.y + 1.0,
+			"滚动档案与固定行动坞不得重叠"
+		)
 		var side_scrollbar := screen.side_scroll.get_v_scroll_bar() as VScrollBar
 		var scrollbar_grabber := (
 			side_scrollbar.get_theme_stylebox("grabber") as StyleBoxFlat

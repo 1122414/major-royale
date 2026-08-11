@@ -791,6 +791,21 @@ func _test_extraction_map_scene() -> void:
 	assert(bool(scene.current_preview.get("valid", false)), "首局推荐节点必须可执行")
 	assert(scene.objective_step.text == "步骤 2/2", "玩家主动选择节点后才可进入确认步骤")
 	assert(not scene.dossier_enter_button.disabled, "玩家主动选择合法节点后必须开放进入按钮")
+	var dossier_button_rect: Rect2 = scene.dossier_enter_button.get_global_rect()
+	var visible_dossier_button: Rect2 = dossier_button_rect.intersection(
+		scene.side_panel.get_global_rect()
+	)
+	assert(
+		visible_dossier_button.size.y >= dossier_button_rect.size.y - 1.0,
+		"720p节点主按钮必须完整可见：可见 %.1f / 按钮 %.1f" % [
+			visible_dossier_button.size.y,
+			dossier_button_rect.size.y,
+		]
+	)
+	assert(
+		not scene.side_scroll.is_ancestor_of(scene.dossier_enter_button),
+		"节点主按钮必须固定在滚动档案之外"
+	)
 	scene._preview_target(entity_coord)
 	assert(scene.dossier_category.text.contains("敌方棋子"), "选中敌人时档案必须明确这是会行动的棋子")
 	assert(
