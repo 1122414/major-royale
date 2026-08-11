@@ -490,7 +490,7 @@ func _calculate_incoming_damage(base_damage: int) -> int:
 	if player_pressure > 0:
 		damage = int(round(float(damage) * (1.0 + minf(0.5, float(player_pressure) * 0.1))))
 	if _is_unanswered_attack() and _defense_outcome == "miss":
-		damage = int(round(float(damage) * UNANSWERED_ATTACK_MULTIPLIER))
+		damage = int(round(float(damage) * get_unanswered_attack_multiplier()))
 
 	# 压力圈：每点进度 +5% 敌伤，上限 +40%（Boss 不受此加成）
 	var enemy_id := str(GameState.player_stats.get("current_enemy_id", ""))
@@ -736,7 +736,7 @@ func get_enemy_intent_preview() -> Dictionary:
 		"shield_absorbed": shield_absorbed,
 		"hp_loss": hp_loss,
 		"unanswered_multiplier": (
-			UNANSWERED_ATTACK_MULTIPLIER
+			get_unanswered_attack_multiplier()
 			if _is_unanswered_attack() and _defense_outcome == "miss"
 			else 1.0
 		),
@@ -763,6 +763,16 @@ func get_intent_response_type() -> String:
 	return str(INTENT_RESPONSE_TYPES.get(get_enemy_intent_id(), ""))
 
 
+func get_unanswered_attack_multiplier() -> float:
+	return maxf(
+		1.0,
+		float(_world_rules.modify_unanswered_attack_multiplier(
+			self,
+			UNANSWERED_ATTACK_MULTIPLIER
+		))
+	)
+
+
 func is_intent_response_met() -> bool:
 	return get_intent_response_type().is_empty() or _intent_response_met
 
@@ -784,7 +794,13 @@ func get_turn_guide() -> String:
 	if is_intent_response_met():
 		return "本回合应对已完成：可以按你的构筑继续出牌。"
 	if response_type == "defense":
-		return "敌方即将造成伤害：优先打出带★标记的【%s】牌，否则本次伤害 ×5。" % type_name
+		var unanswered_multiplier := get_unanswered_attack_multiplier()
+		if unanswered_multiplier > 1.0:
+			return "敌方即将造成伤害：优先打出带★标记的【%s】牌，否则本次伤害 ×%s。" % [
+				type_name,
+				str(unanswered_multiplier).trim_suffix(".0"),
+			]
+		return "敌方即将造成伤害：查看结束回合的预计损失；打出带★标记的【%s】牌可获得护盾。" % type_name
 	if response_type == "control":
 		return "敌方正在施压或蓄力：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name
 	return "敌方准备回复或设防：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name

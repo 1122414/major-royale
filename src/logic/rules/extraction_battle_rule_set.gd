@@ -29,6 +29,11 @@ func uses_defense_window() -> bool:
 	return false
 
 
+func modify_unanswered_attack_multiplier(_battle, _multiplier: float) -> float:
+	# 模因远征采用公开意图的纯回合制：防御牌靠护盾减伤，不再叠加旧世界的答辩失误倍率。
+	return 1.0
+
+
 func on_battle_started(battle) -> void:
 	var run_state = GameState.extraction_run_state
 	if run_state == null:

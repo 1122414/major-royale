@@ -10,6 +10,10 @@ func uses_defense_window() -> bool:
 	return true
 
 
+func modify_unanswered_attack_multiplier(_battle, multiplier: float) -> float:
+	return multiplier
+
+
 func get_starting_energy_bonus(_battle) -> int:
 	return 0
 

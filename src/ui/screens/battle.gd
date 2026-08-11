@@ -501,17 +501,24 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	var text := "待机 · 选择一张卡牌"
 	var color := Color("#8ce9de")
 	var is_extraction := extraction_hud != null and extraction_hud.visible and _battle != null
+	var turn_summary := _decision_turn_summary() if is_extraction else ""
 	match mode:
 		"targeting":
 			text = (
-				"步骤 2/2 · 打出【%s】\n点击或按确认键立即打出；攻击牌也可拖向敌人" % (detail if not detail.is_empty() else "所选卡牌")
+				"当前聚焦【%s】· 确认键打出\n%s" % [
+					detail if not detail.is_empty() else "所选卡牌",
+					turn_summary,
+				]
 				if is_extraction
 				else "瞄准 · %s" % (detail if not detail.is_empty() else "锁定敌方节点")
 			)
 			color = Color("#ffd36a")
 		"resolution":
 			text = (
-				"已执行 · %s\n查看数值变化，再决定继续出牌或结束回合" % (detail if not detail.is_empty() else "协议生效")
+				"已打出【%s】· 数值已更新\n%s" % [
+					detail if not detail.is_empty() else "协议卡",
+					turn_summary,
+				]
 				if is_extraction
 				else "结算 · %s" % (detail if not detail.is_empty() else "协议生效")
 			)
@@ -524,9 +531,23 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 			color = Color("#ffd36a")
 		_:
 			if is_extraction:
-				text = "步骤 1/2 · 先看敌方意图，再选择卡牌\n%s" % _battle.get_turn_guide()
+				text = "%s\n移动焦点选择卡牌；确认键打出" % turn_summary
 	decision_state_label.text = text
 	decision_state_label.add_theme_color_override("font_color", color)
+
+
+func _decision_turn_summary() -> String:
+	if _battle == null:
+		return "本回合目标 · 读取敌方意图"
+	var preview := _battle.get_enemy_intent_preview()
+	if bool(preview.get("is_attack", false)):
+		var hp_loss := int(preview.get("hp_loss", 0))
+		if hp_loss <= 0:
+			return "本回合目标 · 护盾已覆盖敌方伤害"
+		return "本回合目标 · 结束回合预计 -%d 生命；防御牌可减伤" % hp_loss
+	var guide := _battle.get_turn_guide()
+	guide = guide.trim_prefix("本回合：").trim_suffix("。")
+	return "本回合目标 · %s" % guide
 
 
 func _card_display_name(card_view: Control) -> String:

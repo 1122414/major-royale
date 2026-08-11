@@ -64,7 +64,12 @@ func _apply_interaction_state(screen: Node) -> void:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
 			var state_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
-			assert(state_label != null and "步骤 2/2" in state_label.text, "卡牌悬停必须进入第二步出牌引导")
+			assert(
+				state_label != null
+				and "当前聚焦" in state_label.text
+				and "本回合目标" in state_label.text,
+				"卡牌悬停必须同时说明当前操作与回合目标"
+			)
 	elif interaction_state == "drag" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
@@ -97,6 +102,34 @@ func _apply_interaction_state(screen: Node) -> void:
 		assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 		assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
+	elif interaction_state == "attack_intent" and screen_id == "battle":
+		screen._battle.set_enemy_intent({
+			"id": "attack",
+			"value": 12,
+			"description": "校准光束将造成12点伤害。",
+		})
+		screen._update_ui()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var preview: Dictionary = screen._battle.get_enemy_intent_preview()
+		var expected_loss := int(preview.get("hp_loss", -1))
+		var state_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+		assert(expected_loss >= 0, "攻击意图必须生成可用的生命损失预览")
+		assert(
+			str(expected_loss) in screen.end_turn_button.text,
+			"结束回合按钮必须显示与规则一致的预计生命损失"
+		)
+		assert(
+			state_label != null
+			and "本回合目标" in state_label.text
+			and ("防御牌可减伤" in state_label.text or expected_loss == 0),
+			"攻击意图下的中央目标条必须解释防御价值"
+		)
+		assert(
+			is_equal_approx(float(preview.get("unanswered_multiplier", 0.0)), 1.0),
+			"模因远征攻击意图预览不得重新引入旧五倍惩罚"
+		)
+		assert(not screen.defense_window.visible, "模因远征攻击意图不得显示旧答辩窗口")
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -292,7 +325,12 @@ func _validate_layout(screen: Node) -> void:
 			assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
 			var focused_index := int(focus_owner.get("card_index"))
 			assert(focused_index == screen._preferred_card_focus_index(), "战斗首帧必须优先聚焦推荐且可支付的手牌")
-			assert("步骤 2/2" in decision_label.text and "确认键" in decision_label.text, "聚焦推荐牌后必须直接告诉玩家如何打出")
+			assert(
+				"当前聚焦" in decision_label.text
+				and "本回合目标" in decision_label.text
+				and "确认键" in decision_label.text,
+				"聚焦推荐牌后必须同时说明打出方式与选择原因"
+			)
 			assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":

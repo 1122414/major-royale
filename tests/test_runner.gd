@@ -1095,6 +1095,22 @@ func _test_extraction_encounter_roundtrip() -> void:
 	var extraction_battle := Battle.new(GameState.create_battle_player(), Config.enemies["mx_cache_hound"])
 	assert(extraction_battle.get_rule_set_id() == "meme_extraction", "搜打撤战斗必须使用独立规则集")
 	assert(not bool(extraction_battle.begin_defense_window().get("enabled", true)), "新模式必须完全排除旧答辩窗口")
+	extraction_battle.player.hand = [Config.cards["mx_barrage"]]
+	extraction_battle.player.shield = 0
+	extraction_battle.set_enemy_intent({"id": "attack", "value": 10, "description": "造成10点伤害。"})
+	var extraction_attack_preview := extraction_battle.get_enemy_intent_preview()
+	assert(
+		is_equal_approx(extraction_battle.get_unanswered_attack_multiplier(), 1.0),
+		"搜打撤纯回合制不得继承旧世界的未应对五倍伤害"
+	)
+	assert(int(extraction_attack_preview.get("hp_loss", -1)) == 10, "搜打撤意图应公开真实的基础生命损失")
+	assert("×5" not in extraction_battle.get_turn_guide(), "搜打撤回合引导不得泄漏旧世界的五倍惩罚")
+	var extraction_hp_before_attack := extraction_battle.player.hp
+	extraction_battle.end_player_turn()
+	assert(
+		extraction_hp_before_attack - extraction_battle.player.hp == 10,
+		"搜打撤未抽到防御牌时只能承受公开伤害，不能被不可解的隐藏倍率击杀"
+	)
 	var extraction_elite := Battle.new(GameState.create_battle_player(), Config.enemies["mx_red_executor"])
 	assert(extraction_elite.get_elite_affix_id().is_empty(), "新模式精英不得继承校园时代词缀")
 	assert(extraction_elite.get_elite_affix_text().is_empty(), "新模式战斗界面不得显示旧精英词缀文案")
