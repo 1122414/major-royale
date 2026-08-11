@@ -869,6 +869,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		var visual_parts: Array[Array] = []
 		var entity_coords: Array[Array] = []
 		var detailed_count := 0
+		var detailed_forecast_count := 0
 		for entity in GameState.extraction_run_state.board.entities:
 			var coord: Array = entity.get("coord", [])
 			entity_coords.append(coord)
@@ -876,7 +877,30 @@ func _apply_interaction_state(screen: Node) -> void:
 			visual_parts.append(board._entity_visual_parts(entity))
 			if board._is_entity_detail_visible(coord):
 				detailed_count += 1
+			if board._entity_forecast_visual_mode(coord) == "detail":
+				detailed_forecast_count += 1
 		_visual_assert(detailed_count == 1, "密集敌群必须只展开当前选中敌人的行为与T+标签")
+		_visual_assert(detailed_forecast_count == 1, "密集敌群必须只绘制一条完整移动预告")
+		var selected_coord: Array = focused_entity.get("coord", [])
+		var hover_coord: Array = GameState.extraction_run_state.board.entities[1].get("coord", [])
+		var stable_selected_position: Vector2 = board._entity_token_position(selected_coord)
+		var stable_hover_position: Vector2 = board._entity_token_position(hover_coord)
+		board._hovered_coord = hover_coord.duplicate()
+		board.queue_redraw()
+		await get_tree().process_frame
+		_visual_assert(
+			board._entity_forecast_visual_mode(selected_coord) == "summary"
+			and board._entity_forecast_visual_mode(hover_coord) == "detail",
+			"悬停另一敌人时移动预告必须转移而不是叠加"
+		)
+		_visual_assert(
+			board._entity_token_position(selected_coord).is_equal_approx(stable_selected_position)
+			and board._entity_token_position(hover_coord).is_equal_approx(stable_hover_position),
+			"切换敌方预告不得移动棋子或重排固定节点"
+		)
+		board._hovered_coord.clear()
+		board.queue_redraw()
+		await get_tree().process_frame
 		var minimum_token_spacing := INF
 		for first_index in token_positions.size():
 			for second_index in range(first_index + 1, token_positions.size()):

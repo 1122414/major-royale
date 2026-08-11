@@ -821,6 +821,34 @@ func _test_extraction_map_scene() -> void:
 		board_view.ENTITY_COMPACT_RADIUS >= 12.0,
 		"远端已知敌方棋子不得低于24px无标签图标下限"
 	)
+	var original_entity_cursor: Array = board_view.cursor_coord.duplicate()
+	var primary_entity_coord: Array = state.board.entities[0].get("coord", []).duplicate()
+	var hover_entity_coord: Array = state.board.entities[1].get("coord", []).duplicate()
+	board_view.set_cursor_coord(primary_entity_coord)
+	board_view._hovered_coord.clear()
+	assert(
+		board_view._entity_forecast_visual_mode(primary_entity_coord) == "detail",
+		"当前敌方必须独占完整移动预告"
+	)
+	assert(
+		board_view._entity_forecast_visual_mode(hover_entity_coord) == "summary",
+		"未选中敌方必须只保留主体与倒计时摘要"
+	)
+	var stable_primary_token: Vector2 = board_view._entity_token_position(primary_entity_coord)
+	var stable_hover_token: Vector2 = board_view._entity_token_position(hover_entity_coord)
+	board_view._hovered_coord = hover_entity_coord.duplicate()
+	assert(
+		board_view._entity_forecast_visual_mode(primary_entity_coord) == "summary"
+		and board_view._entity_forecast_visual_mode(hover_entity_coord) == "detail",
+		"悬停另一敌人时完整预告必须转移，不能同时展开两套"
+	)
+	assert(
+		board_view._entity_token_position(primary_entity_coord).is_equal_approx(stable_primary_token)
+		and board_view._entity_token_position(hover_entity_coord).is_equal_approx(stable_hover_token),
+		"敌方预告切换不得移动棋子或重排地图"
+	)
+	board_view._hovered_coord.clear()
+	board_view.set_cursor_coord(original_entity_cursor)
 	assert(
 		board_view.FOCUS_CANDIDATE_BADGE_FONT_SIZE >= 12
 		and board_view.FOCUS_CANDIDATE_BADGE_RADIUS >= 10.0,

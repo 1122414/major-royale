@@ -1512,8 +1512,7 @@ func _draw_entities() -> void:
 		var cell: Dictionary = board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
-		var selected := coord == cursor_coord
-		var detailed := _is_entity_detail_visible(coord)
+		var detailed := _entity_forecast_visual_mode(coord) == "detail"
 		var prominent := (
 			detailed
 			or bool(cell.get("revealed", false))
@@ -1528,41 +1527,40 @@ func _draw_entities() -> void:
 		if enemy_id in ["mx_nest_master", "mx_red_executor"]:
 			color = Color("#f0a83a")
 		var next_coord: Array = entity.get("next_coord", coord)
-		if next_coord.size() == 2 and next_coord != coord:
+		if detailed and next_coord.size() == 2 and next_coord != coord:
 			var next_position := _entity_token_position(next_coord)
 			var travel := next_position - position
 			var travel_distance := travel.length()
-			if selected:
+			if travel_distance > 0.01:
 				draw_dashed_line(
 					position,
 					next_position,
-					Color(color, 0.24),
-					1.0,
-					8.0,
+					Color("#061019", 0.72),
+					3.0,
+					7.0,
+					true,
+					true
+				)
+				draw_dashed_line(
+					position,
+					next_position,
+					Color(color, 0.74),
+					1.35,
+					7.0,
 					true,
 					true
 				)
 				var next_marker := _regular_polygon(next_position, 7.0, 5, -PI * 0.5)
 				draw_colored_polygon(next_marker, Color(color, 0.1))
-				_draw_closed_polyline(next_marker, Color(color, 0.66), 1.2)
-			if travel_distance > 0.01:
-				var stub_end := position + travel.normalized() * minf(64.0, travel_distance)
-				draw_dashed_line(
-					position,
-					stub_end,
-					Color(color, 0.76 if selected else 0.34),
-					1.6 if selected else 1.1,
-					6.0,
-					true,
-					true
-				)
+				_draw_closed_polyline(next_marker, Color(color, 0.72), 1.2)
 				var arrow_direction := travel.normalized()
 				var arrow_side := arrow_direction.rotated(PI * 0.5)
+				var arrow_center := position.lerp(next_position, 0.62)
 				draw_colored_polygon(PackedVector2Array([
-					stub_end + arrow_direction * 4.0,
-					stub_end - arrow_direction * 5.0 + arrow_side * 3.5,
-					stub_end - arrow_direction * 5.0 - arrow_side * 3.5,
-				]), Color(color, 0.82 if selected else 0.48))
+					arrow_center + arrow_direction * 4.0,
+					arrow_center - arrow_direction * 5.0 + arrow_side * 3.5,
+					arrow_center - arrow_direction * 5.0 - arrow_side * 3.5,
+				]), Color(color, 0.84))
 		# 敌人悬浮在固定节点之外；细虚线保留归属关系，但不再比棋子主体更抢眼。
 		draw_line(node_position, position, Color("#061019", 0.86), 3.0, true)
 		draw_dashed_line(
@@ -1661,7 +1659,21 @@ func _draw_entities() -> void:
 
 
 func _is_entity_detail_visible(coord: Array) -> bool:
-	return coord == cursor_coord or coord == _hovered_coord
+	return _entity_forecast_visual_mode(coord) == "detail"
+
+
+func _entity_forecast_visual_mode(coord: Array) -> String:
+	return "detail" if coord == _entity_detail_focus_coord() else "summary"
+
+
+func _entity_detail_focus_coord() -> Array:
+	if board == null:
+		return []
+	if _hovered_coord.size() == 2 and not board.get_entity_at(_hovered_coord).is_empty():
+		return _hovered_coord
+	if cursor_coord.size() == 2 and not board.get_entity_at(cursor_coord).is_empty():
+		return cursor_coord
+	return []
 
 
 func _entity_counter_rect(position: Vector2, coord: Array, counter_text: String) -> Rect2:
