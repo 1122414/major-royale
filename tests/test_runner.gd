@@ -927,10 +927,31 @@ func _test_extraction_map_scene() -> void:
 	)
 	if not bool(scene.current_preview.get("valid", false)):
 		assert(scene.dossier_meta.text.contains("不可达"), "远处敌方棋子不得伪装成距离0的可达节点")
-		assert(scene.dossier_enter_button.text == "当前不可达", "不可达敌人必须给出明确禁用原因")
+		assert(not scene.dossier_enter_button.disabled, "存在可达路线时，不可达档案底栏不得留下禁用死按钮")
+		assert(
+			"可达路线" in scene.dossier_enter_button.text
+			and str(scene.reachable_route_count) in scene.dossier_enter_button.text,
+			"不可达档案底栏必须直接说明可恢复的路线数量"
+		)
 		assert(
 			scene.dossier_decision_outcome.text.begins_with("可达后结果："),
 			"不可达敌方的收益只能标为可达后的预期，不能伪装成本步可得"
+		)
+		var player_before_recovery: Array = state.player.get("coord", []).duplicate()
+		var ap_before_recovery := int(state.player.get("action_points", 0))
+		var tick_before_recovery := int(state.world_tick)
+		scene.dossier_enter_button.pressed.emit()
+		assert(not scene.dossier_known and scene.current_preview.is_empty(), "不可达恢复操作必须返回路线比较")
+		assert(scene.route_shortlist_panel.visible, "不可达恢复后必须立即显示A—C路线比较")
+		assert(state.player.get("coord", []) == player_before_recovery, "查看可达路线不得移动玩家")
+		assert(
+			int(state.player.get("action_points", 0)) == ap_before_recovery
+			and int(state.world_tick) == tick_before_recovery,
+			"查看可达路线不得消耗AP或推进世界"
+		)
+		assert(
+			scene.get_viewport().gui_get_focus_owner() == scene.route_shortlist_buttons[0],
+			"键盘确认不可达恢复后必须聚焦第一条路线候选"
 		)
 	var base_zoom: float = board_view.get_zoom_factor()
 	board_view.zoom_in()

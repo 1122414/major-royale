@@ -1501,7 +1501,26 @@ func _enter_dossier_target() -> void:
 	if dossier_coord == state.player.get("coord", []):
 		_open_current_node()
 		return
+	if not bool(current_preview.get("valid", false)) and reachable_route_count > 0:
+		_return_to_route_shortlist()
+		return
 	_select_target(dossier_coord)
+
+
+func _return_to_route_shortlist() -> void:
+	var focus_range := _focus_candidate_range_text()
+	AudioManager.play_sfx("click")
+	_preview_target([])
+	side_scroll.scroll_vertical = 0
+	if not route_shortlist_buttons.is_empty() and route_shortlist_buttons[0].visible:
+		route_shortlist_buttons[0].grab_focus()
+	_show_objective_feedback(
+		"可达路线",
+		"已返回%s" % (focus_range if not focus_range.is_empty() else "路线候选"),
+		"单击一行查看档案，再确认进入；不会自动移动",
+		Color("#65d8cb"),
+		1.2
+	)
 
 
 func _select_movement(movement_id: String) -> void:
@@ -1742,7 +1761,13 @@ func _refresh_archive_dossier() -> void:
 		and not has_pending_cargo
 		and _is_record_only_node_action(node_type, cell)
 	)
-	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
+	var route_recovery: bool = (
+		not route_valid
+		and not can_open_current
+		and not is_same_coord
+		and reachable_route_count > 0
+	)
+	dossier_enter_button.disabled = not route_valid and not can_open_current and not route_recovery
 	if can_open_current and has_pending_choice:
 		dossier_enter_button.text = "选择回收奖励"
 	elif can_open_current and has_pending_cargo:
@@ -1754,24 +1779,34 @@ func _refresh_archive_dossier() -> void:
 		dossier_enter_button.text = _current_node_action_text(node_type, cell)
 	elif is_same_coord:
 		dossier_enter_button.text = _current_node_complete_hint(node_type)
+	elif route_recovery:
+		dossier_enter_button.text = _route_recovery_button_text()
 	elif not route_valid:
 		dossier_enter_button.text = "当前不可达"
 	elif entity_visible:
 		dossier_enter_button.text = "接战（消耗 %d AP）" % ap_cost
 	else:
 		dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost
+	var secondary_action := record_only or route_recovery
 	dossier_enter_button.add_theme_stylebox_override(
-		"normal", _record_button_style(false) if record_only else _enter_button_style(false)
+		"normal", _record_button_style(false) if secondary_action else _enter_button_style(false)
 	)
 	dossier_enter_button.add_theme_stylebox_override(
-		"hover", _record_button_style(true) if record_only else _enter_button_style(true)
+		"hover", _record_button_style(true) if secondary_action else _enter_button_style(true)
 	)
 	dossier_enter_button.add_theme_stylebox_override(
-		"pressed", _record_button_style(true) if record_only else _enter_button_style(true)
+		"pressed", _record_button_style(true) if secondary_action else _enter_button_style(true)
 	)
 	dossier_enter_button.add_theme_stylebox_override(
-		"focus", _record_button_style(true) if record_only else _enter_button_style(true)
+		"focus", _record_button_style(true) if secondary_action else _enter_button_style(true)
 	)
+
+
+func _route_recovery_button_text() -> String:
+	var focus_range := _focus_candidate_range_text()
+	if focus_range.is_empty():
+		return "查看%d条可达路线" % reachable_route_count
+	return "返回%s · %d条可达路线" % [focus_range, reachable_route_count]
 
 
 func _current_node_action_text(node_type: String, cell: Dictionary) -> String:

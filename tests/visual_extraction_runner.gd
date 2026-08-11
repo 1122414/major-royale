@@ -801,10 +801,46 @@ func _apply_interaction_state(screen: Node) -> void:
 			_visual_assert(screen.dossier_decision_outcome.text.begins_with("可达后结果："), "不可达敌方不得把潜在收益写成本步结果")
 			_visual_assert(screen.dossier_route_arrow.text == "┄┄┄", "不可达敌方不得显示实线假连接")
 			_visual_assert(
+				not screen.dossier_enter_button.disabled
+				and "可达路线" in screen.dossier_enter_button.text
+				and str(screen.reachable_route_count) in screen.dossier_enter_button.text,
+				"存在替代路线时，固定底栏必须提供可执行恢复入口而不是禁用按钮"
+			)
+			_visual_assert(
 				screen.dossier_route_comparison.text.begins_with("替代路线：")
 				or screen.dossier_route_comparison.text.contains("恢复 AP"),
 				"不可达目标必须给出替代路线或恢复方式"
 			)
+	elif interaction_state == "enemy_recovery" and screen_id == "map":
+		var unreachable_entity: Dictionary = {}
+		for entity in GameState.extraction_run_state.board.entities:
+			var coord: Array = entity.get("coord", [])
+			var cell: Dictionary = GameState.extraction_run_state.board.get_cell(coord)
+			if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
+				continue
+			screen._preview_target(coord)
+			if not bool(screen.current_preview.get("valid", false)):
+				unreachable_entity = entity
+				break
+		_visual_assert(not unreachable_entity.is_empty(), "不可达恢复视觉状态必须找到远端敌方")
+		_visual_assert(screen.reachable_route_count > 0, "不可达恢复视觉状态必须保留其他可达路线")
+		var player_before: Array = GameState.extraction_run_state.player.get("coord", []).duplicate()
+		var ap_before := int(GameState.extraction_run_state.player.get("action_points", 0))
+		var tick_before := int(GameState.extraction_run_state.world_tick)
+		screen.dossier_enter_button.pressed.emit()
+		await get_tree().process_frame
+		_visual_assert(not screen.dossier_known and screen.current_preview.is_empty(), "恢复按钮必须返回等待选路状态")
+		_visual_assert(screen.route_shortlist_panel.visible, "恢复按钮必须直接露出A—C路线比较")
+		_visual_assert(GameState.extraction_run_state.player.get("coord", []) == player_before, "恢复路线不得移动玩家")
+		_visual_assert(
+			int(GameState.extraction_run_state.player.get("action_points", 0)) == ap_before
+			and int(GameState.extraction_run_state.world_tick) == tick_before,
+			"恢复路线不得消耗AP或推进Tick"
+		)
+		_visual_assert(
+			screen.get_viewport().gui_get_focus_owner() == screen.route_shortlist_buttons[0],
+			"恢复路线后必须把键盘焦点交给候选A"
+		)
 	elif interaction_state == "enemy_cluster" and screen_id == "map":
 		for entity in GameState.extraction_run_state.board.entities:
 			entity["hidden"] = false
