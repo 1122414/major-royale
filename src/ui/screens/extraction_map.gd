@@ -48,6 +48,28 @@ const QUIET_ACTION_RECEIPT_DELAY_SECONDS := 0.24
 @onready var action_feedback: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ActionFeedback
 @onready var economy_state: Label = $Margin/VBox/Content/LeftColumn/Footer/EconomyState
 @onready var contract_state: Label = $Margin/VBox/Content/LeftColumn/Footer/ContractState
+@onready var mission_rail: PanelContainer = $Margin/VBox/Content/LeftColumn/MissionRail
+@onready var mission_kicker: Label = $Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Kicker
+@onready var mission_stage_panels: Array[PanelContainer] = [
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3,
+]
+@onready var mission_stage_numbers: Array[Label] = [
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Number,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Number,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Number,
+]
+@onready var mission_stage_titles: Array[Label] = [
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Copy/Title,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Copy/Title,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Copy/Title,
+]
+@onready var mission_stage_details: Array[Label] = [
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Copy/Detail,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Copy/Detail,
+	$Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Copy/Detail,
+]
 @onready var support_button: Button = $Margin/VBox/Content/LeftColumn/Footer/SupportButton
 @onready var node_action_button: Button = $Margin/VBox/Content/LeftColumn/Footer/NodeActionButton
 @onready var movement_buttons: Array[Button] = [
@@ -2614,48 +2636,54 @@ func _refresh_all() -> void:
 
 
 func _refresh_macro_goal_track() -> void:
-	if state == null or contract_state == null:
+	if state == null or contract_state == null or mission_rail == null:
 		return
 	var stage := _macro_goal_stage()
 	var contract_summary := ContractSystemScript.summary(state, Config.contracts)
-	var accent := Color("#c3abe8")
+	var current_accent := Color("#65ded8")
+	var details: Array[String] = [
+		"Tick %d/%d · 合同可选" % [
+			mini(int(state.world_tick), _stable_extraction_unlock_tick()),
+			_stable_extraction_unlock_tick(),
+		],
+		"出口尚未开放",
+		"启动后坚守 2 Tick",
+	]
+	mission_kicker.text = "远征主线\n%s" % (
+		"全部完成" if stage >= 4 else "当前阶段 %d/3" % stage
+	)
 	match stage:
 		1:
-			var unlock_tick := _stable_extraction_unlock_tick()
-			contract_state.text = "主线 1/3　解锁出口 · Tick %d/%d\n捷径合同：%s" % [
-				mini(int(state.world_tick), unlock_tick),
-				unlock_tick,
-				contract_summary,
-			]
+			pass
 		2:
-			accent = Color("#76ddd5")
 			var nearest_distance := _nearest_revealed_extraction_distance()
-			contract_state.text = (
-				"主线 2/3　启动撤离 · 已抵达出口\n右侧启动撤离　｜　合同：%s" % contract_summary
+			details[0] = "✓ 出口已开放"
+			details[1] = (
+				"已抵达 · 右侧启动"
 				if nearest_distance == 0
-				else "主线 2/3　前往撤离点 · 最近%d步\n到达发光出口后启动　｜　合同：%s" % [
-					nearest_distance,
-					contract_summary,
-				]
+				else "最近 %d 步 · 到达后启动" % nearest_distance
 			)
 		3:
-			accent = Color("#efbd63")
+			current_accent = Color("#efbd63")
+			details[0] = "✓ 出口已开放"
+			details[1] = "✓ 撤离点已抵达"
 			var extraction_status := str(state.extraction.get("status", "charging"))
 			match extraction_status:
 				"contested":
-					contract_state.text = "主线 3/3　撤离受阻 · 剩%d Tick\n先完成接战，倒计时随后恢复" % int(
+					details[2] = "受阻 · 接战后续计 %d Tick" % int(
 						state.extraction.get("remaining_ticks", 0)
 					)
 				"awaiting_confirmation":
-					contract_state.text = "主线 3/3　倒计时完成\n右侧确认带出，或继续深入"
+					details[2] = "倒计时完成 · 右侧确认带出"
 				_:
-					contract_state.text = "主线 3/3　坚守撤离 · 剩%d Tick\n留在出口继续等待世界结算" % int(
+					details[2] = "剩%d Tick · 红棋也会行动" % int(
 						state.extraction.get("remaining_ticks", 0)
 					)
 		4:
-			accent = Color("#89e1b1")
-			contract_state.text = "远征完成　货物已带出\n正在生成本局结算"
-	contract_state.add_theme_color_override("font_color", accent)
+			current_accent = Color("#89e1b1")
+			details = ["✓ 出口已开放", "✓ 撤离点已抵达", "✓ 货物已带出"]
+	contract_state.text = "可选合同：%s\n捷径 / 额外奖励 · 非撤离条件" % contract_summary
+	contract_state.add_theme_color_override("font_color", Color("#c3abe8"))
 	contract_state.tooltip_text = (
 		"远征主线\n"
 		+ "1. 稳定出口在 Tick %d 开放；完成合同或追猎达到60%%可提前开放快速出口。\n" % _stable_extraction_unlock_tick()
@@ -2664,9 +2692,53 @@ func _refresh_macro_goal_track() -> void:
 		+ "合同只提供额外奖励与更早出口，不是撤离硬条件。\n"
 		+ "当前合同：%s" % contract_summary
 	)
+	var titles: Array[String] = ["探索至出口开放", "抵达撤离点", "坚守并确认带出"]
+	for index in mission_stage_panels.size():
+		var step_number := index + 1
+		var status := "locked"
+		if stage >= 4 or step_number < stage:
+			status = "complete"
+		elif step_number == stage:
+			status = "current"
+		var accent := (
+			Color("#89e1b1")
+			if status == "complete"
+			else current_accent if status == "current" else Color("#73848d")
+		)
+		mission_stage_numbers[index].text = "%s %02d" % [
+			"✓" if status == "complete" else "●" if status == "current" else "○",
+			step_number,
+		]
+		mission_stage_titles[index].text = titles[index]
+		mission_stage_details[index].text = details[index]
+		mission_stage_numbers[index].add_theme_color_override("font_color", accent)
+		mission_stage_titles[index].add_theme_color_override(
+			"font_color", accent.lightened(0.2) if status != "locked" else accent
+		)
+		mission_stage_details[index].add_theme_color_override(
+			"font_color", accent.lightened(0.34) if status != "locked" else accent.darkened(0.08)
+		)
+		mission_stage_panels[index].add_theme_stylebox_override(
+			"panel", _macro_stage_style(status, accent)
+		)
+		mission_stage_panels[index].tooltip_text = "%d. %s\n%s" % [
+			step_number,
+			titles[index],
+			details[index],
+		]
 	if _last_macro_goal_stage >= 0 and stage != _last_macro_goal_stage:
-		_pulse_macro_goal_track(accent)
+		_pulse_macro_goal_track(current_accent, stage)
 	_last_macro_goal_stage = stage
+
+
+func _macro_stage_style(status: String, accent: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(accent, 0.17 if status == "current" else 0.08 if status == "complete" else 0.035)
+	style.border_color = Color(accent, 0.92 if status == "current" else 0.48 if status == "complete" else 0.25)
+	style.set_border_width_all(1)
+	style.border_width_left = 3 if status == "current" else 1
+	style.set_corner_radius_all(2)
+	return style
 
 
 func _macro_goal_stage() -> int:
@@ -2708,12 +2780,15 @@ func _map_distance(first: Array, second: Array) -> int:
 	)
 
 
-func _pulse_macro_goal_track(accent: Color) -> void:
+func _pulse_macro_goal_track(accent: Color, stage: int) -> void:
 	if _macro_goal_tween != null and _macro_goal_tween.is_valid():
 		_macro_goal_tween.kill()
-	contract_state.modulate = accent.lightened(0.22)
+	for panel in mission_stage_panels:
+		panel.modulate = Color.WHITE
+	var target_panel: PanelContainer = mission_stage_panels[clampi(stage - 1, 0, 2)]
+	target_panel.modulate = accent.lightened(0.22)
 	_macro_goal_tween = create_tween()
-	_macro_goal_tween.tween_property(contract_state, "modulate", Color.WHITE, 0.36).set_trans(
+	_macro_goal_tween.tween_property(target_panel, "modulate", Color.WHITE, 0.36).set_trans(
 		Tween.TRANS_CUBIC
 	).set_ease(Tween.EASE_OUT)
 

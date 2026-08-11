@@ -623,11 +623,21 @@ func _test_extraction_map_scene() -> void:
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
 	var state: Variant = GameState.extraction_run_state
 	assert(state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
+	var mission_rail := scene.get_node_or_null("Margin/VBox/Content/LeftColumn/MissionRail") as PanelContainer
+	assert(mission_rail != null and mission_rail.visible, "地图首帧必须常驻显示三段远征主线")
 	assert(
-		scene.contract_state.text.contains("主线 1/3")
-		and scene.contract_state.text.contains("Tick 0/8")
-		and scene.contract_state.text.contains("捷径合同"),
-		"地图首帧必须同时公开整局主线阶段、稳定出口时点与可选合同捷径"
+		scene.mission_stage_numbers.size() == 3
+		and scene.mission_stage_numbers[0].text.begins_with("●")
+		and scene.mission_stage_numbers[1].text.begins_with("○")
+		and scene.mission_stage_numbers[2].text.begins_with("○"),
+		"三段主线必须用形状同时区分当前、完成与未开始状态"
+	)
+	assert(
+		scene.mission_stage_titles[0].text.contains("探索至出口开放")
+		and scene.mission_stage_details[0].text.contains("Tick 0/8")
+		and scene.contract_state.text.contains("可选合同")
+		and scene.contract_state.text.contains("额外奖励"),
+		"地图首帧必须分开公开当前主线、稳定出口时点与可选合同"
 	)
 	assert(
 		scene.contract_state.tooltip_text.contains("不是撤离硬条件"),
@@ -1538,10 +1548,12 @@ func _test_extraction_map_scene() -> void:
 	assert(not revealed_sites.get("revealed", []).is_empty(), "Tick 8必须开放稳定撤离点")
 	scene._refresh_all()
 	assert(
-		scene.contract_state.text.contains("主线 2/3")
-		and scene.contract_state.text.contains("前往撤离点")
+		scene.mission_stage_numbers[0].text.begins_with("✓")
+		and scene.mission_stage_numbers[1].text.begins_with("●")
+		and scene.mission_stage_titles[1].text.contains("抵达撤离点")
+		and scene.mission_stage_details[1].text.contains("最近")
 		and scene._last_macro_goal_stage == 2,
-		"出口开放后宏观目标必须推进为前往撤离点，并保留最近距离"
+		"出口开放后阶段轨必须把第一段标为完成，并把当前目标推进到撤离点"
 	)
 	var revealed_site: Dictionary = {}
 	for site in state.extraction.get("sites", []):
@@ -1565,10 +1577,11 @@ func _test_extraction_map_scene() -> void:
 	assert(bool(started_extraction.get("started", false)), "抵达撤离点后必须能启动撤离")
 	scene._refresh_all()
 	assert(
-		scene.contract_state.text.contains("主线 3/3")
-		and scene.contract_state.text.contains("坚守撤离")
-		and scene.contract_state.text.contains("剩2 Tick"),
-		"撤离启动后宏观目标必须显示最后阶段与剩余等待Tick"
+		scene.mission_stage_numbers[1].text.begins_with("✓")
+		and scene.mission_stage_numbers[2].text.begins_with("●")
+		and scene.mission_stage_titles[2].text.contains("坚守并确认带出")
+		and scene.mission_stage_details[2].text.contains("剩2 Tick"),
+		"撤离启动后阶段轨必须进入最后阶段并显示剩余等待Tick"
 	)
 	assert(scene.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段右侧主按钮必须显示当前等待成本")
 	assert(not scene.node_action_button.visible, "坚守阶段底栏不得出现重复撤离按钮")
@@ -1584,8 +1597,8 @@ func _test_extraction_map_scene() -> void:
 			state.extraction.sites[site_index]["status"] = "awaiting_confirmation"
 	scene._refresh_all()
 	assert(
-		scene.contract_state.text.contains("倒计时完成")
-		and scene.contract_state.text.contains("确认带出"),
+		scene.mission_stage_details[2].text.contains("倒计时完成")
+		and scene.mission_stage_details[2].text.contains("右侧确认"),
 		"撤离倒计时完成后宏观目标必须明确最后一次确认，而不是自动结束"
 	)
 	assert(scene.dossier_enter_button.text == "确认带出货物", "倒计时结束后右侧主按钮必须切换为最终确认")
