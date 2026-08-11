@@ -237,6 +237,17 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	elif interaction_state == "tutorial_closed" and screen_id == "map":
+		GameState.extraction_run_state.world_tick = 1
+		screen._refresh_all()
+		screen._show_tutorial("first_move")
+		await get_tree().process_frame
+		screen._close_tutorial()
+		await get_tree().process_frame
+		assert(not screen.tutorial_panel.visible, "收起教学后必须隐藏教学卡")
+		assert(screen.side_scroll.scroll_vertical == 0, "收起教学后档案必须回到顶部")
+		for optional_section in screen.dossier_optional_sections:
+			assert(optional_section.visible, "收起教学后必须恢复完整节点档案")
 	elif interaction_state == "movement_unlocked" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()
@@ -435,6 +446,8 @@ func _validate_layout(screen: Node) -> void:
 		assert(objective_detail != null and objective_detail.get_theme_font_size("font_size") >= 12, "720p地图行动说明不得低于12px")
 		assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
 		assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
+		assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
+		assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
 		assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
 		var help := screen.get_node_or_null(
 			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
@@ -443,6 +456,7 @@ func _validate_layout(screen: Node) -> void:
 		var first_move_guided: bool = bool(screen._is_first_move_guided())
 		assert(screen.movement_buttons[0].visible, "首次行动必须保留基础移动")
 		assert(screen.movement_title_label != null, "地图必须显示移动协议阶段标题")
+		assert(screen.movement_title_label.get_theme_font_size("font_size") >= 12, "移动协议标题不得低于12px")
 		assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
 		for index in screen.movement_buttons.size():
 			var movement_button := screen.movement_buttons[index] as Button
@@ -458,6 +472,23 @@ func _validate_layout(screen: Node) -> void:
 			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()
 			var visible_tutorial := tutorial_rect.intersection(scroll_rect)
 			assert(visible_tutorial.size.y >= tutorial_rect.size.y - 4.0, "渐进教学卡出现后必须完整滚入右侧可视区域")
+			var dossier_title_rect: Rect2 = screen.dossier_title.get_global_rect()
+			var visible_dossier_title := dossier_title_rect.intersection(scroll_rect)
+			assert(
+				visible_dossier_title.size.y >= dossier_title_rect.size.y - 2.0,
+				"渐进教学出现后仍必须完整保留节点档案标题"
+			)
+			assert(screen.side_scroll.scroll_vertical == 0, "渐进教学不得把整张节点档案滚出顶部")
+			var keep_tutorial_image: bool = float(screen.size.y) >= 800.0
+			for optional_section in screen.dossier_optional_sections:
+				var should_be_visible: bool = (
+					keep_tutorial_image
+					and optional_section in screen.dossier_tutorial_image_sections
+				)
+				assert(
+					optional_section.visible == should_be_visible,
+					"教学专注态必须按分辨率收束次要档案段落"
+				)
 			assert(
 				"可边看边行动" in screen.tutorial_title.text,
 				"地图渐进教学必须明确说明它不是阻塞弹窗"

@@ -419,8 +419,8 @@ func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 
 
 func _draw_mobility_legend() -> void:
-	var font := ThemeDB.fallback_font
-	var text := "路线节点固定　敌方棋子会行动"
+	var font := get_theme_default_font()
+	var text := "路线节点固定 · 敌方棋子会行动"
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var rect_size := text_size + Vector2(42.0, 14.0)
 	var rect := Rect2(Vector2(size.x - rect_size.x - 10.0, 22.0), rect_size)

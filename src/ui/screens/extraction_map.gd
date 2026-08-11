@@ -100,6 +100,9 @@ var dossier_section: Label = null
 var dossier_route: Label = null
 var dossier_enter_button: Button = null
 var dossier_loot_icons: Array[TextureRect] = []
+var dossier_optional_sections: Array[Control] = []
+var dossier_tutorial_image_sections: Array[Control] = []
+var dossier_normal_min_height := 0.0
 var movement_rail: HBoxContainer = null
 var dossier_route_from: Label = null
 var dossier_route_arrow: Label = null
@@ -325,6 +328,7 @@ func _build_archive_dossier() -> void:
 		0,
 		clampf(size.y - (200.0 if compact_layout else 210.0), 500.0, 690.0)
 	)
+	dossier_normal_min_height = dossier_panel.custom_minimum_size.y
 	dossier_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dossier_panel.add_theme_stylebox_override("panel", _paper_style())
 	var margin := MarginContainer.new()
@@ -340,7 +344,7 @@ func _build_archive_dossier() -> void:
 	archive_header.custom_minimum_size = Vector2(0, 19 if compact_layout else 24)
 	archive_header.add_theme_constant_override("separation", 8)
 	column.add_child(archive_header)
-	dossier_category = _dossier_label("节点档案 / 未解析", 11 if compact_layout else 12, Color("#5d7075"))
+	dossier_category = _dossier_label("节点档案 / 未解析", 12, Color("#5d7075"))
 	dossier_category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	archive_header.add_child(dossier_category)
 	dossier_version = _dossier_label("▥ ▥▥▥　VER 7.22", 10 if compact_layout else 11, Color("#66777b"))
@@ -367,7 +371,7 @@ func _build_archive_dossier() -> void:
 	dossier_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	meta_panel.add_child(dossier_meta)
 	column.add_child(meta_panel)
-	var image_title := _dossier_label("回收版本影像", 11 if compact_layout else 12, Color("#30474e"))
+	var image_title := _dossier_label("回收版本影像", 12, Color("#30474e"))
 	image_title.custom_minimum_size = Vector2(0, 16 if compact_layout else 20)
 	column.add_child(image_title)
 	var image_frame := PanelContainer.new()
@@ -401,7 +405,7 @@ func _build_archive_dossier() -> void:
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section_margin.add_child(dossier_section)
 	column.add_child(section_panel)
-	var loot_title := _dossier_label("可能物资", 11 if compact_layout else 12, Color("#30474e"))
+	var loot_title := _dossier_label("可能物资", 12, Color("#30474e"))
 	column.add_child(loot_title)
 	var loot_row := HBoxContainer.new()
 	loot_row.custom_minimum_size = Vector2(0, 48 if compact_layout else 72)
@@ -439,7 +443,7 @@ func _build_archive_dossier() -> void:
 	var route_column := VBoxContainer.new()
 	route_column.add_theme_constant_override("separation", 2)
 	route_margin.add_child(route_column)
-	dossier_route = _dossier_label("路线预览", 11 if compact_layout else 12, Color("#30474e"))
+	dossier_route = _dossier_label("路线预览", 12, Color("#30474e"))
 	dossier_route.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	route_column.add_child(dossier_route)
 	var route_row := HBoxContainer.new()
@@ -464,9 +468,18 @@ func _build_archive_dossier() -> void:
 	dossier_route_to.tooltip_text = "路线目标"
 	route_row.add_child(dossier_route_to)
 	column.add_child(route_panel)
+	dossier_optional_sections.assign([
+		image_title,
+		image_frame,
+		loot_title,
+		loot_row,
+		dossier_spacer,
+		route_panel,
+	])
+	dossier_tutorial_image_sections.assign([image_title, image_frame])
 	movement_title_label = _dossier_label(
 		"移动协议",
-		11 if compact_layout else 12,
+		12,
 		Color("#30474e")
 	)
 	column.add_child(movement_title_label)
@@ -1853,23 +1866,40 @@ func _show_tutorial(trigger: String) -> void:
 		int(progress.get("seen", 0)),
 		int(progress.get("total", 0)),
 	]
+	_set_tutorial_sidebar_mode(true)
 	tutorial_panel.visible = true
 	board_view.grab_focus()
 	GameState.save_extraction_checkpoint()
 	call_deferred("_scroll_tutorial_into_view")
 
 
+func _set_tutorial_sidebar_mode(enabled: bool) -> void:
+	if dossier_panel == null:
+		return
+	var keep_image := enabled and size.y >= 800.0
+	for section in dossier_optional_sections:
+		if is_instance_valid(section):
+			section.visible = not enabled or (keep_image and section in dossier_tutorial_image_sections)
+	dossier_panel.size_flags_vertical = (
+		Control.SIZE_SHRINK_BEGIN if enabled else Control.SIZE_EXPAND_FILL
+	)
+	dossier_panel.custom_minimum_size.y = (
+		480.0 if keep_image else (320.0 if enabled else dossier_normal_min_height)
+	)
+	if enabled and side_scroll != null:
+		side_scroll.scroll_vertical = 0
+
+
 func _scroll_tutorial_into_view() -> void:
 	await get_tree().process_frame
+	await get_tree().process_frame
 	if tutorial_panel.visible:
-		side_scroll.scroll_vertical = maxi(
-			0,
-			int(side_scroll.get_v_scroll_bar().max_value)
-		)
+		side_scroll.scroll_vertical = 0
 
 
 func _close_tutorial() -> void:
 	tutorial_panel.visible = false
+	_set_tutorial_sidebar_mode(false)
 	side_scroll.scroll_vertical = 0
 	if not pending_tutorial_triggers.is_empty():
 		var next_trigger: String = str(pending_tutorial_triggers.pop_front())
@@ -1882,6 +1912,7 @@ func _skip_tutorial() -> void:
 	TutorialSystemScript.dismiss(state)
 	pending_tutorial_triggers.clear()
 	tutorial_panel.visible = false
+	_set_tutorial_sidebar_mode(false)
 	side_scroll.scroll_vertical = 0
 	GameState.save_extraction_checkpoint()
 	board_view.grab_focus()
