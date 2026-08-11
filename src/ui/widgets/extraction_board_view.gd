@@ -24,6 +24,9 @@ const ENTITY_PLAYER_MIN_SPACING := 34.0
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
+const NODE_RADIUS_UNKNOWN := 13.0
+const NODE_RADIUS_REVEALED := 16.5
+const NODE_RADIUS_EMPHASIZED := 19.5
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -385,8 +388,9 @@ func _draw() -> void:
 		return
 	_refresh_displayed_coord_keys()
 	if MAP_TEXTURE != null:
-		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.52, 0.68, 0.82, 0.98))
-		draw_rect(world_rect, Color(0.003, 0.026, 0.052, 0.38), true)
+		# 保留底图的水域与晶体层次，让路线网络落在世界里，而不是浮在黑幕上。
+		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.6, 0.76, 0.9, 1.0))
+		draw_rect(world_rect, Color(0.003, 0.026, 0.052, 0.28), true)
 	_draw_map_atmosphere(world_rect)
 	_draw_region_field()
 	_draw_links()
@@ -514,7 +518,7 @@ func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 
 func _draw_mobility_legend() -> void:
 	var font := get_theme_default_font()
-	var text := "路线节点固定 · 敌方棋子会行动"
+	var text := _mobility_legend_text()
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var rect_size := text_size + Vector2(42.0, 14.0)
 	var rect := Rect2(Vector2(size.x - rect_size.x - 10.0, 22.0), rect_size)
@@ -542,6 +546,10 @@ func _draw_mobility_legend() -> void:
 		12,
 		Color("#c6d3d8")
 	)
+
+
+func _mobility_legend_text() -> String:
+	return "灰线连接固定节点 · 红棋随 Tick 行动"
 
 
 func _refresh_displayed_coord_keys() -> void:
@@ -660,12 +668,13 @@ func _draw_links() -> void:
 					var action_finish := finish if coord == player_coord else start
 					_draw_action_arrow(action_start, action_finish, color)
 			elif macro_route:
-				draw_line(start, finish, Color(COLOR_ROUTE_UNKNOWN, 0.08), 3.4, true)
+				# 全局路线先读成连续网络，亮虚线再表达“尚未解码”。
+				draw_line(start, finish, Color(COLOR_ROUTE_UNKNOWN, 0.15), 4.6, true)
 				draw_dashed_line(
 					start,
 					finish,
-					Color(COLOR_ROUTE_UNKNOWN, 0.46),
-					1.2,
+					Color(COLOR_ROUTE_UNKNOWN, 0.62),
+					1.45,
 					7.0,
 					true,
 					true
@@ -674,8 +683,8 @@ func _draw_links() -> void:
 				draw_dashed_line(
 					start,
 					finish,
-					Color(COLOR_ROUTE_UNKNOWN, 0.34),
-					1.05,
+					Color(COLOR_ROUTE_UNKNOWN, 0.46),
+					1.2,
 					9.0,
 					true,
 					true
@@ -920,7 +929,11 @@ func _draw_cells() -> void:
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
-		var radius := 18.0 if emphasized else (15.0 if revealed else 11.5)
+		var radius := (
+			NODE_RADIUS_EMPHASIZED
+			if emphasized
+			else (NODE_RADIUS_REVEALED if revealed else NODE_RADIUS_UNKNOWN)
+		)
 		if selected:
 			radius += 2.0
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
@@ -952,11 +965,11 @@ func _draw_cells() -> void:
 				0.8
 			)
 		else:
-			draw_circle(position, radius, Color("#111426", 0.78))
-			draw_arc(position, radius, 0.0, TAU, 32, Color(COLOR_UNRESOLVED, 0.7), 1.25, true)
+			draw_circle(position, radius, Color("#111426", 0.88))
+			draw_arc(position, radius, 0.0, TAU, 32, Color(COLOR_UNRESOLVED, 0.86), 1.5, true)
 			var question := _unresolved_node_glyph()
 			var question_size := ThemeDB.fallback_font.get_string_size(
-				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 12
+				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 13
 			)
 			draw_string(
 				ThemeDB.fallback_font,
@@ -964,8 +977,8 @@ func _draw_cells() -> void:
 				question,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				12,
-				Color("#aaa7bb", 0.74)
+				13,
+				Color("#c2bdcf", 0.9)
 			)
 		if bool(cell.get("visited", false)):
 			_draw_closed_polyline(
@@ -1787,12 +1800,12 @@ func _visual_clearance(coord: Array) -> float:
 	var cell: Dictionary = board.get_cell(coord)
 	var node_type := str(cell.get("node_type", "empty"))
 	if node_type in ["battle", "elite", "boss", "exit_candidate"]:
-		return 22.0
+		return 24.0
 	if node_type not in ["empty", "core"]:
-		return 19.0
+		return 21.0
 	if _is_layout_macro_landmark(cell):
-		return 16.0
-	return 12.0
+		return 18.0
+	return 14.0
 
 
 func _focus_layout_cluster(normalized: Vector2, anchor_normalized: Vector2) -> Vector2:

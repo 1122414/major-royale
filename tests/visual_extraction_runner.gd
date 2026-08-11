@@ -580,6 +580,14 @@ func _validate_layout(screen: Node) -> void:
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
 		assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
+		assert(board_view.NODE_RADIUS_UNKNOWN >= 13.0, "未知节点必须达到可扫读尺寸，不得退回漂浮小点")
+		assert(board_view.NODE_RADIUS_REVEALED >= 16.0, "已解码节点必须明显大于未知节点")
+		assert(
+			"灰线" in board_view._mobility_legend_text()
+			and "红棋" in board_view._mobility_legend_text()
+			and "Tick" in board_view._mobility_legend_text(),
+			"地图图例必须同时解释固定路线与会行动的敌方棋子"
+		)
 		board_view._refresh_displayed_coord_keys()
 		assert(
 			board_view.displayed_coord_keys.size() >= 24

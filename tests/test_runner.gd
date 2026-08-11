@@ -756,11 +756,28 @@ func _test_extraction_map_scene() -> void:
 		if board_view.displayed_coord_keys.has(state.board.coord_key(coord)):
 			displayed_positions.append(board_view._coord_to_position(coord))
 	var minimum_node_spacing := INF
+	var displayed_coords: Array[Array] = []
+	for coord in state.board.get_active_coords():
+		if board_view.displayed_coord_keys.has(state.board.coord_key(coord)):
+			displayed_coords.append(coord.duplicate())
 	for first_index in displayed_positions.size():
 		for second_index in range(first_index + 1, displayed_positions.size()):
-			minimum_node_spacing = minf(
-				minimum_node_spacing,
-				displayed_positions[first_index].distance_to(displayed_positions[second_index])
+			var center_spacing := displayed_positions[first_index].distance_to(
+				displayed_positions[second_index]
+			)
+			minimum_node_spacing = minf(minimum_node_spacing, center_spacing)
+			var required_clearance: float = (
+				board_view._visual_clearance(displayed_coords[first_index])
+				+ board_view._visual_clearance(displayed_coords[second_index])
+			)
+			assert(
+				center_spacing >= required_clearance - 0.25,
+				"可见地图节点外框不得相交：%s / %s，间距 %.2f < %.2f" % [
+					str(displayed_coords[first_index]),
+					str(displayed_coords[second_index]),
+					center_spacing,
+					required_clearance,
+				]
 			)
 	assert(minimum_node_spacing >= 24.0, "可见地图节点不得堆叠，最小间距 %.2f" % minimum_node_spacing)
 	_test_extraction_layout_seed_coverage(board_view.size)
