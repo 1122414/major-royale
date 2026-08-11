@@ -125,7 +125,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.54, 0.86, 0.88, 0.96)
 theme_override_font_sizes/font_size = 14
-text = "TICK 00　　生命 72/72　　协议等级 1　　敌方信号 7"
+text = "TICK 00　　生命 72/72　　AP 18/18　　追猎 0% · 潜伏"
 vertical_alignment = 1
 clip_text = true
 

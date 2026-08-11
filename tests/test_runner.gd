@@ -596,6 +596,14 @@ func _test_extraction_map_scene() -> void:
 		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 	) as Label
 	assert("确认键" in initial_objective_detail.text, "地图首帧第二步必须同时说明鼠标与键盘确认入口")
+	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
+	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
+	for index in range(1, scene.movement_buttons.size()):
+		assert(not scene.movement_buttons[index].visible, "新局首帧不得同时展示全部高级移动协议")
+	scene._select_movement("mx_line_dash")
+	assert(scene.selected_movement_id == "mx_walk", "首次移动完成前不得通过快捷键绕过基础教学")
+	assert("AP" in scene.state_label.text and "追猎" in scene.state_label.text, "地图核心风险资源必须常驻顶栏")
+	assert(not scene.support_button.visible, "空支援入口不得占用首帧底栏")
 	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")
 	assert(
 		board_view._player_icon.resource_path.ends_with("mimo_south.png"),
@@ -767,6 +775,9 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
+	assert(not scene._is_first_move_guided(), "首次移动完成后必须结束基础移动教学阶段")
+	for movement_button in scene.movement_buttons:
+		assert(movement_button.visible, "首次移动完成后必须解锁全部高级移动协议")
 	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
 	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
@@ -2143,7 +2154,8 @@ func _test_extraction_delivery_content() -> void:
 	)
 	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "首次进入地图应显示渐进教学")
 	assert(ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "同一教学步骤不得重复弹出")
-	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move").is_empty(), "首次移动应解释双层追猎与过载")
+	var first_move_tutorial := ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move")
+	assert(str(first_move_tutorial.get("id", "")) == "advanced_movement", "首次移动应解锁并解释高级移动协议")
 	var restored_tutorial: Variant = ExtractionRunStateScript.from_dict(tutorial_state.to_dict())
 	assert(restored_tutorial != null, "教学与日志状态必须进入独立存档")
 	assert(ExtractionTutorialSystemScript.claim_step(restored_tutorial, "first_move").is_empty(), "恢复后教学进度不得倒退")

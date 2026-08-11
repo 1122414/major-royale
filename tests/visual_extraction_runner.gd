@@ -128,8 +128,14 @@ func _apply_interaction_state(screen: Node) -> void:
 		assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
 		assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
 	elif interaction_state == "tutorial" and screen_id == "map":
+		GameState.extraction_run_state.world_tick = 1
+		screen._refresh_all()
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame
+		await get_tree().process_frame
+	elif interaction_state == "movement_unlocked" and screen_id == "map":
+		GameState.extraction_run_state.world_tick = 1
+		screen._refresh_all()
 		await get_tree().process_frame
 	elif interaction_state == "advanced" and screen_id == "prep":
 		screen.advanced_button.button_pressed = true
@@ -305,9 +311,24 @@ func _validate_layout(screen: Node) -> void:
 			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
 		) as Label
 		assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
-		for movement_button in screen.movement_buttons:
+		var first_move_guided: bool = bool(screen._is_first_move_guided())
+		assert(screen.movement_buttons[0].visible, "首次行动必须保留基础移动")
+		assert(screen.movement_title_label != null, "地图必须显示移动协议阶段标题")
+		assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
+		for index in screen.movement_buttons.size():
+			var movement_button := screen.movement_buttons[index] as Button
+			assert(movement_button.visible == (not first_move_guided or index == 0), "高级移动必须在首次移动后统一解锁")
+			if not movement_button.visible:
+				continue
 			assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
 			assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
+		assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
+		assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
+		if interaction_state == "tutorial":
+			var tutorial_rect: Rect2 = screen.tutorial_panel.get_global_rect()
+			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()
+			var visible_tutorial := tutorial_rect.intersection(scroll_rect)
+			assert(visible_tutorial.size.y >= tutorial_rect.size.y - 4.0, "渐进教学卡出现后必须完整滚入右侧可视区域")
 	elif screen_id == "prep":
 		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
 		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label

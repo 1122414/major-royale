@@ -110,6 +110,7 @@ var dossier_route_to: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
 var _objective_feedback_tween: Tween = null
+var movement_title_label: Label = null
 
 
 func _ready() -> void:
@@ -400,8 +401,12 @@ func _build_archive_dossier() -> void:
 	dossier_route_to.tooltip_text = "路线目标"
 	route_row.add_child(dossier_route_to)
 	column.add_child(route_panel)
-	var movement_title := _dossier_label("移动协议", 11 if compact_layout else 12, Color("#30474e"))
-	column.add_child(movement_title)
+	movement_title_label = _dossier_label(
+		"移动协议",
+		11 if compact_layout else 12,
+		Color("#30474e")
+	)
+	column.add_child(movement_title_label)
 	column.add_child(movement_rail)
 	var insert_index := 0
 	side_vbox.add_child(dossier_panel)
@@ -592,6 +597,15 @@ func _enter_dossier_target() -> void:
 
 func _select_movement(movement_id: String) -> void:
 	if not Config.movement_patterns.has(movement_id):
+		return
+	if _is_first_move_guided() and movement_id != "mx_walk":
+		_show_objective_feedback(
+			"首次行动",
+			"先完成一次八邻步行",
+			"进入任一青色节点后，直线推进、相位跳跃与锚点传送会立即解锁",
+			Color("#f0bc55")
+		)
+		board_view.grab_focus()
 		return
 	AudioManager.play_sfx("click")
 	selected_movement_id = movement_id
@@ -993,14 +1007,27 @@ func _refresh_all() -> void:
 	var protocol_name := ProtocolMapRulesScript.get_protocol_name(state.protocol_id)
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
-	state_label.text = "TICK %02d　　生命 %d/%d　　协议等级 %d　　敌方信号 %d" % [
+	var global_hunt := int(state.hunt.get("global", 0))
+	state_label.text = "TICK %02d　　生命 %d/%d　　AP %d/%d　　追猎 %d%% · %s" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
+		int(state.player.get("action_points", 0)),
+		int(state.player.get("max_action_points", 18)),
+		global_hunt,
+		str(phase.get("name", "潜伏")),
+	]
+	state_label.tooltip_text = "协议等级 %d · 敌方棋子 %d · 本局种子 %d" % [
 		int(state.player.get("run_level", 1)),
 		state.board.entities.size(),
+		state.seed,
 	]
-	state_label.tooltip_text = "本局种子：%d" % state.seed
+	state_label.add_theme_color_override(
+		"font_color",
+		Color("#ff7d74") if global_hunt >= 80 else (
+			Color("#f1bd55") if global_hunt >= 60 else Color("#89dcdf")
+		)
+	)
 	pressure_state.text = (
 		"%s协议　XP %d/%d\n"
 		+ "AP %d/%d　不足时无法移动\n"
@@ -1021,12 +1048,20 @@ func _refresh_all() -> void:
 			else "未激活"
 		),
 	]
-	economy_state.text = "▣ 携带 %d/%d　◇ 估值 %d　◎ 金币 %d" % [
-		CargoSystemScript.used_slots(state),
-		int(state.inventory.get("cargo_capacity", 6)),
-		CargoSystemScript.total_value(state),
-		int(state.inventory.get("local_gold", 0)),
-	]
+	var used_slots := CargoSystemScript.used_slots(state)
+	var cargo_capacity := int(state.inventory.get("cargo_capacity", 6))
+	var cargo_value := CargoSystemScript.total_value(state)
+	var local_gold := int(state.inventory.get("local_gold", 0))
+	economy_state.text = (
+		"▣ 携带 %d/%d" % [used_slots, cargo_capacity]
+		if cargo_value <= 0 and local_gold <= 0
+		else "▣ 携带 %d/%d　◇ 估值 %d　◎ 金币 %d" % [
+			used_slots,
+			cargo_capacity,
+			cargo_value,
+			local_gold,
+		]
+	)
 	contract_state.text = "⌁ 当前合同　%s" % ContractSystemScript.summary(state, Config.contracts)
 	_refresh_support_button()
 	_refresh_node_action()
@@ -1067,6 +1102,15 @@ func _refresh_protocol_badge(protocol_name: String) -> void:
 
 func _refresh_movement_buttons() -> void:
 	var compact_names: Array[String] = ["八邻步行", "直线推进", "相位跳跃", "锚点传送"]
+	var first_move_guided := _is_first_move_guided()
+	if first_move_guided:
+		selected_movement_id = "mx_walk"
+	if movement_title_label != null:
+		movement_title_label.text = (
+			"首次行动 · 先用基础移动"
+			if first_move_guided
+			else "移动协议"
+		)
 	for index in movement_buttons.size():
 		var movement_id := str(MOVEMENT_IDS[index])
 		var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
@@ -1074,7 +1118,12 @@ func _refresh_movement_buttons() -> void:
 		var suffix := ""
 		if bool(pattern.get("consumes_item", false)):
 			suffix = "×%d" % charges
-		movement_buttons[index].text = "%s%s" % [compact_names[index], suffix]
+		movement_buttons[index].visible = not first_move_guided or index == 0
+		movement_buttons[index].text = (
+			"八邻步行 · 首次推荐"
+			if first_move_guided and index == 0
+			else "%s%s" % [compact_names[index], suffix]
+		)
 		movement_buttons[index].tooltip_text = "%d · %s" % [
 			index + 1, str(pattern.get("display_name", movement_id)),
 		]
@@ -1107,6 +1156,14 @@ func _refresh_movement_buttons() -> void:
 		movement_buttons[index].add_theme_color_override("font_pressed_color", Color.WHITE)
 		movement_buttons[index].add_theme_color_override("font_disabled_color", Color("#6f7c7d"))
 	_refresh_board_reachability()
+
+
+func _is_first_move_guided() -> bool:
+	if state == null:
+		return false
+	var metrics: Dictionary = state.inventory.get("run_metrics", {})
+	var route: Array = metrics.get("route", [])
+	return int(state.world_tick) == 0 and route.size() <= 1
 
 
 func _refresh_board_reachability() -> void:
@@ -1200,12 +1257,14 @@ func _refresh_node_action() -> void:
 func _refresh_support_button() -> void:
 	if state == null:
 		support_button.disabled = true
+		support_button.visible = false
 		return
 	var item_count: int = state.inventory.get("utility_items", []).size()
 	var pet_id := str(state.inventory.get("active_pet_id", ""))
 	var pet_name := str(Config.pets.get(pet_id, {}).get("name", "无元精"))
 	support_button.text = "支援 %d · %s" % [item_count, pet_name]
 	support_button.disabled = item_count <= 0 and pet_id.is_empty()
+	support_button.visible = not support_button.disabled
 
 
 func _open_current_node() -> void:
@@ -1735,8 +1794,12 @@ func _show_tutorial(trigger: String) -> void:
 
 
 func _scroll_tutorial_into_view() -> void:
+	await get_tree().process_frame
 	if tutorial_panel.visible:
-		side_scroll.scroll_vertical = maxi(0, int(tutorial_panel.position.y))
+		side_scroll.scroll_vertical = maxi(
+			0,
+			int(side_scroll.get_v_scroll_bar().max_value)
+		)
 
 
 func _close_tutorial() -> void:

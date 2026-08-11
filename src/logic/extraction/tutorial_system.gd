@@ -9,9 +9,9 @@ const STEPS := {
 		"body": "悬停节点可预览路径、AP、Tick、噪声与风险。一次移动无论跨几格，都只结算一次世界 Tick。",
 	},
 	"first_move": {
-		"id": "pressure",
-		"title": "追猎与行动力",
-		"body": "全局追猎决定部署阶段；连猎只记录 3 Tick 内的连续击杀。AP 不足时不会执行移动，可前往安全屋充能或使用补给。",
+		"id": "advanced_movement",
+		"title": "高级移动已解锁",
+		"body": "直线推进、相位跳跃和锚点传送各消耗对应道具；一次地图行动仍只推进 1 Tick。先看发光路线，再决定是否消耗。",
 	},
 	"battle_enter": {
 		"id": "battle",

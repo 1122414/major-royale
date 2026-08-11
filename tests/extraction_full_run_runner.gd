@@ -158,6 +158,9 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	await _wait_frames(3)
 	assert(state.player.get("coord", []) == target and state.player.get("coord", []) != start_coord, "确认进入必须真实移动玩家")
 	assert(int(state.world_tick) == tick_before + 1, "一次地图移动只能推进一个Tick")
+	assert(not map._is_first_move_guided(), "完整流程首次移动后必须解除基础移动教学")
+	for movement_button in map.movement_buttons:
+		assert(movement_button.visible, "完整流程首次移动后必须开放全部高级移动协议")
 
 
 func _start_controlled_battle(state: Variant, entity_id: String) -> void:
