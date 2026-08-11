@@ -580,6 +580,7 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	decision_state_label.text = text
 	decision_state_label.add_theme_color_override("font_color", color)
 	_refresh_decision_steps(mode)
+	_refresh_end_turn_emphasis()
 
 
 func _refresh_decision_steps(mode: String) -> void:
@@ -623,6 +624,26 @@ func _has_playable_card() -> bool:
 		if _battle.can_play_card(card_index):
 			return true
 	return false
+
+
+func _refresh_end_turn_emphasis() -> void:
+	if end_turn_button == null:
+		return
+	var is_extraction := extraction_hud != null and extraction_hud.visible
+	if not is_extraction:
+		end_turn_button.theme_type_variation = &"PrimaryButton"
+		return
+	var end_turn_is_next := (
+		_decision_mode == "end_ready"
+		or (
+			_battle != null
+			and _battle.state == Battle.BattleState.PLAYER_TURN
+			and not _has_playable_card()
+		)
+	)
+	end_turn_button.theme_type_variation = (
+		&"PrimaryButton" if end_turn_is_next else &"Button"
+	)
 
 
 func _on_end_turn_hover() -> void:

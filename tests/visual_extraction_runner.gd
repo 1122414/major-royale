@@ -169,6 +169,10 @@ func _apply_interaction_state(screen: Node) -> void:
 					and "本回合目标" in state_label.text,
 				"卡牌悬停必须同时说明立即结果、鼠标/确认操作与回合目标"
 			)
+			_visual_assert(
+				screen.end_turn_button.theme_type_variation == &"Button",
+				"仍有卡牌可打时，结束回合不得与推荐卡牌同时使用金色主操作"
+			)
 	elif interaction_state == "drag" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
@@ -293,6 +297,15 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._update_ui()
 		await get_tree().process_frame
 	elif interaction_state == "end_ready" and screen_id == "battle":
+		var original_energy := int(screen._battle.energy)
+		screen._battle.energy = 0
+		screen._set_decision_state("idle")
+		_visual_assert(
+			screen.end_turn_button.theme_type_variation == &"PrimaryButton",
+			"没有可打牌时，结束回合必须自动升为金色主操作"
+		)
+		screen._battle.energy = original_energy
+		screen._set_decision_state("idle")
 		screen._on_end_turn_hover()
 		await get_tree().process_frame
 		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
@@ -306,6 +319,10 @@ func _apply_interaction_state(screen: Node) -> void:
 			"聚焦结束回合时必须说明确认方式与后果"
 		)
 		_visual_assert(end_step != null and "03" in end_step.text, "结束回合必须保持为第三步")
+		_visual_assert(
+			screen.end_turn_button.theme_type_variation == &"PrimaryButton",
+			"玩家主动聚焦结束回合后，按钮必须升为金色主操作"
+		)
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
