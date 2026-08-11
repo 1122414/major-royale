@@ -665,11 +665,15 @@ func _build_route_shortlist(parent: VBoxContainer, compact_layout: bool) -> void
 		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		copy.add_child(detail)
 		route_shortlist_details.append(detail)
-		var risk := _dossier_label("安全", 12, Color("#235f5b"))
-		risk.custom_minimum_size = Vector2(45, 0)
-		risk.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var risk := _dossier_label("安全\n无行动", 12, Color("#235f5b"))
+		risk.custom_minimum_size = Vector2(58, 34)
+		risk.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		risk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		risk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		risk.add_theme_stylebox_override(
+			"normal",
+			_shortlist_risk_style(_world_response_palette("clear"))
+		)
 		row.add_child(risk)
 		route_shortlist_risks.append(risk)
 
@@ -683,6 +687,20 @@ func _shortlist_row_style(accent: Color, highlighted: bool) -> StyleBoxFlat:
 	style.set_corner_radius_all(1)
 	style.shadow_color = Color(accent, 0.12 if highlighted else 0.05)
 	style.shadow_size = 2 if highlighted else 1
+	return style
+
+
+func _shortlist_risk_style(palette: Dictionary) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = palette.get("background", Color("#dceae6"))
+	style.border_color = palette.get("accent", Color("#3b9892"))
+	style.set_border_width_all(1)
+	style.border_width_left = 3
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
 	return style
 
 
@@ -881,6 +899,53 @@ func _route_response_bucket(response: Dictionary) -> String:
 		return "contact"
 	var threat_level := str(response.get("threat_level", "clear"))
 	return threat_level if threat_level in ["clear", "watch", "danger", "unknown"] else "clear"
+
+
+func _route_shortlist_risk_text(response: Dictionary, response_bucket: String) -> String:
+	var heading := str({
+		"clear": "安全",
+		"watch": "注意",
+		"danger": "危险",
+		"contact": "接战",
+		"unknown": "未知",
+	}.get(response_bucket, "安全"))
+	if response_bucket == "contact":
+		return "%s\n本步" % heading
+	if response_bucket == "unknown":
+		return "%s\n需侦察" % heading
+	var pressure_damage := int(response.get("pressure_damage", 0))
+	if pressure_damage > 0:
+		return "%s\n生命-%d" % [heading, pressure_damage]
+	var stolen_count := int(response.get("stolen_count", 0))
+	if stolen_count > 0:
+		return "%s\n失去%d份" % [heading, stolen_count]
+	var deployment_count := int(response.get("deployment_count", 0))
+	if deployment_count > 0:
+		return "%s\n增援%d枚" % [heading, deployment_count]
+	if int(response.get("deployment_warning_count", 0)) > 0:
+		return "%s\n部署警报" % heading
+	var nearest_distance := int(response.get("nearest_distance", -1))
+	if nearest_distance >= 0:
+		return "%s\n距%d步" % [heading, nearest_distance]
+	var approaching_count := int(response.get("approaching_count", 0))
+	if approaching_count > 0:
+		return "%s\n%d枚逼近" % [heading, approaching_count]
+	var acted_count := int(response.get("acted_count", 0))
+	return "%s\n%s" % [heading, "无行动" if acted_count <= 0 else "%d枚行动" % acted_count]
+
+
+func _route_shortlist_detail_brief(response: Dictionary) -> String:
+	if not bool(response.get("valid", false)):
+		return "后果暂不可用"
+	var parts: Array[String] = []
+	var acted_count := int(response.get("acted_count", 0))
+	parts.append("敌方不行动" if acted_count <= 0 else "敌方%d行动" % acted_count)
+	var approaching_count := int(response.get("approaching_count", 0))
+	if approaching_count > 0:
+		parts.append("%d逼近" % approaching_count)
+	if bool(response.get("unconfirmed_activity", false)):
+		parts.append("含未知")
+	return " · ".join(parts)
 
 
 func _route_choice_summary(
@@ -1922,15 +1987,9 @@ func _refresh_route_shortlist() -> void:
 		var outcome_name := str(reward_preview.get("title", "收益待解析"))
 		if outcome_name == "节点产出 · 未解析":
 			outcome_name = "收益待解析"
+		var compact_outcome_name := outcome_name.replace(" + ", "+")
 		var response: Dictionary = preview.get("world_response", {})
 		var response_bucket := _route_response_bucket(response)
-		var risk_name := str({
-			"clear": "安全",
-			"watch": "注意",
-			"danger": "危险",
-			"contact": "接战",
-			"unknown": "未知",
-		}.get(response_bucket, "安全"))
 		var palette := _world_response_palette(
 			"contact" if response_bucket == "contact" else response_bucket
 		)
@@ -1939,20 +1998,39 @@ func _refresh_route_shortlist() -> void:
 		route_shortlist_badges[shortlist_index].add_theme_stylebox_override(
 			"normal", _shortlist_badge_style(accent)
 		)
-		route_shortlist_titles[shortlist_index].text = "%s → %s" % [target_name, outcome_name]
+		route_shortlist_titles[shortlist_index].text = "%s → %s" % [
+			target_name,
+			compact_outcome_name,
+		]
 		var detail_text := "%d AP · +%d Tick · %s" % [
+			int(preview.get("ap_cost", 0)),
+			int(preview.get("world_ticks", 0)),
+			_route_shortlist_detail_brief(response),
+		]
+		var full_detail_text := "%d AP · +%d Tick · %s" % [
 			int(preview.get("ap_cost", 0)),
 			int(preview.get("world_ticks", 0)),
 			_world_response_brief(response),
 		]
 		route_shortlist_details[shortlist_index].text = detail_text
-		route_shortlist_risks[shortlist_index].text = risk_name
+		route_shortlist_risks[shortlist_index].text = _route_shortlist_risk_text(
+			response,
+			response_bucket
+		)
 		route_shortlist_risks[shortlist_index].add_theme_color_override(
 			"font_color", palette.text
 		)
+		route_shortlist_risks[shortlist_index].add_theme_stylebox_override(
+			"normal",
+			_shortlist_risk_style(palette)
+		)
 		route_shortlist_buttons[shortlist_index].tooltip_text = (
 			"候选%s · %s\n%s\n单击只查看档案，不会直接移动"
-			% [labels[shortlist_index], route_shortlist_titles[shortlist_index].text, detail_text]
+			% [
+				labels[shortlist_index],
+				route_shortlist_titles[shortlist_index].text,
+				full_detail_text,
+			]
 		)
 		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
 			"normal", _shortlist_row_style(accent, false)

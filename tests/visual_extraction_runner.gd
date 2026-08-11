@@ -778,7 +778,14 @@ func _apply_interaction_state(screen: Node) -> void:
 		state.board.cells[destination_index]["reward_state"] = "hidden"
 		screen._preview_target(destination)
 		screen._select_target(destination)
-		await get_tree().create_timer(0.12).timeout
+		for _wait_step in 24:
+			if not bool(screen._action_feedback_sequence_active):
+				break
+			await get_tree().create_timer(0.05).timeout
+		_visual_assert(
+			not bool(screen._action_feedback_sequence_active),
+			"重点候选视觉状态必须等待真实世界响应完成，不能依赖固定短延迟"
+		)
 		screen._cancel_objective_feedback()
 		await get_tree().process_frame
 		var board := screen.get_node_or_null(
@@ -1876,6 +1883,23 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(screen.objective_step.text == "步骤 1/2", "地图首帧必须先教玩家选择节点")
 			_visual_assert(screen.dossier_enter_button.disabled, "选择节点前进入按钮必须禁用")
 			_visual_assert(screen.dossier_enter_button.text == "先选择青色节点", "等待态按钮必须说明第一步")
+			var risk_summaries := {}
+			for shortlist_index in screen.route_shortlist_buttons.size():
+				if not screen.route_shortlist_buttons[shortlist_index].visible:
+					continue
+				var risk_label := screen.route_shortlist_risks[shortlist_index] as Label
+				var risk_style := risk_label.get_theme_stylebox("normal") as StyleBoxFlat
+				_visual_assert(
+					"\n" in risk_label.text
+					and risk_style != null
+					and risk_style.bg_color.a >= 0.9,
+					"首帧每条路线必须用两行风险卡同时展示等级与具体原因"
+				)
+				risk_summaries[risk_label.text] = true
+			_visual_assert(
+				risk_summaries.size() >= 2,
+				"首帧A—C存在不同敌距时不得全部压成同一个风险摘要"
+			)
 		if interaction_state == "tutorial":
 			_visual_assert(screen.current_preview.is_empty(), "首次移动教学出现时不得自动预览下一段路线")
 			_visual_assert(not screen.dossier_known, "首次移动教学必须等待玩家重新选择节点")

@@ -777,6 +777,28 @@ func _test_extraction_map_scene() -> void:
 				not scene.route_shortlist_risks[shortlist_index].text.is_empty(),
 				"每条重点路线必须同屏公开敌方后果等级"
 			)
+			assert(
+				"\n" in scene.route_shortlist_risks[shortlist_index].text,
+				"每条重点路线必须把风险等级与具体原因拆成两行"
+			)
+		assert(
+			scene._route_shortlist_risk_text({"nearest_distance": 3}, "watch")
+				== "注意\n距3步",
+			"注意路线必须直接公开最近敌距"
+		)
+		assert(
+			scene._route_shortlist_risk_text({"stolen_count": 2}, "danger")
+				== "危险\n失去2份",
+			"危险路线必须优先公开物资损失"
+		)
+		assert(
+			scene._route_shortlist_risk_text({}, "contact") == "接战\n本步",
+			"接战路线必须明确本步就会进入战斗"
+		)
+		assert(
+			scene._route_shortlist_risk_text({}, "unknown") == "未知\n需侦察",
+			"未知路线必须说明需要侦察"
+		)
 		var player_before_shortlist: Array = state.player.get("coord", []).duplicate()
 		var shortlist_target: Array = scene.focus_route_coords[1].duplicate()
 		scene.route_shortlist_buttons[1].pressed.emit()
