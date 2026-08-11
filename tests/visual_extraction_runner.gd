@@ -306,6 +306,74 @@ func _apply_interaction_state(screen: Node) -> void:
 					),
 					"并发战斗反馈整个上浮轨迹都不得互相覆盖"
 				)
+	elif interaction_state == "feedback_burst" and screen_id == "battle":
+		var burst_messages := [
+			"-12 · 破盾 -8",
+			"压力 +1",
+			"脆弱 +1",
+			"灼热 +2",
+			"恢复 +3",
+			"洞察 +1",
+			"连击 +1",
+		]
+		var burst_colors := [
+			Color("#ff6b6b"),
+			Color("#d8a4ff"),
+			Color("#ffc266"),
+			Color("#ff8d66"),
+			Color("#71e0c2"),
+			Color("#67d8ff"),
+			Color("#f4d06f"),
+		]
+		for message_index in burst_messages.size():
+			screen.battle_stage.show_feedback(
+				burst_messages[message_index],
+				true,
+				burst_colors[message_index]
+			)
+		await get_tree().process_frame
+		var burst_labels: Array[Label] = []
+		var burst_summary: Label = null
+		for child in screen.battle_stage.get_children():
+			if (
+				child is Label
+				and child.has_meta("battle_feedback_enemy")
+				and bool(child.get_meta("battle_feedback_enemy"))
+			):
+				var burst_label := child as Label
+				burst_labels.append(burst_label)
+				if bool(burst_label.get_meta("battle_feedback_summary", false)):
+					burst_summary = burst_label
+		_visual_assert(burst_labels.size() <= 6, "7条突发结算不得继续生成第7个浮字")
+		_visual_assert(
+			burst_summary != null and "更多结算 ×2" in burst_summary.text,
+			"第6条起的突发结算必须汇总为可读计数"
+		)
+		var burst_vitals_safe_rect: Rect2 = screen._enemy_vitals_row.get_global_rect().grow(8.0)
+		var burst_intent_safe_rect: Rect2 = screen._enemy_intent_badge.get_global_rect().grow(8.0)
+		var burst_decision_safe_rect: Rect2 = screen.decision_ribbon.get_global_rect().grow(8.0)
+		for burst_label in burst_labels:
+			_visual_assert(
+				not burst_label.get_global_rect().intersects(burst_vitals_safe_rect)
+				and not burst_label.get_global_rect().intersects(burst_intent_safe_rect)
+				and not burst_label.get_global_rect().intersects(burst_decision_safe_rect),
+				"突发战斗反馈不得覆盖生命条、意图卡或中央行动说明"
+			)
+		for first_index in burst_labels.size():
+			for second_index in range(first_index + 1, burst_labels.size()):
+				_visual_assert(
+					not burst_labels[first_index].get_global_rect().grow(4.0).intersects(
+						burst_labels[second_index].get_global_rect().grow(4.0)
+					),
+					"突发反馈双栏内任意两条文字之间必须保留至少8px间距"
+				)
+		await get_tree().create_timer(0.5).timeout
+		for burst_label in burst_labels:
+			_visual_assert(
+				is_instance_valid(burst_label)
+				and not burst_label.get_global_rect().intersects(burst_vitals_safe_rect),
+				"突发反馈整个上浮轨迹都不得进入敌方生命条"
+			)
 	elif interaction_state == "post_resolution" and screen_id == "battle":
 		var attack_index := 0
 		for index in screen._battle.player.hand.size():

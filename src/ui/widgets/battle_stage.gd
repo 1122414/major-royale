@@ -3,10 +3,15 @@ extends Control
 ## 战斗舞台表现层：角色贴图、站位与攻防动画，不读取或修改战斗数值。
 
 const ATTACK_IMPACT_DELAY_SECONDS := 0.14
-const FEEDBACK_ANCHOR_Y_RATIO := 0.52
+const FEEDBACK_ANCHOR_Y_RATIO := 0.55
 const FEEDBACK_MIN_ANCHOR_Y := 120.0
 const FEEDBACK_RISE_DISTANCE := 46.0
 const FEEDBACK_STACK_SPACING := 40.0
+const FEEDBACK_GRID_COLUMNS := 2
+const FEEDBACK_INDIVIDUAL_LIMIT := 5
+const FEEDBACK_SUMMARY_SLOT := 5
+const FEEDBACK_COLUMN_X_RATIOS := [0.04, 0.68]
+const FEEDBACK_SUMMARY_COLOR := Color("#f4d06f")
 
 @onready var player_figure: TextureRect = $PlayerFigure
 @onready var enemy_figure: TextureRect = $EnemyFigure
@@ -163,15 +168,66 @@ func _next_feedback_slot(on_enemy: bool) -> int:
 	return slot
 
 
-func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
-	var target: Control = enemy_figure if on_enemy else player_figure
-	if not is_instance_valid(target):
-		return
-	var stack_slot := _next_feedback_slot(on_enemy)
+func _active_feedback_labels(on_enemy: bool) -> Array[Label]:
+	var labels: Array[Label] = []
+	for child in get_children():
+		if (
+			child is Label
+			and child.has_meta("battle_feedback_enemy")
+			and bool(child.get_meta("battle_feedback_enemy")) == on_enemy
+		):
+			labels.append(child as Label)
+	return labels
+
+
+func _feedback_summary_label(on_enemy: bool) -> Label:
+	for label in _active_feedback_labels(on_enemy):
+		if bool(label.get_meta("battle_feedback_summary", false)):
+			return label
+	return null
+
+
+func _feedback_global_origin(target: Control, slot: int) -> Vector2:
+	var column := slot % FEEDBACK_GRID_COLUMNS
+	var row := slot / FEEDBACK_GRID_COLUMNS
+	var feedback_anchor_y := maxf(
+		FEEDBACK_MIN_ANCHOR_Y,
+		target.size.y * FEEDBACK_ANCHOR_Y_RATIO
+	)
+	return target.global_position + Vector2(
+		target.size.x * float(FEEDBACK_COLUMN_X_RATIOS[column]),
+		feedback_anchor_y + float(row) * FEEDBACK_STACK_SPACING
+	)
+
+
+func _restart_feedback_motion(label: Label) -> void:
+	var previous_tween: Tween = null
+	if label.has_meta("battle_feedback_tween"):
+		previous_tween = label.get_meta("battle_feedback_tween") as Tween
+	if previous_tween != null and previous_tween.is_valid():
+		previous_tween.kill()
+	var origin: Vector2 = label.get_meta("battle_feedback_origin", label.position)
+	label.position = origin
+	label.modulate.a = 1.0
+	var end_position := origin + Vector2(0, -FEEDBACK_RISE_DISTANCE)
+	var tween := create_tween().set_parallel(true)
+	label.set_meta("battle_feedback_tween", tween)
+	tween.tween_property(label, "position", end_position, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 0.75).set_delay(0.45)
+	tween.chain().tween_callback(label.queue_free)
+
+
+func _create_feedback_label(
+	text: String,
+	on_enemy: bool,
+	color: Color,
+	slot: int,
+	target: Control
+) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.set_meta("battle_feedback_enemy", on_enemy)
-	label.set_meta("battle_feedback_slot", stack_slot)
+	label.set_meta("battle_feedback_slot", slot)
 	label.add_theme_font_size_override("font_size", 24)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
@@ -180,19 +236,39 @@ func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 30
 	add_child(label)
-	var feedback_anchor_y := maxf(
-		FEEDBACK_MIN_ANCHOR_Y,
-		target.size.y * FEEDBACK_ANCHOR_Y_RATIO
-	)
-	label.global_position = target.global_position + Vector2(
-		target.size.x * 0.35,
-		feedback_anchor_y + float(stack_slot) * FEEDBACK_STACK_SPACING
-	)
-	var end_position := label.position + Vector2(0, -FEEDBACK_RISE_DISTANCE)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(label, "position", end_position, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "modulate:a", 0.0, 0.75).set_delay(0.45)
-	tween.chain().tween_callback(label.queue_free)
+	label.global_position = _feedback_global_origin(target, slot)
+	label.set_meta("battle_feedback_origin", label.position)
+	_restart_feedback_motion(label)
+	return label
+
+
+func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
+	var target: Control = enemy_figure if on_enemy else player_figure
+	if not is_instance_valid(target):
+		return
+	var summary := _feedback_summary_label(on_enemy)
+	var individual_count := 0
+	for label in _active_feedback_labels(on_enemy):
+		if not bool(label.get_meta("battle_feedback_summary", false)):
+			individual_count += 1
+	if summary != null or individual_count >= FEEDBACK_INDIVIDUAL_LIMIT:
+		if summary == null:
+			summary = _create_feedback_label(
+				"更多结算 ×1",
+				on_enemy,
+				FEEDBACK_SUMMARY_COLOR,
+				FEEDBACK_SUMMARY_SLOT,
+				target
+			)
+			summary.set_meta("battle_feedback_summary", true)
+			summary.set_meta("battle_feedback_summary_count", 1)
+		else:
+			var summary_count := int(summary.get_meta("battle_feedback_summary_count", 1)) + 1
+			summary.set_meta("battle_feedback_summary_count", summary_count)
+			summary.text = "更多结算 ×%d" % summary_count
+			_restart_feedback_motion(summary)
+		return
+	_create_feedback_label(text, on_enemy, color, _next_feedback_slot(on_enemy), target)
 
 
 func pulse_figure(on_enemy: bool, color: Color) -> void:
