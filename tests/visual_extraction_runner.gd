@@ -175,6 +175,11 @@ func _apply_interaction_state(screen: Node) -> void:
 			_visual_assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
 			_visual_assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
 	elif interaction_state == "resolution" and screen_id == "battle":
+		for initial_card in screen.hand_container.get_children():
+			_visual_assert(
+				initial_card.has_started_entrance_animation(),
+				"战斗初始抽牌必须保留可见入场反馈"
+			)
 		var attack_index := 0
 		for index in screen._battle.player.hand.size():
 			if str(screen._battle.player.hand[index].type) == "attack":
@@ -182,6 +187,11 @@ func _apply_interaction_state(screen: Node) -> void:
 				break
 		screen._on_card_clicked(attack_index)
 		await get_tree().create_timer(0.06).timeout
+		for remaining_card in screen.hand_container.get_children():
+			_visual_assert(
+				not remaining_card.has_started_entrance_animation(),
+				"出牌刷新后，剩余手牌不得重复播放抽牌入场动画"
+			)
 		_visual_assert(
 			int(screen._impact_display_snapshot.get("enemy_shield", -1)) == 8,
 			"接触帧前必须保留敌方旧护盾显示，不能提前泄露结算结果"
@@ -198,6 +208,24 @@ func _apply_interaction_state(screen: Node) -> void:
 		)
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 		_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
+	elif interaction_state == "turn_draw" and screen_id == "battle":
+		var previous_turn := int(screen._battle.turn_count)
+		screen._battle.end_player_turn()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_visual_assert(
+			int(screen._battle.turn_count) == previous_turn + 1,
+			"连续动作回归必须真实完成一次敌方行动并进入新回合"
+		)
+		_visual_assert(
+			screen.hand_container.get_child_count() > 0,
+			"新玩家回合必须抽取可操作手牌"
+		)
+		for drawn_card in screen.hand_container.get_children():
+			_visual_assert(
+				drawn_card.has_started_entrance_animation(),
+				"新回合抽取的整手牌必须重新播放入场反馈"
+			)
 	elif interaction_state == "attack_intent" and screen_id == "battle":
 		screen._battle.set_enemy_intent({
 			"id": "attack",

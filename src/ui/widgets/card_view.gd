@@ -27,6 +27,8 @@ var _drag_active := false
 var _drag_press_global := Vector2.ZERO
 var _drag_pointer_offset := Vector2.ZERO
 var _drag_origin_global := Vector2.ZERO
+var _animate_entrance := true
+var _entrance_animation_started := false
 
 const DRAG_THRESHOLD := 8.0
 
@@ -99,9 +101,10 @@ const RARITY_COLORS := {
 	"rare": Color("#B67CFF"),
 }
 
-func setup(card: Resource, index: int) -> void:
+func setup(card: Resource, index: int, animate_entrance: bool = true) -> void:
 	card_index = index
 	_card = card
+	_animate_entrance = animate_entrance
 	if is_node_ready():
 		_refresh()
 	else:
@@ -117,7 +120,12 @@ func _ready() -> void:
 	focus_exited.connect(_on_unhover)
 	if _card != null:
 		_refresh()
-	_animate_draw()
+	if _animate_entrance and not Settings.reduced_motion:
+		_animate_draw()
+
+
+func has_started_entrance_animation() -> bool:
+	return _entrance_animation_started
 
 
 func set_affordable(value: bool) -> void:
@@ -248,6 +256,7 @@ func _apply_affordability() -> void:
 
 
 func _animate_draw() -> void:
+	_entrance_animation_started = true
 	modulate.a = 0.0
 	pivot_offset = size * 0.5
 	scale = Vector2(0.94, 0.94)

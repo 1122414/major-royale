@@ -105,6 +105,7 @@ var _feedback_release_tween: Tween = null
 var _pending_outcome_impact_delay := 0.0
 var _impact_display_snapshot: Dictionary = {}
 var _initial_card_focus_assigned := false
+var _previous_hand_ids: Array[String] = []
 
 const TARGET_CURVE_SAMPLES := 25
 
@@ -1279,6 +1280,9 @@ func _rebuild_hand() -> void:
 		or previous_focus_owner == null
 		or hand_container.is_ancestor_of(previous_focus_owner)
 	)
+	var previous_hand_counts := {}
+	for card_id in _previous_hand_ids:
+		previous_hand_counts[card_id] = int(previous_hand_counts.get(card_id, 0)) + 1
 	while hand_container.get_child_count() > 0:
 		var child: Node = hand_container.get_child(0)
 		hand_container.remove_child(child)
@@ -1301,14 +1305,22 @@ func _rebuild_hand() -> void:
 
 	hand_container.add_theme_constant_override("separation", int(sep))
 	var card_views: Array[Control] = []
+	var current_hand_ids: Array[String] = []
 	for i in n:
+		var card: Resource = _battle.player.hand[i]
+		var card_id := str(card.id)
+		var matching_previous_count := int(previous_hand_counts.get(card_id, 0))
+		var animate_entrance := matching_previous_count <= 0
+		if matching_previous_count > 0:
+			previous_hand_counts[card_id] = matching_previous_count - 1
+		current_hand_ids.append(card_id)
 		var card_view: Control = CARD_VIEW_SCENE.instantiate()
 		card_view.custom_minimum_size = Vector2(
 			card_w,
 			188.0 if GameState.current_world_id == "meme_extraction" else 200.0
 		)
 		card_view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		card_view.setup(_battle.player.hand[i], i)
+		card_view.setup(card, i, animate_entrance)
 		card_view.set_play_cost(_battle.get_card_cost(i))
 		card_view.set_affordable(_battle.can_play_card(i))
 		card_view.set_recommended(_battle.is_card_recommended(_battle.player.hand[i]))
@@ -1325,6 +1337,7 @@ func _rebuild_hand() -> void:
 		card_view.rotation = deg_to_rad(clampf((float(i) - fan_center) * 3.6, -10.0, 10.0))
 		hand_container.add_child(card_view)
 		card_views.append(card_view)
+	_previous_hand_ids = current_hand_ids
 	call_deferred("_apply_hand_fan")
 	_configure_hand_focus_navigation(card_views)
 	var preferred_index := _preferred_card_focus_index()
@@ -1808,6 +1821,8 @@ func _on_turn_changed(is_player_turn: bool) -> void:
 		if not _defense_active:
 			_set_decision_state("idle")
 	else:
+		# 下一玩家回合会抽取一整手新牌，不能被上一回合的同 ID 误判为旧牌。
+		_previous_hand_ids.clear()
 		message_label.text = "敌人回合"
 		_set_decision_state("enemy")
 

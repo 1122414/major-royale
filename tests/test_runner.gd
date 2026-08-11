@@ -3327,6 +3327,27 @@ func _test_professional_asset_coverage() -> void:
 	assert(rarity_label.get_theme_font_size("font_size") >= 12, "卡牌稀有度元数据不得低于12px")
 	card_view.queue_free()
 
+	var stable_card_view := card_packed.instantiate() as PanelContainer
+	stable_card_view.setup(Config.cards["mx_single_pull"], 0, false)
+	add_child(stable_card_view)
+	assert(
+		not stable_card_view.has_started_entrance_animation(),
+		"既有手牌重建时不得重复播放抽牌入场动画"
+	)
+	stable_card_view.queue_free()
+
+	var reduced_motion_before := Settings.reduced_motion
+	Settings.reduced_motion = true
+	var reduced_motion_card := card_packed.instantiate() as PanelContainer
+	reduced_motion_card.setup(Config.cards["mx_single_pull"], 0)
+	add_child(reduced_motion_card)
+	assert(
+		not reduced_motion_card.has_started_entrance_animation(),
+		"减少动态效果开启后，抽牌入场动画必须静态降级"
+	)
+	reduced_motion_card.queue_free()
+	Settings.reduced_motion = reduced_motion_before
+
 	var major_packed := load("res://src/ui/widgets/major_card.tscn") as PackedScene
 	for major_id in ["computer", "law", "medicine", "finance", "arts"]:
 		var major_card := major_packed.instantiate()
