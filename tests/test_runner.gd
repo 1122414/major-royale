@@ -622,6 +622,24 @@ func _test_extraction_map_scene() -> void:
 	var board_view: Variant = scene.get_node("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
+	assert(
+		board_view._coord_at_position(Vector2(32, 32)).is_empty(),
+		"区域深度标题必须是被动信息，不得误选顶部地图节点"
+	)
+	var region_segments: Array[Rect2] = board_view._region_segment_rects()
+	assert(region_segments.size() == 3, "地图顶部必须保留三段区域深度信息")
+	for region_index in region_segments.size():
+		assert(
+			region_segments[region_index].position.x >= 0.0
+				and region_segments[region_index].end.x <= board_view.size.x,
+			"区域深度信息必须保持在棋盘安全宽度内"
+		)
+		if region_index > 0:
+			assert(
+				region_segments[region_index - 1].end.x
+					<= region_segments[region_index].position.x,
+				"区域深度信息不得互相覆盖"
+			)
 	var initial_objective_detail := scene.get_node(
 		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 	) as Label
@@ -655,6 +673,14 @@ func _test_extraction_map_scene() -> void:
 			break
 	assert(not visible_entity.is_empty(), "默认地图必须提供至少一个可识别的敌方棋子")
 	var entity_coord: Array = visible_entity.get("coord", [])
+	assert(
+		board_view._coord_at_position(board_view._entity_token_position(entity_coord)) == entity_coord,
+		"可见敌方棋子本体必须可点击，不得只允许点击脚下固定节点"
+	)
+	assert(
+		board_view._focus_label_text(entity_coord).begins_with("敌方 · "),
+		"选中敌方棋子时地图标签必须显示敌方名称，而不是脚下节点名称"
+	)
 	assert(
 		board_view._entity_token_position(entity_coord).distance_to(
 			board_view._coord_to_position(entity_coord)

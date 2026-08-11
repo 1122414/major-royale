@@ -291,6 +291,26 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.pulse_selection(destination)
 			await get_tree().create_timer(0.08).timeout
 			_visual_assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
+			var destination_cell: Dictionary = GameState.extraction_run_state.board.get_cell(destination)
+			var destination_name: String = str(
+				screen._node_name(str(destination_cell.get("node_type", "empty")))
+			)
+			var label_rect: Rect2 = board._node_label_rect(
+				board._coord_to_position(destination), destination_name
+			)
+			var label_node_positions: Dictionary = board._active_node_screen_positions()
+			var label_node_radii: Dictionary = board._active_node_visual_radii()
+			for label_node_key in label_node_positions:
+				var label_node_position: Vector2 = label_node_positions[label_node_key]
+				var label_node_radius := float(label_node_radii.get(label_node_key, 24.0))
+				var label_node_bounds := Rect2(
+					label_node_position - Vector2.ONE * label_node_radius,
+					Vector2.ONE * label_node_radius * 2.0
+				)
+				_visual_assert(
+					not label_rect.intersects(label_node_bounds),
+					"当前节点名称标签不得覆盖任何固定节点"
+				)
 	elif interaction_state == "world_response" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.inventory["tutorial"] = {
@@ -683,8 +703,11 @@ func _validate_layout(screen: Node) -> void:
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
 		_visual_assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
-		_visual_assert(board_view.NODE_RADIUS_UNKNOWN >= 13.0, "未知节点必须达到可扫读尺寸，不得退回漂浮小点")
-		_visual_assert(board_view.NODE_RADIUS_REVEALED >= 16.0, "已解码节点必须明显大于未知节点")
+		_visual_assert(board_view.NODE_RADIUS_UNKNOWN >= 14.5, "未知节点必须达到可扫读尺寸，不得退回漂浮小点")
+		_visual_assert(board_view.NODE_RADIUS_REVEALED >= 18.0, "已解码节点必须明显大于未知节点")
+		var region_segments: Array[Rect2] = board_view._region_segment_rects()
+		_visual_assert(region_segments.size() == 3, "地图顶部必须保持三段被动区域深度标尺")
+		_visual_assert(board_view._coord_at_position(Vector2(32, 32)).is_empty(), "区域标尺点击不得误选节点")
 		_visual_assert(
 			"灰线" in board_view._mobility_legend_text()
 			and "红棋" in board_view._mobility_legend_text()

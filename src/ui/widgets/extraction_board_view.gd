@@ -25,13 +25,13 @@ const ENTITY_NODE_SELECTION_MARGIN := 2.5
 const ENTITY_COUNTER_FONT_SIZE := 12
 const ENTITY_COUNTER_HEIGHT := 19.0
 const ENTITY_BADGE_FONT_SIZE := 10
-const ENTITY_BADGE_RADIUS := 6.4
+const ENTITY_BADGE_RADIUS := 5.8
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
-const NODE_RADIUS_UNKNOWN := 13.0
-const NODE_RADIUS_REVEALED := 16.5
-const NODE_RADIUS_EMPHASIZED := 19.5
+const NODE_RADIUS_UNKNOWN := 14.5
+const NODE_RADIUS_REVEALED := 18.0
+const NODE_RADIUS_EMPHASIZED := 21.0
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -351,6 +351,11 @@ func move_cursor(direction: Vector2i) -> Array:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
+		mouse_default_cursor_shape = (
+			Control.CURSOR_ARROW
+			if motion.position.y <= REGION_RAIL_HEIGHT + 4.0
+			else Control.CURSOR_CROSS
+		)
 		if _dragging:
 			pan_offset = _clamp_pan(pan_offset + motion.relative)
 			queue_redraw()
@@ -497,27 +502,70 @@ func _draw_region_legend() -> void:
 		1.0,
 		true
 	)
-	_draw_region_tag(Vector2(10, 22), "外缘回收带", COLOR_OUTER)
-	_draw_region_tag(Vector2(172, 22), "深层噪声带", COLOR_DEEP)
-	_draw_region_tag(Vector2(334, 22), "核心污染区", COLOR_CORE)
+	var font := ThemeDB.fallback_font
+	draw_string(
+		font,
+		Vector2(12, 16),
+		"区域深度 / ZONE DEPTH",
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		10,
+		Color("#8da4ad", 0.86)
+	)
+	var labels: Array[String] = ["外缘回收带", "深层噪声带", "核心污染区"]
+	var colors: Array[Color] = [COLOR_OUTER, COLOR_DEEP, COLOR_CORE]
+	var segment_rects := _region_segment_rects()
+	for index in segment_rects.size():
+		_draw_region_segment(segment_rects[index], index + 1, labels[index], colors[index])
 	_draw_mobility_legend()
 
 
-func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
+func _region_segment_rects() -> Array[Rect2]:
+	var output: Array[Rect2] = []
+	var total_width := minf(maxf(0.0, size.x - 24.0), 480.0)
+	var segment_width := total_width / 3.0
+	for index in 3:
+		output.append(Rect2(
+			Vector2(12.0 + segment_width * index, 20.0),
+			Vector2(maxf(1.0, segment_width - 8.0), 30.0)
+		))
+	return output
+
+
+func _draw_region_segment(rect: Rect2, index: int, text: String, color: Color) -> void:
 	var font := ThemeDB.fallback_font
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-	var rect := Rect2(position, text_size + Vector2(30, 14))
-	draw_rect(rect, Color("#07131f", 0.82), true)
-	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), color, true)
-	draw_rect(rect, Color(color, 0.42), false, 1.0)
 	draw_string(
 		font,
-		rect.position + Vector2(16, rect.size.y - 9),
+		rect.position + Vector2(0, 19),
+		"%02d" % index,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		11,
+		Color(color, 0.96)
+	)
+	draw_string(
+		font,
+		rect.position + Vector2(28, 20),
 		text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		15,
+		14,
 		Color("#dbe9ef")
+	)
+	var baseline_y := rect.end.y - 2.0
+	draw_line(
+		Vector2(rect.position.x, baseline_y),
+		Vector2(rect.end.x, baseline_y),
+		Color(color, 0.28),
+		1.0,
+		true
+	)
+	draw_line(
+		Vector2(rect.position.x, baseline_y),
+		Vector2(minf(rect.end.x, rect.position.x + 34.0), baseline_y),
+		Color(color, 0.95),
+		2.4,
+		true
 	)
 
 
@@ -943,7 +991,7 @@ func _draw_cells() -> void:
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
 				Color(COLOR_OUTER, 0.9),
-				1.9
+				2.2
 			)
 		if revealed:
 			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
@@ -951,7 +999,7 @@ func _draw_cells() -> void:
 			_draw_closed_polyline(
 				frame,
 				Color(node_color, 0.98),
-				1.9 if emphasized else 1.45
+				2.15 if emphasized else 1.7
 			)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
@@ -963,7 +1011,7 @@ func _draw_cells() -> void:
 			draw_arc(position, radius, 0.0, TAU, 32, Color(COLOR_UNRESOLVED, 0.86), 1.5, true)
 			var question := _unresolved_node_glyph()
 			var question_size := ThemeDB.fallback_font.get_string_size(
-				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 13
+				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 14
 			)
 			draw_string(
 				ThemeDB.fallback_font,
@@ -971,7 +1019,7 @@ func _draw_cells() -> void:
 				question,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				13,
+				14,
 				Color("#c2bdcf", 0.9)
 			)
 		if bool(cell.get("visited", false)):
@@ -1000,6 +1048,58 @@ func _draw_cells() -> void:
 				2.2,
 				true
 			)
+	var focus_coord: Array = (
+		_hovered_coord.duplicate()
+		if not _hovered_coord.is_empty()
+		else cursor_coord.duplicate()
+	)
+	if (
+		focus_coord != player_coord
+		and focus_coord.size() == 2
+		and displayed_coord_keys.has(board.coord_key(focus_coord))
+	):
+		var focus_cell: Dictionary = board.get_cell(focus_coord)
+		var focus_revealed := bool(focus_cell.get("revealed", false))
+		var focus_node_type := str(focus_cell.get("node_type", "empty"))
+		var focus_text := _focus_label_text(focus_coord)
+		var focus_entity: Dictionary = board.get_entity_at(focus_coord)
+		var focus_entity_visible := (
+			not focus_entity.is_empty()
+			and (not bool(focus_entity.get("hidden", false)) or focus_revealed)
+		)
+		var focus_color := (
+			Color("#f0a83a")
+			if focus_entity_visible and str(focus_entity.get("enemy_id", "")) in ["mx_nest_master", "mx_red_executor"]
+			else (
+				Color("#ee5b67")
+				if focus_entity_visible
+				else (
+					_node_display_color(focus_node_type, str(focus_cell.get("zone", "outer")))
+					if focus_revealed
+					else COLOR_UNRESOLVED
+				)
+			)
+		)
+		_draw_node_label(
+			_coord_to_position(focus_coord),
+			focus_text,
+			focus_color
+		)
+
+
+func _focus_label_text(coord: Array) -> String:
+	if board == null or coord.size() != 2:
+		return ""
+	var cell: Dictionary = board.get_cell(coord)
+	var revealed := bool(cell.get("revealed", false))
+	var entity: Dictionary = board.get_entity_at(coord)
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or revealed):
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		return "敌方 · %s" % (
+			str(enemy.name) if enemy != null else str(entity.get("enemy_id", "未知信号"))
+		)
+	var node_type := str(cell.get("node_type", "empty"))
+	return _node_name(node_type) if revealed else "未知节点"
 
 
 func _unresolved_node_glyph() -> String:
@@ -1048,8 +1148,8 @@ func _draw_node_pictogram(
 	radius: float
 ) -> void:
 	var scale := clampf(radius / 17.0, 0.9, 1.3)
-	var half := 6.0 * scale
-	var width := 1.5 * scale
+	var half := 6.8 * scale
+	var width := 1.7 * scale
 	match node_type:
 		"start":
 			_draw_closed_polyline(_regular_polygon(position, half + 1.0, 4, 0.0), color, width)
@@ -1329,7 +1429,10 @@ func _draw_entities() -> void:
 					color
 				)
 			else:
-				var badge_position := _entity_badge_position(position, coord)
+				var badge_position := position + Vector2(
+					token_radius * 0.34,
+					-token_radius * 0.3
+				)
 				var badge_text := str(remaining)
 				var badge_font := ThemeDB.fallback_font
 				var badge_text_width := badge_font.get_string_size(
@@ -1376,7 +1479,7 @@ func _entity_counter_rect(position: Vector2, coord: Array, counter_text: String)
 		ENTITY_COUNTER_FONT_SIZE
 	) + Vector2(8.0, 0.0)
 	var rect_size := Vector2(counter_size.x, ENTITY_COUNTER_HEIGHT)
-	var outside_gap := ENTITY_TOKEN_RADIUS + 4.0
+	var outside_gap := ENTITY_TOKEN_RADIUS + 12.0
 	var offsets: Array[Vector2] = [
 		Vector2(7.0, -rect_size.y - 6.0),
 		Vector2(-rect_size.x - 7.0, -rect_size.y - 6.0),
@@ -1428,20 +1531,6 @@ func _entity_counter_rect(position: Vector2, coord: Array, counter_text: String)
 	return best_rect
 
 
-func _entity_badge_position(position: Vector2, coord: Array) -> Vector2:
-	return _entity_auxiliary_position(
-		position,
-		coord,
-		[
-			Vector2(7.5, -8.5),
-			Vector2(-7.5, -8.5),
-			Vector2(7.5, 8.5),
-			Vector2(-7.5, 8.5),
-		],
-		ENTITY_BADGE_RADIUS
-	)
-
-
 func _entity_intent_position(position: Vector2, coord: Array, remaining: int) -> Vector2:
 	var blocked_rect := Rect2()
 	if remaining <= 9:
@@ -1454,6 +1543,16 @@ func _entity_intent_position(position: Vector2, coord: Array, remaining: int) ->
 			Vector2(10.0, -10.0),
 			Vector2(-10.0, 10.0),
 			Vector2(10.0, 10.0),
+			Vector2(-18.0, -18.0),
+			Vector2(18.0, -18.0),
+			Vector2(-18.0, 18.0),
+			Vector2(18.0, 18.0),
+			Vector2(0.0, -24.0),
+			Vector2(24.0, 0.0),
+			Vector2(0.0, 24.0),
+			Vector2(-24.0, 0.0),
+			# 极密簇的最终回退：叠入棋子内部，不允许把意图图标压到固定节点上。
+			Vector2.ZERO,
 		],
 		5.5,
 		blocked_rect
@@ -1467,16 +1566,22 @@ func _entity_auxiliary_position(
 	radius: float,
 	blocked_rect: Rect2 = Rect2()
 ) -> Vector2:
+	var candidate_offsets: Array = offsets.duplicate()
+	# 附属标签比棋子更容易撞上放大的节点；两圈稀疏回退只在评分时参与，不改变棋子位置。
+	for ring_radius in [30.0, 42.0]:
+		for direction_index in 12:
+			var angle := TAU * float(direction_index) / 12.0
+			candidate_offsets.append(Vector2(cos(angle), sin(angle)) * ring_radius)
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-(radius + 1.0))
 	var node_position := _coord_to_position(coord)
 	var outward := (position - node_position).normalized()
 	var node_positions := _active_node_screen_positions()
 	var node_radii := _active_node_visual_radii()
-	var best_position := position + (offsets[0] as Vector2)
+	var best_position := position + (candidate_offsets[0] as Vector2)
 	var best_score := -INF
-	for offset_index in offsets.size():
-		var candidate := position + (offsets[offset_index] as Vector2)
+	for offset_index in candidate_offsets.size():
+		var candidate := position + (candidate_offsets[offset_index] as Vector2)
 		var candidate_bounds := Rect2(
 			candidate - Vector2.ONE * radius,
 			Vector2.ONE * radius * 2.0
@@ -1491,6 +1596,12 @@ func _entity_auxiliary_position(
 			var node_radius := float(node_radii.get(node_key, NODE_RADIUS_EMPHASIZED + 2.0))
 			var clearance := candidate.distance_to(other_position) - node_radius - radius
 			score += minf(maxf(clearance, 0.0), 48.0) * 0.12
+			var node_bounds := Rect2(
+				other_position - Vector2.ONE * node_radius,
+				Vector2.ONE * node_radius * 2.0
+			)
+			if candidate_bounds.intersects(node_bounds):
+				score -= 50000.0
 			if clearance < 0.0:
 				score -= (1.0 - clearance) * 8000.0
 		for token_position_value in _entity_token_position_cache.values():
@@ -1534,12 +1645,6 @@ func _entity_visual_parts(entity: Dictionary) -> Array[Rect2]:
 		var intent_position := _entity_intent_position(position, coord, remaining)
 		parts.append(Rect2(intent_position - Vector2.ONE * 5.5, Vector2.ONE * 11.0))
 		parts.append(_entity_counter_rect(position, coord, "T+%d" % remaining))
-	else:
-		var badge_position := _entity_badge_position(position, coord)
-		parts.append(Rect2(
-			badge_position - Vector2.ONE * ENTITY_BADGE_RADIUS,
-			Vector2.ONE * ENTITY_BADGE_RADIUS * 2.0
-		))
 	return parts
 
 
@@ -1821,6 +1926,13 @@ func _entity_token_candidates(
 			player_position = _coord_to_position(player_coord)
 	var legal_candidate_count := 0
 	for offset_index in offsets.size():
+		# 前40个常规落点已有选择时不扫描逃逸环；记忆中的逃逸槽仍会完整恢复。
+		if (
+			offset_index == 40
+			and required_slot < 40
+			and legal_candidate_count >= 2
+		):
+			break
 		var candidate := node_position + offsets[offset_index]
 		var nearest_node_distance := INF
 		var nearest_node_clearance := INF
@@ -1872,7 +1984,7 @@ func _entity_token_candidates(
 		if (
 			offset_index in [15, 31]
 			and required_slot <= offset_index
-			and legal_candidate_count >= 6
+			and legal_candidate_count >= 4
 		):
 			break
 	return choices
@@ -1997,9 +2109,20 @@ func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> voi
 func _coord_at_position(position: Vector2) -> Array:
 	if board == null:
 		return []
+	if position.y <= REGION_RAIL_HEIGHT + 4.0:
+		return []
 	_refresh_displayed_coord_keys()
 	var best_coord: Array = []
 	var best_distance := clampf(38.0 * zoom_factor, 17.0, 68.0)
+	for entity in board.entities:
+		var entity_coord: Array = entity.get("coord", [])
+		var entity_cell: Dictionary = board.get_cell(entity_coord)
+		if bool(entity.get("hidden", false)) and not bool(entity_cell.get("revealed", false)):
+			continue
+		var entity_distance := position.distance_to(_entity_token_position(entity_coord))
+		if entity_distance <= ENTITY_TOKEN_RADIUS + 8.0 and entity_distance < best_distance:
+			best_distance = entity_distance
+			best_coord = entity_coord.duplicate()
 	for coord in board.get_active_coords():
 		if not displayed_coord_keys.has(board.coord_key(coord)):
 			continue
@@ -2359,47 +2482,9 @@ func _node_name(node_type: String) -> String:
 
 
 func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
-	# 顶部区域同时承载分区签和密集锚点；此处由右侧档案承担名称，避免再次压住节点。
-	if position.y < size.y * 0.35:
-		return
+	# 只为当前悬停/焦点节点显示一枚临时标签，避免常驻名称重新淹没路线。
 	var font := ThemeDB.fallback_font
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-	var rect_size := text_size + Vector2(18.0, 8.0)
-	var below := Vector2(-rect_size.x * 0.5, 31.0)
-	var above := Vector2(-rect_size.x * 0.5, -rect_size.y - 34.0)
-	var right := Vector2(35.0, -rect_size.y * 0.5)
-	var left := Vector2(-rect_size.x - 35.0, -rect_size.y * 0.5)
-	var offsets: Array = (
-		[above, right, left, below]
-		if position.y < size.y * 0.35
-		else [below, above, right, left]
-	)
-	var rect := Rect2(position + offsets[0], rect_size)
-	var best_score := INF
-	for index in offsets.size():
-		var candidate := Rect2(position + offsets[index], rect_size)
-		var score := float(index) * 0.15
-		if (
-			candidate.position.x < 6.0
-			or candidate.end.x > size.x - 6.0
-			or candidate.position.y < REGION_RAIL_HEIGHT + 4.0
-			or candidate.end.y > size.y - 6.0
-		):
-			score += 1000.0
-		for coord in board.get_active_coords():
-			if coord == player_coord or not displayed_coord_keys.has(board.coord_key(coord)):
-				continue
-			if candidate.grow(24.0).has_point(_coord_to_position(coord)):
-				score += 100.0
-		if score < best_score:
-			best_score = score
-			rect = candidate
-	rect.position.x = clampf(rect.position.x, 6.0, size.x - rect.size.x - 6.0)
-	rect.position.y = clampf(
-		rect.position.y,
-		REGION_RAIL_HEIGHT + 4.0,
-		size.y - rect.size.y - 6.0
-	)
+	var rect := _node_label_rect(position, text)
 	draw_rect(rect, Color(0.01, 0.032, 0.047, 0.94), true)
 	draw_rect(rect, Color(color, 0.8), false, 1.0)
 	draw_string(
@@ -2411,6 +2496,66 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 		12,
 		Color("#e7f0f4")
 	)
+
+
+func _node_label_rect(position: Vector2, text: String) -> Rect2:
+	var font := ThemeDB.fallback_font
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+	var rect_size := text_size + Vector2(18.0, 8.0)
+	var below := Vector2(-rect_size.x * 0.5, 31.0)
+	var above := Vector2(-rect_size.x * 0.5, -rect_size.y - 34.0)
+	var right := Vector2(35.0, -rect_size.y * 0.5)
+	var left := Vector2(-rect_size.x - 35.0, -rect_size.y * 0.5)
+	var offsets: Array[Vector2] = [
+		above, right, left, below,
+		Vector2(-rect_size.x * 0.5, -rect_size.y - 54.0),
+		Vector2(55.0, -rect_size.y * 0.5),
+		Vector2(-rect_size.x - 55.0, -rect_size.y * 0.5),
+		Vector2(-rect_size.x * 0.5, 52.0),
+		Vector2(38.0, -rect_size.y - 38.0),
+		Vector2(-rect_size.x - 38.0, -rect_size.y - 38.0),
+		Vector2(38.0, 38.0),
+		Vector2(-rect_size.x - 38.0, 38.0),
+	]
+	if position.y >= size.y * 0.35:
+		var reordered: Array[Vector2] = [below, above, right, left]
+		for offset in offsets.slice(4):
+			reordered.append(offset as Vector2)
+		offsets = reordered
+	var rect := Rect2(position + offsets[0], rect_size)
+	var best_score := INF
+	var node_positions := _active_node_screen_positions()
+	var node_radii := _active_node_visual_radii()
+	var minimum_y := REGION_RAIL_HEIGHT + 4.0
+	var maximum_y := size.y - rect_size.y - 76.0
+	for index in offsets.size():
+		var candidate := Rect2(position + offsets[index], rect_size)
+		var score := float(index) * 0.15
+		if (
+			candidate.position.x < 6.0
+			or candidate.end.x > size.x - 6.0
+			or candidate.position.y < minimum_y
+			or candidate.position.y > maximum_y
+		):
+			score += 100000.0
+		for node_key in node_positions:
+			var node_position: Vector2 = node_positions[node_key]
+			var node_radius := float(node_radii.get(node_key, NODE_RADIUS_EMPHASIZED + 2.0))
+			var node_bounds := Rect2(
+				node_position - Vector2.ONE * node_radius,
+				Vector2.ONE * node_radius * 2.0
+			)
+			if candidate.grow(2.0).intersects(node_bounds):
+				score += 10000.0
+		for token_position_value in _entity_token_position_cache.values():
+			if candidate.grow(4.0).has_point(token_position_value as Vector2):
+				score += 5000.0
+		if score < best_score:
+			best_score = score
+			rect = candidate
+	rect.position.x = clampf(rect.position.x, 6.0, size.x - rect.size.x - 6.0)
+	rect.position.y = clampf(rect.position.y, minimum_y, maximum_y)
+	return rect
 
 
 func _draw_map_legend() -> void:
