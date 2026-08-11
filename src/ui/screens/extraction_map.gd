@@ -1413,21 +1413,19 @@ func _refresh_all() -> void:
 		state,
 		state.player.get("coord", [])
 	)
-	var recommended_coord: Array = (
-		state.player.get("coord", []).duplicate()
-		if (
-			(node_action_button.visible and not node_action_button.disabled)
-			or (
-				not current_site.is_empty()
-				and str(current_site.get("status", "hidden")) != "hidden"
-			)
+	var must_resolve_current_node := (
+		(node_action_button.visible and not node_action_button.disabled)
+		or (
+			not current_site.is_empty()
+			and str(current_site.get("status", "hidden")) != "hidden"
 		)
-		else _initial_dossier_coord()
 	)
-	if _is_first_move_guided() and recommended_coord != state.player.get("coord", []):
-		_preview_target([])
+	if must_resolve_current_node:
+		_preview_target(state.player.get("coord", []).duplicate())
 	else:
-		_preview_target(recommended_coord)
+		# 每段路线都必须由玩家明确选择。结算后只保留可达节点高亮，
+		# 不把推荐节点直接推进到“步骤 2/2”，避免连续确认变成自动赶路。
+		_preview_target([])
 	_refresh_archive_dossier()
 	_refresh_objective_guide()
 	_maybe_show_extraction_tutorial()

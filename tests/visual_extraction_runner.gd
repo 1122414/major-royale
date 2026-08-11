@@ -787,6 +787,10 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(screen.dossier_enter_button.disabled, "选择节点前进入按钮必须禁用")
 			_visual_assert(screen.dossier_enter_button.text == "先选择青色节点", "等待态按钮必须说明第一步")
 		if interaction_state == "tutorial":
+			_visual_assert(screen.current_preview.is_empty(), "首次移动教学出现时不得自动预览下一段路线")
+			_visual_assert(not screen.dossier_known, "首次移动教学必须等待玩家重新选择节点")
+			_visual_assert(screen.objective_step.text == "步骤 1/2", "首次移动后必须重新显示选点步骤")
+			_visual_assert(screen.dossier_enter_button.disabled, "首次移动后不得开放连续确认自动赶路")
 			var tutorial_rect: Rect2 = screen.tutorial_panel.get_global_rect()
 			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()
 			var visible_tutorial := tutorial_rect.intersection(scroll_rect)

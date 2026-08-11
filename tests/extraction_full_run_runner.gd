@@ -168,6 +168,11 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	assert(not map._is_first_move_guided(), "完整流程首次移动后必须解除基础移动教学")
 	for movement_button in map.movement_buttons:
 		assert(movement_button.visible, "完整流程首次移动后必须开放全部高级移动协议")
+	assert(map.current_preview.is_empty(), "地图结算后不得替玩家自动预览下一段路线")
+	assert(not map.dossier_known, "地图结算后必须等待玩家重新选择节点")
+	assert(map.dossier_enter_button.disabled, "重新选择节点前不得允许连续确认自动赶路")
+	await get_tree().create_timer(1.7).timeout
+	assert(map.objective_step.text == "步骤 1/2", "结算回执结束后必须回到明确选点步骤")
 
 
 func _start_controlled_battle(state: Variant, entity_id: String) -> void:
