@@ -643,6 +643,19 @@ func _test_extraction_map_scene() -> void:
 		scene.contract_state.tooltip_text.contains("不是撤离硬条件"),
 		"宏观目标说明不得把可选合同误写成强制胜利条件"
 	)
+	assert(
+		not scene.dossier_known
+		and scene.route_shortlist_panel.visible
+		and scene.dossier_image.is_visible_in_tree(),
+		"地图首帧等待选路时必须用区域扫描影像填充档案，不得留下大块空白纸面"
+	)
+	assert(
+		scene.dossier_image_title.text.contains("实时区域扫描")
+		and scene.dossier_image.texture.resource_path == ArtCatalog.declared_path(
+			PackedStringArray(["backgrounds", "map"])
+		),
+		"等待选路档案必须明确显示地图实时扫描，而不是伪装成某个节点影像"
+	)
 	var world_texture := scene.get_node("WorldTexture") as TextureRect
 	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
 	assert(

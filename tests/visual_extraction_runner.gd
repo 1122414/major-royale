@@ -986,6 +986,11 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._preview_target(route_target)
 		await get_tree().process_frame
 		_visual_assert(bool(screen.current_preview.get("valid", false)), "路线取舍视觉状态必须选中合法目标")
+		_visual_assert(
+			screen.dossier_image.is_visible_in_tree()
+			and screen.dossier_image_title.text == "回收版本影像",
+			"选择节点后实时地图扫描必须切换为该节点的回收版本影像"
+		)
 		var route_board := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
@@ -1851,6 +1856,20 @@ func _validate_layout(screen: Node) -> void:
 			"三个主线阶段不得在窄屏堆叠或重叠"
 		)
 		_visual_assert(screen.contract_state.get_line_count() >= 2, "可选合同必须与主线阶段分栏显示")
+		if not screen.dossier_known and screen.route_shortlist_panel.visible:
+			_visual_assert(screen.dossier_image.is_visible_in_tree(), "等待选路档案必须显示实时区域扫描影像")
+			_visual_assert(screen.dossier_image_title.text.contains("实时区域扫描"), "首帧档案影像必须说明自身是区域扫描")
+			_visual_assert(
+				screen.dossier_image.texture.resource_path == ArtCatalog.declared_path(
+					PackedStringArray(["backgrounds", "map"])
+				),
+				"首帧区域扫描必须复用当前地图美术"
+			)
+			var dossier_fill_ratio: float = float(
+				screen.movement_rail.get_global_rect().end.y
+				- screen.dossier_panel.get_global_rect().position.y
+			) / maxf(1.0, float(screen.dossier_panel.get_global_rect().size.y))
+			_visual_assert(dossier_fill_ratio >= 0.72, "等待选路档案的有效内容必须覆盖至少72%纸面高度")
 		_visual_assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
 		if screen.dossier_known:
 			_visual_assert(screen.dossier_decision_outcome != null and screen.dossier_decision_outcome.visible, "选中节点后必须常驻显示预计结果")

@@ -126,6 +126,7 @@ var dossier_meta: Label = null
 var dossier_meta_panel: PanelContainer = null
 var dossier_decision_outcome: Label = null
 var dossier_outcome_value := ""
+var dossier_image_title: Label = null
 var dossier_image: TextureRect = null
 var dossier_section: Label = null
 var dossier_route: Label = null
@@ -455,9 +456,9 @@ func _build_archive_dossier() -> void:
 	dossier_decision_outcome.clip_text = true
 	dossier_decision_outcome.visible = false
 	column.add_child(dossier_decision_outcome)
-	var image_title := _dossier_label("回收版本影像", 12, Color("#30474e"))
-	image_title.custom_minimum_size = Vector2(0, 16 if compact_layout else 20)
-	column.add_child(image_title)
+	dossier_image_title = _dossier_label("回收版本影像", 12, Color("#30474e"))
+	dossier_image_title.custom_minimum_size = Vector2(0, 16 if compact_layout else 20)
+	column.add_child(dossier_image_title)
 	var image_frame := PanelContainer.new()
 	image_frame.custom_minimum_size = Vector2(0, 98 if compact_layout else 150)
 	image_frame.add_theme_stylebox_override("panel", _archive_box_style(Color("#839496"), Color("#cad2cf")))
@@ -566,7 +567,7 @@ func _build_archive_dossier() -> void:
 	column.add_child(dossier_route_panel)
 	dossier_detail_sections.assign([
 		dossier_meta_panel,
-		image_title,
+		dossier_image_title,
 		image_frame,
 		dossier_reward_title,
 		loot_row,
@@ -575,7 +576,7 @@ func _build_archive_dossier() -> void:
 	])
 	dossier_optional_sections.assign(dossier_detail_sections)
 	dossier_optional_sections.append(route_shortlist_panel)
-	dossier_tutorial_image_sections.assign([image_title, image_frame])
+	dossier_tutorial_image_sections.assign([dossier_image_title, image_frame])
 	movement_title_label = _dossier_label(
 		"移动协议",
 		12,
@@ -1848,6 +1849,7 @@ func _refresh_archive_dossier() -> void:
 			"0" if is_same_coord else (str(int(current_preview.get("noise", 0))) if route_valid else "—"),
 		]
 	if dossier_image != null:
+		dossier_image_title.text = "回收版本影像"
 		var texture_name := "battle_zero_maintenance"
 		if entity_visible or node_type in ["boss", "elite"]:
 			texture_name = "battle_treasure"
@@ -2097,6 +2099,12 @@ func _apply_dossier_content_mode() -> void:
 	for section in dossier_detail_sections:
 		if is_instance_valid(section):
 			section.visible = dossier_known
+	# 等待选路时保留一张实时区域扫描，维持档案纸面的视觉完整度；
+	# 它不提供节点情报，也不会与候选路线争夺输入焦点。
+	if not dossier_known:
+		for section in dossier_tutorial_image_sections:
+			if is_instance_valid(section):
+				section.visible = true
 	# 没有可执行路线时保留代价与恢复提示，不能留下一个只有标题的空档案。
 	if not dossier_known and not show_shortlist:
 		dossier_meta_panel.visible = true
@@ -2110,6 +2118,8 @@ func _refresh_empty_dossier() -> void:
 	dossier_title.text = "选择青色节点"
 	dossier_version.text = "ROUTE PREVIEW"
 	dossier_risk.visible = false
+	dossier_image_title.text = "实时区域扫描 / LIVE MAP SCAN"
+	dossier_image.texture = ArtCatalog.background_texture("map")
 	dossier_meta.text = "距离 —　·　消耗 — AP\nTick +—　·　噪声 +—"
 	if not focus_range.is_empty():
 		dossier_section.text = (
