@@ -4,26 +4,33 @@ extends Node
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const VISUAL_RUN_TIMEOUT_SECONDS := 15.0
 
 var screen_id := "map"
 var output_path := ""
 var interaction_state := ""
+var _run_completed := false
+var _run_failed := false
 
 
 func _ready() -> void:
+	_start_visual_run_watchdog()
 	Achievements.save_enabled = false
 	MetaProgression.save_enabled = false
 	GameState.run_save_enabled = false
 	GameState.extraction_save_enabled = false
 	_parse_args()
 	var screen := _build_screen(screen_id)
-	assert(screen != null, "未知视觉回归界面: %s" % screen_id)
+	_visual_assert(screen != null, "未知视觉回归界面: %s" % screen_id)
 	add_child(screen)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.2).timeout
 	await _apply_interaction_state(screen)
 	_validate_layout(screen)
+	if _run_failed:
+		await _finish_failed_visual_run(screen, "assertion")
+		return
 	var image: Image = null
 	for _attempt in 4:
 		await RenderingServer.frame_post_draw
@@ -32,6 +39,7 @@ func _ready() -> void:
 			break
 		await get_tree().create_timer(0.12, true).timeout
 	if not _capture_has_content(image):
+		_run_completed = true
 		push_error("视觉回归截图没有有效内容，重试4次后仍疑似黑屏或单色帧")
 		print("VISUAL_EXTRACTION_FAILED %s" % screen_id)
 		AudioManager.prepare_shutdown()
@@ -47,7 +55,11 @@ func _ready() -> void:
 		else output_path
 	)
 	DirAccess.make_dir_recursive_absolute(absolute_path.get_base_dir())
-	assert(image.save_png(absolute_path) == OK, "无法保存视觉回归截图: %s" % absolute_path)
+	_visual_assert(image.save_png(absolute_path) == OK, "无法保存视觉回归截图: %s" % absolute_path)
+	if _run_failed:
+		await _finish_failed_visual_run(screen, "save")
+		return
+	_run_completed = true
 	print("VISUAL_EXTRACTION_OK %s %dx%d %s" % [
 		screen_id,
 		image.get_width(),
@@ -59,6 +71,41 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().create_timer(0.5, true).timeout
 	get_tree().quit(0)
+
+
+func _visual_assert(condition: bool, message: String) -> void:
+	if condition:
+		return
+	_run_failed = true
+	assert(condition, message)
+
+
+func _finish_failed_visual_run(screen: Node, failure_kind: String) -> void:
+	_run_completed = true
+	print("VISUAL_EXTRACTION_FAILED %s %s %s" % [
+		screen_id,
+		interaction_state,
+		failure_kind,
+	])
+	AudioManager.prepare_shutdown()
+	screen.queue_free()
+	await get_tree().process_frame
+	get_tree().quit(1)
+
+
+func _start_visual_run_watchdog() -> void:
+	await get_tree().create_timer(
+		VISUAL_RUN_TIMEOUT_SECONDS,
+		true,
+		false,
+		true
+	).timeout
+	if _run_completed or not is_inside_tree():
+		return
+	push_error("视觉回归超过 %.0f 秒，可能存在渲染进程竞争或主循环挂起" % VISUAL_RUN_TIMEOUT_SECONDS)
+	print("VISUAL_EXTRACTION_TIMEOUT %s %s" % [screen_id, interaction_state])
+	AudioManager.prepare_shutdown()
+	get_tree().quit(2)
 
 
 func _capture_has_content(capture: Image) -> bool:
@@ -96,13 +143,16 @@ func _parse_args() -> void:
 
 
 func _apply_interaction_state(screen: Node) -> void:
-	if interaction_state == "target" and screen_id == "battle":
+	if interaction_state == "assertion_probe":
+		_visual_assert(false, "视觉回归失败出口探针")
+		return
+	elif interaction_state == "target" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
 			var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
-			assert(
+			_visual_assert(
 				state_label != null
 					and "单击 / 确认" in state_label.text
 					and "拖向敌人" in state_label.text
@@ -122,8 +172,8 @@ func _apply_interaction_state(screen: Node) -> void:
 			var target_line: Line2D = null
 			if curve_layer != null:
 				target_line = curve_layer.get_node_or_null("CardTargetLine") as Line2D
-			assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
-			assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
+			_visual_assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
+			_visual_assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
 	elif interaction_state == "resolution" and screen_id == "battle":
 		var attack_index := 0
 		for index in screen._battle.player.hand.size():
@@ -132,22 +182,22 @@ func _apply_interaction_state(screen: Node) -> void:
 				break
 		screen._on_card_clicked(attack_index)
 		await get_tree().create_timer(0.06).timeout
-		assert(
+		_visual_assert(
 			int(screen._impact_display_snapshot.get("enemy_shield", -1)) == 8,
 			"接触帧前必须保留敌方旧护盾显示，不能提前泄露结算结果"
 		)
-		assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
+		_visual_assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
 		await get_tree().create_timer(0.1).timeout
-		assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
+		_visual_assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
 		var resolution_label := screen.get_node_or_null(
 			"DecisionRibbon/VBox/StateLabel"
 		) as Label
-		assert(
+		_visual_assert(
 			resolution_label != null and "已打出" in resolution_label.text,
 			"命中反馈期间不得被下一张手牌的焦点文案覆盖"
 		)
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
-		assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
+		_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
 	elif interaction_state == "attack_intent" and screen_id == "battle":
 		screen._battle.set_enemy_intent({
 			"id": "attack",
@@ -160,43 +210,43 @@ func _apply_interaction_state(screen: Node) -> void:
 		var preview: Dictionary = screen._battle.get_enemy_intent_preview()
 		var expected_loss := int(preview.get("hp_loss", -1))
 		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
-		assert(expected_loss >= 0, "攻击意图必须生成可用的生命损失预览")
-		assert(
+		_visual_assert(expected_loss >= 0, "攻击意图必须生成可用的生命损失预览")
+		_visual_assert(
 			str(preview.get("incoming_damage", -1)) in screen._enemy_intent_value.text,
 			"攻击意图标题必须显示含难度与状态修正后的实际伤害"
 		)
-		assert(
+		_visual_assert(
 			"◆%d" % int(preview.get("shield_absorbed", -1))
 				in screen._enemy_intent_detail.text,
 			"攻击意图提示必须显示当前护盾抵消值"
 		)
-		assert(
+		_visual_assert(
 			"♥-%d" % expected_loss in screen._enemy_intent_detail.text,
 			"攻击意图提示必须显示与规则一致的预计生命损失"
 		)
-		assert(
+		_visual_assert(
 			str(expected_loss) in screen.end_turn_button.text,
 			"结束回合按钮必须显示与规则一致的预计生命损失"
 		)
-		assert(
+		_visual_assert(
 			state_label != null
 			and "本回合目标" in state_label.text
 			and ("防御牌可减伤" in state_label.text or expected_loss == 0),
 			"攻击意图下的中央目标条必须解释防御价值"
 		)
-		assert(
+		_visual_assert(
 			is_equal_approx(float(preview.get("unanswered_multiplier", 0.0)), 1.0),
 			"模因远征攻击意图预览不得重新引入旧五倍惩罚"
 		)
-		assert(not screen.defense_window.visible, "模因远征攻击意图不得显示旧答辩窗口")
+		_visual_assert(not screen.defense_window.visible, "模因远征攻击意图不得显示旧答辩窗口")
 		var original_shield := int(screen._battle.player.shield)
 		screen._battle.player.gain_shield(5)
 		screen._update_ui()
 		await get_tree().process_frame
 		var defended_preview: Dictionary = screen._battle.get_enemy_intent_preview()
 		var defended_loss := int(defended_preview.get("hp_loss", -1))
-		assert(defended_loss < expected_loss, "增加护盾后预计生命损失必须立即下降")
-		assert(
+		_visual_assert(defended_loss < expected_loss, "增加护盾后预计生命损失必须立即下降")
+		_visual_assert(
 			"♥-%d" % defended_loss in screen._enemy_intent_detail.text
 			and str(defended_loss) in screen.end_turn_button.text,
 			"防御变化后意图卡与结束回合按钮必须同步最终生命损失"
@@ -211,13 +261,13 @@ func _apply_interaction_state(screen: Node) -> void:
 		var end_step := screen.get_node_or_null(
 			"DecisionRibbon/VBox/TurnSteps/EndStep"
 		) as Label
-		assert(
+		_visual_assert(
 			state_label != null
 			and "结束回合" in state_label.text
 			and "单击 / 确认" in state_label.text,
 			"聚焦结束回合时必须说明确认方式与后果"
 		)
-		assert(end_step != null and "03" in end_step.text, "结束回合必须保持为第三步")
+		_visual_assert(end_step != null and "03" in end_step.text, "结束回合必须保持为第三步")
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -235,7 +285,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.play_route_feedback(origin, destination, str(screen.current_preview.get("path_mode", "trace")))
 			board.pulse_selection(destination)
 			await get_tree().create_timer(0.08).timeout
-			assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
+			_visual_assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
 	elif interaction_state == "world_response" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.inventory["tutorial"] = {
@@ -247,7 +297,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			if state.board.get_entity_at(candidate).is_empty():
 				destination = candidate.duplicate()
 				break
-		assert(not destination.is_empty(), "世界响应视觉状态必须存在可移动邻接节点")
+		_visual_assert(not destination.is_empty(), "世界响应视觉状态必须存在可移动邻接节点")
 		var cell_index: int = state.board.get_cell_index(destination)
 		state.board.cells[cell_index]["node_type"] = "empty"
 		state.board.cells[cell_index]["payload_id"] = ""
@@ -256,22 +306,22 @@ func _apply_interaction_state(screen: Node) -> void:
 		var expected_response: Dictionary = (
 			screen.current_preview.get("world_response", {}) as Dictionary
 		).duplicate(true)
-		assert(bool(expected_response.get("valid", false)), "世界响应视觉状态必须先得到合法预演")
+		_visual_assert(bool(expected_response.get("valid", false)), "世界响应视觉状态必须先得到合法预演")
 		screen._select_target(destination)
 		await get_tree().create_timer(0.12).timeout
 		var board := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
-		assert(screen.objective_step.text == "刚才结算", "地图行动后必须明确这是上一行动的世界结算")
-		assert(screen.objective_title.text.contains("世界已结算"), "世界结算回执必须确认状态已经落地")
-		assert(
+		_visual_assert(screen.objective_step.text == "刚才结算", "地图行动后必须明确这是上一行动的世界结算")
+		_visual_assert(screen.objective_title.text.contains("世界已结算"), "世界结算回执必须确认状态已经落地")
+		_visual_assert(
 			screen.objective_detail.text.contains(
 				screen._world_response_brief(expected_response)
 			),
 			"行动后回执必须与确认前预演使用同一份可读后果"
 		)
 		if int(expected_response.get("moved_count", 0)) > 0:
-			assert(
+			_visual_assert(
 				board.is_world_response_feedback_active()
 				and board.world_response_feedback_move_count() > 0,
 				"敌方发生移动时必须播放红色世界响应轨迹"
@@ -280,11 +330,11 @@ func _apply_interaction_state(screen: Node) -> void:
 		var state: Variant = GameState.extraction_run_state
 		state.world_tick = 8
 		var revealed: Dictionary = ExtractionSystemScript.refresh_sites(state)
-		assert(not revealed.get("revealed", []).is_empty(), "出口阶段视觉状态必须开放稳定撤离点")
+		_visual_assert(not revealed.get("revealed", []).is_empty(), "出口阶段视觉状态必须开放稳定撤离点")
 		screen._refresh_all()
 		await get_tree().process_frame
-		assert(screen.contract_state.text.contains("主线 2/3"), "出口开放后必须显示第二阶段")
-		assert(screen.contract_state.text.contains("前往撤离点"), "第二阶段必须明确前往出口")
+		_visual_assert(screen.contract_state.text.contains("主线 2/3"), "出口开放后必须显示第二阶段")
+		_visual_assert(screen.contract_state.text.contains("前往撤离点"), "第二阶段必须明确前往出口")
 	elif interaction_state == "goal_charging" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.world_tick = 8
@@ -294,20 +344,20 @@ func _apply_interaction_state(screen: Node) -> void:
 			if str(site.get("status", "hidden")) == "revealed":
 				revealed_site = (site as Dictionary).duplicate(true)
 				break
-		assert(not revealed_site.is_empty(), "坚守阶段视觉状态必须找到已开放撤离点")
+		_visual_assert(not revealed_site.is_empty(), "坚守阶段视觉状态必须找到已开放撤离点")
 		state.player["coord"] = (revealed_site.get("coord", []) as Array).duplicate()
 		var started: Dictionary = ExtractionSystemScript.begin(
 			state,
 			str(revealed_site.get("id", ""))
 		)
-		assert(bool(started.get("started", false)), "坚守阶段视觉状态必须成功启动撤离")
+		_visual_assert(bool(started.get("started", false)), "坚守阶段视觉状态必须成功启动撤离")
 		screen._refresh_all()
 		await get_tree().process_frame
-		assert(screen.contract_state.text.contains("主线 3/3"), "启动撤离后必须显示第三阶段")
-		assert(screen.contract_state.text.contains("剩2 Tick"), "第三阶段必须显示等待成本")
-		assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
-		assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
-		assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
+		_visual_assert(screen.contract_state.text.contains("主线 3/3"), "启动撤离后必须显示第三阶段")
+		_visual_assert(screen.contract_state.text.contains("剩2 Tick"), "第三阶段必须显示等待成本")
+		_visual_assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
+		_visual_assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
+		_visual_assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
 	elif interaction_state == "enemy" and screen_id == "map":
 		var selected_entity: Dictionary = {}
 		for entity in GameState.extraction_run_state.board.entities:
@@ -315,11 +365,11 @@ func _apply_interaction_state(screen: Node) -> void:
 			if not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false)):
 				selected_entity = entity
 				break
-		assert(not selected_entity.is_empty(), "敌方棋子视觉状态缺少可见实体")
+		_visual_assert(not selected_entity.is_empty(), "敌方棋子视觉状态缺少可见实体")
 		screen._preview_target(selected_entity.get("coord", []))
 		await get_tree().process_frame
-		assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
-		assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
+		_visual_assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
+		_visual_assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
 	elif interaction_state == "enemy_cluster" and screen_id == "map":
 		for entity in GameState.extraction_run_state.board.entities:
 			entity["hidden"] = false
@@ -331,8 +381,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._refresh_all()
 		await get_tree().process_frame
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
-		assert(board != null, "密集棋子视觉状态必须存在地图画布")
-		assert(GameState.extraction_run_state.board.entities.size() >= 5, "密集棋子视觉状态必须部署至少5只敌人")
+		_visual_assert(board != null, "密集棋子视觉状态必须存在地图画布")
+		_visual_assert(GameState.extraction_run_state.board.entities.size() >= 5, "密集棋子视觉状态必须部署至少5只敌人")
 		var focused_entity: Dictionary = GameState.extraction_run_state.board.entities[0]
 		screen._preview_target(focused_entity.get("coord", []))
 		await get_tree().process_frame
@@ -347,7 +397,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			visual_parts.append(board._entity_visual_parts(entity))
 			if board._is_entity_detail_visible(coord):
 				detailed_count += 1
-		assert(detailed_count == 1, "密集敌群必须只展开当前选中敌人的行为与T+标签")
+		_visual_assert(detailed_count == 1, "密集敌群必须只展开当前选中敌人的行为与T+标签")
 		var minimum_token_spacing := INF
 		for first_index in token_positions.size():
 			for second_index in range(first_index + 1, token_positions.size()):
@@ -359,11 +409,11 @@ func _apply_interaction_state(screen: Node) -> void:
 					var first_part: Rect2 = first_part_value
 					for second_part_value in visual_parts[second_index]:
 						var second_part: Rect2 = second_part_value
-						assert(
+						_visual_assert(
 							not first_part.intersects(second_part),
 							"密集敌群的棋子、数字、意图或T+标签不得互相覆盖"
 						)
-		assert(
+		_visual_assert(
 			minimum_token_spacing >= board.ENTITY_TOKEN_MIN_SPACING,
 			"密集棋子截图中的标记不得堆叠，实际 %.2f" % minimum_token_spacing
 		)
@@ -379,7 +429,7 @@ func _apply_interaction_state(screen: Node) -> void:
 						node_position - Vector2.ONE * node_radius,
 						Vector2.ONE * node_radius * 2.0
 					)
-					assert(
+					_visual_assert(
 						not auxiliary_part.intersects(node_bounds),
 						"敌方数字、意图或T+标签不得覆盖固定节点：%s / %s" % [
 							str(entity_coords[entity_index]),
@@ -393,11 +443,11 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._on_idle_hint_timeout()
 		await get_tree().create_timer(0.05).timeout
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
-		assert(board != null and board.is_selection_feedback_active(), "地图空闲提示必须脉冲当前目标")
-		assert(screen.objective_step.text == "下一步", "地图空闲提示必须重新说明下一步")
-		assert(int(GameState.extraction_run_state.world_tick) == tick_before, "空闲提示不得推进世界Tick")
-		assert(screen.dossier_coord == dossier_before, "空闲提示不得更改玩家选择")
-		assert(screen.get_viewport().gui_get_focus_owner() == focus_before, "空闲提示不得抢走当前焦点")
+		_visual_assert(board != null and board.is_selection_feedback_active(), "地图空闲提示必须脉冲当前目标")
+		_visual_assert(screen.objective_step.text == "下一步", "地图空闲提示必须重新说明下一步")
+		_visual_assert(int(GameState.extraction_run_state.world_tick) == tick_before, "空闲提示不得推进世界Tick")
+		_visual_assert(screen.dossier_coord == dossier_before, "空闲提示不得更改玩家选择")
+		_visual_assert(screen.get_viewport().gui_get_focus_owner() == focus_before, "空闲提示不得抢走当前焦点")
 	elif interaction_state == "tutorial" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()
@@ -411,14 +461,14 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		screen._close_tutorial()
 		await get_tree().process_frame
-		assert(not screen.tutorial_panel.visible, "收起教学后必须隐藏教学卡")
-		assert(screen.side_scroll.scroll_vertical == 0, "收起教学后档案必须回到顶部")
+		_visual_assert(not screen.tutorial_panel.visible, "收起教学后必须隐藏教学卡")
+		_visual_assert(screen.side_scroll.scroll_vertical == 0, "收起教学后档案必须回到顶部")
 		for optional_section in screen.dossier_optional_sections:
-			assert(optional_section.visible, "收起教学后必须恢复完整节点档案")
+			_visual_assert(optional_section.visible, "收起教学后必须恢复完整节点档案")
 	elif interaction_state == "resolved_loot" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
-		assert(current_index >= 0, "已结算物资视觉状态必须存在当前节点")
+		_visual_assert(current_index >= 0, "已结算物资视觉状态必须存在当前节点")
 		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "loot"
 		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "claimed"
 		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
@@ -426,11 +476,11 @@ func _apply_interaction_state(screen: Node) -> void:
 		GameState.extraction_run_state.inventory["pending_node_reward"] = {}
 		screen._refresh_all()
 		screen._preview_target(player_coord)
-		assert(screen.dossier_enter_button.text == "查看回收记录", "已结算物资必须使用记录语义")
+		_visual_assert(screen.dossier_enter_button.text == "查看回收记录", "已结算物资必须使用记录语义")
 		var record_style := screen.dossier_enter_button.get_theme_stylebox("normal") as StyleBoxFlat
-		assert(record_style != null and record_style.bg_color.v < 0.3, "回收记录必须降为次级按钮")
-		assert(not screen.node_action_button.visible, "已结算物资不得占用当前主任务入口")
-		assert(screen.objective_step.text == "步骤 1/2", "已结算物资后必须引导下一段路线")
+		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "回收记录必须降为次级按钮")
+		_visual_assert(not screen.node_action_button.visible, "已结算物资不得占用当前主任务入口")
+		_visual_assert(screen.objective_step.text == "步骤 1/2", "已结算物资后必须引导下一段路线")
 	elif interaction_state == "movement_unlocked" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()
@@ -540,15 +590,15 @@ func _prepare_meta_visual_profile() -> void:
 		},
 	}
 	snapshot["extraction_profile"] = profile
-	assert(MetaProgression.restore_profile_snapshot(snapshot), "视觉回归局外档案必须可恢复")
+	_visual_assert(MetaProgression.restore_profile_snapshot(snapshot), "视觉回归局外档案必须可恢复")
 
 
 func _validate_layout(screen: Node) -> void:
 	var root_control := screen as Control
-	assert(root_control != null, "视觉回归根节点必须是Control")
+	_visual_assert(root_control != null, "视觉回归根节点必须是Control")
 	var viewport_size := get_viewport().get_visible_rect().size
-	assert(root_control.size.x >= viewport_size.x - 1.0, "界面未覆盖视口宽度")
-	assert(root_control.size.y >= viewport_size.y - 1.0, "界面未覆盖视口高度")
+	_visual_assert(root_control.size.x >= viewport_size.x - 1.0, "界面未覆盖视口宽度")
+	_visual_assert(root_control.size.y >= viewport_size.y - 1.0, "界面未覆盖视口高度")
 	var critical_paths := {
 		"menu": ["MenuSidebar", "MajorCallout"],
 		"world": ["SelectorPanel"],
@@ -566,10 +616,10 @@ func _validate_layout(screen: Node) -> void:
 	}
 	for path in critical_paths.get(screen_id, []):
 		var control := screen.get_node_or_null(path) as Control
-		assert(control != null and control.visible, "关键视觉节点缺失: %s/%s" % [screen_id, path])
+		_visual_assert(control != null and control.visible, "关键视觉节点缺失: %s/%s" % [screen_id, path])
 		var rect := control.get_global_rect()
-		assert(rect.size.x > 0.0 and rect.size.y > 0.0, "关键视觉节点尺寸为0: %s" % path)
-		assert(rect.position.x < viewport_size.x and rect.position.y < viewport_size.y, "关键视觉节点完全超出视口: %s" % path)
+		_visual_assert(rect.size.x > 0.0 and rect.size.y > 0.0, "关键视觉节点尺寸为0: %s" % path)
+		_visual_assert(rect.position.x < viewport_size.x and rect.position.y < viewport_size.y, "关键视觉节点完全超出视口: %s" % path)
 	if screen_id == "battle":
 		var intent_badge := screen._enemy_intent_badge as PanelContainer
 		var intent_value := screen._enemy_intent_value as Label
@@ -581,59 +631,59 @@ func _validate_layout(screen: Node) -> void:
 		var intent_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/IntentStep") as Label
 		var play_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/PlayStep") as Label
 		var end_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/EndStep") as Label
-		assert(intent_badge != null and intent_badge.size.x >= 240.0, "敌方意图必须是可阅读的信息卡而非纯图标")
-		assert(intent_badge.size.y <= 92.0, "720p敌方意图卡不得占用超过92px垂直战斗空间")
-		assert(intent_value != null and not intent_value.text.is_empty(), "敌方意图必须显示行动名称")
-		assert(intent_detail != null and not intent_detail.text.is_empty(), "敌方意图必须直接显示效果，不得只放在提示框")
-		assert(intent_detail.get_theme_font_size("font_size") >= 12, "720p敌方意图正文不得低于12px")
-		assert(intent_hint != null and not intent_hint.text.is_empty(), "敌方意图必须显示应对建议或风险")
+		_visual_assert(intent_badge != null and intent_badge.size.x >= 240.0, "敌方意图必须是可阅读的信息卡而非纯图标")
+		_visual_assert(intent_badge.size.y <= 92.0, "720p敌方意图卡不得占用超过92px垂直战斗空间")
+		_visual_assert(intent_value != null and not intent_value.text.is_empty(), "敌方意图必须显示行动名称")
+		_visual_assert(intent_detail != null and not intent_detail.text.is_empty(), "敌方意图必须直接显示效果，不得只放在提示框")
+		_visual_assert(intent_detail.get_theme_font_size("font_size") >= 12, "720p敌方意图正文不得低于12px")
+		_visual_assert(intent_hint != null and not intent_hint.text.is_empty(), "敌方意图必须显示应对建议或风险")
 		var visible_intent_preview: Dictionary = screen._battle.get_enemy_intent_preview()
-		assert(not intent_hint.visible, "意图卡必须保持三行紧凑结构，避免压缩战斗舞台")
+		_visual_assert(not intent_hint.visible, "意图卡必须保持三行紧凑结构，避免压缩战斗舞台")
 		if bool(visible_intent_preview.get("is_attack", false)):
-			assert(
+			_visual_assert(
 				str(visible_intent_preview.get("incoming_damage", -1)) in intent_value.text,
 				"敌方意图卡必须显示实际伤害，不能只显示基础动作文案"
 			)
-			assert("♥" in intent_detail.text or "生命无损" in intent_detail.text, "攻击意图必须直接显示生命结算")
-		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
-		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
-		assert(decision_steps != null and decision_steps.visible, "远征战斗必须显示看意图、出牌、结束三步动作链")
-		assert(intent_step != null and "01" in intent_step.text and "意图" in intent_step.text, "第一步必须提示查看敌方意图")
-		assert(play_step != null and "02" in play_step.text and "出牌" in play_step.text, "第二步必须提示出牌")
-		assert(end_step != null and "03" in end_step.text and "结束" in end_step.text, "第三步必须提示结束回合")
+			_visual_assert("♥" in intent_detail.text or "生命无损" in intent_detail.text, "攻击意图必须直接显示生命结算")
+		_visual_assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
+		_visual_assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
+		_visual_assert(decision_steps != null and decision_steps.visible, "远征战斗必须显示看意图、出牌、结束三步动作链")
+		_visual_assert(intent_step != null and "01" in intent_step.text and "意图" in intent_step.text, "第一步必须提示查看敌方意图")
+		_visual_assert(play_step != null and "02" in play_step.text and "出牌" in play_step.text, "第二步必须提示出牌")
+		_visual_assert(end_step != null and "03" in end_step.text and "结束" in end_step.text, "第三步必须提示结束回合")
 		if interaction_state.is_empty():
 			var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
-			assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
+			_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
 			var focused_index := int(focus_owner.get("card_index"))
-			assert(focused_index == screen._preferred_card_focus_index(), "战斗首帧必须优先聚焦推荐且可支付的手牌")
-			assert(
+			_visual_assert(focused_index == screen._preferred_card_focus_index(), "战斗首帧必须优先聚焦推荐且可支付的手牌")
+			_visual_assert(
 				"单击 / 确认" in decision_label.text
 					and "拖向敌人" in decision_label.text
 					and "本回合目标" in decision_label.text,
 				"聚焦推荐牌后必须同时说明鼠标/确认操作与选择原因"
 			)
-			assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
-		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
+			_visual_assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
+		_visual_assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":
 		var board_view := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
-		assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
-		assert(board_view.NODE_RADIUS_UNKNOWN >= 13.0, "未知节点必须达到可扫读尺寸，不得退回漂浮小点")
-		assert(board_view.NODE_RADIUS_REVEALED >= 16.0, "已解码节点必须明显大于未知节点")
-		assert(
+		_visual_assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
+		_visual_assert(board_view.NODE_RADIUS_UNKNOWN >= 13.0, "未知节点必须达到可扫读尺寸，不得退回漂浮小点")
+		_visual_assert(board_view.NODE_RADIUS_REVEALED >= 16.0, "已解码节点必须明显大于未知节点")
+		_visual_assert(
 			"灰线" in board_view._mobility_legend_text()
 			and "红棋" in board_view._mobility_legend_text()
 			and "Tick" in board_view._mobility_legend_text(),
 			"地图图例必须同时解释固定路线与会行动的敌方棋子"
 		)
 		board_view._refresh_displayed_coord_keys()
-		assert(
+		_visual_assert(
 			board_view.displayed_coord_keys.size() >= 24
 			and board_view.displayed_coord_keys.size() <= 44,
 			"地图首屏必须维持24—44个有决策价值的稀疏节点"
 		)
-		assert(
+		_visual_assert(
 			"macro_route" in GameState.extraction_run_state.board.get_cell(
 				GameState.extraction_run_state.player.get("coord", [])
 			).get("terrain_tags", []),
@@ -642,23 +692,23 @@ func _validate_layout(screen: Node) -> void:
 		var objective_detail := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 		) as Label
-		assert(objective_detail != null and objective_detail.get_theme_font_size("font_size") >= 12, "720p地图行动说明不得低于12px")
-		assert(screen.contract_state != null and screen.contract_state.get_line_count() >= 2, "宏观目标轨必须用两行分离主线与合同/下一步")
-		assert(screen.contract_state.get_theme_font_size("font_size") >= 12, "宏观目标轨不得低于12px")
-		assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
-		assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
-		assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
-		assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
-		assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
+		_visual_assert(objective_detail != null and objective_detail.get_theme_font_size("font_size") >= 12, "720p地图行动说明不得低于12px")
+		_visual_assert(screen.contract_state != null and screen.contract_state.get_line_count() >= 2, "宏观目标轨必须用两行分离主线与合同/下一步")
+		_visual_assert(screen.contract_state.get_theme_font_size("font_size") >= 12, "宏观目标轨不得低于12px")
+		_visual_assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
+		_visual_assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
+		_visual_assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
+		_visual_assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
+		_visual_assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
 		if bool(screen.current_preview.get("valid", false)):
-			assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")
-			assert(
+			_visual_assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")
+			_visual_assert(
 				"敌方" in screen.dossier_risk.text
 				or "接战" in screen.dossier_risk.text
 				or "伏击" in screen.dossier_risk.text,
 				"世界响应条必须用具体敌方后果替代抽象风险"
 			)
-			assert(
+			_visual_assert(
 				"敌方" in objective_detail.text
 				or "接战" in objective_detail.text
 				or "伏击" in objective_detail.text,
@@ -667,72 +717,72 @@ func _validate_layout(screen: Node) -> void:
 		var help := screen.get_node_or_null(
 			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
 		) as Label
-		assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
+		_visual_assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
 		var first_move_guided: bool = bool(screen._is_first_move_guided())
-		assert(screen.movement_buttons[0].visible, "首次行动必须保留基础移动")
-		assert(screen.movement_title_label != null, "地图必须显示移动协议阶段标题")
-		assert(screen.movement_title_label.get_theme_font_size("font_size") >= 12, "移动协议标题不得低于12px")
-		assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
+		_visual_assert(screen.movement_buttons[0].visible, "首次行动必须保留基础移动")
+		_visual_assert(screen.movement_title_label != null, "地图必须显示移动协议阶段标题")
+		_visual_assert(screen.movement_title_label.get_theme_font_size("font_size") >= 12, "移动协议标题不得低于12px")
+		_visual_assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
 		for index in screen.movement_buttons.size():
 			var movement_button := screen.movement_buttons[index] as Button
-			assert(movement_button.visible == (not first_move_guided or index == 0), "高级移动必须在首次移动后统一解锁")
+			_visual_assert(movement_button.visible == (not first_move_guided or index == 0), "高级移动必须在首次移动后统一解锁")
 			if not movement_button.visible:
 				continue
-			assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
-			assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
-		assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
-		assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
+			_visual_assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
+			_visual_assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
+		_visual_assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
+		_visual_assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
 		if interaction_state == "tutorial":
 			var tutorial_rect: Rect2 = screen.tutorial_panel.get_global_rect()
 			var scroll_rect: Rect2 = screen.side_scroll.get_global_rect()
 			var visible_tutorial := tutorial_rect.intersection(scroll_rect)
-			assert(visible_tutorial.size.y >= tutorial_rect.size.y - 4.0, "渐进教学卡出现后必须完整滚入右侧可视区域")
+			_visual_assert(visible_tutorial.size.y >= tutorial_rect.size.y - 4.0, "渐进教学卡出现后必须完整滚入右侧可视区域")
 			var dossier_title_rect: Rect2 = screen.dossier_title.get_global_rect()
 			var visible_dossier_title := dossier_title_rect.intersection(scroll_rect)
-			assert(
+			_visual_assert(
 				visible_dossier_title.size.y >= dossier_title_rect.size.y - 2.0,
 				"渐进教学出现后仍必须完整保留节点档案标题"
 			)
-			assert(screen.side_scroll.scroll_vertical == 0, "渐进教学不得把整张节点档案滚出顶部")
+			_visual_assert(screen.side_scroll.scroll_vertical == 0, "渐进教学不得把整张节点档案滚出顶部")
 			var keep_tutorial_image: bool = float(screen.size.y) >= 800.0
 			for optional_section in screen.dossier_optional_sections:
 				var should_be_visible: bool = (
 					keep_tutorial_image
 					and optional_section in screen.dossier_tutorial_image_sections
 				)
-				assert(
+				_visual_assert(
 					optional_section.visible == should_be_visible,
 					"教学专注态必须按分辨率收束次要档案段落"
 				)
-			assert(
+			_visual_assert(
 				"可边看边行动" in screen.tutorial_title.text,
 				"地图渐进教学必须明确说明它不是阻塞弹窗"
 			)
-			assert(board_view.has_focus(), "地图渐进教学出现后不得抢走棋盘焦点")
-			assert(not screen._is_map_action_blocked(), "右侧渐进教学不得阻塞地图选择与移动")
+			_visual_assert(board_view.has_focus(), "地图渐进教学出现后不得抢走棋盘焦点")
+			_visual_assert(not screen._is_map_action_blocked(), "右侧渐进教学不得阻塞地图选择与移动")
 	elif screen_id == "prep":
 		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
 		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label
 		var advanced_button := screen.get_node_or_null("Center/Margin/VBox/RunConfig/AdvancedButton") as Button
 		var seed_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Seed") as LineEdit
 		var tester_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Tester") as LineEdit
-		assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
-		assert("第 2 步" in subtitle.text and "开始远征" in subtitle.text, "行前整备必须一次展示完整两步流程")
-		assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
-		assert(advanced_button != null and advanced_button.visible, "种子与测试编号必须保留可发现的高级入口")
-		assert(screen.protocol_buttons[0].focus_neighbor_right == screen.protocol_buttons[1].get_path(), "玩法选择必须支持横向焦点导航")
-		assert(screen.protocol_buttons[0].focus_neighbor_bottom == screen.difficulty_option.get_path(), "玩法选择必须能向下进入配置")
-		assert(screen.contract_option.focus_neighbor_bottom == screen.start_button.get_path(), "合同确认后必须能直接到达开始按钮")
+		_visual_assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
+		_visual_assert("第 2 步" in subtitle.text and "开始远征" in subtitle.text, "行前整备必须一次展示完整两步流程")
+		_visual_assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
+		_visual_assert(advanced_button != null and advanced_button.visible, "种子与测试编号必须保留可发现的高级入口")
+		_visual_assert(screen.protocol_buttons[0].focus_neighbor_right == screen.protocol_buttons[1].get_path(), "玩法选择必须支持横向焦点导航")
+		_visual_assert(screen.protocol_buttons[0].focus_neighbor_bottom == screen.difficulty_option.get_path(), "玩法选择必须能向下进入配置")
+		_visual_assert(screen.contract_option.focus_neighbor_bottom == screen.start_button.get_path(), "合同确认后必须能直接到达开始按钮")
 		if interaction_state == "advanced":
-			assert(seed_edit != null and seed_edit.visible, "展开高级设置后必须显示世界种子")
-			assert(tester_edit != null and tester_edit.visible, "展开高级设置后必须显示记录编号")
+			_visual_assert(seed_edit != null and seed_edit.visible, "展开高级设置后必须显示世界种子")
+			_visual_assert(tester_edit != null and tester_edit.visible, "展开高级设置后必须显示记录编号")
 		else:
-			assert(seed_edit != null and not seed_edit.visible, "首帧不得用世界种子干扰核心选择")
-			assert(tester_edit != null and not tester_edit.visible, "首帧不得显示外测记录编号")
+			_visual_assert(seed_edit != null and not seed_edit.visible, "首帧不得用世界种子干扰核心选择")
+			_visual_assert(tester_edit != null and not tester_edit.visible, "首帧不得显示外测记录编号")
 	elif screen_id == "summary":
 		var notice := screen.get_node_or_null("Margin/VBox/Notice") as Label
 		var continue_button := screen.get_node_or_null("Margin/VBox/Actions/ContinueButton") as Button
-		assert(notice != null and "下一步" in notice.text, "远征结算必须明确告诉玩家下一步")
+		_visual_assert(notice != null and "下一步" in notice.text, "远征结算必须明确告诉玩家下一步")
 		if interaction_state == "failure":
-			assert("失联原因" in notice.text and "仓检犬" in notice.text, "战败结算必须显示可读的具体失败对象")
-			assert(continue_button != null and "再试一次" in continue_button.text, "战败后必须提供明确快速重试入口")
+			_visual_assert("失联原因" in notice.text and "仓检犬" in notice.text, "战败结算必须显示可读的具体失败对象")
+			_visual_assert(continue_button != null and "再试一次" in continue_button.text, "战败后必须提供明确快速重试入口")
