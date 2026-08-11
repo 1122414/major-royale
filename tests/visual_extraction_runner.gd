@@ -100,12 +100,13 @@ func _apply_interaction_state(screen: Node) -> void:
 		if hand != null and hand.get_child_count() > 0:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
-			var state_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+			var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
 			assert(
 				state_label != null
-				and "当前聚焦" in state_label.text
-				and "本回合目标" in state_label.text,
-				"卡牌悬停必须同时说明当前操作与回合目标"
+					and "单击 / 确认" in state_label.text
+					and "拖向敌人" in state_label.text
+					and "本回合目标" in state_label.text,
+				"卡牌悬停必须同时说明鼠标/确认操作与回合目标"
 			)
 	elif interaction_state == "drag" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
@@ -137,6 +138,13 @@ func _apply_interaction_state(screen: Node) -> void:
 		assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
 		await get_tree().create_timer(0.1).timeout
 		assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
+		var resolution_label := screen.get_node_or_null(
+			"DecisionRibbon/VBox/StateLabel"
+		) as Label
+		assert(
+			resolution_label != null and "已打出" in resolution_label.text,
+			"命中反馈期间不得被下一张手牌的焦点文案覆盖"
+		)
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 		assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
 	elif interaction_state == "attack_intent" and screen_id == "battle":
@@ -150,7 +158,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		var preview: Dictionary = screen._battle.get_enemy_intent_preview()
 		var expected_loss := int(preview.get("hp_loss", -1))
-		var state_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
 		assert(expected_loss >= 0, "攻击意图必须生成可用的生命损失预览")
 		assert(
 			str(expected_loss) in screen.end_turn_button.text,
@@ -167,6 +175,20 @@ func _apply_interaction_state(screen: Node) -> void:
 			"模因远征攻击意图预览不得重新引入旧五倍惩罚"
 		)
 		assert(not screen.defense_window.visible, "模因远征攻击意图不得显示旧答辩窗口")
+	elif interaction_state == "end_ready" and screen_id == "battle":
+		screen._on_end_turn_hover()
+		await get_tree().process_frame
+		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
+		var end_step := screen.get_node_or_null(
+			"DecisionRibbon/VBox/TurnSteps/EndStep"
+		) as Label
+		assert(
+			state_label != null
+			and "结束回合" in state_label.text
+			and "单击 / 确认" in state_label.text,
+			"聚焦结束回合时必须说明确认方式与后果"
+		)
+		assert(end_step != null and "03" in end_step.text, "结束回合必须保持为第三步")
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -359,7 +381,11 @@ func _validate_layout(screen: Node) -> void:
 		var intent_detail := screen._enemy_intent_detail as Label
 		var intent_hint := screen._enemy_intent_hint as Label
 		var decision_ribbon := screen.get_node_or_null("DecisionRibbon") as PanelContainer
-		var decision_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+		var decision_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
+		var decision_steps := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps") as HBoxContainer
+		var intent_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/IntentStep") as Label
+		var play_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/PlayStep") as Label
+		var end_step := screen.get_node_or_null("DecisionRibbon/VBox/TurnSteps/EndStep") as Label
 		assert(intent_badge != null and intent_badge.size.x >= 240.0, "敌方意图必须是可阅读的信息卡而非纯图标")
 		assert(intent_badge.size.y <= 92.0, "720p敌方意图卡不得占用超过92px垂直战斗空间")
 		assert(intent_value != null and not intent_value.text.is_empty(), "敌方意图必须显示行动名称")
@@ -369,16 +395,20 @@ func _validate_layout(screen: Node) -> void:
 		assert(not intent_hint.visible, "应对建议必须收进中央步骤条，避免与意图卡重复显示")
 		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
 		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
+		assert(decision_steps != null and decision_steps.visible, "远征战斗必须显示看意图、出牌、结束三步动作链")
+		assert(intent_step != null and "01" in intent_step.text and "意图" in intent_step.text, "第一步必须提示查看敌方意图")
+		assert(play_step != null and "02" in play_step.text and "出牌" in play_step.text, "第二步必须提示出牌")
+		assert(end_step != null and "03" in end_step.text and "结束" in end_step.text, "第三步必须提示结束回合")
 		if interaction_state.is_empty():
 			var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 			assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
 			var focused_index := int(focus_owner.get("card_index"))
 			assert(focused_index == screen._preferred_card_focus_index(), "战斗首帧必须优先聚焦推荐且可支付的手牌")
 			assert(
-				"当前聚焦" in decision_label.text
-				and "本回合目标" in decision_label.text
-				and "确认键" in decision_label.text,
-				"聚焦推荐牌后必须同时说明打出方式与选择原因"
+				"单击 / 确认" in decision_label.text
+					and "拖向敌人" in decision_label.text
+					and "本回合目标" in decision_label.text,
+				"聚焦推荐牌后必须同时说明鼠标/确认操作与选择原因"
 			)
 			assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")

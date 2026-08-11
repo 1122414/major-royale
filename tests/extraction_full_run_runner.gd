@@ -200,13 +200,15 @@ func _start_controlled_battle(state: Variant, entity_id: String) -> void:
 
 
 func _assert_battle_guidance(battle: Node) -> void:
-	var decision := battle.get_node("DecisionRibbon/StateLabel") as Label
+	var decision := battle.get_node("DecisionRibbon/VBox/StateLabel") as Label
+	var steps := battle.get_node("DecisionRibbon/VBox/TurnSteps") as HBoxContainer
 	var focus_owner := battle.get_viewport().gui_get_focus_owner() as Control
 	assert(
-		"当前聚焦" in decision.text
+		"单击 / 确认" in decision.text
+		and "拖向敌人" in decision.text
 		and "本回合目标" in decision.text
-		and "确认键" in decision.text,
-		"战斗首帧必须同时告诉玩家推荐操作与选择原因"
+		and steps.visible,
+		"战斗首帧必须同时告诉玩家三步顺序、输入方式与选择原因"
 	)
 	assert(focus_owner != null and battle.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须把焦点放在可操作手牌上")
 	assert(int(focus_owner.get("card_index")) == battle._preferred_card_focus_index(), "战斗首帧必须聚焦推荐且可支付的手牌")

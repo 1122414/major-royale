@@ -66,7 +66,11 @@ const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 @onready var combo_hunt_bar: ProgressBar = $ExtractionHUD/ComboHuntBar
 @onready var combo_hunt_value: Label = $ExtractionHUD/ComboHuntValue
 @onready var decision_ribbon: PanelContainer = $DecisionRibbon
-@onready var decision_state_label: Label = $DecisionRibbon/StateLabel
+@onready var decision_steps: HBoxContainer = $DecisionRibbon/VBox/TurnSteps
+@onready var decision_intent_step: Label = $DecisionRibbon/VBox/TurnSteps/IntentStep
+@onready var decision_play_step: Label = $DecisionRibbon/VBox/TurnSteps/PlayStep
+@onready var decision_end_step: Label = $DecisionRibbon/VBox/TurnSteps/EndStep
+@onready var decision_state_label: Label = $DecisionRibbon/VBox/StateLabel
 
 var _battle: Battle
 var _is_ai_battle: bool = false
@@ -136,6 +140,10 @@ func _ready() -> void:
 	AIClient.decision_failed.connect(_on_ai_decision_failed)
 
 	end_turn_button.pressed.connect(_on_end_turn)
+	end_turn_button.mouse_entered.connect(_on_end_turn_hover)
+	end_turn_button.mouse_exited.connect(_on_end_turn_unhover)
+	end_turn_button.focus_entered.connect(_on_end_turn_hover)
+	end_turn_button.focus_exited.connect(_on_end_turn_unhover)
 	skill_button.pressed.connect(_on_skill)
 	settings_button.pressed.connect(_on_settings)
 	defense_left_button.pressed.connect(_set_defense_lane.bind(0))
@@ -505,7 +513,7 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	match mode:
 		"targeting":
 			text = (
-				"当前聚焦【%s】· 确认键打出\n%s" % [
+				"打出【%s】· 单击 / 确认；也可拖向敌人\n%s" % [
 					detail if not detail.is_empty() else "所选卡牌",
 					turn_summary,
 				]
@@ -526,14 +534,90 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 		"enemy":
 			text = "敌人行动中\n正在结算已公开的敌方意图" if is_extraction else "结算 · 敌方意图"
 			color = Color("#ff7b79")
+		"end_ready":
+			text = (
+				"结束回合 · 单击 / 确认，随后敌人行动\n%s" % turn_summary
+				if is_extraction
+				else "结束回合 · 敌人随后行动"
+			)
+			color = Color("#ffd36a")
 		"defense":
 			text = "瞄准 · 答辩窗口"
 			color = Color("#ffd36a")
 		_:
 			if is_extraction:
-				text = "%s\n移动焦点选择卡牌；确认键打出" % turn_summary
+				var cards_played := _battle.get_cards_played_this_turn()
+				text = (
+					"已打出 %d 张 · 可继续出牌，或选择结束回合\n%s" % [
+						cards_played,
+						turn_summary,
+					]
+					if cards_played > 0
+					else "选择卡牌 · 单击 / 确认打出；攻击牌可拖向敌人\n%s" % turn_summary
+				)
 	decision_state_label.text = text
 	decision_state_label.add_theme_color_override("font_color", color)
+	_refresh_decision_steps(mode)
+
+
+func _refresh_decision_steps(mode: String) -> void:
+	if decision_steps == null or not decision_steps.visible or _battle == null:
+		return
+	var muted := Color("#55757b")
+	var complete := Color("#70cfc7")
+	var active := Color("#ffd36a")
+	var danger := Color("#ff8b78")
+	var cards_played := _battle.get_cards_played_this_turn()
+	var can_continue := _has_playable_card()
+	var active_step := 1
+	if mode == "end_ready" or (cards_played > 0 and not can_continue):
+		active_step = 2
+	elif mode == "enemy":
+		active_step = 2
+
+	decision_intent_step.text = "01 看意图"
+	decision_play_step.text = "02 继续出牌" if cards_played > 0 and can_continue else "02 出牌"
+	decision_end_step.text = "03 敌人行动" if mode == "enemy" else (
+		"03 可结束" if cards_played > 0 else "03 结束"
+	)
+	decision_intent_step.add_theme_color_override(
+		"font_color",
+		danger if bool(_battle.get_enemy_intent_preview().get("is_attack", false)) else complete
+	)
+	decision_play_step.add_theme_color_override(
+		"font_color",
+		(active if active_step == 1 else complete) if mode != "enemy" else muted
+	)
+	decision_end_step.add_theme_color_override(
+		"font_color",
+		danger if mode == "enemy" else (active if active_step == 2 else muted)
+	)
+
+
+func _has_playable_card() -> bool:
+	if _battle == null or _battle.state != Battle.BattleState.PLAYER_TURN:
+		return false
+	for card_index in _battle.player.hand.size():
+		if _battle.can_play_card(card_index):
+			return true
+	return false
+
+
+func _on_end_turn_hover() -> void:
+	if (
+		_battle == null
+		or _defense_active
+		or _feedback_lock
+		or _decision_mode == "resolution"
+		or _battle.state != Battle.BattleState.PLAYER_TURN
+	):
+		return
+	_set_decision_state("end_ready")
+
+
+func _on_end_turn_unhover() -> void:
+	if _decision_mode == "end_ready" and not _defense_active and not _feedback_lock:
+		_set_decision_state("idle")
 
 
 func _decision_turn_summary() -> String:
@@ -556,7 +640,12 @@ func _card_display_name(card_view: Control) -> String:
 
 
 func _on_card_hover(card_view: Control) -> void:
-	if _defense_active or _feedback_lock or not is_instance_valid(card_view):
+	if (
+		_defense_active
+		or _feedback_lock
+		or _decision_mode == "resolution"
+		or not is_instance_valid(card_view)
+	):
 		return
 	_target_card = card_view
 	_set_decision_state("targeting", _card_display_name(card_view))
@@ -879,11 +968,12 @@ func _apply_mode_visuals() -> void:
 	$EnemyPanel.visible = false
 	$MessageLabel.visible = false
 	$DecisionRibbon.visible = true
-	$DecisionRibbon.offset_left = 360.0
-	$DecisionRibbon.offset_top = 66.0
-	$DecisionRibbon.offset_right = 790.0
-	$DecisionRibbon.offset_bottom = 126.0
-	$DecisionRibbon/StateLabel.add_theme_font_size_override("font_size", 12)
+	$DecisionRibbon.offset_left = 416.0
+	$DecisionRibbon.offset_top = 58.0
+	$DecisionRibbon.offset_right = 792.0
+	$DecisionRibbon.offset_bottom = 138.0
+	$DecisionRibbon/VBox/TurnSteps.visible = true
+	$DecisionRibbon/VBox/StateLabel.add_theme_font_size_override("font_size", 12)
 	$RelicToast.offset_left = 426.0
 	$RelicToast.offset_top = 66.0
 	$RelicToast.offset_right = 854.0
