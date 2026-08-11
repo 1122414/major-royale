@@ -1592,10 +1592,20 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert("♥" in intent_detail.text or "生命无损" in intent_detail.text, "攻击意图必须直接显示生命结算")
 		_visual_assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
 		_visual_assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
+		_visual_assert(
+			decision_label.get_theme_font_size("font_size") >= 14,
+			"720p中央行动说明属于必读正文，不得低于14px"
+		)
 		_visual_assert(decision_steps != null and decision_steps.visible, "远征战斗必须显示看意图、出牌、结束三步动作链")
 		_visual_assert(intent_step != null and "01" in intent_step.text and "意图" in intent_step.text, "第一步必须提示查看敌方意图")
 		_visual_assert(play_step != null and "02" in play_step.text and "出牌" in play_step.text, "第二步必须提示出牌")
 		_visual_assert(end_step != null and "03" in end_step.text and "结束" in end_step.text, "第三步必须提示结束回合")
+		_visual_assert(
+			intent_step.get_theme_font_size("font_size") >= 12
+			and play_step.get_theme_font_size("font_size") >= 12
+			and end_step.get_theme_font_size("font_size") >= 12,
+			"720p三步行动标签不得低于12px"
+		)
 		if interaction_state.is_empty():
 			var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 			_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
@@ -1611,6 +1621,7 @@ func _validate_layout(screen: Node) -> void:
 			for card_view in screen.hand_container.get_children():
 				var archetype_label := card_view.get_node_or_null("Margin/VBox/MetaRow/MajorLabel") as Label
 				var rarity_label := card_view.get_node_or_null("Margin/VBox/MetaRow/RarityLabel") as Label
+				var description_label := card_view.get_node_or_null("Margin/VBox/DescLabel") as Label
 				_visual_assert(
 					archetype_label != null
 					and not ["common", "fate", "script", "trending"].any(
@@ -1623,6 +1634,11 @@ func _validate_layout(screen: Node) -> void:
 					and rarity_label != null
 					and rarity_label.get_theme_font_size("font_size") >= 12,
 					"卡牌流派与稀有度元数据不得低于12px"
+				)
+				_visual_assert(
+					description_label != null
+					and description_label.get_theme_font_size("font_size") >= 14,
+					"720p卡牌效果是出牌决策正文，不得低于14px"
 				)
 		_visual_assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":

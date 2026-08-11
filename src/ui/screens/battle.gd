@@ -1124,12 +1124,12 @@ func _apply_mode_visuals() -> void:
 	$EnemyPanel.visible = false
 	$MessageLabel.visible = false
 	$DecisionRibbon.visible = true
-	$DecisionRibbon.offset_left = 416.0
+	$DecisionRibbon.offset_left = 390.0
 	$DecisionRibbon.offset_top = 58.0
 	$DecisionRibbon.offset_right = 792.0
-	$DecisionRibbon.offset_bottom = 138.0
+	$DecisionRibbon.offset_bottom = 168.0
 	$DecisionRibbon/VBox/TurnSteps.visible = true
-	$DecisionRibbon/VBox/StateLabel.add_theme_font_size_override("font_size", 12)
+	$DecisionRibbon/VBox/StateLabel.add_theme_font_size_override("font_size", 14)
 	$RelicToast.offset_left = 426.0
 	$RelicToast.offset_top = 66.0
 	$RelicToast.offset_right = 854.0
@@ -1427,7 +1427,7 @@ func _rebuild_hand() -> void:
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_container.offset_left = start_x
 	hand_container.offset_top = (
-		506.0 if GameState.current_world_id == "meme_extraction" else 492.0
+		500.0 if GameState.current_world_id == "meme_extraction" else 492.0
 	)
 	hand_container.offset_right = start_x + maxf(total_w, 1.0)
 	hand_container.offset_bottom = 708.0

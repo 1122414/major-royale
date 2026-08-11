@@ -128,42 +128,42 @@ alignment = 1
 [node name="IntentStep" type="Label" parent="DecisionRibbon/VBox/TurnSteps"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "01 看意图"
 horizontal_alignment = 1
 
 [node name="ArrowOne" type="Label" parent="DecisionRibbon/VBox/TurnSteps"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.45, 0.48, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = ">"
 horizontal_alignment = 1
 
 [node name="PlayStep" type="Label" parent="DecisionRibbon/VBox/TurnSteps"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "02 出牌"
 horizontal_alignment = 1
 
 [node name="ArrowTwo" type="Label" parent="DecisionRibbon/VBox/TurnSteps"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.45, 0.48, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = ">"
 horizontal_alignment = 1
 
 [node name="EndStep" type="Label" parent="DecisionRibbon/VBox/TurnSteps"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "03 结束"
 horizontal_alignment = 1
 
 [node name="StateLabel" type="Label" parent="DecisionRibbon/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.94, 0.9, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "待机 · 选择一张卡牌"
 horizontal_alignment = 1
 vertical_alignment = 1

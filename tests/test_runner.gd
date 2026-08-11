@@ -3827,9 +3827,11 @@ func _test_professional_asset_coverage() -> void:
 	card_view.setup(Config.cards["mx_single_pull"], 0)
 	var archetype_label := card_view.get_node("Margin/VBox/MetaRow/MajorLabel") as Label
 	var rarity_label := card_view.get_node("Margin/VBox/MetaRow/RarityLabel") as Label
+	var description_label := card_view.get_node("Margin/VBox/DescLabel") as Label
 	assert(archetype_label.text == "弥默 · 概率校准", "模因远征卡牌必须显示正式流派名，不能泄露内部 fate ID")
 	assert(archetype_label.get_theme_font_size("font_size") >= 12, "卡牌流派元数据不得低于12px")
 	assert(rarity_label.get_theme_font_size("font_size") >= 12, "卡牌稀有度元数据不得低于12px")
+	assert(description_label.get_theme_font_size("font_size") >= 14, "720p卡牌效果正文不得低于14px")
 	card_view.queue_free()
 
 	var stable_card_view := card_packed.instantiate() as PanelContainer
