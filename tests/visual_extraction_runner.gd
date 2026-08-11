@@ -234,6 +234,57 @@ func _apply_interaction_state(screen: Node) -> void:
 		)
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 		_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
+	elif interaction_state == "post_resolution" and screen_id == "battle":
+		var attack_index := 0
+		for index in screen._battle.player.hand.size():
+			if str(screen._battle.player.hand[index].type) == "attack":
+				attack_index = index
+				break
+		screen._on_card_clicked(attack_index)
+		await get_tree().create_timer(0.72).timeout
+		await get_tree().process_frame
+		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
+		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
+		_visual_assert(
+			focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner),
+			"结算后仍有可打牌时必须把焦点恢复到下一张牌"
+		)
+		var focus_index := int(focus_owner.get("card_index"))
+		var focused_card: Resource = screen._battle.player.hand[focus_index]
+		var expected_drag_target := (
+			"拖向敌人" if screen._card_targets_enemy(focus_index) else "拖向我方"
+		)
+		_visual_assert(
+			screen._decision_mode == "targeting"
+			and state_label != null
+			and "预演【%s】" % str(focused_card.name) in state_label.text
+			and "能量" in state_label.text
+			and expected_drag_target in state_label.text,
+			"命中反馈结束后必须直接预演已聚焦的下一张牌"
+		)
+	elif interaction_state == "post_resolution_end" and screen_id == "battle":
+		screen._battle.energy = 1
+		screen._update_ui()
+		await get_tree().process_frame
+		var attack_index := 0
+		for index in screen._battle.player.hand.size():
+			if str(screen._battle.player.hand[index].type) == "attack":
+				attack_index = index
+				break
+		screen._on_card_clicked(attack_index)
+		await get_tree().create_timer(0.72).timeout
+		await get_tree().process_frame
+		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
+		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
+		_visual_assert(screen._preferred_card_focus_index() == -1, "没有可打牌时不得继续推荐灰色手牌")
+		_visual_assert(
+			focus_owner == screen.end_turn_button
+			and screen._decision_mode == "end_ready"
+			and state_label != null
+			and "结束回合" in state_label.text
+			and screen.end_turn_button.theme_type_variation == &"PrimaryButton",
+			"能量耗尽后必须把焦点和唯一主操作移交结束回合"
+		)
 	elif interaction_state == "turn_draw" and screen_id == "battle":
 		var previous_turn := int(screen._battle.turn_count)
 		screen._battle.end_player_turn()

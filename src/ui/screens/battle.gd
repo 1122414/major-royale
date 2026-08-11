@@ -885,8 +885,33 @@ func _queue_decision_reset(delay: float = 0.5) -> void:
 func _reset_decision_state() -> void:
 	_target_card = null
 	_hide_target_line()
-	if not _defense_active:
+	if _defense_active:
+		return
+	if _battle == null or _battle.state != Battle.BattleState.PLAYER_TURN:
 		_set_decision_state("idle")
+		return
+	var focus_owner := get_viewport().gui_get_focus_owner() as Control
+	if focus_owner == end_turn_button:
+		_set_decision_state("end_ready")
+		return
+	if focus_owner != null and hand_container.is_ancestor_of(focus_owner):
+		var focus_index := int(focus_owner.get("card_index"))
+		if _battle.can_play_card(focus_index):
+			_target_card = focus_owner
+			_set_decision_state("targeting", _card_display_name(focus_owner))
+			return
+	var preferred_index := _preferred_card_focus_index()
+	if preferred_index < 0:
+		end_turn_button.grab_focus()
+		_set_decision_state("end_ready")
+		return
+	if preferred_index < hand_container.get_child_count():
+		var preferred_card := hand_container.get_child(preferred_index) as Control
+		preferred_card.grab_focus()
+		_target_card = preferred_card
+		_set_decision_state("targeting", _card_display_name(preferred_card))
+		return
+	_set_decision_state("idle")
 
 
 func _process(delta: float) -> void:
@@ -1452,6 +1477,9 @@ func _rebuild_hand() -> void:
 	):
 		_initial_card_focus_assigned = true
 		card_views[preferred_index].call_deferred("grab_focus")
+	elif should_restore_card_focus and preferred_index < 0:
+		_initial_card_focus_assigned = true
+		end_turn_button.call_deferred("grab_focus")
 
 
 func _preferred_card_focus_index() -> int:
@@ -1461,7 +1489,7 @@ func _preferred_card_focus_index() -> int:
 	for index in _battle.player.hand.size():
 		if _battle.can_play_card(index):
 			return index
-	return 0 if not _battle.player.hand.is_empty() else -1
+	return -1
 
 
 func _configure_hand_focus_navigation(card_views: Array[Control]) -> void:
