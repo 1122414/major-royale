@@ -3,6 +3,7 @@ extends Node
 
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
+const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 
 var screen_id := "map"
 var output_path := ""
@@ -275,6 +276,38 @@ func _apply_interaction_state(screen: Node) -> void:
 				and board.world_response_feedback_move_count() > 0,
 				"敌方发生移动时必须播放红色世界响应轨迹"
 			)
+	elif interaction_state == "goal_exit" and screen_id == "map":
+		var state: Variant = GameState.extraction_run_state
+		state.world_tick = 8
+		var revealed: Dictionary = ExtractionSystemScript.refresh_sites(state)
+		assert(not revealed.get("revealed", []).is_empty(), "出口阶段视觉状态必须开放稳定撤离点")
+		screen._refresh_all()
+		await get_tree().process_frame
+		assert(screen.contract_state.text.contains("主线 2/3"), "出口开放后必须显示第二阶段")
+		assert(screen.contract_state.text.contains("前往撤离点"), "第二阶段必须明确前往出口")
+	elif interaction_state == "goal_charging" and screen_id == "map":
+		var state: Variant = GameState.extraction_run_state
+		state.world_tick = 8
+		ExtractionSystemScript.refresh_sites(state)
+		var revealed_site: Dictionary = {}
+		for site in state.extraction.get("sites", []):
+			if str(site.get("status", "hidden")) == "revealed":
+				revealed_site = (site as Dictionary).duplicate(true)
+				break
+		assert(not revealed_site.is_empty(), "坚守阶段视觉状态必须找到已开放撤离点")
+		state.player["coord"] = (revealed_site.get("coord", []) as Array).duplicate()
+		var started: Dictionary = ExtractionSystemScript.begin(
+			state,
+			str(revealed_site.get("id", ""))
+		)
+		assert(bool(started.get("started", false)), "坚守阶段视觉状态必须成功启动撤离")
+		screen._refresh_all()
+		await get_tree().process_frame
+		assert(screen.contract_state.text.contains("主线 3/3"), "启动撤离后必须显示第三阶段")
+		assert(screen.contract_state.text.contains("剩2 Tick"), "第三阶段必须显示等待成本")
+		assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
+		assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
+		assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
 	elif interaction_state == "enemy" and screen_id == "map":
 		var selected_entity: Dictionary = {}
 		for entity in GameState.extraction_run_state.board.entities:
@@ -563,6 +596,8 @@ func _validate_layout(screen: Node) -> void:
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 		) as Label
 		assert(objective_detail != null and objective_detail.get_theme_font_size("font_size") >= 12, "720p地图行动说明不得低于12px")
+		assert(screen.contract_state != null and screen.contract_state.get_line_count() >= 2, "宏观目标轨必须用两行分离主线与合同/下一步")
+		assert(screen.contract_state.get_theme_font_size("font_size") >= 12, "宏观目标轨不得低于12px")
 		assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
 		assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
 		assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")

@@ -601,6 +601,16 @@ func _test_extraction_map_scene() -> void:
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
 	var state: Variant = GameState.extraction_run_state
 	assert(state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
+	assert(
+		scene.contract_state.text.contains("主线 1/3")
+		and scene.contract_state.text.contains("Tick 0/8")
+		and scene.contract_state.text.contains("捷径合同"),
+		"地图首帧必须同时公开整局主线阶段、稳定出口时点与可选合同捷径"
+	)
+	assert(
+		scene.contract_state.tooltip_text.contains("不是撤离硬条件"),
+		"宏观目标说明不得把可选合同误写成强制胜利条件"
+	)
 	var world_texture := scene.get_node("WorldTexture") as TextureRect
 	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
 	assert(
@@ -917,6 +927,68 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.node_action_button.visible, "待装货物必须占用当前主任务入口")
 	assert(scene.objective_step.text == "必须处理", "待装货物必须阻止玩家误以为可以继续移动")
 	state.inventory["pending_node_reward"] = {}
+	state.world_tick = 8
+	var revealed_sites: Dictionary = ExtractionSystemScript.refresh_sites(state)
+	assert(not revealed_sites.get("revealed", []).is_empty(), "Tick 8必须开放稳定撤离点")
+	scene._refresh_all()
+	assert(
+		scene.contract_state.text.contains("主线 2/3")
+		and scene.contract_state.text.contains("前往撤离点")
+		and scene._last_macro_goal_stage == 2,
+		"出口开放后宏观目标必须推进为前往撤离点，并保留最近距离"
+	)
+	var revealed_site: Dictionary = {}
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) == "revealed":
+			revealed_site = (site as Dictionary).duplicate(true)
+			break
+	assert(not revealed_site.is_empty(), "宏观目标测试必须找到已开放撤离点")
+	state.player["coord"] = (revealed_site.get("coord", []) as Array).duplicate()
+	scene._refresh_all()
+	assert(scene.dossier_enter_button.text == "启动稳定撤离", "抵达出口后右侧主按钮必须直接说明启动撤离")
+	assert(not scene.node_action_button.visible, "撤离节点不得在底栏复制第二个主按钮")
+	assert(
+		scene.objective_step.text == "主线 2/3"
+		and scene.objective_detail.text.contains("右侧主按钮"),
+		"抵达出口后中央目标必须指向唯一的右侧操作"
+	)
+	var started_extraction: Dictionary = ExtractionSystemScript.begin(
+		state,
+		str(revealed_site.get("id", ""))
+	)
+	assert(bool(started_extraction.get("started", false)), "抵达撤离点后必须能启动撤离")
+	scene._refresh_all()
+	assert(
+		scene.contract_state.text.contains("主线 3/3")
+		and scene.contract_state.text.contains("坚守撤离")
+		and scene.contract_state.text.contains("剩2 Tick"),
+		"撤离启动后宏观目标必须显示最后阶段与剩余等待Tick"
+	)
+	assert(scene.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段右侧主按钮必须显示当前等待成本")
+	assert(not scene.node_action_button.visible, "坚守阶段底栏不得出现重复撤离按钮")
+	assert(
+		scene.objective_title.text == "继续撤离（剩2 Tick）"
+		and scene.objective_detail.text.contains("敌方棋子也会行动"),
+		"坚守阶段必须在确认前公开世界推进后果"
+	)
+	state.extraction["status"] = "awaiting_confirmation"
+	state.extraction["remaining_ticks"] = 0
+	for site_index in state.extraction.get("sites", []).size():
+		if str(state.extraction.sites[site_index].get("id", "")) == str(revealed_site.get("id", "")):
+			state.extraction.sites[site_index]["status"] = "awaiting_confirmation"
+	scene._refresh_all()
+	assert(
+		scene.contract_state.text.contains("倒计时完成")
+		and scene.contract_state.text.contains("确认带出"),
+		"撤离倒计时完成后宏观目标必须明确最后一次确认，而不是自动结束"
+	)
+	assert(scene.dossier_enter_button.text == "确认带出货物", "倒计时结束后右侧主按钮必须切换为最终确认")
+	assert(not scene.node_action_button.visible, "最终确认阶段底栏不得重复主操作")
+	assert(
+		scene.objective_step.text == "最后确认"
+		and scene.objective_detail.text.contains("结束本局"),
+		"最终确认必须明确退出后果，并保留继续深入选项"
+	)
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state

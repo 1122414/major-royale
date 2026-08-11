@@ -116,6 +116,8 @@ var dossier_known := false
 var _objective_feedback_tween: Tween = null
 var movement_title_label: Label = null
 var _idle_hint_timer: Timer = null
+var _last_macro_goal_stage := -1
+var _macro_goal_tween: Tween = null
 
 
 func _ready() -> void:
@@ -1021,6 +1023,9 @@ func _refresh_archive_dossier() -> void:
 		dossier_enter_button.text = "选择回收奖励"
 	elif can_open_current and has_pending_cargo:
 		dossier_enter_button.text = "处理待装货物"
+	elif can_open_current and not current_site.is_empty():
+		dossier_enter_button.text = _extraction_primary_action_text(current_site)
+		dossier_enter_button.disabled = str(current_site.get("status", "hidden")) == "complete"
 	elif can_open_current and node_type == "event":
 		dossier_enter_button.text = "处理当前事件"
 	elif can_open_current and node_type == "loot":
@@ -1060,6 +1065,32 @@ func _refresh_objective_guide() -> void:
 		objective_step.text = "必须处理"
 		objective_title.text = "整理待装货物"
 		objective_detail.text = "货舱已满或奖励待确认，先决定携带或放弃"
+		return
+	var current_site := ExtractionSystemScript.get_site_at_coord(
+		state,
+		state.player.get("coord", [])
+	)
+	if not current_site.is_empty() and str(current_site.get("status", "hidden")) != "hidden":
+		var site_status := str(current_site.get("status", "hidden"))
+		objective_title.text = _extraction_primary_action_text(current_site)
+		match site_status:
+			"revealed":
+				objective_step.text = "主线 2/3"
+				objective_detail.text = "使用右侧主按钮；启动后需坚守 %d Tick" % int(
+					current_site.get("base_ticks", 2)
+				)
+			"charging":
+				objective_step.text = "主线 3/3"
+				objective_detail.text = "使用右侧主按钮推进 1 Tick；敌方棋子也会行动"
+			"contested":
+				objective_step.text = "撤离受阻"
+				objective_detail.text = "先完成当前接战；胜利后从右侧继续撤离"
+			"awaiting_confirmation":
+				objective_step.text = "最后确认"
+				objective_detail.text = "使用右侧主按钮结束本局，或暂不撤离继续深入"
+			"complete":
+				objective_step.text = "远征完成"
+				objective_detail.text = "货物已经带出，正在生成本局结算"
 		return
 	if node_action_button.visible and not node_action_button.disabled:
 		objective_step.text = "当前节点"
@@ -1345,19 +1376,134 @@ func _refresh_all() -> void:
 			local_gold,
 		]
 	)
-	contract_state.text = "⌁ 当前合同　%s" % ContractSystemScript.summary(state, Config.contracts)
+	_refresh_macro_goal_track()
 	_refresh_support_button()
 	_refresh_node_action()
 	_refresh_movement_buttons()
+	var current_site := ExtractionSystemScript.get_site_at_coord(
+		state,
+		state.player.get("coord", [])
+	)
 	var recommended_coord: Array = (
 		state.player.get("coord", []).duplicate()
-		if node_action_button.visible and not node_action_button.disabled
+		if (
+			(node_action_button.visible and not node_action_button.disabled)
+			or (
+				not current_site.is_empty()
+				and str(current_site.get("status", "hidden")) != "hidden"
+			)
+		)
 		else _initial_dossier_coord()
 	)
 	_preview_target(recommended_coord)
 	_refresh_archive_dossier()
 	_refresh_objective_guide()
 	_maybe_show_extraction_tutorial()
+
+
+func _refresh_macro_goal_track() -> void:
+	if state == null or contract_state == null:
+		return
+	var stage := _macro_goal_stage()
+	var contract_summary := ContractSystemScript.summary(state, Config.contracts)
+	var accent := Color("#c3abe8")
+	match stage:
+		1:
+			var unlock_tick := _stable_extraction_unlock_tick()
+			contract_state.text = "主线 1/3　解锁出口 · Tick %d/%d\n捷径合同：%s" % [
+				mini(int(state.world_tick), unlock_tick),
+				unlock_tick,
+				contract_summary,
+			]
+		2:
+			accent = Color("#76ddd5")
+			var nearest_distance := _nearest_revealed_extraction_distance()
+			contract_state.text = (
+				"主线 2/3　启动撤离 · 已抵达出口\n右侧启动撤离　｜　合同：%s" % contract_summary
+				if nearest_distance == 0
+				else "主线 2/3　前往撤离点 · 最近%d步\n到达发光出口后启动　｜　合同：%s" % [
+					nearest_distance,
+					contract_summary,
+				]
+			)
+		3:
+			accent = Color("#efbd63")
+			var extraction_status := str(state.extraction.get("status", "charging"))
+			match extraction_status:
+				"contested":
+					contract_state.text = "主线 3/3　撤离受阻 · 剩%d Tick\n先完成接战，倒计时随后恢复" % int(
+						state.extraction.get("remaining_ticks", 0)
+					)
+				"awaiting_confirmation":
+					contract_state.text = "主线 3/3　倒计时完成\n右侧确认带出，或继续深入"
+				_:
+					contract_state.text = "主线 3/3　坚守撤离 · 剩%d Tick\n留在出口继续等待世界结算" % int(
+						state.extraction.get("remaining_ticks", 0)
+					)
+		4:
+			accent = Color("#89e1b1")
+			contract_state.text = "远征完成　货物已带出\n正在生成本局结算"
+	contract_state.add_theme_color_override("font_color", accent)
+	contract_state.tooltip_text = (
+		"远征主线\n"
+		+ "1. 稳定出口在 Tick %d 开放；完成合同或追猎达到60%%可提前开放快速出口。\n" % _stable_extraction_unlock_tick()
+		+ "2. 前往发光撤离点并启动撤离。\n"
+		+ "3. 等待倒计时结束后确认带出。\n"
+		+ "合同只提供额外奖励与更早出口，不是撤离硬条件。\n"
+		+ "当前合同：%s" % contract_summary
+	)
+	if _last_macro_goal_stage >= 0 and stage != _last_macro_goal_stage:
+		_pulse_macro_goal_track(accent)
+	_last_macro_goal_stage = stage
+
+
+func _macro_goal_stage() -> int:
+	var extraction_status := str(state.extraction.get("status", "inactive"))
+	if extraction_status == "complete":
+		return 4
+	if extraction_status in ["charging", "contested", "awaiting_confirmation"]:
+		return 3
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) != "hidden":
+			return 2
+	return 1
+
+
+func _stable_extraction_unlock_tick() -> int:
+	var unlock_tick := 8
+	for site in state.extraction.get("sites", []):
+		if str(site.get("reveal_rule", "")) == "tick":
+			unlock_tick = mini(unlock_tick, maxi(1, int(site.get("reveal_tick", 8))))
+	return unlock_tick
+
+
+func _nearest_revealed_extraction_distance() -> int:
+	var nearest := 999
+	var player_coord: Array = state.player.get("coord", [])
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) == "hidden":
+			continue
+		nearest = mini(nearest, _map_distance(player_coord, site.get("coord", [])))
+	return -1 if nearest == 999 else nearest
+
+
+func _map_distance(first: Array, second: Array) -> int:
+	if first.size() != 2 or second.size() != 2:
+		return 999
+	return maxi(
+		absi(int(first[0]) - int(second[0])),
+		absi(int(first[1]) - int(second[1]))
+	)
+
+
+func _pulse_macro_goal_track(accent: Color) -> void:
+	if _macro_goal_tween != null and _macro_goal_tween.is_valid():
+		_macro_goal_tween.kill()
+	contract_state.modulate = accent.lightened(0.22)
+	_macro_goal_tween = create_tween()
+	_macro_goal_tween.tween_property(contract_state, "modulate", Color.WHITE, 0.36).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
 
 
 func _refresh_protocol_badge(protocol_name: String) -> void:
@@ -1507,26 +1653,10 @@ func _refresh_node_action() -> void:
 	var coord: Array = state.player.get("coord", [])
 	var site := ExtractionSystemScript.get_site_at_coord(state, coord)
 	if not site.is_empty():
-		var site_status := str(site.get("status", "hidden"))
-		match site_status:
-			"revealed":
-				node_action_button.text = "启动%s撤离" % _extraction_kind_name(str(site.get("kind", "stable")))
-				node_action_button.disabled = false
-				node_action_button.visible = true
-			"charging", "contested":
-				node_action_button.text = "继续撤离（剩%d Tick）" % int(state.extraction.get("remaining_ticks", 0))
-				node_action_button.disabled = false
-				node_action_button.visible = true
-			"awaiting_confirmation":
-				node_action_button.text = "确认带出货物"
-				node_action_button.disabled = false
-				node_action_button.visible = true
-			"complete":
-				node_action_button.text = "撤离已完成"
-				node_action_button.disabled = true
-			_:
-				node_action_button.text = "撤离信号尚未开放"
-				node_action_button.disabled = true
+		# 撤离点的唯一主操作固定在右侧档案卡，避免与底栏产生两个同级按钮。
+		node_action_button.text = _extraction_primary_action_text(site)
+		node_action_button.disabled = true
+		node_action_button.visible = false
 		return
 	var cell: Dictionary = state.board.get_cell(coord)
 	var node_type := str(cell.get("node_type", "empty"))
@@ -1537,6 +1667,22 @@ func _refresh_node_action() -> void:
 	if node_type == "loot" and str(cell.get("reward_state", "available")) != "available":
 		node_action_button.disabled = true
 	node_action_button.visible = not node_action_button.disabled
+
+
+func _extraction_primary_action_text(site: Dictionary) -> String:
+	match str(site.get("status", "hidden")):
+		"revealed":
+			return "启动%s撤离" % _extraction_kind_name(str(site.get("kind", "stable")))
+		"charging":
+			return "继续撤离（剩%d Tick）" % int(state.extraction.get("remaining_ticks", 0))
+		"contested":
+			return "处理撤离受阻"
+		"awaiting_confirmation":
+			return "确认带出货物"
+		"complete":
+			return "撤离已完成"
+		_:
+			return "撤离信号尚未开放"
 
 
 func _refresh_support_button() -> void:

@@ -335,11 +335,14 @@ text = "▣ 携带 0/6　◇ 估值 0　◎ 金币 0"
 vertical_alignment = 1
 
 [node name="ContractState" type="Label" parent="Margin/VBox/Content/LeftColumn/Footer"]
+custom_minimum_size = Vector2(320, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.76, 0.7, 0.9, 1)
-text = "⌁ 当前合同　样本回收 0/3"
+theme_override_font_sizes/font_size = 12
+text = "主线 1/3　解锁出口 · Tick 0/8\n捷径合同：样本回收 0/3"
 vertical_alignment = 1
+clip_text = true
 
 [node name="SupportButton" type="Button" parent="Margin/VBox/Content/LeftColumn/Footer"]
 custom_minimum_size = Vector2(160, 46)
