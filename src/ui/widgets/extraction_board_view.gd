@@ -1042,6 +1042,9 @@ func _draw_world_response_feedback() -> void:
 		var progress := _world_response_move_progress(move)
 		if progress <= 0.001 or progress >= 0.999:
 			continue
+		# 回放中的棋子脱离归属短线时，仍保留起终点锚记，明确“棋子在动、节点没动”。
+		_draw_world_response_anchor(move.get("from", []), start, enemy_color)
+		_draw_world_response_anchor(move.get("to", []), finish, enemy_color)
 		var current := start.lerp(finish, progress)
 		draw_dashed_line(
 			start,
@@ -1091,6 +1094,39 @@ func _draw_world_response_feedback() -> void:
 			2.2,
 			true
 		)
+
+
+func _draw_world_response_anchor(coord: Array, token_position: Vector2, color: Color) -> void:
+	if coord.size() != 2 or board == null or not board.has_active_coord(coord):
+		return
+	var node_position := _coord_to_position(coord)
+	draw_line(
+		node_position,
+		token_position,
+		Color("#061019", 0.86 * _world_response_alpha),
+		3.0,
+		true
+	)
+	draw_dashed_line(
+		node_position,
+		token_position,
+		Color(color, 0.64 * _world_response_alpha),
+		1.25,
+		4.0,
+		true,
+		true
+	)
+	draw_circle(node_position, 4.2, Color("#061019", 0.94 * _world_response_alpha))
+	draw_arc(
+		node_position,
+		4.2,
+		0.0,
+		TAU,
+		18,
+		Color(color, 0.92 * _world_response_alpha),
+		1.4,
+		true
+	)
 
 
 func _world_response_move_for_entity(entity_id: String) -> Dictionary:

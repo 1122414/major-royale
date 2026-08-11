@@ -1251,6 +1251,14 @@ func _test_extraction_map_scene() -> void:
 			) <= 0.01,
 			"敌方棋子移动过程中，固定地图节点坐标不得变化"
 		)
+	var moving_enemy_midpoint: Vector2 = board_view.world_response_entity_visual_position(
+		"scene-contact-hound"
+	)
+	assert(
+		moving_enemy_midpoint.distance_to(board_view._entity_token_position(contact_spawn)) > 1.0
+		and moving_enemy_midpoint.distance_to(board_view._entity_token_position(movement_target)) > 1.0,
+		"敌方响应回放必须只移动红棋标记，不能用节点重排伪造移动"
+	)
 	var reduced_motion_before := Settings.reduced_motion
 	Settings.reduced_motion = true
 	board_view.play_world_response_feedback([{

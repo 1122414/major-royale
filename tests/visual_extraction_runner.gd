@@ -617,6 +617,12 @@ func _apply_interaction_state(screen: Node) -> void:
 			screen.current_preview.get("world_response", {}) as Dictionary
 		).duplicate(true)
 		_visual_assert(bool(expected_response.get("valid", false)), "世界响应视觉状态必须先得到合法预演")
+		var board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		var fixed_positions_before_action: Dictionary = (
+			board._active_node_screen_positions().duplicate()
+		)
 		if interaction_state == "world_response_reduced":
 			Settings.reduced_motion = true
 		screen._select_target(destination)
@@ -628,9 +634,15 @@ func _apply_interaction_state(screen: Node) -> void:
 		elif interaction_state == "world_response_receipt":
 			phase_wait_seconds = 0.98
 		await get_tree().create_timer(phase_wait_seconds).timeout
-		var board := screen.get_node_or_null(
-			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
-		)
+		var fixed_positions_after_action: Dictionary = board._active_node_screen_positions()
+		for fixed_coord_key in fixed_positions_before_action:
+			_visual_assert(
+				fixed_positions_after_action.has(fixed_coord_key)
+				and (fixed_positions_before_action[fixed_coord_key] as Vector2).distance_to(
+					fixed_positions_after_action[fixed_coord_key] as Vector2
+				) <= 0.01,
+				"从玩家抵达、敌方响应到结算回执，固定地图节点不得漂移"
+			)
 		if interaction_state == "world_response_player":
 			_visual_assert(screen.objective_step.text == "行动中", "确认后必须先播放玩家移动阶段")
 			_visual_assert(screen.objective_title.text.contains("正在抵达"), "玩家移动阶段必须说明正在前往哪里")
