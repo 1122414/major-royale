@@ -21,6 +21,10 @@ const ENTITY_TOKEN_RADIUS := 12.5
 const ENTITY_COMPACT_RADIUS := 9.5
 const ENTITY_TOKEN_MIN_SPACING := 40.0
 const ENTITY_PLAYER_MIN_SPACING := 40.0
+const ENTITY_COUNTER_FONT_SIZE := 12
+const ENTITY_COUNTER_HEIGHT := 19.0
+const ENTITY_BADGE_FONT_SIZE := 10
+const ENTITY_BADGE_RADIUS := 6.4
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
@@ -1306,28 +1310,55 @@ func _draw_entities() -> void:
 			if detailed:
 				var counter_text := "T+%d" % remaining
 				var counter_rect := _entity_counter_rect(position, coord, counter_text)
+				var counter_font := ThemeDB.fallback_font
+				var counter_baseline := (
+					counter_rect.position.y
+					+ (counter_rect.size.y - counter_font.get_height(ENTITY_COUNTER_FONT_SIZE)) * 0.5
+					+ counter_font.get_ascent(ENTITY_COUNTER_FONT_SIZE)
+				)
 				draw_rect(counter_rect, Color("#07111c", 0.96), true)
 				draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
 				draw_string(
-					ThemeDB.fallback_font,
-					counter_rect.position + Vector2(4.0, 10.2),
+					counter_font,
+					Vector2(counter_rect.position.x + 4.0, counter_baseline),
 					counter_text,
 					HORIZONTAL_ALIGNMENT_LEFT,
 					-1,
-					9,
+					ENTITY_COUNTER_FONT_SIZE,
 					color
 				)
 			else:
 				var badge_position := _entity_badge_position(position, coord)
-				draw_circle(badge_position, 5.3, Color("#07111c", 0.98))
-				draw_arc(badge_position, 5.3, 0.0, TAU, 16, Color(color, 0.82), 1.0, true)
-				draw_string(
-					ThemeDB.fallback_font,
-					badge_position + Vector2(-2.7, 3.2),
-					str(remaining),
+				var badge_text := str(remaining)
+				var badge_font := ThemeDB.fallback_font
+				var badge_text_width := badge_font.get_string_size(
+					badge_text,
 					HORIZONTAL_ALIGNMENT_LEFT,
 					-1,
-					8,
+					ENTITY_BADGE_FONT_SIZE
+				).x
+				var badge_baseline := (
+					badge_font.get_ascent(ENTITY_BADGE_FONT_SIZE)
+					- badge_font.get_descent(ENTITY_BADGE_FONT_SIZE)
+				) * 0.5
+				draw_circle(badge_position, ENTITY_BADGE_RADIUS, Color("#07111c", 0.98))
+				draw_arc(
+					badge_position,
+					ENTITY_BADGE_RADIUS,
+					0.0,
+					TAU,
+					16,
+					Color(color, 0.82),
+					1.0,
+					true
+				)
+				draw_string(
+					badge_font,
+					badge_position + Vector2(-badge_text_width * 0.5, badge_baseline),
+					badge_text,
+					HORIZONTAL_ALIGNMENT_LEFT,
+					-1,
+					ENTITY_BADGE_FONT_SIZE,
 					color
 				)
 
@@ -1341,14 +1372,19 @@ func _entity_counter_rect(position: Vector2, coord: Array, counter_text: String)
 		counter_text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		9
+		ENTITY_COUNTER_FONT_SIZE
 	) + Vector2(8.0, 0.0)
-	var rect_size := Vector2(counter_size.x, 14.0)
+	var rect_size := Vector2(counter_size.x, ENTITY_COUNTER_HEIGHT)
+	var outside_gap := ENTITY_TOKEN_RADIUS + 4.0
 	var offsets: Array[Vector2] = [
 		Vector2(7.0, -rect_size.y - 6.0),
 		Vector2(-rect_size.x - 7.0, -rect_size.y - 6.0),
 		Vector2(7.0, 6.0),
 		Vector2(-rect_size.x - 7.0, 6.0),
+		Vector2(outside_gap, -rect_size.y * 0.5),
+		Vector2(-rect_size.x - outside_gap, -rect_size.y * 0.5),
+		Vector2(-rect_size.x * 0.5, -rect_size.y - outside_gap),
+		Vector2(-rect_size.x * 0.5, outside_gap),
 	]
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-2.0)
@@ -1396,12 +1432,12 @@ func _entity_badge_position(position: Vector2, coord: Array) -> Vector2:
 		position,
 		coord,
 		[
-			Vector2(7.0, -8.0),
-			Vector2(-7.0, -8.0),
-			Vector2(7.0, 8.0),
-			Vector2(-7.0, 8.0),
+			Vector2(7.5, -8.5),
+			Vector2(-7.5, -8.5),
+			Vector2(7.5, 8.5),
+			Vector2(-7.5, 8.5),
 		],
-		5.3
+		ENTITY_BADGE_RADIUS
 	)
 
 
@@ -1500,8 +1536,8 @@ func _entity_visual_parts(entity: Dictionary) -> Array[Rect2]:
 	else:
 		var badge_position := _entity_badge_position(position, coord)
 		parts.append(Rect2(
-			badge_position - Vector2.ONE * 5.3,
-			Vector2.ONE * 10.6
+			badge_position - Vector2.ONE * ENTITY_BADGE_RADIUS,
+			Vector2.ONE * ENTITY_BADGE_RADIUS * 2.0
 		))
 	return parts
 

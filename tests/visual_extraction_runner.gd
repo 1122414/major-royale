@@ -382,6 +382,14 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 		_visual_assert(board != null, "密集棋子视觉状态必须存在地图画布")
+		_visual_assert(
+			board.ENTITY_COUNTER_FONT_SIZE >= 12,
+			"当前敌人的T+N倒计时必须达到720p HUD最小字号"
+		)
+		_visual_assert(
+			board.ENTITY_BADGE_FONT_SIZE >= 10,
+			"未选中敌人的单数字徽标不得退回8px微缩字"
+		)
 		_visual_assert(GameState.extraction_run_state.board.entities.size() >= 5, "密集棋子视觉状态必须部署至少5只敌人")
 		var focused_entity: Dictionary = GameState.extraction_run_state.board.entities[0]
 		screen._preview_target(focused_entity.get("coord", []))
@@ -431,8 +439,9 @@ func _apply_interaction_state(screen: Node) -> void:
 					)
 					_visual_assert(
 						not auxiliary_part.intersects(node_bounds),
-						"敌方数字、意图或T+标签不得覆盖固定节点：%s / %s" % [
+						"敌方数字、意图或T+标签不得覆盖固定节点：%s 部件%d / %s" % [
 							str(entity_coords[entity_index]),
+							part_index,
 							str(node_key),
 						]
 					)
