@@ -379,6 +379,38 @@ func _apply_interaction_state(screen: Node) -> void:
 				and board.world_response_feedback_move_count() > 0,
 				"敌方发生移动时必须播放红色世界响应轨迹"
 			)
+	elif interaction_state == "decision_shortlist" and screen_id == "map":
+		var state: Variant = GameState.extraction_run_state
+		state.inventory["tutorial"] = {"seen_steps": [], "dismissed": true}
+		var destination: Array = []
+		for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+			if state.board.get_entity_at(candidate).is_empty():
+				destination = candidate.duplicate()
+				break
+		_visual_assert(not destination.is_empty(), "重点候选视觉状态必须存在可移动邻接节点")
+		var destination_index: int = state.board.get_cell_index(destination)
+		state.board.cells[destination_index]["node_type"] = "empty"
+		state.board.cells[destination_index]["payload_id"] = ""
+		state.board.cells[destination_index]["reward_state"] = "hidden"
+		screen._preview_target(destination)
+		screen._select_target(destination)
+		await get_tree().create_timer(0.12).timeout
+		screen._cancel_objective_feedback()
+		await get_tree().process_frame
+		var board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		_visual_assert(screen.reachable_route_count > screen.FOCUS_ROUTE_LIMIT, "重点候选视觉状态必须产生超过三条合法路线")
+		_visual_assert(screen.focus_route_coords.size() == screen.FOCUS_ROUTE_LIMIT, "复杂选路必须只突出三个重点候选")
+		_visual_assert(board.focus_reachable_coord_keys.size() == screen.FOCUS_ROUTE_LIMIT, "棋盘必须只保留三个强高亮候选")
+		_visual_assert(
+			board.reachable_coord_keys.size() > board.focus_reachable_coord_keys.size(),
+			"其余合法路线必须保留为次级可选状态"
+		)
+		_visual_assert(screen.objective_title.text.contains("3个重点候选"), "中央步骤必须把八选一压缩为三项重点选择")
+		_visual_assert(screen.objective_detail.text.contains("细青仍可选"), "中央步骤必须说明次级节点并未被禁用")
+		_visual_assert(screen.dossier_route.text.contains("条可执行"), "等待态档案必须显示合法路线总数")
+		_visual_assert(screen.dossier_route_comparison.text.contains("重点高亮3条"), "等待态档案必须显示重点候选数量")
 	elif interaction_state == "goal_exit" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.world_tick = 8
@@ -911,6 +943,11 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
 		_visual_assert(screen.dossier_route_comparison != null and screen.dossier_route_comparison.get_theme_font_size("font_size") >= 12, "替代路线摘要不得低于12px")
 		_visual_assert(screen.dossier_route_from.get_parent().get_child_count() == 3, "路线预览只允许显示真实起点、连线和目标")
+		_visual_assert(screen.focus_route_coords.size() <= screen.FOCUS_ROUTE_LIMIT, "地图不得同时强高亮超过三个重点候选")
+		_visual_assert(
+			board_view.focus_reachable_coord_keys.size() == screen.focus_route_coords.size(),
+			"棋盘强高亮数量必须与流程候选清单一致"
+		)
 		_visual_assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
 		if bool(screen.current_preview.get("valid", false)):
 			_visual_assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")

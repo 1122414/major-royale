@@ -50,6 +50,7 @@ var player_coord: Array = []
 var cursor_coord: Array = []
 var movement_preview: Dictionary = {}
 var reachable_coord_keys: Dictionary = {}
+var focus_reachable_coord_keys: Dictionary = {}
 var displayed_coord_keys: Dictionary = {}
 var world_tick: int = 0
 var _hovered_coord: Array = []
@@ -112,11 +113,17 @@ func set_preview(preview: Dictionary) -> void:
 	queue_redraw()
 
 
-func set_reachable_coords(coords: Array) -> void:
+func set_reachable_coords(coords: Array, focus_coords: Array = []) -> void:
 	reachable_coord_keys.clear()
+	focus_reachable_coord_keys.clear()
 	if board != null:
 		for coord in coords:
 			reachable_coord_keys[board.coord_key(coord)] = true
+		var visible_focus_coords := focus_coords if not focus_coords.is_empty() else coords
+		for coord in visible_focus_coords:
+			var key: String = board.coord_key(coord)
+			if reachable_coord_keys.has(key):
+				focus_reachable_coord_keys[key] = true
 	queue_redraw()
 
 
@@ -673,6 +680,13 @@ func _draw_links() -> void:
 				(coord == player_coord and reachable_coord_keys.has(board.coord_key(neighbor)))
 				or (neighbor == player_coord and reachable_coord_keys.has(board.coord_key(coord)))
 			)
+			var focus_actionable_link := (
+				actionable_link
+				and (
+					focus_reachable_coord_keys.has(board.coord_key(neighbor))
+					or focus_reachable_coord_keys.has(board.coord_key(coord))
+				)
+			)
 			var primary_link := (
 				_is_primary_visual_link(coord, neighbor)
 				or _is_primary_visual_link(neighbor, coord)
@@ -700,23 +714,23 @@ func _draw_links() -> void:
 				draw_line(
 					start,
 					finish,
-					Color(color, 0.16 if actionable_link else 0.07),
-					7.0 if actionable_link else 5.0,
+					Color(color, 0.16 if focus_actionable_link else (0.035 if actionable_link else 0.07)),
+					7.0 if focus_actionable_link else (3.2 if actionable_link else 5.0),
 					true
 				)
 				draw_line(
 					start,
 					finish,
-					Color(color, 0.96 if actionable_link else 0.78),
-					2.6 if actionable_link else (1.9 if both_visited else 1.2),
+					Color(color, 0.96 if focus_actionable_link else (0.34 if actionable_link else 0.78)),
+					2.6 if focus_actionable_link else (1.1 if actionable_link else (1.9 if both_visited else 1.2)),
 					true
 				)
 				var midpoint := start.lerp(finish, 0.5)
 				draw_colored_polygon(
-					_regular_polygon(midpoint, 2.6 if actionable_link else 2.0, 4, 0.0),
-					Color(color, 0.94 if actionable_link else 0.72)
+					_regular_polygon(midpoint, 2.6 if focus_actionable_link else 2.0, 4, 0.0),
+					Color(color, 0.94 if focus_actionable_link else (0.32 if actionable_link else 0.72))
 				)
-				if actionable_link:
+				if focus_actionable_link:
 					var action_start := start if coord == player_coord else finish
 					var action_finish := finish if coord == player_coord else start
 					_draw_action_arrow(action_start, action_finish, color)
@@ -977,6 +991,7 @@ func _draw_cells() -> void:
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
+		var focus_reachable := focus_reachable_coord_keys.has(key)
 		var radius := _node_visual_radius(coord)
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
 		draw_colored_polygon(
@@ -986,12 +1001,12 @@ func _draw_cells() -> void:
 		if reachable and coord != player_coord:
 			draw_colored_polygon(
 				_regular_polygon(position, radius + 7.0, 6, PI / 6.0),
-				Color(COLOR_OUTER, 0.1)
+				Color(COLOR_OUTER, 0.1 if focus_reachable else 0.025)
 			)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
-				Color(COLOR_OUTER, 0.9),
-				2.2
+				Color(COLOR_OUTER, 0.9 if focus_reachable else 0.34),
+				2.2 if focus_reachable else 1.1
 			)
 		if revealed:
 			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)

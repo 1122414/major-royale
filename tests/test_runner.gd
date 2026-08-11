@@ -1023,6 +1023,30 @@ func _test_extraction_map_scene() -> void:
 	scene.interaction_panel.visible = false
 	state.board.cells[event_index]["reward_state"] = "claimed"
 	scene._refresh_all()
+	assert(
+		scene.reachable_route_count == board_view.reachable_coord_keys.size(),
+		"地图可执行路线总数必须与棋盘可点击节点一致"
+	)
+	assert(
+		scene.focus_route_coords.size() == mini(scene.FOCUS_ROUTE_LIMIT, scene.reachable_route_count),
+		"地图必须把可执行路线压缩为最多三个重点候选"
+	)
+	assert(
+		board_view.focus_reachable_coord_keys.size() == scene.focus_route_coords.size(),
+		"棋盘重点高亮必须与流程层候选清单一致"
+	)
+	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
+		assert(scene.objective_title.text.contains("3个重点候选"), "首次移动后必须先引导三个重点候选")
+		assert(
+			scene.objective_detail.text.contains("细青仍可选"),
+			"降级显示的合法节点必须明确保持可选，不能伪装成禁用"
+		)
+		assert(
+			scene.dossier_route_comparison.text.contains("其余%d条仍可选" % (
+				scene.reachable_route_count - scene.FOCUS_ROUTE_LIMIT
+			)),
+			"等待态档案必须公开重点候选与完整选择的数量关系"
+		)
 	scene._preview_target(movement_target)
 	assert(scene.dossier_enter_button.text == "查看事件记录", "已处理事件必须切换为记录语义")
 	assert("已经处理并归档" in scene.dossier_section.text, "已处理事件档案不得继续声称尚未处理")

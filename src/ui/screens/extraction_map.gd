@@ -28,6 +28,7 @@ const OBJECTIVE_STEP_COLOR := Color(0.49, 0.95, 0.9, 1.0)
 const OBJECTIVE_TITLE_COLOR := Color(0.94, 0.98, 0.98, 1.0)
 const OBJECTIVE_DETAIL_COLOR := Color(0.61, 0.76, 0.79, 1.0)
 const IDLE_HINT_SECONDS := 5.0
+const FOCUS_ROUTE_LIMIT := 3
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
@@ -110,6 +111,8 @@ var dossier_route_to: Label = null
 var dossier_route_comparison: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
+var focus_route_coords: Array[Array] = []
+var reachable_route_count := 0
 var _objective_feedback_tween: Tween = null
 var movement_title_label: Label = null
 var _idle_hint_timer: Timer = null
@@ -214,8 +217,16 @@ func _on_idle_hint_timeout() -> void:
 		_restart_idle_hint_timer()
 		return
 	var pulse_coord: Array = []
-	var title_text := "选择一个青色发光节点"
-	var detail_text := "方向键或鼠标选择；确认键查看，再次确认进入"
+	var title_text := (
+		"从%d个重点候选中选择" % focus_route_coords.size()
+		if not focus_route_coords.is_empty()
+		else "选择一个青色发光节点"
+	)
+	var detail_text := (
+		"亮青是重点候选，细青仍可选；确认键查看，再次确认进入"
+		if reachable_route_count > focus_route_coords.size()
+		else "方向键或鼠标选择；确认键查看，再次确认进入"
+	)
 	if node_action_button.visible and not node_action_button.disabled:
 		pulse_coord = state.player.get("coord", []).duplicate()
 		title_text = node_action_button.text
@@ -272,6 +283,8 @@ func _configure_top_bar() -> void:
 func _initial_dossier_coord() -> Array:
 	if state == null or state.board == null:
 		return board_view.cursor_coord
+	if not focus_route_coords.is_empty():
+		return focus_route_coords[0].duplicate()
 	var player_coord: Array = state.player.get("coord", [])
 	var movement_pattern := Config.get_catalog_entry("movement", selected_movement_id)
 	for coord in state.board.get_neighbor_coords(player_coord, true):
@@ -749,6 +762,98 @@ func _route_choice_summary(
 			else "没有其他可执行路线"
 		)
 	return {"title": title, "detail": detail, "count": previews.size()}
+
+
+func _route_candidate_role(coord: Array) -> String:
+	var cell: Dictionary = state.board.get_cell(coord) if state != null else {}
+	if cell.is_empty() or not bool(cell.get("revealed", false)):
+		return "unknown"
+	var node_type := str(cell.get("node_type", "empty"))
+	if node_type in ["battle", "elite", "boss"]:
+		return "combat"
+	if node_type in ["loot", "treasure"]:
+		return "resource"
+	if node_type in ["merchant", "safe_house", "upgrade"]:
+		return "service"
+	if node_type in ["event", "teleport"]:
+		return "event"
+	if node_type == "exit_candidate":
+		return "exit"
+	return node_type
+
+
+func _route_candidate_focus_score(preview: Dictionary) -> float:
+	# 分数只决定三条强高亮，不改变合法性；优先给新玩家可读的低风险与节点价值差异。
+	var coord: Array = preview.get("coord", [])
+	var response: Dictionary = preview.get("world_response", {})
+	var score := float({
+		"clear": 36,
+		"watch": 16,
+		"unknown": 8,
+		"danger": -18,
+		"contact": -48,
+	}.get(_route_response_bucket(response), 0))
+	var cell: Dictionary = state.board.get_cell(coord) if state != null else {}
+	var revealed := not cell.is_empty() and bool(cell.get("revealed", false))
+	var node_type := str(cell.get("node_type", "empty"))
+	score += float(32 if not revealed else {
+		"exit_candidate": 72,
+		"treasure": 58,
+		"safe_house": 52,
+		"upgrade": 48,
+		"loot": 44,
+		"merchant": 38,
+		"event": 34,
+		"battle": 30,
+		"elite": 26,
+		"boss": 24,
+		"teleport": 22,
+		"empty": 12,
+		"start": -20,
+	}.get(node_type, 16))
+	if bool(cell.get("visited", false)):
+		score -= 18.0
+	if "macro_route" in cell.get("terrain_tags", []):
+		score += 6.0
+	var entity: Dictionary = state.board.get_entity_at(coord) if state != null else {}
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or revealed):
+		score -= 42.0
+	score -= float(int(preview.get("ap_cost", 0))) * 2.0
+	return score
+
+
+func _focus_route_choices(previews: Array[Dictionary]) -> Array[Array]:
+	var ranked: Array[Dictionary] = []
+	for preview in previews:
+		var candidate := preview.duplicate(true)
+		candidate["focus_score"] = _route_candidate_focus_score(candidate)
+		ranked.append(candidate)
+	ranked.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		var first_score := float(first.get("focus_score", -INF))
+		var second_score := float(second.get("focus_score", -INF))
+		if not is_equal_approx(first_score, second_score):
+			return first_score > second_score
+		return state.board.coord_key(first.get("coord", [])) < state.board.coord_key(second.get("coord", []))
+	)
+	var output: Array[Array] = []
+	var used_roles := {}
+	for candidate in ranked:
+		var coord: Array = candidate.get("coord", [])
+		var role := _route_candidate_role(coord)
+		if used_roles.has(role):
+			continue
+		output.append(coord.duplicate())
+		used_roles[role] = true
+		if output.size() >= FOCUS_ROUTE_LIMIT:
+			return output
+	for candidate in ranked:
+		var fallback_coord: Array = candidate.get("coord", [])
+		if fallback_coord in output:
+			continue
+		output.append(fallback_coord.duplicate())
+		if output.size() >= FOCUS_ROUTE_LIMIT:
+			break
+	return output
 
 
 func _route_target_glyph(node_type: String, revealed: bool, entity_visible: bool) -> String:
@@ -1249,7 +1354,11 @@ func _refresh_empty_dossier() -> void:
 	)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color(0.55, 0.6, 0.62, 0.28)
-	dossier_route.text = "本步取舍 · 等待目标"
+	dossier_route.text = (
+		"本步取舍 · %d条可执行" % reachable_route_count
+		if reachable_route_count > 0
+		else "本步取舍 · 等待目标"
+	)
 	dossier_route_from.text = "◆"
 	dossier_route_from.tooltip_text = "当前位置"
 	dossier_route_to.text = "?"
@@ -1257,7 +1366,14 @@ func _refresh_empty_dossier() -> void:
 	_set_route_label_accent(dossier_route_to, Color("#88869f"))
 	dossier_route_arrow.text = "┄┄┄"
 	dossier_route_arrow.add_theme_color_override("font_color", Color("#7d8584"))
-	dossier_route_comparison.text = "选择节点后比较替代路线风险"
+	dossier_route_comparison.text = (
+		"重点高亮%d条 · 其余%d条仍可选" % [
+			focus_route_coords.size(),
+			maxi(0, reachable_route_count - focus_route_coords.size()),
+		]
+		if reachable_route_count > focus_route_coords.size()
+		else "选择节点后比较替代路线风险"
+	)
 	dossier_enter_button.text = "先选择青色节点"
 	dossier_enter_button.disabled = true
 
@@ -1332,8 +1448,12 @@ func _refresh_objective_guide() -> void:
 		]
 		return
 	objective_step.text = "步骤 1/2"
-	objective_title.text = "选择一个青色发光节点"
-	objective_detail.text = "鼠标单击青色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"
+	if reachable_route_count > focus_route_coords.size() and not focus_route_coords.is_empty():
+		objective_title.text = "从%d个重点候选中选择" % focus_route_coords.size()
+		objective_detail.text = "鼠标/方向键选择 · 亮青重点，细青仍可选 · 红棋随 Tick 行动"
+	else:
+		objective_title.text = "选择一个青色发光节点"
+		objective_detail.text = "鼠标单击青色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"
 
 
 func _select_target(coord: Array) -> void:
@@ -1824,27 +1944,17 @@ func _is_first_move_guided() -> bool:
 
 func _refresh_board_reachability() -> void:
 	if state == null or state.board == null:
+		focus_route_coords.clear()
+		reachable_route_count = 0
 		board_view.set_reachable_coords([])
 		return
-	var pattern := Config.get_catalog_entry("movement", selected_movement_id)
-	var available_ap := int(state.player.get("action_points", 0))
-	var origin: Array = state.player.get("coord", [])
+	var previews := _route_choice_previews()
 	var reachable: Array = []
-	for coord in state.board.get_active_coords():
-		if coord == origin:
-			continue
-		var preview: Dictionary = MovementResolverScript.preview(
-			state.board,
-			origin,
-			coord,
-			pattern
-		)
-		if (
-			bool(preview.get("valid", false))
-			and int(preview.get("ap_cost", 0)) <= available_ap
-		):
-			reachable.append(coord.duplicate())
-	board_view.set_reachable_coords(reachable)
+	for preview in previews:
+		reachable.append((preview.get("coord", []) as Array).duplicate())
+	reachable_route_count = reachable.size()
+	focus_route_coords = _focus_route_choices(previews)
+	board_view.set_reachable_coords(reachable, focus_route_coords)
 
 
 func _movement_item_count(movement_id: String) -> int:
