@@ -356,7 +356,10 @@ func _build_archive_dossier() -> void:
 	column.add_child(archive_title_spacer)
 	dossier_title = _dossier_label("选择节点", 22 if compact_layout else 25, Color("#172a31"))
 	column.add_child(dossier_title)
-	dossier_risk = _dossier_label("风险　◇◇◇◇◇", 12, Color("#b84945"))
+	dossier_risk = _dossier_label("世界响应预演", 12, Color("#235f5b"))
+	dossier_risk.custom_minimum_size = Vector2(0, 27)
+	dossier_risk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dossier_risk.clip_text = true
 	dossier_risk.visible = false
 	column.add_child(dossier_risk)
 	var title_spacer := Control.new()
@@ -557,6 +560,97 @@ func _archive_box_style(border: Color, background: Color) -> StyleBoxFlat:
 	return style
 
 
+func _response_strip_style(accent: Color, background: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = accent
+	style.border_width_left = 4
+	style.border_width_top = 1
+	style.border_width_right = 1
+	style.border_width_bottom = 1
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 8
+	style.content_margin_right = 6
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	return style
+
+
+func _world_response_palette(threat_level: String) -> Dictionary:
+	return {
+		"watch": {
+			"accent": Color("#bd8630"),
+			"background": Color("#f0e5cf"),
+			"text": Color("#71501d"),
+		},
+		"danger": {
+			"accent": Color("#c45b4e"),
+			"background": Color("#efddd8"),
+			"text": Color("#813a31"),
+		},
+		"contact": {
+			"accent": Color("#c6423b"),
+			"background": Color("#f0d5d2"),
+			"text": Color("#872c28"),
+		},
+		"unknown": {
+			"accent": Color("#76589e"),
+			"background": Color("#e4dcef"),
+			"text": Color("#573d76"),
+		},
+	}.get(threat_level, {
+		"accent": Color("#3b9892"),
+		"background": Color("#dceae6"),
+		"text": Color("#235f5b"),
+	})
+
+
+func _world_response_dossier_text(response: Dictionary) -> String:
+	var heading: String = str({
+		"watch": "注意",
+		"danger": "危险",
+		"contact": "接战预告",
+		"unknown": "信号异常",
+	}.get(str(response.get("threat_level", "clear")), "安全窗口"))
+	return "%s　%s" % [heading, _world_response_brief(response)]
+
+
+func _world_response_brief(response: Dictionary) -> String:
+	if not bool(response.get("valid", false)):
+		return "后果暂不可用"
+	if bool(response.get("will_contact", false)):
+		if bool(response.get("contact_known", false)):
+			var enemy_id := str(response.get("contact_enemy_id", ""))
+			var enemy: Resource = Config.enemies.get(enemy_id) as Resource
+			var enemy_name := str(enemy.name) if enemy != null else "已知敌方"
+			return "将与%s接战" % enemy_name
+		return "移动后可能遭遇伏击"
+	var parts: Array[String] = []
+	var acted_count := int(response.get("acted_count", 0))
+	var approaching_count := int(response.get("approaching_count", 0))
+	if acted_count <= 0:
+		parts.append("已知敌方暂无行动")
+	else:
+		parts.append("敌方%d枚行动" % acted_count)
+	if approaching_count > 0:
+		parts.append("%d枚逼近" % approaching_count)
+	var nearest_distance := int(response.get("nearest_distance", -1))
+	if nearest_distance >= 0 and (acted_count > 0 or nearest_distance <= 2):
+		parts.append("最近%d步" % nearest_distance)
+	var stolen_count := int(response.get("stolen_count", 0))
+	if stolen_count > 0:
+		parts.append("%d份物资将被夺取" % stolen_count)
+	var deployment_count := int(response.get("deployment_count", 0))
+	if deployment_count > 0:
+		parts.append("新增部署%d枚" % deployment_count)
+	elif int(response.get("deployment_warning_count", 0)) > 0:
+		parts.append("%s侧出现部署警报" % str(response.get("deployment_direction", "未知")))
+	var pressure_damage := int(response.get("pressure_damage", 0))
+	if pressure_damage > 0:
+		parts.append("过载生命-%d" % pressure_damage)
+	return " · ".join(parts)
+
+
 func _loot_item_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#192c32")
@@ -736,6 +830,15 @@ func _preview_target(coord: Array) -> void:
 	if bool(current_preview.get("valid", false)) and ap_cost > available_ap:
 		current_preview["valid"] = false
 		current_preview["reason"] = "行动力不足：需要%d AP，当前仅%d AP" % [ap_cost, available_ap]
+	if bool(current_preview.get("valid", false)):
+		current_preview["world_response"] = WorldTurnResolverScript.preview_action_consequences(
+			state,
+			pattern,
+			coord,
+			str(MOVEMENT_ITEM_IDS.get(selected_movement_id, "")),
+			Config.enemies,
+			Config.movement_patterns
+		)
 	board_view.set_cursor_coord(coord)
 	board_view.set_preview(current_preview)
 	var cell: Dictionary = state.board.get_cell(coord)
@@ -805,18 +908,23 @@ func _refresh_archive_dossier() -> void:
 		if entity_visible
 		else ("▥ ▥▥▥　VER 7.22" if is_revealed else "未解析")
 	)
-	var risk_text := "风险　"
-	if not dossier_known:
-		risk_text += "◇◇◇◇◇"
-	else:
-		var risk := str(current_preview.get("risk", "未知"))
-		risk_text += {
-			"low": "◆◇◇◇◇", "低": "◆◇◇◇◇",
-			"medium": "◆◆◆◇◇", "中": "◆◆◆◇◇",
-			"high": "◆◆◆◆◇", "高": "◆◆◆◆◇",
-			"extreme": "◆◆◆◆◆", "极高": "◆◆◆◆◆",
-		}.get(risk, "◆◆◇◇◇")
-	dossier_risk.text = risk_text
+	var world_response: Dictionary = current_preview.get("world_response", {})
+	var show_world_response := (
+		dossier_known
+		and bool(current_preview.get("valid", false))
+		and bool(world_response.get("valid", false))
+	)
+	dossier_risk.visible = show_world_response
+	if show_world_response:
+		var response_palette := _world_response_palette(
+			str(world_response.get("threat_level", "clear"))
+		)
+		dossier_risk.text = _world_response_dossier_text(world_response)
+		dossier_risk.add_theme_color_override("font_color", response_palette.text)
+		dossier_risk.add_theme_stylebox_override(
+			"normal",
+			_response_strip_style(response_palette.accent, response_palette.background)
+		)
 	var distance := int(current_preview.get("distance", 0))
 	var ap_cost := int(current_preview.get("ap_cost", 0))
 	var route_valid := bool(current_preview.get("valid", false))
@@ -936,19 +1044,12 @@ func _refresh_objective_guide() -> void:
 				or bool(state.board.get_cell(dossier_coord).get("revealed", false))
 			)
 		)
-		var risk_name: String = str({
-			"low": "低", "低": "低",
-			"medium": "中", "中": "中",
-			"high": "高", "高": "高",
-			"extreme": "极高", "极高": "极高",
-		}.get(str(current_preview.get("risk", "medium")), "未知"))
 		objective_step.text = "步骤 2/2"
 		objective_title.text = "%s：%s" % ["确认接战" if target_has_enemy else "确认进入", dossier_title.text]
-		objective_detail.text = "右侧“%s”或再按确认键 · %d AP · %d Tick · %s风险" % [
-			"接战" if target_has_enemy else "进入",
+		objective_detail.text = "单击 / 确认键 · %d AP / +%d Tick · %s" % [
 			int(current_preview.get("ap_cost", 0)),
 			int(current_preview.get("world_ticks", 0)),
-			str(risk_name),
+			_world_response_brief(current_preview.get("world_response", {})),
 		]
 		return
 	objective_step.text = "步骤 1/2"

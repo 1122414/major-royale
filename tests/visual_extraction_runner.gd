@@ -528,6 +528,20 @@ func _validate_layout(screen: Node) -> void:
 		assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
 		assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
 		assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
+		if bool(screen.current_preview.get("valid", false)):
+			assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")
+			assert(
+				"敌方" in screen.dossier_risk.text
+				or "接战" in screen.dossier_risk.text
+				or "伏击" in screen.dossier_risk.text,
+				"世界响应条必须用具体敌方后果替代抽象风险"
+			)
+			assert(
+				"敌方" in objective_detail.text
+				or "接战" in objective_detail.text
+				or "伏击" in objective_detail.text,
+				"地图中央确认步骤必须同步移动后的敌方后果"
+			)
 		var help := screen.get_node_or_null(
 			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
 		) as Label

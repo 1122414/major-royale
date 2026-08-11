@@ -791,6 +791,26 @@ func _test_extraction_map_scene() -> void:
 	state.board.cells[event_index]["reward_state"] = "available"
 	state.board.cells[event_index]["revealed"] = true
 	state.board.cells[event_index]["zone"] = "outer"
+	var contact_spawn: Array = []
+	for candidate in state.board.get_neighbor_coords(movement_target, true):
+		if candidate != state.player.get("coord", []) and state.board.get_entity_at(candidate).is_empty():
+			contact_spawn = candidate.duplicate()
+			break
+	assert(not contact_spawn.is_empty(), "地图场景测试必须存在可预演逼近接战的邻接格")
+	_add_extraction_test_entity(state, "scene-contact-hound", "mx_cache_hound", contact_spawn, 0)
+	state.board.entities[0]["state"] = "chase"
+	state.board.entities[0]["last_known_coord"] = movement_target.duplicate()
+	state.board.entities[0]["next_action_tick"] = int(state.world_tick) + 1
+	scene._preview_target(movement_target)
+	assert(
+		bool(scene.current_preview.get("world_response", {}).get("will_contact", false))
+		and scene.dossier_risk.text.contains("接战预告")
+		and scene.objective_detail.text.contains("接战"),
+		"已知敌人将在移动后追上玩家时，档案与中央步骤必须同时亮出接战预告"
+	)
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
 	var tick_before_click: int = state.world_tick
 	var selected_before_hover: Array = scene.dossier_coord.duplicate()
 	var hover := InputEventMouseMotion.new()
@@ -806,7 +826,15 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
 	assert(board_view.is_selection_feedback_active(), "单击节点必须立即显示选中反馈")
-	assert(scene.dossier_risk.text.contains("◆◇◇◇◇"), "外缘首步的中文低风险必须正确映射为一格风险")
+	assert(
+		scene.dossier_risk.visible
+		and scene.dossier_risk.text.contains("已知敌方暂无行动"),
+		"无敌方行动的外缘首步必须显示具体安全窗口，不得只显示抽象风险格"
+	)
+	assert(
+		scene.objective_detail.text.contains("已知敌方暂无行动"),
+		"地图中央确认步骤必须同步本次移动的敌方世界响应"
+	)
 	assert(state.player.coord != movement_target, "单击节点只选择档案，不得立即移动玩家")
 	assert(state.world_tick == tick_before_click, "单击选择档案不得推进世界Tick")
 	board_view.grab_focus()
@@ -1184,6 +1212,84 @@ func _test_extraction_map_ai_and_deployment() -> void:
 	ExtractionMapAIControllerScript.refresh_ghost_previews(generated, Config.enemies, Config.movement_patterns)
 	var restored: Variant = ExtractionRunStateScript.from_dict(generated.to_dict())
 	assert(restored != null and restored.board.entities == generated.board.entities, "保存恢复后敌人位置、顺序和预告必须一致")
+
+	var forecast_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(forecast_state, "forecast-hound", "mx_cache_hound", [4, 2], 0)
+	var forecast_snapshot: Dictionary = forecast_state.to_dict()
+	var forecast_walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var forecast: Dictionary = ExtractionWorldTurnResolverScript.preview_action_consequences(
+		forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(forecast.get("valid", false)), "合法移动必须能预演完整世界响应")
+	assert(
+		int(forecast.get("acted_count", 0)) == 1
+		and int(forecast.get("moved_count", 0)) == 1
+		and int(forecast.get("approaching_count", 0)) == 1
+		and int(forecast.get("nearest_distance", -1)) == 1,
+		"移动前必须准确公开已知敌人的行动、逼近与最近距离"
+	)
+	assert(forecast_state.to_dict() == forecast_snapshot, "世界响应预演不得改动真实一局状态")
+	var forecast_actual: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(
+		forecast.get("known_moves", []) == forecast_actual.get("ai", {}).get("moved", []),
+		"移动预演必须复用真实AI结算并与实际落点完全一致"
+	)
+	var forecast_benchmark_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(
+		forecast_benchmark_state,
+		"benchmark-hound",
+		"mx_cache_hound",
+		[4, 2],
+		0
+	)
+	var forecast_started := Time.get_ticks_usec()
+	for _iteration in 100:
+		ExtractionWorldTurnResolverScript.preview_action_consequences(
+			forecast_benchmark_state,
+			forecast_walk,
+			[2, 2],
+			"",
+			Config.enemies,
+			Config.movement_patterns
+		)
+	var forecast_elapsed_msec := (Time.get_ticks_usec() - forecast_started) / 1000.0
+	assert(
+		forecast_elapsed_msec < 1500.0,
+		"100次世界响应预演必须在1500ms内完成，实际 %.2fms" % forecast_elapsed_msec
+	)
+	print("TEST: 地图世界响应预演100次 %.2fms" % forecast_elapsed_msec)
+
+	var contact_forecast_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(contact_forecast_state, "contact-hound", "mx_cache_hound", [3, 2], 0)
+	var contact_snapshot: Dictionary = contact_forecast_state.to_dict()
+	var contact_forecast: Dictionary = ExtractionWorldTurnResolverScript.preview_action_consequences(
+		contact_forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(
+		bool(contact_forecast.get("will_contact", false))
+		and bool(contact_forecast.get("contact_known", false))
+		and str(contact_forecast.get("contact_entity_id", "")) == "contact-hound"
+		and str(contact_forecast.get("threat_level", "")) == "contact",
+		"移动后将被已知敌人接触时，确认前必须给出明确接战预告"
+	)
+	assert(contact_forecast_state.to_dict() == contact_snapshot, "接战预演同样不得污染真实状态")
 
 	var chase_state: Variant = _make_extraction_ai_state([1, 1])
 	_add_extraction_test_entity(chase_state, "hound", "mx_cache_hound", [3, 1], 4)
