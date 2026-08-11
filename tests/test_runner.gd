@@ -865,6 +865,8 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 		11, 29, 47, 83, 131, 197, 257, 389, 521, 677, 811, 977,
 		1201, 1597, 2027, 4093, 8191, 12289, 32749, 65521, 92727, 190081, 524287, 9272701,
 	]
+	var minimum_entity_token_spacing := INF
+	var nearest_entity_pair := ""
 	for layout_size in layout_sizes:
 		probe.size = layout_size
 		for layout_seed in layout_seeds:
@@ -880,6 +882,11 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 				Config.map_templates
 			)
 			assert(bool(generation.get("valid", false)), "布局覆盖种子生成失败：%d" % int(layout_seed))
+			var initial_deployment: Dictionary = ExtractionDeploymentDirectorScript.seed_initial_entities(
+				layout_state,
+				Config.enemies
+			)
+			assert(int(initial_deployment.get("spawned", 0)) == 5, "布局种子必须真实部署5只敌方棋子")
 			probe.set_snapshot(layout_state.board, layout_state.player.get("coord", []), 0)
 			probe._refresh_displayed_coord_keys()
 			assert(
@@ -889,12 +896,33 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 			)
 			for entity in layout_state.board.entities:
 				var entity_coord: Array = entity.get("coord", [])
+				var entity_position: Vector2 = probe._entity_token_position(entity_coord)
 				assert(
-					probe._entity_token_position(entity_coord).distance_to(
-						probe._coord_to_position(entity_coord)
-					) >= 30.0,
+					entity_position.distance_to(probe._coord_to_position(entity_coord)) >= 30.0,
 					"布局种子%d的敌方棋子不得压住脚下固定节点" % int(layout_seed)
 				)
+				assert(
+					entity_position.distance_to(
+						probe._coord_to_position(layout_state.player.get("coord", []))
+					) >= ExtractionBoardView.ENTITY_PLAYER_MIN_SPACING,
+					"布局种子%d的敌方棋子不得贴住玩家标记" % int(layout_seed)
+				)
+			for first_entity_index in layout_state.board.entities.size():
+				for second_entity_index in range(first_entity_index + 1, layout_state.board.entities.size()):
+					var first_entity_coord: Array = layout_state.board.entities[first_entity_index].get("coord", [])
+					var second_entity_coord: Array = layout_state.board.entities[second_entity_index].get("coord", [])
+					var token_spacing: float = probe._entity_token_position(first_entity_coord).distance_to(
+						probe._entity_token_position(second_entity_coord)
+					)
+					if token_spacing < minimum_entity_token_spacing:
+						minimum_entity_token_spacing = token_spacing
+						nearest_entity_pair = "seed%d %.0fx%.0f %s / %s" % [
+							int(layout_seed),
+							layout_size.x,
+							layout_size.y,
+							str(first_entity_coord),
+							str(second_entity_coord),
+						]
 			var positions: Array[Vector2] = []
 			var active_coords: Array[Array] = layout_state.board.get_active_coords()
 			for coord in active_coords:
@@ -1009,6 +1037,65 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 					nearest_pair,
 				]
 			)
+	var motion_state: Variant = ExtractionRunStateScript.create(
+		524287,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"token-motion"
+	)
+	ExtractionBoardGeneratorScript.generate_into_state(motion_state, Config.map_templates)
+	ExtractionDeploymentDirectorScript.seed_initial_entities(motion_state, Config.enemies)
+	probe.size = reference_size
+	probe.set_snapshot(motion_state.board, motion_state.player.get("coord", []), 0)
+	var entity_coords_before := {}
+	for entity in motion_state.board.entities:
+		var entity_id := str(entity.get("id", ""))
+		entity_coords_before[entity_id] = (entity.get("coord", []) as Array).duplicate()
+		probe._entity_token_position(entity.get("coord", []))
+	var entity_slots_before: Dictionary = probe._entity_token_slot_memory.duplicate()
+	motion_state.world_tick = 1
+	ExtractionMapAIControllerScript.resolve_world_tick(
+		motion_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	probe.set_snapshot(motion_state.board, motion_state.player.get("coord", []), 1)
+	for entity in motion_state.board.entities:
+		probe._entity_token_position(entity.get("coord", []))
+	var stationary_entities := 0
+	for entity in motion_state.board.entities:
+		var entity_id := str(entity.get("id", ""))
+		if entity_coords_before.get(entity_id, []) != entity.get("coord", []):
+			continue
+		stationary_entities += 1
+		assert(
+			int(probe._entity_token_slot_memory.get(entity_id, -1))
+				== int(entity_slots_before.get(entity_id, -2)),
+			"未行动的敌方棋子不得在世界 Tick 后绕着固定节点跳位：%s" % entity_id
+		)
+	assert(stationary_entities >= 1, "棋子稳定性测试必须覆盖至少一只未行动敌人")
+	var spacing_benchmark_started := Time.get_ticks_usec()
+	var benchmark_coord: Array = motion_state.board.entities[0].get("coord", [])
+	for _benchmark_index in 200:
+		probe._entity_token_position_cache.clear()
+		probe._entity_token_position(benchmark_coord)
+	var spacing_benchmark_ms := float(
+		Time.get_ticks_usec() - spacing_benchmark_started
+	) / 1000.0
+	assert(
+		spacing_benchmark_ms < 500.0,
+		"敌方棋子协同排布200次必须低于500ms，实际 %.2fms" % spacing_benchmark_ms
+	)
+	print("TEST: 地图敌方棋子最小中心间距 %.2f，最近 %s" % [minimum_entity_token_spacing, nearest_entity_pair])
+	print("TEST: 敌方棋子协同排布200次 %.2fms" % spacing_benchmark_ms)
+	assert(
+		minimum_entity_token_spacing >= ExtractionBoardView.ENTITY_TOKEN_MIN_SPACING,
+		"多种子敌方棋子标记不得堆叠，最小间距 %.2f，最近 %s" % [
+			minimum_entity_token_spacing,
+			nearest_entity_pair,
+		]
+	)
 	probe.free()
 
 

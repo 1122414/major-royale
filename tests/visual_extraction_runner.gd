@@ -219,6 +219,33 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
 		assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
+	elif interaction_state == "enemy_cluster" and screen_id == "map":
+		for entity in GameState.extraction_run_state.board.entities:
+			entity["hidden"] = false
+			var cell_index: int = GameState.extraction_run_state.board.get_cell_index(
+				entity.get("coord", [])
+			)
+			if cell_index >= 0:
+				GameState.extraction_run_state.board.cells[cell_index]["revealed"] = true
+		screen._refresh_all()
+		await get_tree().process_frame
+		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
+		assert(board != null, "密集棋子视觉状态必须存在地图画布")
+		assert(GameState.extraction_run_state.board.entities.size() >= 5, "密集棋子视觉状态必须部署至少5只敌人")
+		var token_positions: Array[Vector2] = []
+		for entity in GameState.extraction_run_state.board.entities:
+			token_positions.append(board._entity_token_position(entity.get("coord", [])))
+		var minimum_token_spacing := INF
+		for first_index in token_positions.size():
+			for second_index in range(first_index + 1, token_positions.size()):
+				minimum_token_spacing = minf(
+					minimum_token_spacing,
+					token_positions[first_index].distance_to(token_positions[second_index])
+				)
+		assert(
+			minimum_token_spacing >= board.ENTITY_TOKEN_MIN_SPACING,
+			"密集棋子截图中的标记不得堆叠，实际 %.2f" % minimum_token_spacing
+		)
 	elif interaction_state == "idle_hint" and screen_id == "map":
 		var tick_before := int(GameState.extraction_run_state.world_tick)
 		var dossier_before: Array = screen.dossier_coord.duplicate()
@@ -285,7 +312,8 @@ func _build_screen(target: String) -> Node:
 			GameState.current_world_id = "meme_extraction"
 			return (load("res://src/ui/screens/extraction_prep.tscn") as PackedScene).instantiate()
 		"map":
-			GameState.start_extraction_run(9272701, 0, "record", "mx_contract_samples", "VISUAL")
+			var map_seed := 524287 if interaction_state == "enemy_cluster" else 9272701
+			GameState.start_extraction_run(map_seed, 0, "record", "mx_contract_samples", "VISUAL")
 			return (load("res://src/ui/screens/extraction_map.tscn") as PackedScene).instantiate()
 		"battle":
 			GameState.start_extraction_run(9272702, 1, "trending", "mx_contract_elite", "VISUAL")

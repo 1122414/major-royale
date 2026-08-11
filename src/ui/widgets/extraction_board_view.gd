@@ -16,6 +16,8 @@ const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
 const ENTITY_TOKEN_OFFSET := 24.0
 const ENTITY_TOKEN_RADIUS := 12.5
 const ENTITY_COMPACT_RADIUS := 9.5
+const ENTITY_TOKEN_MIN_SPACING := 28.0
+const ENTITY_PLAYER_MIN_SPACING := 34.0
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
@@ -49,6 +51,8 @@ var _drag_button := MOUSE_BUTTON_MIDDLE
 var _layout_anchor_coord: Array = []
 var _layout_normalized_cache: Dictionary = {}
 var _layout_cache_viewport_size := Vector2.ZERO
+var _entity_token_position_cache: Dictionary = {}
+var _entity_token_slot_memory: Dictionary = {}
 var _selection_feedback_coord: Array = []
 var _selection_feedback_progress := 0.0
 var _selection_feedback_tween: Tween = null
@@ -77,7 +81,10 @@ func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick
 	if board_changed or _layout_anchor_coord.is_empty():
 		_layout_anchor_coord = _find_layout_anchor(next_player_coord)
 		_layout_normalized_cache.clear()
+	if board_changed:
+		_entity_token_slot_memory.clear()
 	_projection_cache.clear()
+	_entity_token_position_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	if cursor_coord.is_empty() or board == null or not board.has_active_coord(cursor_coord):
 		cursor_coord = player_coord.duplicate()
@@ -213,11 +220,13 @@ func zoom_out(pivot: Vector2 = Vector2(-1, -1)) -> void:
 func reset_view() -> void:
 	zoom_factor = 1.0
 	pan_offset = Vector2.ZERO
+	_entity_token_position_cache.clear()
 	queue_redraw()
 
 
 func pan_by(delta: Vector2) -> void:
 	pan_offset = _clamp_pan(pan_offset + delta)
+	_entity_token_position_cache.clear()
 	queue_redraw()
 
 
@@ -1146,35 +1155,209 @@ func _grid_distance(first: Array, second: Array) -> int:
 
 
 func _entity_token_position(coord: Array) -> Vector2:
+	if board == null or coord.size() != 2:
+		return Vector2.ZERO
+	if _entity_token_position_cache.is_empty():
+		_rebuild_entity_token_position_cache()
+	var coord_key: String = board.coord_key(coord)
+	if _entity_token_position_cache.has(coord_key):
+		return _entity_token_position_cache[coord_key]
+	var reserved_positions: Array[Vector2] = []
+	for cached_position in _entity_token_position_cache.values():
+		reserved_positions.append(cached_position as Vector2)
+	return _best_entity_token_candidate(coord, reserved_positions, -1).get(
+		"position",
+		_coord_to_position(coord) + Vector2(ENTITY_TOKEN_OFFSET, -ENTITY_TOKEN_OFFSET)
+	)
+
+
+func _rebuild_entity_token_position_cache() -> void:
+	_entity_token_position_cache.clear()
+	if board == null or board.entities.is_empty():
+		return
+	var ordered_entities: Array[Dictionary] = board.entities.duplicate()
+	ordered_entities.sort_custom(_sort_entity_tokens)
+	var node_positions := _active_node_screen_positions()
+	var entity_choices := {}
+	for entity in ordered_entities:
+		var entity_id := str(entity.get("id", ""))
+		entity_choices[entity_id] = _entity_token_candidates(
+			entity.get("coord", []),
+			node_positions
+		)
+	var best_layout: Dictionary = {}
+	var best_slots: Dictionary = {}
+	var best_minimum_spacing := -INF
+	var best_quality := -INF
+	for rotation in ordered_entities.size():
+		var layout: Dictionary = {}
+		var layout_slots: Dictionary = {}
+		var assigned_positions: Array[Vector2] = []
+		var layout_quality := 0.0
+		for offset_index in ordered_entities.size():
+			var entity_index := (rotation + offset_index) % ordered_entities.size()
+			var coord: Array = ordered_entities[entity_index].get("coord", [])
+			if coord.size() != 2:
+				continue
+			var entity_id := str(ordered_entities[entity_index].get("id", ""))
+			var preferred_slot := int(_entity_token_slot_memory.get(entity_id, -1))
+			var choice: Dictionary = _best_entity_token_choice(
+				entity_choices.get(entity_id, []),
+				assigned_positions,
+				preferred_slot
+			)
+			var position: Vector2 = choice.get("position", _coord_to_position(coord))
+			layout[board.coord_key(coord)] = position
+			layout_slots[entity_id] = int(choice.get("slot", 0))
+			assigned_positions.append(position)
+			layout_quality += float(choice.get("score", 0.0))
+		var minimum_spacing := _minimum_position_spacing(assigned_positions)
+		if (
+			minimum_spacing > best_minimum_spacing + 0.01
+			or (
+				is_equal_approx(minimum_spacing, best_minimum_spacing)
+				and layout_quality > best_quality
+			)
+		):
+			best_layout = layout
+			best_slots = layout_slots
+			best_minimum_spacing = minimum_spacing
+			best_quality = layout_quality
+	_entity_token_position_cache = best_layout
+	_entity_token_slot_memory = best_slots
+
+
+func _best_entity_token_candidate(
+	coord: Array,
+	reserved_positions: Array[Vector2],
+	preferred_slot: int
+) -> Dictionary:
+	return _best_entity_token_choice(
+		_entity_token_candidates(coord, _active_node_screen_positions()),
+		reserved_positions,
+		preferred_slot
+	)
+
+
+func _active_node_screen_positions() -> Dictionary:
+	var positions := {}
+	if board == null:
+		return positions
+	for active_coord in board.get_active_coords():
+		positions[board.coord_key(active_coord)] = _coord_to_position(active_coord)
+	return positions
+
+
+func _entity_token_candidates(coord: Array, node_positions: Dictionary) -> Array[Dictionary]:
+	var choices: Array[Dictionary] = []
+	if board == null or coord.size() != 2:
+		return choices
 	var node_position := _coord_to_position(coord)
 	var offsets: Array[Vector2] = [
 		Vector2(ENTITY_TOKEN_OFFSET, -ENTITY_TOKEN_OFFSET),
 		Vector2(-ENTITY_TOKEN_OFFSET, -ENTITY_TOKEN_OFFSET),
 		Vector2(ENTITY_TOKEN_OFFSET, ENTITY_TOKEN_OFFSET),
 		Vector2(-ENTITY_TOKEN_OFFSET, ENTITY_TOKEN_OFFSET),
+		Vector2(0.0, -ENTITY_TOKEN_OFFSET * 1.42),
+		Vector2(ENTITY_TOKEN_OFFSET * 1.42, 0.0),
+		Vector2(0.0, ENTITY_TOKEN_OFFSET * 1.42),
+		Vector2(-ENTITY_TOKEN_OFFSET * 1.42, 0.0),
 	]
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-(ENTITY_TOKEN_RADIUS + 3.0))
-	var best_position := node_position + offsets[0]
-	var best_score := -INF
+	var coord_key: String = board.coord_key(coord)
+	var player_position := Vector2(INF, INF)
+	if player_coord.size() == 2:
+		var player_key: String = board.coord_key(player_coord)
+		if node_positions.has(player_key):
+			player_position = node_positions[player_key] as Vector2
+		else:
+			player_position = _coord_to_position(player_coord)
 	for offset_index in offsets.size():
 		var candidate := node_position + offsets[offset_index]
 		var nearest_node_distance := INF
-		if board != null:
-			for other_coord in board.get_active_coords():
-				if other_coord == coord:
-					continue
-				nearest_node_distance = minf(
-					nearest_node_distance,
-					candidate.distance_to(_coord_to_position(other_coord))
-				)
-		var score := nearest_node_distance - float(offset_index) * 0.01
+		for other_coord_key in node_positions:
+			if str(other_coord_key) == coord_key:
+				continue
+			nearest_node_distance = minf(
+				nearest_node_distance,
+				candidate.distance_to(node_positions[other_coord_key] as Vector2)
+			)
+		var player_distance := (
+			candidate.distance_to(player_position)
+			if player_coord.size() == 2
+			else INF
+		)
+		var base_score := (
+			minf(player_distance, 80.0) * 3.0
+			+ minf(nearest_node_distance, 64.0)
+			- float(offset_index) * 0.01
+		)
+		if player_distance < ENTITY_PLAYER_MIN_SPACING:
+			base_score -= (ENTITY_PLAYER_MIN_SPACING - player_distance) * 800.0
 		if not safe_rect.has_point(candidate):
-			score -= 1000.0
+			base_score -= 100000.0
+		choices.append({
+			"position": candidate,
+			"base_score": base_score,
+			"slot": offset_index,
+		})
+	return choices
+
+
+func _best_entity_token_choice(
+	choices: Array,
+	reserved_positions: Array[Vector2],
+	preferred_slot: int
+) -> Dictionary:
+	if choices.is_empty():
+		return {}
+	var best_choice: Dictionary = choices[0]
+	var best_score := -INF
+	for raw_choice in choices:
+		var choice: Dictionary = raw_choice
+		var candidate: Vector2 = choice.get("position", Vector2.ZERO)
+		var nearest_token_distance := INF
+		for reserved_position in reserved_positions:
+			nearest_token_distance = minf(
+				nearest_token_distance,
+				candidate.distance_to(reserved_position)
+			)
+		var score := (
+			float(choice.get("base_score", 0.0))
+			+ minf(nearest_token_distance, 80.0) * 8.0
+		)
+		if int(choice.get("slot", -1)) == preferred_slot:
+			score += 1000.0
+		if nearest_token_distance < ENTITY_TOKEN_MIN_SPACING:
+			score -= (ENTITY_TOKEN_MIN_SPACING - nearest_token_distance) * 1000.0
 		if score > best_score:
 			best_score = score
-			best_position = candidate
-	return best_position
+			best_choice = choice
+	var result := best_choice.duplicate()
+	result["score"] = best_score
+	return result
+
+
+func _minimum_position_spacing(positions: Array[Vector2]) -> float:
+	if positions.size() < 2:
+		return INF
+	var minimum_spacing := INF
+	for first_index in positions.size():
+		for second_index in range(first_index + 1, positions.size()):
+			minimum_spacing = minf(
+				minimum_spacing,
+				positions[first_index].distance_to(positions[second_index])
+			)
+	return minimum_spacing
+
+
+func _sort_entity_tokens(first: Dictionary, second: Dictionary) -> bool:
+	var first_order := int(first.get("turn_order", 0))
+	var second_order := int(second.get("turn_order", 0))
+	if first_order == second_order:
+		return str(first.get("id", "")) < str(second.get("id", ""))
+	return first_order < second_order
 
 
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
@@ -1511,6 +1694,7 @@ func _adjust_zoom(delta: float, pivot: Vector2 = Vector2(-1, -1)) -> void:
 	zoom_factor = next_zoom
 	pan_offset = focus - center - (base_focus - center) * zoom_factor
 	pan_offset = _clamp_pan(pan_offset)
+	_entity_token_position_cache.clear()
 	queue_redraw()
 
 
@@ -1721,5 +1905,6 @@ func _draw_closed_polyline(points: PackedVector2Array, color: Color, width: floa
 func _invalidate_projection() -> void:
 	_projection_cache.clear()
 	_layout_normalized_cache.clear()
+	_entity_token_position_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	queue_redraw()
