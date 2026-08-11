@@ -65,6 +65,8 @@ const QUIET_ACTION_RECEIPT_DELAY_SECONDS := 0.24
 ]
 @onready var interaction_panel: PanelContainer = $InteractionPanel
 @onready var interaction_scrim: ColorRect = $InteractionScrim
+@onready var interaction_context: Label = $InteractionPanel/Margin/VBox/HeaderMeta/Context
+@onready var interaction_timing: Label = $InteractionPanel/Margin/VBox/HeaderMeta/Timing
 @onready var interaction_title: Label = $InteractionPanel/Margin/VBox/Title
 @onready var interaction_art: TextureRect = $InteractionPanel/Margin/VBox/EventArt
 @onready var interaction_detail: Label = $InteractionPanel/Margin/VBox/Detail
@@ -2881,26 +2883,34 @@ func _open_current_node() -> void:
 				var event_id := str(cell.get("payload_id", ""))
 				var event_view := NodeEconomyScript.get_event_view(event_id)
 				var actions: Array[Dictionary] = []
-				for choice in event_view.get("choices", []):
+				var event_choices: Array = event_view.get("choices", [])
+				for choice_index in event_choices.size():
+					var choice: Dictionary = event_choices[choice_index]
 					var required_gold := 0
 					for effect in choice.get("effects", []):
 						if str(effect.get("type", "")) == "local_gold":
 							required_gold = maxi(required_gold, -int(effect.get("value", 0)))
+					var can_afford := int(state.inventory.get("local_gold", 0)) >= required_gold
 					actions.append({
 						"kind": "node",
 						"action": str(choice.get("id", "")),
-						"text": "%s\n%s" % [
+						"text": "方案 %s / %s\n%s%s" % [
+							char(65 + choice_index),
 							str(choice.get("label", "处理")),
 							str(choice.get("description", "")),
+							"\n金币不足（需%d）" % required_gold if not can_afford else "",
 						],
-						"disabled": int(state.inventory.get("local_gold", 0)) < required_gold,
+						"disabled": not can_afford,
 					})
 				_show_interaction(
 					str(event_view.get("name", "异常事件")),
 					str(event_view.get("description", "选择处理方式。")),
 					actions,
-					ArtCatalog.event_texture(event_id)
+					ArtCatalog.event_texture(event_id),
+					"event"
 				)
+				_set_interaction_header("异常事件 / 风险决策", "选择不额外推进 Tick")
+				interaction_close_button.text = "返回地图 · 保留事件"
 		"teleport":
 			var target := NodeEconomyScript.get_teleport_target(state, coord)
 			_show_interaction("传送中继", "使用节点传送会推进1个世界 Tick，但不消耗锚点信标。", [
@@ -2922,9 +2932,35 @@ func _show_safe_house_actions(cell: Dictionary) -> void:
 	var actions: Array[Dictionary] = []
 	var service_available := str(cell.get("reward_state", "")) == "available"
 	if service_available:
-		actions.append({"kind": "node", "action": "heal", "text": "修复生命\n回复18点生命"})
-		actions.append({"kind": "node", "action": "recover_ap", "text": "行动充能\n恢复6 AP并清过载"})
-		actions.append({"kind": "node", "action": "delay", "text": "部署干扰\n部署进度后退3"})
+		var hp := int(state.player.get("hp", 0))
+		var max_hp := int(state.player.get("max_hp", 72))
+		var healed_hp := mini(max_hp, hp + 18)
+		var action_points := int(state.player.get("action_points", 0))
+		var max_action_points := int(state.player.get("max_action_points", 18))
+		var recovered_ap := mini(max_action_points, action_points + 6)
+		var overload_stacks := int(state.player.get("overload_stacks", 0))
+		var deployment_progress := int(state.hunt.get("deployment_progress", 0))
+		actions.append({
+			"kind": "node",
+			"action": "heal",
+			"text": "01 / 修复生命\n%d → %d / %d · 不推进 Tick" % [hp, healed_hp, max_hp],
+			"disabled": healed_hp <= hp,
+		})
+		actions.append({
+			"kind": "node",
+			"action": "recover_ap",
+			"text": "02 / 行动充能\nAP %d → %d · 清除过载%d" % [action_points, recovered_ap, overload_stacks],
+			"disabled": recovered_ap <= action_points and overload_stacks <= 0,
+		})
+		actions.append({
+			"kind": "node",
+			"action": "delay",
+			"text": "03 / 部署干扰\n部署 %d → %d · 不推进 Tick" % [
+				deployment_progress,
+				maxi(0, deployment_progress - 3),
+			],
+			"disabled": deployment_progress <= 0,
+		})
 	for cargo in state.inventory.get("cargo_items", []):
 		if str(cargo.get("catalog", "")) != "equipment":
 			continue
@@ -2945,7 +2981,9 @@ func _show_safe_house_actions(cell: Dictionary) -> void:
 	)
 	if actions.is_empty():
 		detail += "\n货物栏中没有可换装的新装备。"
-	_show_interaction("安全屋", detail, actions)
+	_show_interaction("安全屋", detail, actions, null, "service")
+	_set_interaction_header("节点服务 / 安全屋", "三选一 · 不推进 Tick")
+	interaction_close_button.text = "返回地图 · 保留服务"
 
 
 func _show_support_actions() -> void:
@@ -2989,23 +3027,48 @@ func _show_shop() -> void:
 	var coord: Array = state.player.get("coord", [])
 	var shop := NodeEconomyScript.ensure_shop(state, coord, Config.cards, Config.items)
 	var actions: Array[Dictionary] = []
+	var current_gold := int(state.inventory.get("local_gold", 0))
 	for offer in shop.get("offers", []):
+		var offer_type := str(offer.get("type", ""))
+		var offer_type_name: String = str({
+			"card": "卡牌",
+			"relic": "遗物",
+			"item": "道具",
+			"service": "服务",
+		}.get(offer_type, "商品"))
+		var price := int(offer.get("price", 0))
+		var sold := bool(offer.get("sold", false))
+		var affordable := current_gold >= price
+		var purchase_hint := (
+			"已售出"
+			if sold
+			else "购买后剩 %d" % (current_gold - price)
+			if affordable
+			else "还差 %d 金币" % (price - current_gold)
+		)
 		actions.append({
 			"kind": "shop",
 			"offer_id": str(offer.get("offer_id", "")),
-			"text": "%s%s\n%d 金币" % [
+			"offer_type": offer_type,
+			"content_id": str(offer.get("content_id", "")),
+			"text": "%s / %d 金币\n%s\n%s" % [
+				offer_type_name,
+				price,
 				str(offer.get("name", "商品")),
-				"（已售）" if bool(offer.get("sold", false)) else "",
-				int(offer.get("price", 0)),
+				purchase_hint,
 			],
-			"disabled": bool(offer.get("sold", false)),
+			"disabled": sold or not affordable,
 		})
 	_show_interaction(
 		"游商终端",
 		"固定库存：2卡、1遗物、2道具、1服务。浏览与购买均不推进 Tick。当前金币 %d。"
-		% int(state.inventory.get("local_gold", 0)),
-		actions
+		% current_gold,
+		actions,
+		null,
+		"shop"
 	)
+	_set_interaction_header("物资交易 / 游商终端", "金币 %d · 不推进 Tick" % current_gold)
+	interaction_close_button.text = "离开终端 · 不推进 Tick"
 
 
 func _show_extraction_actions(site: Dictionary) -> void:
@@ -3106,6 +3169,10 @@ func _show_extraction_actions(site: Dictionary) -> void:
 			actions.append({"kind": "extraction", "action": "confirm", "site_id": str(site.id), "text": "确认带出货物\n不推进 Tick · 成功结束本局"})
 			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "暂不撤离\n不推进 Tick · 继续深入"})
 	_show_interaction(title, detail, actions, null, "extraction")
+	_set_interaction_header(
+		"撤离协议 / 三步流程",
+		"本次 +0 Tick" if status == "awaiting_confirmation" else "本次 +1 Tick"
+	)
 	interaction_close_button.text = "返回地图（不推进 Tick）"
 
 
@@ -3269,8 +3336,11 @@ func _show_reward_choices() -> void:
 	_show_interaction(
 		"回收奖励 · 三选一",
 		"卡牌与遗物立即生效；装备和元精需成功撤离后入库。",
-		actions
+		actions,
+		null,
+		"reward"
 	)
+	_set_interaction_header("战利结算 / 强制三选一", "选择不推进 Tick")
 	interaction_close_button.disabled = true
 	interaction_close_button.text = "请选择一项奖励"
 
@@ -3283,9 +3353,12 @@ func _show_interaction(
 	layout_mode: String = ""
 ) -> void:
 	interaction_title.text = title
+	_set_interaction_header("节点行动 / 数据海", "不额外推进 Tick")
 	interaction_art.texture = art_texture
 	interaction_art.visible = art_texture != null
 	interaction_detail.text = detail
+	interaction_close_button.disabled = false
+	interaction_close_button.text = "返回地图 · 不推进 Tick"
 	interaction_actions.clear()
 	for raw_action in actions:
 		if raw_action is Dictionary and not (raw_action as Dictionary).is_empty():
@@ -3325,33 +3398,79 @@ func _show_interaction(
 		interaction_close_button.grab_focus()
 
 
+func _set_interaction_header(context_text: String, timing_text: String) -> void:
+	interaction_context.text = context_text
+	interaction_timing.text = timing_text
+
+
 func _configure_interaction_layout(layout_mode: String) -> void:
 	var is_reward_choice := layout_mode == "reward"
 	var is_extraction := layout_mode == "extraction"
-	interaction_panel.offset_left = -390.0 if is_extraction else -460.0
-	interaction_panel.offset_right = 390.0 if is_extraction else 460.0
-	interaction_panel.offset_top = -210.0 if is_extraction else (-190.0 if is_reward_choice else -300.0)
-	interaction_panel.offset_bottom = 210.0 if is_extraction else (190.0 if is_reward_choice else 300.0)
-	interaction_actions_grid.columns = 3 if is_reward_choice else 2
-	interaction_actions_grid.size_flags_vertical = (
-		Control.SIZE_SHRINK_CENTER if is_reward_choice else Control.SIZE_EXPAND_FILL
+	var is_event := layout_mode == "event"
+	var is_service := layout_mode == "service"
+	var is_shop := layout_mode == "shop"
+	var action_count := interaction_actions.size()
+	var panel_size := (
+		Vector2(800.0, 400.0)
+		if action_count <= 2
+		else Vector2(860.0, 470.0)
+		if action_count <= 4
+		else Vector2(920.0, 600.0)
 	)
-	interaction_actions_grid.add_theme_constant_override("h_separation", 10 if is_reward_choice else 4)
-	interaction_actions_grid.add_theme_constant_override("v_separation", 10 if is_reward_choice else 4)
-	interaction_detail.custom_minimum_size.y = 96.0 if is_extraction else (54.0 if is_reward_choice else 76.0)
+	var columns := 2
+	var button_size := Vector2(350.0, 84.0) if action_count <= 2 else Vector2(380.0, 84.0)
+	var detail_height := 60.0 if action_count <= 2 else 70.0
+	match layout_mode:
+		"extraction":
+			panel_size = Vector2(780.0, 440.0)
+			button_size = Vector2(350.0, 88.0)
+			detail_height = 96.0
+		"reward":
+			panel_size = Vector2(920.0, 420.0)
+			columns = 3
+			button_size = Vector2(270.0, 150.0)
+			detail_height = 54.0
+		"event":
+			panel_size = Vector2(920.0, 530.0)
+			columns = 2
+			button_size = Vector2(400.0, 82.0)
+			detail_height = 54.0
+		"service":
+			panel_size = Vector2(840.0, 420.0)
+			columns = 3
+			button_size = Vector2(240.0, 112.0)
+			detail_height = 62.0
+		"shop":
+			panel_size = Vector2(920.0, 510.0)
+			columns = 3
+			button_size = Vector2(270.0, 104.0)
+			detail_height = 54.0
+	interaction_panel.offset_left = -panel_size.x * 0.5
+	interaction_panel.offset_right = panel_size.x * 0.5
+	interaction_panel.offset_top = -panel_size.y * 0.5
+	interaction_panel.offset_bottom = panel_size.y * 0.5
+	interaction_actions_grid.columns = columns
+	interaction_actions_grid.size_flags_vertical = (
+		Control.SIZE_SHRINK_CENTER
+		if is_reward_choice or is_extraction or is_event or is_service or is_shop
+		else Control.SIZE_EXPAND_FILL
+	)
+	interaction_actions_grid.add_theme_constant_override("h_separation", 10)
+	interaction_actions_grid.add_theme_constant_override("v_separation", 10)
+	interaction_detail.custom_minimum_size.y = detail_height
+	interaction_art.custom_minimum_size.y = 150.0 if is_event else 0.0
 	for button in interaction_buttons:
-		button.custom_minimum_size = Vector2(
-			350.0 if is_extraction else (270.0 if is_reward_choice else 410.0),
-			88.0 if is_extraction else (150.0 if is_reward_choice else 76.0)
-		)
+		button.custom_minimum_size = button_size
 		if is_reward_choice:
 			button.add_theme_font_size_override("font_size", 15)
+		elif is_shop or is_service:
+			button.add_theme_font_size_override("font_size", 16)
 		else:
 			button.remove_theme_font_size_override("font_size")
 	interaction_close_button.flat = is_reward_choice
 	interaction_close_button.visible = not is_reward_choice
 	interaction_close_button.custom_minimum_size = Vector2(
-		280.0 if is_extraction else (360.0 if is_reward_choice else 200.0),
+		280.0 if is_extraction else (360.0 if is_reward_choice else 240.0),
 		32.0 if is_reward_choice else 44.0
 	)
 
@@ -3410,6 +3529,16 @@ func _interaction_action_texture(action: Dictionary) -> Texture2D:
 				str(state.inventory.get("active_pet_id", "")),
 				"map"
 			)
+		"shop":
+			match str(action.get("offer_type", "")):
+				"card":
+					return ArtCatalog.card_texture(
+						str(action.get("content_id", "")),
+						"skill",
+						"mimo_extraction"
+					)
+				"item":
+					return ArtCatalog.item_texture(str(action.get("content_id", "")))
 		"reward_choice":
 			match str(action.get("reward_kind", "")):
 				"card":

@@ -1136,6 +1136,58 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(record_style != null and record_style.bg_color.v < 0.3, "事件记录必须降为次级按钮")
 		_visual_assert(not screen.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
 		_visual_assert(screen.objective_step.text == "步骤 1/2", "已处理事件后必须引导下一段路线")
+	elif interaction_state in ["node_event", "node_safe_house", "node_shop"] and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		_visual_assert(current_index >= 0, "节点行动档案视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "available"
+		GameState.extraction_run_state.inventory["pending_reward_choices"] = {}
+		GameState.extraction_run_state.inventory["pending_node_reward"] = {}
+		match interaction_state:
+			"node_event":
+				GameState.extraction_run_state.board.cells[current_index]["node_type"] = "event"
+				GameState.extraction_run_state.board.cells[current_index]["payload_id"] = "mx_event_ownerless_vault"
+			"node_safe_house":
+				GameState.extraction_run_state.board.cells[current_index]["node_type"] = "safe_house"
+				GameState.extraction_run_state.player["hp"] = 40
+				GameState.extraction_run_state.inventory["cargo_items"] = []
+			"node_shop":
+				GameState.extraction_run_state.board.cells[current_index]["node_type"] = "merchant"
+				GameState.extraction_run_state.inventory["local_gold"] = 64
+		screen._refresh_all()
+		screen._open_current_node()
+		await get_tree().process_frame
+		_visual_assert(screen.interaction_panel.visible, "当前节点操作必须打开行动档案")
+		_visual_assert(screen.interaction_scrim.visible, "节点行动档案必须阻断背景地图点击")
+		var context_label: Label = screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/HeaderMeta/Context"
+		) as Label
+		var timing_label: Label = screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/HeaderMeta/Timing"
+		) as Label
+		_visual_assert(context_label != null, "节点行动档案必须固定显示节点类别")
+		_visual_assert(timing_label != null, "节点行动档案必须固定显示 Tick 规则")
+		if context_label != null and timing_label != null:
+			_visual_assert(not context_label.text.is_empty(), "节点类别不得留空")
+			_visual_assert("Tick" in timing_label.text, "行动档案首屏必须直接说明是否推进 Tick")
+		match interaction_state:
+			"node_event":
+				_visual_assert(context_label.text == "异常事件 / 风险决策", "事件行动档案必须使用稳定类别语法")
+				_visual_assert(timing_label.text == "选择不额外推进 Tick", "事件选择必须说明抵达后不再推进 Tick")
+				_visual_assert(screen.interaction_panel.size.y <= 550.0, "双选项事件不得继续占用600px高的通用弹窗")
+				_visual_assert(screen.interaction_actions_grid.columns == 2, "事件方案必须并排比较")
+				_visual_assert("方案 A" in screen.interaction_buttons[0].text, "事件选项必须使用稳定A/B标签")
+			"node_safe_house":
+				_visual_assert(context_label.text == "节点服务 / 安全屋", "安全屋行动档案必须使用稳定类别语法")
+				_visual_assert("三选一" in timing_label.text, "安全屋必须说明服务互斥")
+				_visual_assert(screen.interaction_panel.size.y <= 440.0, "三选一安全屋必须使用紧凑服务档案")
+				_visual_assert(screen.interaction_actions_grid.columns == 3, "安全屋三项服务必须同屏横向比较")
+			"node_shop":
+				_visual_assert(context_label.text == "物资交易 / 游商终端", "商店行动档案必须使用稳定类别语法")
+				_visual_assert("金币 64" in timing_label.text, "商店首屏必须常驻当前余额")
+				_visual_assert(screen.interaction_panel.size.y <= 520.0, "六项商店库存不得留下无用途的底部空区")
+				_visual_assert(screen.interaction_actions_grid.columns == 3, "商店六项库存必须形成三列两行")
 	elif interaction_state == "reward_choice" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		GameState.extraction_run_state.inventory["pending_reward_choices"] = {
@@ -1174,6 +1226,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.interaction_close_button.disabled, "战后奖励选择完成前不得跳过")
 		_visual_assert(screen.interaction_actions.size() == 3, "战后奖励视觉状态必须提供三项可比较候选")
 		_visual_assert(screen.interaction_actions_grid.columns == 3, "三选一奖励必须在同一行横向比较")
+		_visual_assert(screen.interaction_context.text == "战利结算 / 强制三选一", "战后奖励必须使用稳定结算类别")
+		_visual_assert(screen.interaction_timing.text == "选择不推进 Tick", "战后奖励必须公开选择不会推进世界")
 		_visual_assert(not screen.interaction_close_button.visible, "强制三选一不得出现伪装成第四项的关闭按钮")
 		_visual_assert(screen.interaction_scrim.visible, "强制奖励面板必须阻断背景地图点击")
 		_visual_assert(

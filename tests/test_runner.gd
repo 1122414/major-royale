@@ -1404,6 +1404,9 @@ func _test_extraction_map_scene() -> void:
 	state.board.cells[event_index]["reward_state"] = "available"
 	state.player["coord"] = movement_target.duplicate()
 	state.player["hp"] = 40
+	state.player["action_points"] = int(state.player.get("max_action_points", 18))
+	state.player["overload_stacks"] = 0
+	state.hunt["deployment_progress"] = 0
 	state.inventory["cargo_items"] = []
 	scene._refresh_all()
 	var safe_house_tick_before := int(state.world_tick)
@@ -1414,6 +1417,13 @@ func _test_extraction_map_scene() -> void:
 			safe_house_heal_index = interaction_index
 			break
 	assert(safe_house_heal_index >= 0, "可用安全屋必须提供修复生命选项")
+	assert(scene.interaction_context.text == "节点服务 / 安全屋", "安全屋行动档案必须固定显示节点类别")
+	assert("不推进 Tick" in scene.interaction_timing.text, "安全屋行动档案首屏必须公开 Tick 规则")
+	assert(scene.interaction_actions_grid.columns == 3, "安全屋三项互斥服务必须同屏横向比较")
+	assert(scene.interaction_panel.size.y <= 440.0, "安全屋不得继续使用600px高的通用弹窗")
+	assert("40 → 58 / 72" in scene.interaction_buttons[safe_house_heal_index].text, "安全屋服务必须预览生命结算前后值")
+	assert(scene.interaction_buttons[1].disabled, "满 AP 且无过载时不得允许浪费安全屋充能")
+	assert(scene.interaction_buttons[2].disabled, "部署进度为0时不得允许浪费安全屋干扰")
 	scene._select_interaction(safe_house_heal_index)
 	assert(int(state.player.get("hp", 0)) == 58, "安全屋修复生命必须立即生效")
 	assert(int(state.world_tick) == safe_house_tick_before, "安全屋服务回执不得额外推进地图 Tick")
@@ -1428,6 +1438,24 @@ func _test_extraction_map_scene() -> void:
 	if scene.tutorial_panel.visible:
 		scene._close_tutorial()
 	scene._cancel_objective_feedback()
+	state.board.cells[event_index]["node_type"] = "merchant"
+	state.inventory["local_gold"] = 20
+	scene._show_shop()
+	assert(scene.interaction_context.text == "物资交易 / 游商终端", "商店行动档案必须固定显示交易类别")
+	assert(scene.interaction_timing.text == "金币 20 · 不推进 Tick", "商店首屏必须同时显示余额与 Tick 规则")
+	assert(scene.interaction_actions_grid.columns == 3, "六项商店库存必须形成三列两行")
+	var affordable_shop_actions := 0
+	var unaffordable_shop_actions := 0
+	for shop_button in scene.interaction_buttons:
+		if not shop_button.visible:
+			continue
+		if shop_button.disabled:
+			unaffordable_shop_actions += 1
+			assert("还差" in shop_button.text, "金币不足商品必须直接显示差额")
+		else:
+			affordable_shop_actions += 1
+	assert(affordable_shop_actions > 0 and unaffordable_shop_actions > 0, "低余额商店必须区分可买与不可买商品")
+	scene._close_interaction()
 	var start_coords: Array[Array] = state.board.get_coords_by_node_type("start")
 	assert(start_coords.size() == 1, "地图状态必须保留唯一投放点")
 	var start_coord: Array = start_coords[0].duplicate()
