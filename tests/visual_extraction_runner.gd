@@ -697,6 +697,22 @@ func _validate_layout(screen: Node) -> void:
 				"聚焦推荐牌后必须同时说明鼠标/确认操作与选择原因"
 			)
 			_visual_assert(focus_owner.focus_neighbor_bottom == screen.end_turn_button.get_path(), "手牌必须能向下导航到结束回合")
+			for card_view in screen.hand_container.get_children():
+				var archetype_label := card_view.get_node_or_null("Margin/VBox/MetaRow/MajorLabel") as Label
+				var rarity_label := card_view.get_node_or_null("Margin/VBox/MetaRow/RarityLabel") as Label
+				_visual_assert(
+					archetype_label != null
+					and not ["common", "fate", "script", "trending"].any(
+						func(token: String) -> bool: return token in archetype_label.text
+					),
+					"卡牌顶部不得显示内部英文流派 ID"
+				)
+				_visual_assert(
+					archetype_label.get_theme_font_size("font_size") >= 12
+					and rarity_label != null
+					and rarity_label.get_theme_font_size("font_size") >= 12,
+					"卡牌流派与稀有度元数据不得低于12px"
+				)
 		_visual_assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":
 		var board_view := screen.get_node_or_null(

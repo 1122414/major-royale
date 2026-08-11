@@ -74,6 +74,13 @@ const MAJOR_COLORS := {
 	"feilan": Color("#FF668C"),
 }
 
+const ARCHETYPE_NAMES := {
+	"common": "基础",
+	"fate": "概率校准",
+	"script": "脚本复演",
+	"trending": "话题热榜",
+}
+
 const RARITY_NAMES := {
 	"common": "普通",
 	"advanced": "进阶",
@@ -140,7 +147,10 @@ func _refresh() -> void:
 	desc_label.text = _effective_description(_card)
 	var major_id := str(_card.major_id)
 	var major_name := str(MAJOR_NAMES.get(major_id, "通用"))
-	major_label.text = "%s · %s" % [major_name, _card.archetype] if not str(_card.archetype).is_empty() else major_name
+	var archetype_id := str(_card.archetype)
+	var archetype_name := str(ARCHETYPE_NAMES.get(archetype_id, archetype_id))
+	major_label.text = "%s · %s" % [major_name, archetype_name] if not archetype_name.is_empty() else major_name
+	major_label.tooltip_text = "牌组流派：%s" % archetype_name if not archetype_name.is_empty() else ""
 	major_label.add_theme_color_override("font_color", MAJOR_COLORS.get(major_id, UIColors.TEXT_MUTED))
 	var rarity := str(_card.get_rarity_tier())
 	rarity_label.text = RARITY_NAMES.get(rarity, rarity)
