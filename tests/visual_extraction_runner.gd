@@ -967,10 +967,22 @@ func _apply_interaction_state(screen: Node) -> void:
 	elif interaction_state == "route_compare" and screen_id == "map":
 		var route_previews: Array[Dictionary] = screen._route_choice_previews()
 		_visual_assert(route_previews.size() >= 2, "路线取舍视觉状态必须至少存在两条可执行路线")
-		var route_target: Array = route_previews[0].get("coord", [])
+		_visual_assert(screen.focus_route_coords.size() >= 2, "路线取舍视觉状态必须存在可比较的A—C候选")
+		var route_target: Array = screen.focus_route_coords[1]
 		screen._preview_target(route_target)
 		await get_tree().process_frame
 		_visual_assert(bool(screen.current_preview.get("valid", false)), "路线取舍视觉状态必须选中合法目标")
+		var route_board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		_visual_assert(
+			route_board.selected_route_coord() == route_target,
+			"步骤2/2的棋盘必须把当前预览绑定到唯一已选路线"
+		)
+		_visual_assert(
+			route_board.selected_focus_candidate_label() == "B",
+			"已选候选必须保留稳定的B标签，供连线与实心徽标共用"
+		)
 		_visual_assert(screen.dossier_decision_outcome.visible, "选中合法路线后必须显示顶部预计结果条")
 		_visual_assert("→" in screen.objective_title.text, "中央确认标题必须把目标与结果连接起来")
 		_visual_assert(

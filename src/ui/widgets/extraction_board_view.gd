@@ -157,6 +157,19 @@ func focus_candidate_label(coord: Array) -> String:
 	return ""
 
 
+func selected_route_coord() -> Array:
+	if not bool(movement_preview.get("valid", false)):
+		return []
+	var path: Array = movement_preview.get("path", [])
+	if path.is_empty():
+		return []
+	return (path[path.size() - 1] as Array).duplicate()
+
+
+func selected_focus_candidate_label() -> String:
+	return focus_candidate_label(selected_route_coord())
+
+
 func set_cursor_coord(coord: Array) -> void:
 	if board != null and board.has_active_coord(coord):
 		cursor_coord = coord.duplicate()
@@ -731,6 +744,8 @@ func _is_layout_macro_landmark(cell: Dictionary) -> bool:
 
 func _draw_links() -> void:
 	var drawn := {}
+	var selected_route: Array = selected_route_coord()
+	var has_selected_route := not selected_route.is_empty()
 	for cell in board.cells:
 		var coord: Array = cell.get("coord", [])
 		if not displayed_coord_keys.has(board.coord_key(coord)):
@@ -762,6 +777,19 @@ func _draw_links() -> void:
 					or focus_reachable_coord_keys.has(board.coord_key(coord))
 				)
 			)
+			var selected_actionable_link := (
+				focus_actionable_link
+				and has_selected_route
+				and (
+					(coord == player_coord and neighbor == selected_route)
+					or (neighbor == player_coord and coord == selected_route)
+				)
+			)
+			var alternative_focus_link := (
+				focus_actionable_link
+				and has_selected_route
+				and not selected_actionable_link
+			)
 			var primary_link := (
 				_is_primary_visual_link(coord, neighbor)
 				or _is_primary_visual_link(neighbor, coord)
@@ -790,26 +818,38 @@ func _draw_links() -> void:
 					if actionable_link
 					else (COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED)
 				)
-				draw_line(
-					start,
-					finish,
-					Color(color, 0.16 if focus_actionable_link else (0.035 if actionable_link else 0.07)),
-					7.0 if focus_actionable_link else (3.2 if actionable_link else 5.0),
-					true
+				var glow_alpha := 0.16 if focus_actionable_link else (0.035 if actionable_link else 0.07)
+				var glow_width := 7.0 if focus_actionable_link else (3.2 if actionable_link else 5.0)
+				var line_alpha := 0.96 if focus_actionable_link else (0.34 if actionable_link else 0.78)
+				var line_width := 2.6 if focus_actionable_link else (
+					1.1 if actionable_link else (1.9 if both_visited else 1.2)
 				)
-				draw_line(
-					start,
-					finish,
-					Color(color, 0.96 if focus_actionable_link else (0.34 if actionable_link else 0.78)),
-					2.6 if focus_actionable_link else (1.1 if actionable_link else (1.9 if both_visited else 1.2)),
-					true
+				var midpoint_radius := 2.6 if focus_actionable_link else 2.0
+				var midpoint_alpha := 0.94 if focus_actionable_link else (
+					0.32 if actionable_link else 0.72
 				)
+				if selected_actionable_link:
+					glow_alpha = 0.24
+					glow_width = 9.0
+					line_alpha = 1.0
+					line_width = 3.8
+					midpoint_radius = 3.2
+					midpoint_alpha = 1.0
+				elif alternative_focus_link:
+					glow_alpha = 0.045
+					glow_width = 4.2
+					line_alpha = 0.34
+					line_width = 1.15
+					midpoint_radius = 1.7
+					midpoint_alpha = 0.3
+				draw_line(start, finish, Color(color, glow_alpha), glow_width, true)
+				draw_line(start, finish, Color(color, line_alpha), line_width, true)
 				var midpoint := start.lerp(finish, 0.5)
 				draw_colored_polygon(
-					_regular_polygon(midpoint, 2.6 if focus_actionable_link else 2.0, 4, 0.0),
-					Color(color, 0.94 if focus_actionable_link else (0.32 if actionable_link else 0.72))
+					_regular_polygon(midpoint, midpoint_radius, 4, 0.0),
+					Color(color, midpoint_alpha)
 				)
-				if focus_actionable_link:
+				if selected_actionable_link or (focus_actionable_link and not has_selected_route):
 					var action_start := start if coord == player_coord else finish
 					var action_finish := finish if coord == player_coord else start
 					_draw_action_arrow(action_start, action_finish, color)
@@ -1253,6 +1293,9 @@ func _draw_cells() -> void:
 
 func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
 	var font := ThemeDB.fallback_font
+	var selected_route: Array = selected_route_coord()
+	var has_selected_route := not selected_route.is_empty()
+	var selected_focus_label := focus_candidate_label(selected_route)
 	for index in focus_reachable_coord_order.size():
 		if index >= FOCUS_CANDIDATE_LABELS.size():
 			break
@@ -1278,9 +1321,18 @@ func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
 			6,
 			PI / 6.0
 		)
-		draw_colored_polygon(badge, Color("#07151c", 0.98))
-		_draw_closed_polyline(badge, Color("#b8fff4", 0.98), 1.8)
 		var label := str(FOCUS_CANDIDATE_LABELS[index])
+		var selected := not selected_focus_label.is_empty() and label == selected_focus_label
+		var alternative := has_selected_route and not selected
+		draw_colored_polygon(
+			badge,
+			Color(COLOR_OUTER, 0.98) if selected else Color("#07151c", 0.94 if alternative else 0.98)
+		)
+		_draw_closed_polyline(
+			badge,
+			Color("#effffb", 1.0) if selected else Color("#b8fff4", 0.48 if alternative else 0.98),
+			2.4 if selected else (1.2 if alternative else 1.8)
+		)
 		var label_size := font.get_string_size(
 			label,
 			HORIZONTAL_ALIGNMENT_LEFT,
@@ -1294,7 +1346,7 @@ func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			FOCUS_CANDIDATE_BADGE_FONT_SIZE,
-			Color("#e8fffb")
+			Color("#061417") if selected else Color("#e8fffb", 0.68 if alternative else 1.0)
 		)
 
 
