@@ -823,6 +823,21 @@ func _test_extraction_map_scene() -> void:
 	scene._preview_target_from_input(first_target)
 	assert(bool(scene.current_preview.get("valid", false)), "首局推荐节点必须可执行")
 	assert(scene.objective_step.text == "步骤 2/2", "玩家主动选择节点后才可进入确认步骤")
+	assert(
+		"→" in scene.objective_title.text
+		and scene.dossier_reward_title.text in scene.objective_title.text,
+		"选中路线后中央确认标题必须把目标直接对应到预计结果"
+	)
+	assert(
+		scene.dossier_decision_outcome.visible
+		and scene.dossier_decision_outcome.text == "预计结果：%s" % scene.dossier_reward_title.text,
+		"右侧档案顶部必须在大图之前直接显示预计结果"
+	)
+	assert(
+		scene.dossier_decision_outcome.get_global_rect().end.y
+			<= scene.dossier_image.get_global_rect().position.y,
+		"预计结果必须位于档案影像之前，避免玩家先扫过大图"
+	)
 	assert(not scene.dossier_enter_button.disabled, "玩家主动选择合法节点后必须开放进入按钮")
 	var dossier_button_rect: Rect2 = scene.dossier_enter_button.get_global_rect()
 	var visible_dossier_button: Rect2 = dossier_button_rect.intersection(
@@ -848,6 +863,10 @@ func _test_extraction_map_scene() -> void:
 	if not bool(scene.current_preview.get("valid", false)):
 		assert(scene.dossier_meta.text.contains("不可达"), "远处敌方棋子不得伪装成距离0的可达节点")
 		assert(scene.dossier_enter_button.text == "当前不可达", "不可达敌人必须给出明确禁用原因")
+		assert(
+			scene.dossier_decision_outcome.text.begins_with("可达后结果："),
+			"不可达敌方的收益只能标为可达后的预期，不能伪装成本步可得"
+		)
 	var base_zoom: float = board_view.get_zoom_factor()
 	board_view.zoom_in()
 	assert(board_view.get_zoom_factor() > base_zoom, "地图应支持滚轮/键盘放大")

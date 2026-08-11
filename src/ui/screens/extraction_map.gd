@@ -98,6 +98,8 @@ var dossier_title: Label = null
 var dossier_version: Label = null
 var dossier_risk: Label = null
 var dossier_meta: Label = null
+var dossier_decision_outcome: Label = null
+var dossier_outcome_value := ""
 var dossier_image: TextureRect = null
 var dossier_section: Label = null
 var dossier_route: Label = null
@@ -407,6 +409,12 @@ func _build_archive_dossier() -> void:
 	dossier_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	meta_panel.add_child(dossier_meta)
 	column.add_child(meta_panel)
+	dossier_decision_outcome = _dossier_label("预计结果：待选择", 12, Color("#30474e"))
+	dossier_decision_outcome.custom_minimum_size = Vector2(0, 28 if compact_layout else 32)
+	dossier_decision_outcome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dossier_decision_outcome.clip_text = true
+	dossier_decision_outcome.visible = false
+	column.add_child(dossier_decision_outcome)
 	var image_title := _dossier_label("回收版本影像", 12, Color("#30474e"))
 	image_title.custom_minimum_size = Vector2(0, 16 if compact_layout else 20)
 	column.add_child(image_title)
@@ -1169,6 +1177,35 @@ func _refresh_dossier_rewards(
 	var preview := _dossier_reward_preview(node_type, cell, revealed, entity, entity_visible)
 	dossier_reward_title.text = str(preview.get("title", "节点产出"))
 	var entries: Array = preview.get("entries", [])
+	dossier_outcome_value = dossier_reward_title.text if dossier_known else ""
+	if dossier_decision_outcome != null:
+		dossier_decision_outcome.visible = dossier_known
+		if dossier_known:
+			var route_valid: bool = bool(current_preview.get("valid", false))
+			var is_current: bool = (
+				state != null
+				and dossier_coord == state.player.get("coord", [])
+			)
+			var prefix: String = "预计结果"
+			if is_current:
+				prefix = "当前处理"
+			elif not route_valid:
+				prefix = "可达后结果"
+			var outcome_accent := Color("#71858a")
+			if not entries.is_empty():
+				outcome_accent = entries[0].get("accent", outcome_accent)
+			dossier_decision_outcome.text = "%s：%s" % [prefix, dossier_outcome_value]
+			dossier_decision_outcome.add_theme_color_override(
+				"font_color",
+				outcome_accent.darkened(0.42)
+			)
+			dossier_decision_outcome.add_theme_stylebox_override(
+				"normal",
+				_response_strip_style(
+					outcome_accent,
+					Color(outcome_accent.lightened(0.78), 0.96)
+				)
+			)
 	for index in dossier_loot_frames.size():
 		var has_entry := index < entries.size()
 		dossier_loot_frames[index].visible = has_entry
@@ -1768,7 +1805,11 @@ func _refresh_objective_guide() -> void:
 			)
 		)
 		objective_step.text = "步骤 2/2"
-		objective_title.text = "%s：%s" % ["确认接战" if target_has_enemy else "确认进入", dossier_title.text]
+		objective_title.text = "%s：%s%s" % [
+			"确认接战" if target_has_enemy else "确认进入",
+			dossier_title.text,
+			" → %s" % dossier_outcome_value if not dossier_outcome_value.is_empty() else "",
+		]
 		objective_detail.text = "单击 / 确认键 · %d AP / +%d Tick · %s" % [
 			int(current_preview.get("ap_cost", 0)),
 			int(current_preview.get("world_ticks", 0)),

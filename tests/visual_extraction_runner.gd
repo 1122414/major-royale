@@ -528,6 +528,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		match interaction_state:
 			"outcome_loot":
 				_visual_assert(screen.dossier_reward_title.text == "随机1件 + 样本 + 金币", "物资节点必须说明随机与固定收益")
+				_visual_assert(screen.dossier_decision_outcome.text == "预计结果：随机1件 + 样本 + 金币", "物资节点必须在档案顶部直接显示完整预计结果")
+				_visual_assert("→ 随机1件 + 样本 + 金币" in screen.objective_title.text, "中央确认标题必须把物资目标对应到预计结果")
 				_visual_assert(visible_reward_labels == ["加速券", "路线探针", "咖啡电池", "样本+金币"], "物资节点必须展示真实掉落池")
 				_visual_assert(screen.dossier_loot_icons[0].visible and screen.dossier_loot_icons[1].visible and screen.dossier_loot_icons[2].visible, "物资节点的确定物品必须显示实物图")
 			"outcome_safe_house":
@@ -543,6 +545,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._preview_target(route_target)
 		await get_tree().process_frame
 		_visual_assert(bool(screen.current_preview.get("valid", false)), "路线取舍视觉状态必须选中合法目标")
+		_visual_assert(screen.dossier_decision_outcome.visible, "选中合法路线后必须显示顶部预计结果条")
+		_visual_assert("→" in screen.objective_title.text, "中央确认标题必须把目标与结果连接起来")
 		_visual_assert(
 			screen.dossier_route.text.contains("本步取舍")
 			and screen.dossier_route.text.contains("可执行"),
@@ -576,6 +580,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		)
 		if not bool(screen.current_preview.get("valid", false)):
 			_visual_assert(screen.dossier_route.text.contains("当前不可达"), "不可达敌方必须明确标记当前不可达")
+			_visual_assert(screen.dossier_decision_outcome.text.begins_with("可达后结果："), "不可达敌方不得把潜在收益写成本步结果")
 			_visual_assert(screen.dossier_route_arrow.text == "┄┄┄", "不可达敌方不得显示实线假连接")
 			_visual_assert(
 				screen.dossier_route_comparison.text.begins_with("替代路线：")
@@ -1094,6 +1099,14 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.contract_state != null and screen.contract_state.get_line_count() >= 2, "宏观目标轨必须用两行分离主线与合同/下一步")
 		_visual_assert(screen.contract_state.get_theme_font_size("font_size") >= 12, "宏观目标轨不得低于12px")
 		_visual_assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
+		if screen.dossier_known:
+			_visual_assert(screen.dossier_decision_outcome != null and screen.dossier_decision_outcome.visible, "选中节点后必须常驻显示预计结果")
+			_visual_assert(screen.dossier_decision_outcome.get_theme_font_size("font_size") >= 12, "预计结果摘要不得低于12px")
+			_visual_assert(
+				screen.dossier_decision_outcome.get_global_rect().end.y
+					<= screen.dossier_image.get_global_rect().position.y,
+				"预计结果必须位于档案大图之前"
+			)
 		_visual_assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
 		_visual_assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
 		_visual_assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
