@@ -145,7 +145,7 @@ func _ready() -> void:
 	tutorial_skip_button.pressed.connect(_skip_tutorial)
 	_refresh_all()
 	# 档案图谱本身就是第一层教学，不再用大弹窗遮住右侧档案；首次移动后仍会给出渐进提示。
-	action_feedback.text = "选择节点，确认后进入。"
+	action_feedback.text = "选择青色节点，确认后进入。六边形节点固定；红色五边形是会行动的敌方棋子。"
 	if not state.encounter.is_empty():
 		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
 		call_deferred("_resume_pending_encounter")
@@ -673,6 +673,15 @@ func _refresh_archive_dossier() -> void:
 	var is_revealed := dossier_known and not cell.is_empty() and bool(cell.get("revealed", false))
 	var node_type := str(cell.get("node_type", "empty")) if not cell.is_empty() else ""
 	var node_name := _node_name(node_type) if is_revealed else "未解析节点"
+	var entity: Dictionary = state.board.get_entity_at(dossier_coord) if dossier_known else {}
+	var entity_visible := (
+		not entity.is_empty()
+		and (not bool(entity.get("hidden", false)) or is_revealed)
+	)
+	var entity_name := "无已知敌方信号"
+	if entity_visible:
+		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+		entity_name = str(enemy.name) if enemy != null else str(entity.get("enemy_id", "未知信号"))
 	var is_current_node: bool = dossier_known and dossier_coord == state.player.get("coord", [])
 	var current_site: Dictionary = ExtractionSystemScript.get_site_at_coord(state, dossier_coord) if is_current_node else {}
 	var can_open_current: bool = is_current_node and (
@@ -684,59 +693,73 @@ func _refresh_archive_dossier() -> void:
 		or not state.inventory.get("pending_node_reward", {}).is_empty()
 	)
 	dossier_category.text = (
-		_node_category(node_type)
-		if is_revealed
-		else "节点档案 / 未解析"
+		"敌方棋子 / %s" % _behavior_name(str(entity.get("behavior", "")))
+		if entity_visible
+		else (_node_category(node_type) if is_revealed else "节点档案 / 未解析")
 	)
-	dossier_title.text = node_name
-	dossier_version.text = "▥ ▥▥▥　VER 7.22" if is_revealed else "未解析"
+	dossier_title.text = entity_name if entity_visible else node_name
+	dossier_version.text = (
+		"行动预告"
+		if entity_visible
+		else ("▥ ▥▥▥　VER 7.22" if is_revealed else "未解析")
+	)
 	var risk_text := "风险　"
 	if not dossier_known:
 		risk_text += "◇◇◇◇◇"
 	else:
 		var risk := str(current_preview.get("risk", "未知"))
 		risk_text += {
-			"low": "◆◇◇◇◇",
-			"medium": "◆◆◆◇◇",
-			"high": "◆◆◆◆◇",
-			"extreme": "◆◆◆◆◆",
+			"low": "◆◇◇◇◇", "低": "◆◇◇◇◇",
+			"medium": "◆◆◆◇◇", "中": "◆◆◆◇◇",
+			"high": "◆◆◆◆◇", "高": "◆◆◆◆◇",
+			"extreme": "◆◆◆◆◆", "极高": "◆◆◆◆◆",
 		}.get(risk, "◆◆◇◇◇")
 	dossier_risk.text = risk_text
 	var distance := int(current_preview.get("distance", 0))
 	var ap_cost := int(current_preview.get("ap_cost", 0))
+	var route_valid := bool(current_preview.get("valid", false))
+	var is_same_coord: bool = dossier_known and dossier_coord == state.player.get("coord", [])
 	dossier_meta.text = "距离 %s　·　消耗 %s AP\nTick +%s　·　噪声 +%s" % [
-		str(distance) if dossier_known else "—",
-		str(ap_cost) if dossier_known else "—",
-		str(int(current_preview.get("world_ticks", 0))) if dossier_known else "—",
-		str(int(current_preview.get("noise", 0))) if dossier_known else "—",
+		"0" if is_same_coord else (str(distance) if route_valid else "不可达"),
+		"0" if is_same_coord else (str(ap_cost) if route_valid else "—"),
+		"0" if is_same_coord else (str(int(current_preview.get("world_ticks", 0))) if route_valid else "—"),
+		"0" if is_same_coord else (str(int(current_preview.get("noise", 0))) if route_valid else "—"),
 	]
 	if dossier_image != null:
 		var texture_name := "battle_zero_maintenance"
-		if node_type in ["boss", "elite"]:
+		if entity_visible or node_type in ["boss", "elite"]:
 			texture_name = "battle_treasure"
 		elif node_type in ["merchant", "safe_house", "upgrade"]:
 			texture_name = "archive_hall"
 		elif node_type in ["battle", "event"]:
 			texture_name = "battle_corridor"
 		dossier_image.texture = ArtCatalog.background_texture(texture_name, PackedStringArray(["battle_corridor"]))
-	var entity: Dictionary = state.board.get_entity_at(dossier_coord) if dossier_known else {}
-	var entity_name := "无已知敌方信号"
-	if not entity.is_empty():
-		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
-		entity_name = str(enemy.name) if enemy != null else str(entity.get("enemy_id", "未知信号"))
-	dossier_section.text = _node_archive_description(
-		node_type,
-		is_revealed,
-		entity_name,
-		bool(current_preview.get("valid", false))
-	)
+	if entity_visible:
+		var next_coord: Array = entity.get("next_coord", dossier_coord)
+		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - int(state.world_tick))
+		dossier_section.text = (
+			"红色五边形是会行动的敌方棋子，脚下六边形路线节点始终固定。\n"
+			+ "%s将在 %d Tick 后执行“%s”，预告落点 %s。每次确认地图移动都会推进世界。" % [
+				entity_name,
+				remaining,
+				_behavior_name(str(entity.get("behavior", ""))),
+				str(next_coord),
+			]
+		)
+	else:
+		dossier_section.text = _node_archive_description(
+			node_type,
+			is_revealed,
+			entity_name,
+			bool(current_preview.get("valid", false))
+		)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color.WHITE if is_revealed else Color(0.55, 0.6, 0.62, 0.42)
 	dossier_route.text = "路线预览"
 	dossier_route_from.text = "◆"
 	dossier_route_from.tooltip_text = "当前位置"
-	dossier_route_to.text = "✣" if node_type in ["battle", "elite", "boss"] else "◇"
-	dossier_route_to.tooltip_text = node_name if dossier_known else "未确认目标"
+	dossier_route_to.text = "▼" if entity_visible else ("✣" if node_type in ["battle", "elite", "boss"] else "◇")
+	dossier_route_to.tooltip_text = dossier_title.text if dossier_known else "未确认目标"
 	dossier_route_arrow.text = "━━━━" if bool(current_preview.get("valid", false)) else "┄┄┄"
 	dossier_route_arrow.add_theme_color_override(
 		"font_color",
@@ -745,15 +768,16 @@ func _refresh_archive_dossier() -> void:
 		else Color("#7d8584")
 	)
 	dossier_enter_button.disabled = not bool(current_preview.get("valid", false)) and not can_open_current
-	dossier_enter_button.text = (
-		"处理当前事件"
-		if can_open_current and node_type == "event"
-		else (
-			"打开节点"
-			if can_open_current
-			else ("进入（消耗 %d AP）" % ap_cost if ap_cost > 0 else "路线未确认")
-		)
-	)
+	if can_open_current and node_type == "event":
+		dossier_enter_button.text = "处理当前事件"
+	elif can_open_current:
+		dossier_enter_button.text = "打开节点"
+	elif not route_valid:
+		dossier_enter_button.text = "当前不可达"
+	elif entity_visible:
+		dossier_enter_button.text = "接战（消耗 %d AP）" % ap_cost
+	else:
+		dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost
 
 
 func _refresh_objective_guide() -> void:
@@ -776,23 +800,32 @@ func _refresh_objective_guide() -> void:
 		objective_detail.text = "先处理脚下节点，再规划下一段路线"
 		return
 	if dossier_known and bool(current_preview.get("valid", false)):
+		var target_entity: Dictionary = state.board.get_entity_at(dossier_coord)
+		var target_has_enemy := (
+			not target_entity.is_empty()
+			and (
+				not bool(target_entity.get("hidden", false))
+				or bool(state.board.get_cell(dossier_coord).get("revealed", false))
+			)
+		)
 		var risk_name: String = str({
-			"low": "低",
-			"medium": "中",
-			"high": "高",
-			"extreme": "极高",
+			"low": "低", "低": "低",
+			"medium": "中", "中": "中",
+			"high": "高", "高": "高",
+			"extreme": "极高", "极高": "极高",
 		}.get(str(current_preview.get("risk", "medium")), "未知"))
 		objective_step.text = "步骤 2/2"
-		objective_title.text = "确认进入：%s" % dossier_title.text
-		objective_detail.text = "消耗 %d AP · 推进 %d Tick · %s风险；点击右侧“进入”" % [
+		objective_title.text = "%s：%s" % ["确认接战" if target_has_enemy else "确认进入", dossier_title.text]
+		objective_detail.text = "消耗 %d AP · 推进 %d Tick · %s风险；点击右侧“%s”" % [
 			int(current_preview.get("ap_cost", 0)),
 			int(current_preview.get("world_ticks", 0)),
 			str(risk_name),
+			"接战" if target_has_enemy else "进入",
 		]
 		return
 	objective_step.text = "步骤 1/2"
 	objective_title.text = "选择一个青色发光节点"
-	objective_detail.text = "节点位置整局固定；先比较路线，再确认进入"
+	objective_detail.text = "青色描边=当前可达；节点位置整局固定，红色五边形敌人会行动"
 
 
 func _select_target(coord: Array) -> void:

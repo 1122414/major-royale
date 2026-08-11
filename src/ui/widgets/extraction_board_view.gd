@@ -389,6 +389,7 @@ func _draw_region_legend() -> void:
 	_draw_region_tag(Vector2(10, 22), "外缘回收带", COLOR_OUTER)
 	_draw_region_tag(Vector2(172, 22), "深层噪声带", COLOR_DEEP)
 	_draw_region_tag(Vector2(334, 22), "核心污染区", COLOR_CORE)
+	_draw_mobility_legend()
 
 
 func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
@@ -406,6 +407,38 @@ func _draw_region_tag(position: Vector2, text: String, color: Color) -> void:
 		-1,
 		15,
 		Color("#dbe9ef")
+	)
+
+
+func _draw_mobility_legend() -> void:
+	var font := ThemeDB.fallback_font
+	var text := "路线节点固定　敌方棋子会行动"
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+	var rect_size := text_size + Vector2(42.0, 14.0)
+	var rect := Rect2(Vector2(size.x - rect_size.x - 10.0, 22.0), rect_size)
+	if rect.position.x < 500.0:
+		return
+	draw_rect(rect, Color("#07131f", 0.82), true)
+	draw_rect(rect, Color("#72888b", 0.34), false, 1.0)
+	var node_position := rect.position + Vector2(12.0, rect.size.y * 0.5)
+	var enemy_position := rect.position + Vector2(28.0, rect.size.y * 0.5)
+	_draw_closed_polyline(
+		_regular_polygon(node_position, 5.0, 6, PI / 6.0),
+		Color(COLOR_OUTER, 0.92),
+		1.2
+	)
+	draw_colored_polygon(
+		_regular_polygon(enemy_position, 5.2, 5, -PI * 0.5),
+		Color("#d84a54", 0.9)
+	)
+	draw_string(
+		font,
+		rect.position + Vector2(38.0, rect.size.y - 7.0),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		12,
+		Color("#c6d3d8")
 	)
 
 
@@ -663,12 +696,6 @@ func _draw_cells() -> void:
 		var revealed := bool(cell.get("revealed", false))
 		var inferred_signal := _is_inferred_signal(cell)
 		var node_type := str(cell.get("node_type", "empty"))
-		var entity: Dictionary = board.get_entity_at(coord)
-		if (
-			not entity.is_empty()
-			and (not bool(entity.get("hidden", false)) or revealed)
-		):
-			continue
 		var node_color := Color("#9187ad")
 		if revealed:
 			node_color = _node_display_color(node_type, str(cell.get("zone", "outer")))
@@ -985,8 +1012,9 @@ func _draw_entities() -> void:
 		var cell: Dictionary = board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
-		var position := _coord_to_position(coord)
-		if not map_rect.grow(32.0).has_point(position):
+		var node_position := _coord_to_position(coord)
+		var position := _entity_token_position(coord)
+		if not map_rect.grow(32.0).has_point(node_position):
 			continue
 		var color := Color("#ee5b67")
 		var enemy_id := str(entity.get("enemy_id", ""))
@@ -994,69 +1022,112 @@ func _draw_entities() -> void:
 			color = Color("#f0a83a")
 		var next_coord: Array = entity.get("next_coord", coord)
 		if next_coord.size() == 2 and next_coord != coord:
-			var next_position := _coord_to_position(next_coord)
-			draw_dashed_line(position, next_position, Color(color, 0.72), 1.6, 7.0, true, true)
-			var next_marker := _regular_polygon(next_position, 8.0, 6, PI / 6.0)
-			draw_colored_polygon(next_marker, Color(color, 0.1))
-			_draw_closed_polyline(next_marker, Color(color, 0.66), 1.2)
-		var enemy_frame := _regular_polygon(position, 17.5, 6, PI / 6.0)
-		var enemy_inner := _regular_polygon(position, 13.0, 6, PI / 6.0)
+			var next_position := _entity_token_position(next_coord)
+			var travel := next_position - position
+			var travel_distance := travel.length()
+			var selected := coord == cursor_coord
+			if selected:
+				draw_dashed_line(
+					position,
+					next_position,
+					Color(color, 0.24),
+					1.0,
+					8.0,
+					true,
+					true
+				)
+				var next_marker := _regular_polygon(next_position, 7.0, 5, -PI * 0.5)
+				draw_colored_polygon(next_marker, Color(color, 0.1))
+				_draw_closed_polyline(next_marker, Color(color, 0.66), 1.2)
+			if travel_distance > 0.01:
+				var stub_end := position + travel.normalized() * minf(64.0, travel_distance)
+				draw_dashed_line(
+					position,
+					stub_end,
+					Color(color, 0.76 if selected else 0.34),
+					1.6 if selected else 1.1,
+					6.0,
+					true,
+					true
+				)
+				var arrow_direction := travel.normalized()
+				var arrow_side := arrow_direction.rotated(PI * 0.5)
+				draw_colored_polygon(PackedVector2Array([
+					stub_end + arrow_direction * 4.0,
+					stub_end - arrow_direction * 5.0 + arrow_side * 3.5,
+					stub_end - arrow_direction * 5.0 - arrow_side * 3.5,
+				]), Color(color, 0.82 if selected else 0.48))
+		# 敌人是附着在固定节点上的移动棋子，不再复用节点六边形，也不遮住脚下节点。
+		draw_line(node_position, position, Color(color, 0.48), 1.25, true)
+		draw_circle(node_position, 2.2, Color(color, 0.86))
+		var enemy_frame := _regular_polygon(position, 12.5, 5, -PI * 0.5)
+		var enemy_inner := _regular_polygon(position, 9.0, 5, -PI * 0.5)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
-		_draw_closed_polyline(enemy_frame, color, 1.8)
-		draw_colored_polygon(enemy_inner, Color(color, 0.13))
-		_draw_closed_polyline(enemy_inner, Color(color, 0.58), 0.85)
+		_draw_closed_polyline(enemy_frame, color, 2.0)
+		draw_colored_polygon(enemy_inner, Color(color, 0.28))
+		_draw_closed_polyline(enemy_inner, Color(color, 0.72), 0.8)
 		_draw_enemy_symbol(
 			position,
 			enemy_id if not enemy_id.is_empty() else str(entity.get("behavior", "chase")),
 			color,
-			0.96
+			0.68
 		)
-		_draw_intent_icon(position + Vector2(-14, -13), str(entity.get("behavior", "")), color)
-		if coord == cursor_coord:
-			_draw_target_brackets(position, 26.0, COLOR_CURSOR)
+		_draw_intent_icon(position + Vector2(-10, -10), str(entity.get("behavior", "")), color)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			var counter_position := position + Vector2(15, -14)
+			var counter_position := position + Vector2(10, -10)
 			draw_colored_polygon(
-				_regular_polygon(counter_position, 8.0, 4, 0.0), Color("#07111c", 0.96)
+				_regular_polygon(counter_position, 6.5, 4, 0.0), Color("#07111c", 0.96)
 			)
 			draw_string(
 				ThemeDB.fallback_font,
-				counter_position + Vector2(-3.5, 4.0),
+				counter_position + Vector2(-3.2, 3.6),
 				str(remaining),
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				12,
+				10,
 				color
 			)
+
+
+func _entity_token_position(coord: Array) -> Vector2:
+	var node_position := _coord_to_position(coord)
+	var offset := Vector2(13.0, -13.0)
+	if node_position.x > size.x - 34.0:
+		offset.x = -13.0
+	if node_position.y < REGION_RAIL_HEIGHT + 34.0:
+		offset.y = 13.0
+	return node_position + offset
+
+
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
-	var frame := _regular_polygon(position, 7.0, 4, 0.0)
+	var frame := _regular_polygon(position, 5.5, 4, 0.0)
 	draw_colored_polygon(frame, Color("#07111c", 0.96))
 	_draw_closed_polyline(frame, Color(color, 0.76), 1.2)
 	match behavior:
 		"guard":
-			draw_arc(position, 5.5, PI, TAU, 8, color, 2.0, true)
-			draw_line(position + Vector2(-5, 0), position + Vector2(0, 6), color, 2.0, true)
-			draw_line(position + Vector2(5, 0), position + Vector2(0, 6), color, 2.0, true)
+			draw_arc(position, 4.0, PI, TAU, 8, color, 1.5, true)
+			draw_line(position + Vector2(-4, 0), position + Vector2(0, 4), color, 1.5, true)
+			draw_line(position + Vector2(4, 0), position + Vector2(0, 4), color, 1.5, true)
 		"chase":
 			draw_polyline(PackedVector2Array([
-				position + Vector2(-5, -5),
-				position + Vector2(3, 0),
-				position + Vector2(-5, 5),
-			]), color, 2.2, true)
+				position + Vector2(-3.5, -3.5),
+				position + Vector2(2.5, 0),
+				position + Vector2(-3.5, 3.5),
+			]), color, 1.7, true)
 		"patrol":
-			draw_arc(position, 5.5, 0.25, TAU - 0.55, 10, color, 2.0, true)
+			draw_arc(position, 4.0, 0.25, TAU - 0.55, 10, color, 1.5, true)
 			draw_colored_polygon(PackedVector2Array([
-				position + Vector2(5, -4),
-				position + Vector2(7, 1),
+				position + Vector2(3.5, -3),
+				position + Vector2(5, 1),
 				position + Vector2(1, 0),
 			]), color)
 		"loot":
 			draw_colored_polygon(PackedVector2Array([
-				position + Vector2(0, -6),
-				position + Vector2(6, 0),
-				position + Vector2(0, 6),
-				position + Vector2(-6, 0),
+				position + Vector2(0, -4),
+				position + Vector2(4, 0),
+				position + Vector2(0, 4),
+				position + Vector2(-4, 0),
 			]), color)
 		_:
 			draw_circle(position, 3.0, color)

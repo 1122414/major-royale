@@ -104,7 +104,7 @@ static func generate_into_state(
 			"reward_state": "hidden",
 			"extraction_state": "inactive",
 		})
-	_assign_content_nodes(cells, state.make_rng("map_content", 0))
+	_assign_content_nodes(cells, state.make_rng("map_content", 0), start_coord)
 
 	state.board.width = int(chosen_template.get("width", BOARD_SIZE))
 	state.board.height = int(chosen_template.get("height", BOARD_SIZE))
@@ -136,7 +136,11 @@ static func ensure_runtime_content(state: Variant) -> Dictionary:
 		return topology_result
 	var added_nodes := false
 	if state.board.get_coords_by_node_type("merchant").is_empty():
-		_assign_content_nodes(state.board.cells, state.make_rng("map_content", 0))
+		_assign_content_nodes(
+			state.board.cells,
+			state.make_rng("map_content", 0),
+			_first_coord_by_node_type(state.board, "start")
+		)
 		added_nodes = true
 	if state.extraction.get("sites", []).is_empty():
 		ExtractionSystemScript.setup_sites(
@@ -455,7 +459,11 @@ static func _contains_coord(coords: Array[Array], target: Array) -> bool:
 	return false
 
 
-static func _assign_content_nodes(cells: Array[Dictionary], rng: RandomNumberGenerator) -> void:
+static func _assign_content_nodes(
+	cells: Array[Dictionary],
+	rng: RandomNumberGenerator,
+	start_coord: Array = []
+) -> void:
 	var available_indices: Array[int] = []
 	for index in cells.size():
 		if str(cells[index].get("node_type", "")) == "empty":
@@ -474,29 +482,64 @@ static func _assign_content_nodes(cells: Array[Dictionary], rng: RandomNumberGen
 		"elite", "battle", "battle", "battle",
 	]
 	var event_index := rng.randi_range(0, NodeEconomyScript.EVENT_IDS.size() - 1)
+	# 首局第一步不能是三个无差别的空格。把一处物资和一处事件固定放进
+	# 起点相邻圈，保留总节点数量不变，让玩家开局就能比较“确定收益 / 未知选择”。
+	var opening_indices: Array[int] = []
+	if start_coord.size() == 2:
+		for cell_index in available_indices:
+			var cell_coord: Array = cells[cell_index].get("coord", [])
+			if cell_coord.size() == 2 and _distance(cell_coord, start_coord) == 1:
+				opening_indices.append(cell_index)
+	for index in range(opening_indices.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var value := opening_indices[index]
+		opening_indices[index] = opening_indices[swap_index]
+		opening_indices[swap_index] = value
+	for opening_type in ["loot", "event"]:
+		if opening_indices.is_empty():
+			break
+		var opening_cell_index: int = opening_indices.pop_back()
+		available_indices.erase(opening_cell_index)
+		assignments.erase(opening_type)
+		event_index = _apply_content_node(
+			cells,
+			opening_cell_index,
+			opening_type,
+			event_index
+		)
 	for node_type in assignments:
 		if available_indices.is_empty():
 			break
 		var cell_index: int = available_indices.pop_back()
-		cells[cell_index]["node_type"] = node_type
-		cells[cell_index]["reward_state"] = "available"
-		cells[cell_index]["terrain_tags"].append(node_type)
-		match node_type:
-			"loot":
-				cells[cell_index]["payload_id"] = "mx_loot_supply"
-			"treasure":
-				cells[cell_index]["payload_id"] = "mx_loot_treasure"
-			"event":
-				cells[cell_index]["payload_id"] = str(
-					NodeEconomyScript.EVENT_IDS[event_index % NodeEconomyScript.EVENT_IDS.size()]
-				)
-				event_index += 1
-			"teleport":
-				cells[cell_index]["payload_id"] = "mx_teleport_pair"
-			"elite":
-				cells[cell_index]["payload_id"] = "mx_nest_master"
-			"merchant":
-				cells[cell_index]["payload_id"] = "shop:%s" % _coord_key(cells[cell_index].coord)
+		event_index = _apply_content_node(cells, cell_index, node_type, event_index)
+
+
+static func _apply_content_node(
+	cells: Array[Dictionary],
+	cell_index: int,
+	node_type: String,
+	event_index: int
+) -> int:
+	cells[cell_index]["node_type"] = node_type
+	cells[cell_index]["reward_state"] = "available"
+	cells[cell_index]["terrain_tags"].append(node_type)
+	match node_type:
+		"loot":
+			cells[cell_index]["payload_id"] = "mx_loot_supply"
+		"treasure":
+			cells[cell_index]["payload_id"] = "mx_loot_treasure"
+		"event":
+			cells[cell_index]["payload_id"] = str(
+				NodeEconomyScript.EVENT_IDS[event_index % NodeEconomyScript.EVENT_IDS.size()]
+			)
+			event_index += 1
+		"teleport":
+			cells[cell_index]["payload_id"] = "mx_teleport_pair"
+		"elite":
+			cells[cell_index]["payload_id"] = "mx_nest_master"
+		"merchant":
+			cells[cell_index]["payload_id"] = "shop:%s" % _coord_key(cells[cell_index].coord)
+	return event_index
 
 
 static func _coord_key(coord: Array) -> String:

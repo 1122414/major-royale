@@ -113,6 +113,18 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.pulse_selection(destination)
 			await get_tree().create_timer(0.08).timeout
 			assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
+	elif interaction_state == "enemy" and screen_id == "map":
+		var selected_entity: Dictionary = {}
+		for entity in GameState.extraction_run_state.board.entities:
+			var cell: Dictionary = GameState.extraction_run_state.board.get_cell(entity.get("coord", []))
+			if not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false)):
+				selected_entity = entity
+				break
+		assert(not selected_entity.is_empty(), "敌方棋子视觉状态缺少可见实体")
+		screen._preview_target(selected_entity.get("coord", []))
+		await get_tree().process_frame
+		assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
+		assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
 	elif interaction_state == "tutorial" and screen_id == "map":
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame

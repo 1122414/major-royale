@@ -423,6 +423,16 @@ func _test_extraction_board_generation() -> void:
 		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
 		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
 		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
+		var start_coord: Array = state.board.get_coords_by_node_type("start")[0]
+		var opening_types := {}
+		for opening_coord in state.board.get_neighbor_coords(start_coord, true):
+			var opening_cell: Dictionary = state.board.get_cell(opening_coord)
+			if bool(opening_cell.get("revealed", false)):
+				opening_types[str(opening_cell.get("node_type", "empty"))] = true
+		assert(
+			opening_types.has("loot") and opening_types.has("event"),
+			"种子%d的首步必须同时提供已知物资与事件路线" % seed
+		)
 		for required_node_type in ["merchant", "safe_house", "upgrade", "loot", "treasure", "event", "teleport", "elite", "boss"]:
 			assert(
 				not state.board.get_coords_by_node_type(required_node_type).is_empty(),
@@ -587,6 +597,29 @@ func _test_extraction_map_scene() -> void:
 		board_view._player_icon.resource_path.ends_with("mimo_south.png"),
 		"地图角色必须使用正面朝向素材"
 	)
+	var visible_entity: Dictionary = {}
+	for entity in state.board.entities:
+		var entity_cell: Dictionary = state.board.get_cell(entity.get("coord", []))
+		if not bool(entity.get("hidden", false)) or bool(entity_cell.get("revealed", false)):
+			visible_entity = entity
+			break
+	assert(not visible_entity.is_empty(), "默认地图必须提供至少一个可识别的敌方棋子")
+	var entity_coord: Array = visible_entity.get("coord", [])
+	assert(
+		board_view._entity_token_position(entity_coord).distance_to(
+			board_view._coord_to_position(entity_coord)
+		) >= 17.0,
+		"敌方棋子必须偏置绘制，不能覆盖脚下固定节点"
+	)
+	scene._preview_target(entity_coord)
+	assert(scene.dossier_category.text.contains("敌方棋子"), "选中敌人时档案必须明确这是会行动的棋子")
+	assert(
+		scene.dossier_section.text.contains("脚下六边形路线节点始终固定"),
+		"敌方档案必须解释棋子移动与节点固定的区别"
+	)
+	if not bool(scene.current_preview.get("valid", false)):
+		assert(scene.dossier_meta.text.contains("不可达"), "远处敌方棋子不得伪装成距离0的可达节点")
+		assert(scene.dossier_enter_button.text == "当前不可达", "不可达敌人必须给出明确禁用原因")
 	var base_zoom: float = board_view.get_zoom_factor()
 	board_view.zoom_in()
 	assert(board_view.get_zoom_factor() > base_zoom, "地图应支持滚轮/键盘放大")
@@ -718,6 +751,7 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
 	assert(board_view.is_selection_feedback_active(), "单击节点必须立即显示选中反馈")
+	assert(scene.dossier_risk.text.contains("◆◇◇◇◇"), "外缘首步的中文低风险必须正确映射为一格风险")
 	assert(state.player.coord != movement_target, "单击节点只选择档案，不得立即移动玩家")
 	assert(state.world_tick == tick_before_click, "单击选择档案不得推进世界Tick")
 	board_view.grab_focus()
