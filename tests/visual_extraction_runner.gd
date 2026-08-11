@@ -1777,6 +1777,34 @@ func _validate_layout(screen: Node) -> void:
 					"720p卡牌效果是出牌决策正文，不得低于14px"
 				)
 		_visual_assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
+		var battle_reference_size := Vector2(1280.0, 720.0)
+		var expected_canvas_offset := Vector2(
+			maxf(0.0, (root_control.size.x - battle_reference_size.x) * 0.5),
+			maxf(0.0, root_control.size.y - battle_reference_size.y)
+		)
+		var arena := screen.get_node_or_null("Arena") as Control
+		var bottom_shade := screen.get_node_or_null("BottomShade") as Control
+		var deck_panel := screen.get_node_or_null("DeckPanel") as Control
+		var action_panel := screen.get_node_or_null("ActionPanel") as Control
+		_visual_assert(
+			arena != null
+			and absf(arena.position.x - expected_canvas_offset.x) <= 0.1
+			and absf(arena.size.x - battle_reference_size.x) <= 0.1,
+			"宽屏战斗必须把1280逻辑战斗画布居中，不得固定贴在左侧"
+		)
+		_visual_assert(
+			bottom_shade != null
+			and absf(bottom_shade.get_rect().end.y - root_control.size.y) <= 0.1,
+			"战斗底部对比遮罩必须覆盖到真实视口底边"
+		)
+		_visual_assert(
+			deck_panel != null
+			and action_panel != null
+			and absf(deck_panel.get_rect().end.y - (root_control.size.y - 12.0)) <= 0.1
+			and absf(action_panel.get_rect().end.y - (root_control.size.y - 12.0)) <= 0.1
+			and absf(screen.hand_container.get_rect().end.y - (root_control.size.y - 12.0)) <= 0.1,
+			"增高屏幕必须把牌组、手牌与回合操作锚定在底部安全区"
+		)
 	elif screen_id == "map":
 		var board_view := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"

@@ -9,6 +9,7 @@ const PotionCatalog := preload("res://src/logic/potion.gd")
 const ExtractionPressureSystem := preload("res://src/logic/extraction/pressure_system.gd")
 const ExtractionTutorialSystem := preload("res://src/logic/extraction/tutorial_system.gd")
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
+const BATTLE_REFERENCE_SIZE := Vector2(1280.0, 720.0)
 
 @onready var enemy_name_label: Label = $EnemyPanel/VBoxContainer/EnemyNameLabel
 @onready var enemy_hp_label: Label = $EnemyPanel/VBoxContainer/EnemyHPLabel
@@ -106,6 +107,7 @@ var _pending_outcome_impact_delay := 0.0
 var _impact_display_snapshot: Dictionary = {}
 var _initial_card_focus_assigned := false
 var _previous_hand_ids: Array[String] = []
+var _battle_content_offset := Vector2.ZERO
 
 const TARGET_CURVE_SAMPLES := 25
 
@@ -175,6 +177,8 @@ func _ready() -> void:
 	_setup_ai_native_ui(enemy_id, enemy_res)
 	_setup_battle_art(enemy_id)
 	_apply_mode_visuals()
+	resized.connect(_apply_responsive_battle_layout)
+	_apply_responsive_battle_layout()
 	_battle.request_current_ai_decision()
 
 	_update_ui()
@@ -1157,6 +1161,91 @@ func _apply_mode_visuals() -> void:
 	$ActionPanel/VBox/EndTurnButton.text = "结束回合\n敌人行动"
 
 
+func _apply_responsive_battle_layout() -> void:
+	_battle_content_offset = Vector2(
+		maxf(0.0, (size.x - BATTLE_REFERENCE_SIZE.x) * 0.5),
+		maxf(0.0, size.y - BATTLE_REFERENCE_SIZE.y)
+	)
+	var offset_x := _battle_content_offset.x
+	var bottom_offset := _battle_content_offset.y
+	var center_offset_y := bottom_offset * 0.5
+	var is_extraction := (
+		GameState.current_world_id == "meme_extraction"
+		and GameState.extraction_run_state != null
+	)
+
+	$BottomShade.offset_left = 0.0
+	$BottomShade.offset_right = size.x
+	$BottomShade.offset_top = (496.0 if is_extraction else 456.0) + bottom_offset
+	$BottomShade.offset_bottom = size.y
+	_set_horizontal_span($TopBar, 0.0 if is_extraction else 12.0, 1280.0 if is_extraction else 1268.0, offset_x)
+	_set_horizontal_span($Arena, 0.0, 1280.0, offset_x)
+	_set_horizontal_span($BuffPanel, 12.0, 205.0, offset_x)
+	_set_horizontal_span($PlayerPanel, 12.0, 276.0, offset_x)
+	_set_horizontal_span($EnemyPanel, 1018.0, 1268.0, offset_x)
+	_set_horizontal_span($MessageLabel, 300.0, 980.0, offset_x)
+	_set_horizontal_span($DefenseWindow, 332.0, 948.0, offset_x)
+	$DefenseWindow.offset_top = 300.0 + center_offset_y
+	$DefenseWindow.offset_bottom = 474.0 + center_offset_y
+	_set_horizontal_span($AIBanner, 322.0, 958.0, offset_x)
+	_set_horizontal_span($AIChatBubble, 720.0, 1006.0, offset_x)
+	_set_horizontal_span($AIProfilePanel, 12.0, 226.0, offset_x)
+	_set_horizontal_span($AIActionsPanel, 1032.0, 1268.0, offset_x)
+
+	if is_extraction:
+		_set_horizontal_span($DecisionRibbon, 390.0, 792.0, offset_x)
+		_set_horizontal_span($RelicToast, 426.0, 854.0, offset_x)
+		_set_horizontal_span($DeckPanel, 18.0, 150.0, offset_x)
+		_set_horizontal_span($ActionPanel, 1132.0, 1264.0, offset_x)
+		$DeckPanel.offset_top = 622.0 + bottom_offset
+		$DeckPanel.offset_bottom = 708.0 + bottom_offset
+		$ActionPanel.offset_top = 572.0 + bottom_offset
+		$ActionPanel.offset_bottom = 708.0 + bottom_offset
+		_set_horizontal_span(global_hunt_bar, 520.0, 720.0, offset_x)
+		_set_horizontal_span(global_hunt_value, 520.0, 720.0, offset_x)
+		_set_horizontal_span(combo_hunt_bar, 744.0, 842.0, offset_x)
+		_set_horizontal_span(combo_hunt_value, 744.0, 842.0, offset_x)
+		if _player_vitals_row != null:
+			_player_vitals_row.position.x = 174.0 + offset_x
+		if _enemy_vitals_row != null:
+			_enemy_vitals_row.position.x = 794.0 + offset_x
+		if _enemy_intent_badge != null:
+			_enemy_intent_badge.position.x = 804.0 + offset_x
+	else:
+		_set_horizontal_span($DecisionRibbon, 478.0, 802.0, offset_x)
+		_set_horizontal_span($RelicToast, 300.0, 980.0, offset_x)
+		_set_horizontal_span($DeckPanel, 12.0, 158.0, offset_x)
+		_set_horizontal_span($ActionPanel, 1128.0, 1268.0, offset_x)
+		$DeckPanel.offset_top = 480.0 + bottom_offset
+		$DeckPanel.offset_bottom = 708.0 + bottom_offset
+		$ActionPanel.offset_top = 480.0 + bottom_offset
+		$ActionPanel.offset_bottom = 708.0 + bottom_offset
+
+	_apply_hand_container_rect()
+	if _world_choice_panel != null and is_instance_valid(_world_choice_panel):
+		_world_choice_panel.position = Vector2(
+			360.0 + offset_x,
+			250.0 + center_offset_y
+		)
+
+
+func _set_horizontal_span(control: Control, left: float, right: float, offset_x: float) -> void:
+	control.offset_left = left + offset_x
+	control.offset_right = right + offset_x
+
+
+func _apply_hand_container_rect() -> void:
+	var layout := BattleHandLayout.calculate(hand_container.get_child_count())
+	var start_x := float(layout.start_x) + _battle_content_offset.x
+	var total_width := maxf(float(layout.total_width), 1.0)
+	hand_container.offset_left = start_x
+	hand_container.offset_right = start_x + total_width
+	hand_container.offset_top = (
+		500.0 if GameState.current_world_id == "meme_extraction" else 492.0
+	) + _battle_content_offset.y
+	hand_container.offset_bottom = 708.0 + _battle_content_offset.y
+
+
 func _make_hud_style(background: Color, border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
@@ -1421,16 +1510,16 @@ func _rebuild_hand() -> void:
 	var layout := BattleHandLayout.calculate(n)
 	var card_w: float = layout.card_width
 	var total_w: float = layout.total_width
-	var start_x: float = layout.start_x
+	var start_x: float = layout.start_x + _battle_content_offset.x
 	var sep: float = layout.separation
 
 	hand_container.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_container.offset_left = start_x
 	hand_container.offset_top = (
 		500.0 if GameState.current_world_id == "meme_extraction" else 492.0
-	)
+	) + _battle_content_offset.y
 	hand_container.offset_right = start_x + maxf(total_w, 1.0)
-	hand_container.offset_bottom = 708.0
+	hand_container.offset_bottom = 708.0 + _battle_content_offset.y
 
 	hand_container.add_theme_constant_override("separation", int(sep))
 	var card_views: Array[Control] = []
@@ -1550,7 +1639,10 @@ func _on_world_choice_requested(context: Dictionary) -> void:
 		_world_choice_panel.queue_free()
 	_world_choice_panel = PanelContainer.new()
 	_world_choice_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_world_choice_panel.position = Vector2(360, 250)
+	_world_choice_panel.position = Vector2(
+		360.0 + _battle_content_offset.x,
+		250.0 + _battle_content_offset.y * 0.5
+	)
 	_world_choice_panel.size = Vector2(560, 190)
 	_world_choice_panel.z_index = 20
 	add_child(_world_choice_panel)

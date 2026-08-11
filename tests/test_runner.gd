@@ -1893,6 +1893,11 @@ func _test_main_menu_entry() -> void:
 	var background := scene.get_node("PixelBackground") as SceneBackground
 	var mimo_figure := scene.get_node("MimoFigure") as TextureRect
 	assert(ProjectSettings.get_setting("application/config/name") == "模因远征", "桌面窗口标题不得继续使用旧校园游戏名")
+	assert(
+		ProjectSettings.get_setting("display/window/stretch/mode") == "canvas_items"
+		and ProjectSettings.get_setting("display/window/stretch/aspect") == "expand",
+		"PC界面必须扩展到16:10、4:3与超宽视口，不得继续缩成带黑边的16:9画布"
+	)
 	assert(background.use_linear_filter, "高清首页背景必须使用线性采样")
 	assert(mimo_figure.texture.resource_path.ends_with("mimo/key_art.png"), "首页必须使用高清完整角色立绘")
 	assert(mimo_figure.texture.get_height() >= 1500, "首页角色立绘高度必须达到高清源规格")
