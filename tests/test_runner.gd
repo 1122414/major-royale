@@ -62,8 +62,9 @@ func _ready() -> void:
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
 	assert(
-		AudioManager._sfx_placeholders.has("world_response"),
-		"地图世界响应阶段必须具有独立音效，不能只靠视觉轨迹"
+		AudioManager._sfx_placeholders.has("world_response")
+		and AudioManager._sfx_placeholders.has("extraction_tick"),
+		"地图世界响应与撤离计时阶段必须具有独立音效，不能只靠视觉轨迹"
 	)
 	_test_art_catalog_contract()
 	_test_world_package_contract()

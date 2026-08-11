@@ -601,6 +601,100 @@ func _apply_interaction_state(screen: Node) -> void:
 				is_equal_approx(float(board._world_response_progress), 1.0),
 				"减少动态效果开启后必须直接显示敌方响应终点"
 			)
+	elif interaction_state in [
+		"extraction_charging",
+		"extraction_response",
+		"extraction_reduced",
+		"extraction_ready",
+	] and screen_id == "map":
+		var with_enemy := interaction_state in ["extraction_response", "extraction_reduced"]
+		await _prepare_extraction_visual_state(screen, "charging", 1, with_enemy)
+		_visual_assert(screen.interaction_panel.visible, "撤离倒计时必须打开专属行动面板")
+		if interaction_state == "extraction_charging":
+			_visual_assert(
+				screen.interaction_title.text.contains("撤离 2/3"),
+				"坚守阶段标题必须显示撤离步骤 2/3"
+			)
+			_visual_assert(
+				screen.interaction_detail.text.contains("本次推进 1 Tick")
+				and screen.interaction_detail.text.contains("倒计时 1 → 0")
+				and screen.interaction_detail.text.contains("红棋"),
+				"撤离等待前必须同时预告 Tick、倒计时变化与敌方响应"
+			)
+			_visual_assert(
+				screen.interaction_panel.size.y <= 460.0,
+				"重复撤离操作不得继续使用遮满地图的通用大弹窗"
+			)
+			var primary := screen.interaction_buttons[0] as Button
+			_visual_assert(
+				primary.has_focus() and not primary.focus_neighbor_right.is_empty(),
+				"撤离面板必须给予主操作初始焦点并显式连接键盘邻居"
+			)
+			_visual_assert(
+				primary.text.contains("Tick 08 → 09")
+				and primary.text.contains("倒计时 1 → 0"),
+				"撤离主按钮必须在确认前写明本次 Tick 与倒计时变化"
+			)
+			_visual_assert(
+				screen.dossier_meta.text.contains("Tick +1"),
+				"撤离坚守档案必须显示真实 Tick +1 成本"
+			)
+			var movement_before := str(screen.selected_movement_id)
+			var shortcut := InputEventKey.new()
+			shortcut.keycode = KEY_2
+			shortcut.pressed = true
+			screen._unhandled_input(shortcut)
+			_visual_assert(
+				str(screen.selected_movement_id) == movement_before,
+				"模态撤离面板打开时，数字快捷键不得穿透修改背后地图"
+			)
+		else:
+			var wait_index := _find_interaction_action(screen, "extraction", "wait")
+			_visual_assert(wait_index >= 0, "坚守阶段必须提供推进下一 Tick 的主操作")
+			if interaction_state == "extraction_reduced":
+				Settings.reduced_motion = true
+			screen._select_interaction(wait_index)
+			await get_tree().create_timer(
+				0.34 if interaction_state == "extraction_response" else (0.08 if interaction_state == "extraction_reduced" else 0.3)
+			).timeout
+			if interaction_state in ["extraction_response", "extraction_reduced"]:
+				var board := screen.get_node_or_null(
+					"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+				)
+				_visual_assert(
+					screen._action_feedback_sequence_active
+					and screen.objective_step.text == "撤离计时",
+					"撤离推进后必须进入专属计时反馈，而不是静默刷新地图"
+				)
+				_visual_assert(
+					board.is_world_response_feedback_active(),
+					"撤离 Tick 中已知红棋行动必须复用世界响应动画"
+				)
+				_visual_assert(
+					screen.dossier_enter_button.disabled
+					and screen.dossier_enter_button.text.contains("正在结算"),
+					"撤离世界响应结束前，右侧下一步主按钮不得提前抢焦点"
+				)
+				if interaction_state == "extraction_reduced":
+					_visual_assert(
+						is_equal_approx(float(board._world_response_progress), 1.0),
+						"减少动态效果开启后，撤离红棋响应必须直接呈现终点"
+					)
+			else:
+				_visual_assert(
+					screen.interaction_panel.visible
+					and screen.interaction_title.text.contains("撤离 3/3"),
+					"倒计时归零后必须自动打开最终确认，不得要求再次寻找入口"
+				)
+				_visual_assert(
+					screen.interaction_buttons[0].has_focus()
+					and screen.interaction_buttons[0].text.contains("不推进 Tick"),
+					"最终确认必须获得键盘焦点并明确不会再推进世界"
+				)
+				_visual_assert(
+					screen.dossier_meta.text.contains("Tick +0"),
+					"撤离最终确认档案必须显示真实 Tick +0 成本"
+				)
 	elif interaction_state == "decision_shortlist" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.inventory["tutorial"] = {"seen_steps": [], "dismissed": true}
@@ -1191,6 +1285,101 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen.advanced_button.button_pressed = true
 		screen._toggle_advanced_config(true)
 		await get_tree().process_frame
+
+
+func _prepare_extraction_visual_state(
+	screen: Node,
+	status: String,
+	remaining_ticks: int,
+	with_enemy: bool
+) -> Dictionary:
+	var state: Variant = GameState.extraction_run_state
+	state.inventory["tutorial"] = {"seen_steps": [], "dismissed": true}
+	state.world_tick = 8
+	state.hunt["global"] = 0
+	state.hunt["deployment_progress"] = 0
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	ExtractionSystemScript.refresh_sites(state)
+	var site_index := -1
+	for index in state.extraction.get("sites", []).size():
+		if str(state.extraction.sites[index].get("reveal_rule", "")) == "tick":
+			site_index = index
+			break
+	_visual_assert(site_index >= 0, "撤离视觉状态必须存在稳定撤离点")
+	if site_index < 0:
+		return {}
+	state.extraction.sites[site_index]["status"] = status
+	var site: Dictionary = state.extraction.sites[site_index]
+	state.extraction["active_site_id"] = str(site.get("id", ""))
+	state.extraction["remaining_ticks"] = remaining_ticks
+	state.extraction["status"] = status
+	state.extraction["method"] = str(site.get("kind", "stable"))
+	state.player["coord"] = (site.get("coord", []) as Array).duplicate()
+	var site_cell_index: int = state.board.get_cell_index(state.player.get("coord", []))
+	state.board.cells[site_cell_index]["revealed"] = true
+	state.board.cells[site_cell_index]["visited"] = true
+	state.board.cells[site_cell_index]["extraction_state"] = status
+	if with_enemy:
+		_add_visual_extraction_enemy(state)
+	screen._refresh_all()
+	await get_tree().process_frame
+	screen._open_current_node()
+	await get_tree().process_frame
+	return site.duplicate(true)
+
+
+func _add_visual_extraction_enemy(state: Variant) -> void:
+	var enemy_coord: Array = []
+	var player_coord: Array = state.player.get("coord", [])
+	for candidate in state.board.get_active_coords():
+		if (
+			maxi(
+				absi(int(candidate[0]) - int(player_coord[0])),
+				absi(int(candidate[1]) - int(player_coord[1]))
+			) >= 4
+			and state.board.get_entity_at(candidate).is_empty()
+		):
+			enemy_coord = (candidate as Array).duplicate()
+			break
+	_visual_assert(not enemy_coord.is_empty(), "撤离世界响应视觉状态必须存在远端敌方落点")
+	if enemy_coord.is_empty():
+		return
+	var enemy: Resource = Config.enemies["mx_cache_hound"]
+	var entity := {
+		"id": "visual-extraction-hound",
+		"enemy_id": "mx_cache_hound",
+		"coord": enemy_coord.duplicate(),
+		"turn_order": 0,
+		"behavior": "chase",
+		"state": "chase",
+		"move_interval": int(enemy.move_interval),
+		"vision_range": int(enemy.vision_range),
+		"map_on_contact": str(enemy.map_on_contact),
+		"guard_coord": enemy_coord.duplicate(),
+		"last_known_coord": player_coord.duplicate(),
+		"memory_expire_tick": int(state.world_tick) + 4,
+		"patrol_route": [enemy_coord.duplicate()],
+		"patrol_index": 0,
+		"carried_loot": {},
+		"spawned_at_tick": 0,
+		"last_acted_tick": -1,
+		"next_action_tick": int(state.world_tick) + 1,
+		"next_coord": enemy_coord.duplicate(),
+		"hidden": false,
+	}
+	state.board.entities.append(entity)
+	var cell_index: int = state.board.get_cell_index(enemy_coord)
+	state.board.cells[cell_index]["occupied_entity_id"] = str(entity.id)
+
+
+func _find_interaction_action(screen: Node, kind: String, action_id: String) -> int:
+	for index in screen.interaction_actions.size():
+		var action: Dictionary = screen.interaction_actions[index]
+		if str(action.get("kind", "")) == kind and str(action.get("action", "")) == action_id:
+			return index
+	return -1
 
 
 func _build_screen(target: String) -> Node:

@@ -1711,12 +1711,17 @@ func _refresh_archive_dossier() -> void:
 	var ap_cost := int(current_preview.get("ap_cost", 0))
 	var route_valid := bool(current_preview.get("valid", false))
 	var is_same_coord: bool = dossier_known and dossier_coord == state.player.get("coord", [])
-	dossier_meta.text = "距离 %s　·　消耗 %s AP\nTick +%s　·　噪声 +%s" % [
-		"0" if is_same_coord else (str(distance) if route_valid else "不可达"),
-		"0" if is_same_coord else (str(ap_cost) if route_valid else "—"),
-		"0" if is_same_coord else (str(int(current_preview.get("world_ticks", 0))) if route_valid else "—"),
-		"0" if is_same_coord else (str(int(current_preview.get("noise", 0))) if route_valid else "—"),
-	]
+	if not current_site.is_empty():
+		var site_status := str(current_site.get("status", "hidden"))
+		var extraction_tick_cost := 1 if site_status in ["revealed", "charging", "contested"] else 0
+		dossier_meta.text = "距离 0　·　消耗 0 AP\nTick +%d　·　噪声 +0" % extraction_tick_cost
+	else:
+		dossier_meta.text = "距离 %s　·　消耗 %s AP\nTick +%s　·　噪声 +%s" % [
+			"0" if is_same_coord else (str(distance) if route_valid else "不可达"),
+			"0" if is_same_coord else (str(ap_cost) if route_valid else "—"),
+			"0" if is_same_coord else (str(int(current_preview.get("world_ticks", 0))) if route_valid else "—"),
+			"0" if is_same_coord else (str(int(current_preview.get("noise", 0))) if route_valid else "—"),
+		]
 	if dossier_image != null:
 		var texture_name := "battle_zero_maintenance"
 		if entity_visible or node_type in ["boss", "elite"]:
@@ -2234,12 +2239,21 @@ func _begin_action_feedback_sequence(receipt: Dictionary, has_visible_response: 
 	_action_feedback_sequence_active = true
 	board_view.set_preview({})
 	board_view.set_reachable_coords([])
-	action_feedback.text = "行动进行中：玩家正在移动。"
+	if dossier_enter_button != null:
+		dossier_enter_button.disabled = true
+		dossier_enter_button.text = str(receipt.get("locked_action_text", "正在结算…"))
+	action_feedback.text = str(receipt.get("progress_text", "行动进行中：玩家正在移动。"))
 	_set_action_feedback_phase(
-		"行动中",
-		"正在抵达 %s" % str(receipt.get("destination_name", "目标节点")),
-		"固定节点不动 · 白色玩家沿青线移动 · 红棋随后响应 Tick",
-		Color("#65d8cb")
+		str(receipt.get("action_step", "行动中")),
+		str(receipt.get(
+			"action_title",
+			"正在抵达 %s" % str(receipt.get("destination_name", "目标节点"))
+		)),
+		str(receipt.get(
+			"action_detail",
+			"固定节点不动 · 白色玩家沿青线移动 · 红棋随后响应 Tick"
+		)),
+		receipt.get("action_accent", Color("#65d8cb"))
 	)
 	if has_visible_response:
 		return
@@ -2254,15 +2268,23 @@ func _on_world_response_started(moved_count: int, deployed_count: int) -> void:
 	if not _action_feedback_sequence_active:
 		return
 	AudioManager.play_sfx("world_response")
-	action_feedback.text = "世界响应中：红棋正在按本次 Tick 行动。"
+	action_feedback.text = str(_pending_action_receipt.get(
+		"response_progress_text",
+		"世界响应中：红棋正在按本次 Tick 行动。"
+	))
+	var response_prefix := str(_pending_action_receipt.get(
+		"response_detail_prefix",
+		"固定节点不动"
+	))
 	_set_action_feedback_phase(
-		"世界响应",
-		"红棋正在行动",
-		"固定节点不动 · %d 枚红棋位移 · %d 枚红棋部署" % [
+		str(_pending_action_receipt.get("response_step", "世界响应")),
+		str(_pending_action_receipt.get("response_title", "红棋正在行动")),
+		"%s · %d 枚红棋位移 · %d 枚红棋部署" % [
+			response_prefix,
 			moved_count,
 			deployed_count,
 		],
-		Color("#ee5b67")
+		_pending_action_receipt.get("response_accent", Color("#ee5b67"))
 	)
 
 
@@ -2282,16 +2304,25 @@ func _finish_action_feedback_sequence() -> void:
 	_refresh_all()
 	action_feedback.text = str(receipt.get("action_text", "本次行动已经结算。"))
 	_show_objective_feedback(
-		"刚才结算",
-		"已抵达 %s · 世界已结算" % str(receipt.get("destination_name", "目标节点")),
+		str(receipt.get("receipt_step", "刚才结算")),
+		str(receipt.get(
+			"receipt_title",
+			"已抵达 %s · 世界已结算" % str(receipt.get("destination_name", "目标节点"))
+		)),
 		str(receipt.get("detail", "状态已经落地")),
 		receipt.get("accent", Color("#65d8cb")),
 		1.32
 	)
-	_present_post_action_resolution(str(receipt.get("node_kind", "")))
+	_present_post_action_resolution(receipt)
 
 
-func _present_post_action_resolution(node_kind: String) -> void:
+func _present_post_action_resolution(receipt: Dictionary) -> void:
+	if bool(receipt.get("reopen_extraction", false)):
+		var active_site := ExtractionSystemScript.get_active_site(state)
+		if not active_site.is_empty() and str(active_site.get("status", "")) != "complete":
+			_show_extraction_actions(active_site)
+		return
+	var node_kind := str(receipt.get("node_kind", ""))
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
 	else:
@@ -2810,7 +2841,7 @@ func _refresh_support_button() -> void:
 
 
 func _open_current_node() -> void:
-	if state == null or upgrade_panel.visible:
+	if state == null or upgrade_panel.visible or _action_feedback_sequence_active:
 		return
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
@@ -2979,10 +3010,50 @@ func _show_shop() -> void:
 
 func _show_extraction_actions(site: Dictionary) -> void:
 	var status := str(site.get("status", "hidden"))
-	var detail := "撤离不会在抵达时自动完成。当前货物估值 %d；%s。追猎达到80后可抛载估值60以上货物立即撤离。" % [
-		CargoSystemScript.total_value(state),
-		ContractSystemScript.summary(state, Config.contracts),
-	]
+	var kind_name := _extraction_kind_name(str(site.get("kind", "stable")))
+	var current_tick := int(state.world_tick)
+	var remaining := int(state.extraction.get("remaining_ticks", 0))
+	var countdown_before := int(site.get("base_ticks", 2)) if status == "revealed" else remaining
+	var countdown_after := maxi(0, countdown_before - 1)
+	var title := "%s撤离" % kind_name
+	var detail := ""
+	match status:
+		"revealed":
+			title = "撤离 1/3 · 启动信标"
+			detail = "① 启动（%s）　② 坚守 %d Tick　③ 确认带出\n本次推进 1 Tick：Tick %02d → %02d · 倒计时 %d → %d · %s\n带出估值 %d · %s\n应急抛载：追猎80且最高货物估值至少60" % [
+				kind_name,
+				int(site.get("base_ticks", 2)),
+				current_tick,
+				current_tick + 1,
+				countdown_before,
+				countdown_after,
+				_extraction_enemy_tick_forecast(),
+				CargoSystemScript.total_value(state),
+				ContractSystemScript.summary(state, Config.contracts),
+			]
+		"charging":
+			title = "撤离 2/3 · 信标坚守"
+			detail = "① 启动（%s）✓　② 坚守（剩 %d Tick）　③ 确认带出\n本次推进 1 Tick：Tick %02d → %02d · 倒计时 %d → %d · %s\n带出估值 %d · 取消不会返还已消耗进度" % [
+				kind_name,
+				remaining,
+				current_tick,
+				current_tick + 1,
+				countdown_before,
+				countdown_after,
+				_extraction_enemy_tick_forecast(),
+				CargoSystemScript.total_value(state),
+			]
+		"contested":
+			title = "撤离受阻 · %s" % kind_name
+			detail = "① 启动 ✓　② 坚守受阻　③ 确认带出\n先完成撤离点接战；胜利后保留剩余 %d Tick\n固定节点不动，战斗结束后返回本撤离点" % remaining
+		"awaiting_confirmation":
+			title = "撤离 3/3 · 最终确认"
+			detail = "① 启动 ✓　② 坚守 ✓　③ 确认带出\n倒计时已经归零；确认或暂不撤离都不推进 Tick\n带出估值 %d · %s" % [
+				CargoSystemScript.total_value(state),
+				ContractSystemScript.summary(state, Config.contracts),
+			]
+		_:
+			detail = "撤离信号尚未开放。"
 	var actions: Array[Dictionary] = []
 	match status:
 		"revealed":
@@ -2990,10 +3061,12 @@ func _show_extraction_actions(site: Dictionary) -> void:
 				"kind": "extraction",
 				"action": "start",
 				"site_id": str(site.id),
-				"text": "启动%s撤离\n等待 %d Tick%s" % [
-					_extraction_kind_name(str(site.get("kind", "stable"))),
-					int(site.get("base_ticks", 2)),
-					"；追猎+8并加速部署" if str(site.get("kind", "")) == "fast" else "",
+				"text": "启动并结算 Tick %02d → %02d\n倒计时 %d → %d · 红棋会行动%s" % [
+					current_tick,
+					current_tick + 1,
+					countdown_before,
+					countdown_after,
+					" · 追猎+8" if str(site.get("kind", "")) == "fast" else "",
 				],
 			})
 			if int(state.hunt.get("global", 0)) >= ExtractionSystemScript.EMERGENCY_HUNT_THRESHOLD:
@@ -3021,13 +3094,104 @@ func _show_extraction_actions(site: Dictionary) -> void:
 				"kind": "extraction",
 				"action": "wait",
 				"site_id": str(site.id),
-				"text": "继续等待\n剩余 %d Tick" % int(state.extraction.get("remaining_ticks", 0)),
+				"text": "推进 Tick %02d → %02d\n倒计时 %d → %d · 红棋会行动" % [
+					current_tick,
+					current_tick + 1,
+					countdown_before,
+					countdown_after,
+				],
 			})
-			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "取消撤离\n已消耗的 Tick 不返还"})
+			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "取消撤离\n不推进 Tick · 已消耗进度不返还"})
 		"awaiting_confirmation":
-			actions.append({"kind": "extraction", "action": "confirm", "site_id": str(site.id), "text": "确认带出\n成功结束本局"})
-			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "暂不撤离\n继续深入"})
-	_show_interaction("%s撤离" % _extraction_kind_name(str(site.get("kind", "stable"))), detail, actions)
+			actions.append({"kind": "extraction", "action": "confirm", "site_id": str(site.id), "text": "确认带出货物\n不推进 Tick · 成功结束本局"})
+			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "暂不撤离\n不推进 Tick · 继续深入"})
+	_show_interaction(title, detail, actions, null, "extraction")
+	interaction_close_button.text = "返回地图（不推进 Tick）"
+
+
+func _extraction_enemy_tick_forecast() -> String:
+	var known_due := 0
+	var next_tick := int(state.world_tick) + 1
+	for entity in state.board.entities:
+		var coord: Array = entity.get("coord", [])
+		var cell: Dictionary = state.board.get_cell(coord)
+		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
+			continue
+		if int(entity.get("next_action_tick", next_tick + 1)) <= next_tick:
+			known_due += 1
+	return (
+		"已知 %d 枚红棋将响应" % known_due
+		if known_due > 0
+		else "已知红棋暂无行动"
+	)
+
+
+func _play_extraction_tick_feedback(
+	result: Dictionary,
+	tick_before: int,
+	remaining_before_action: int
+) -> void:
+	var countdown: Dictionary = result.get("countdown", {})
+	var started: Dictionary = result.get("started", {})
+	var countdown_before := (
+		int(started.get("remaining_ticks", remaining_before_action))
+		if not started.is_empty()
+		else remaining_before_action
+	)
+	var countdown_after := int(countdown.get("remaining_ticks", countdown_before))
+	var tick_after := int(result.get("world_tick", tick_before + 1))
+	var ready := bool(countdown.get("ready", false)) or str(
+		state.extraction.get("status", "")
+	) == "awaiting_confirmation"
+	var visible_world_moves := _visible_world_moves(result.get("ai", {}))
+	var visible_deployed_ids := _visible_deployed_ids(result.get("deployment", {}))
+	var has_visible_response := (
+		not visible_world_moves.is_empty()
+		or not visible_deployed_ids.is_empty()
+	)
+	_refresh_all()
+	AudioManager.play_sfx("extraction_tick")
+	_begin_action_feedback_sequence({
+		"progress_text": "撤离计时中：正在结算本次世界 Tick。",
+		"action_step": "撤离计时",
+		"action_title": "信标同步 Tick %02d → %02d" % [tick_before, tick_after],
+		"action_detail": "固定节点不动 · 倒计时 %d → %d · 红棋随后响应" % [
+			countdown_before,
+			countdown_after,
+		],
+		"action_accent": Color("#efbd63"),
+		"response_progress_text": "撤离世界响应中：红棋正在按本次 Tick 行动。",
+		"response_step": "撤离计时",
+		"response_title": "撤离区红棋正在行动",
+		"response_detail_prefix": "固定节点不动 · 倒计时已推进 %d → %d" % [
+			countdown_before,
+			countdown_after,
+		],
+		"response_accent": Color("#ee5b67"),
+		"receipt_step": "撤离回执",
+		"receipt_title": (
+			"倒计时完成 · 等待最终确认"
+			if ready
+			else "撤离倒计时剩余 %d Tick" % countdown_after
+		),
+		"detail": "Tick %02d → %02d · 倒计时 %d → %d · %s" % [
+			tick_before,
+			tick_after,
+			countdown_before,
+			countdown_after,
+			"下一步：确认带出货物" if ready else "下一步：继续坚守撤离点",
+		],
+		"action_text": "撤离 Tick 已结算：%d → %d；倒计时 %d → %d。" % [
+			tick_before,
+			tick_after,
+			countdown_before,
+			countdown_after,
+		],
+		"accent": Color("#efbd63"),
+		"reopen_extraction": true,
+	}, has_visible_response)
+	board_view.play_world_response_feedback(visible_world_moves, visible_deployed_ids)
+	board_view.pulse_selection(state.player.get("coord", []))
 
 
 func _show_cargo_resolution() -> void:
@@ -3115,7 +3279,8 @@ func _show_interaction(
 	title: String,
 	detail: String,
 	actions: Array,
-	art_texture: Texture2D = null
+	art_texture: Texture2D = null,
+	layout_mode: String = ""
 ) -> void:
 	interaction_title.text = title
 	interaction_art.texture = art_texture
@@ -3130,7 +3295,10 @@ func _show_interaction(
 		if str(interaction_action.get("kind", "")) != "reward_choice":
 			reward_choice_layout = false
 			break
-	_configure_interaction_layout(reward_choice_layout)
+	var resolved_layout_mode := (
+		"reward" if reward_choice_layout else layout_mode if not layout_mode.is_empty() else "default"
+	)
+	_configure_interaction_layout(resolved_layout_mode)
 	for index in interaction_buttons.size():
 		var button := interaction_buttons[index]
 		if index >= interaction_actions.size():
@@ -3145,6 +3313,7 @@ func _show_interaction(
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = str(action.get("text", "选择"))
 		button.disabled = bool(action.get("disabled", false))
+	_wire_interaction_focus()
 	interaction_panel.visible = true
 	interaction_scrim.visible = true
 	if not interaction_actions.is_empty():
@@ -3156,20 +3325,24 @@ func _show_interaction(
 		interaction_close_button.grab_focus()
 
 
-func _configure_interaction_layout(is_reward_choice: bool) -> void:
-	interaction_panel.offset_top = -190.0 if is_reward_choice else -300.0
-	interaction_panel.offset_bottom = 190.0 if is_reward_choice else 300.0
+func _configure_interaction_layout(layout_mode: String) -> void:
+	var is_reward_choice := layout_mode == "reward"
+	var is_extraction := layout_mode == "extraction"
+	interaction_panel.offset_left = -390.0 if is_extraction else -460.0
+	interaction_panel.offset_right = 390.0 if is_extraction else 460.0
+	interaction_panel.offset_top = -210.0 if is_extraction else (-190.0 if is_reward_choice else -300.0)
+	interaction_panel.offset_bottom = 210.0 if is_extraction else (190.0 if is_reward_choice else 300.0)
 	interaction_actions_grid.columns = 3 if is_reward_choice else 2
 	interaction_actions_grid.size_flags_vertical = (
 		Control.SIZE_SHRINK_CENTER if is_reward_choice else Control.SIZE_EXPAND_FILL
 	)
 	interaction_actions_grid.add_theme_constant_override("h_separation", 10 if is_reward_choice else 4)
 	interaction_actions_grid.add_theme_constant_override("v_separation", 10 if is_reward_choice else 4)
-	interaction_detail.custom_minimum_size.y = 54.0 if is_reward_choice else 76.0
+	interaction_detail.custom_minimum_size.y = 96.0 if is_extraction else (54.0 if is_reward_choice else 76.0)
 	for button in interaction_buttons:
 		button.custom_minimum_size = Vector2(
-			270.0 if is_reward_choice else 410.0,
-			150.0 if is_reward_choice else 76.0
+			350.0 if is_extraction else (270.0 if is_reward_choice else 410.0),
+			88.0 if is_extraction else (150.0 if is_reward_choice else 76.0)
 		)
 		if is_reward_choice:
 			button.add_theme_font_size_override("font_size", 15)
@@ -3178,9 +3351,45 @@ func _configure_interaction_layout(is_reward_choice: bool) -> void:
 	interaction_close_button.flat = is_reward_choice
 	interaction_close_button.visible = not is_reward_choice
 	interaction_close_button.custom_minimum_size = Vector2(
-		360.0 if is_reward_choice else 200.0,
+		280.0 if is_extraction else (360.0 if is_reward_choice else 200.0),
 		32.0 if is_reward_choice else 44.0
 	)
+
+
+func _wire_interaction_focus() -> void:
+	var focusable: Array[Button] = []
+	for button in interaction_buttons:
+		button.focus_neighbor_left = NodePath()
+		button.focus_neighbor_right = NodePath()
+		button.focus_neighbor_top = NodePath()
+		button.focus_neighbor_bottom = NodePath()
+		button.focus_next = NodePath()
+		button.focus_previous = NodePath()
+		if button.visible and not button.disabled:
+			focusable.append(button)
+	if focusable.is_empty():
+		return
+	var column_count := maxi(1, interaction_actions_grid.columns)
+	for index in focusable.size():
+		var button := focusable[index]
+		var previous := focusable[(index - 1 + focusable.size()) % focusable.size()]
+		var next := focusable[(index + 1) % focusable.size()]
+		button.focus_previous = previous.get_path()
+		button.focus_next = next.get_path()
+		var row_start := index - index % column_count
+		var row_end := mini(focusable.size() - 1, row_start + column_count - 1)
+		button.focus_neighbor_left = focusable[maxi(row_start, index - 1)].get_path()
+		button.focus_neighbor_right = focusable[mini(row_end, index + 1)].get_path()
+		button.focus_neighbor_top = focusable[maxi(0, index - column_count)].get_path()
+		button.focus_neighbor_bottom = (
+			focusable[index + column_count].get_path()
+			if index + column_count < focusable.size()
+			else interaction_close_button.get_path()
+		)
+	if interaction_close_button.visible and not interaction_close_button.disabled:
+		interaction_close_button.focus_previous = focusable.back().get_path()
+		interaction_close_button.focus_next = focusable.front().get_path()
+		interaction_close_button.focus_neighbor_top = focusable.back().get_path()
 
 
 func _refresh_movement_art() -> void:
@@ -3334,8 +3543,11 @@ func _select_interaction(index: int) -> void:
 				)
 				_show_tutorial("node_resolved")
 		"extraction":
+			var extraction_action_id := str(action.get("action", ""))
+			var tick_before := int(state.world_tick)
+			var remaining_before := int(state.extraction.get("remaining_ticks", 0))
 			var extraction_result := GameState.resolve_extraction_action(
-				str(action.get("action", "")),
+				extraction_action_id,
 				str(action.get("site_id", ""))
 			)
 			if not bool(extraction_result.get("success", false)):
@@ -3348,15 +3560,29 @@ func _select_interaction(index: int) -> void:
 				action_feedback.text = "撤离成功：货物与合同将进入带出结算。"
 				GameState.change_screen(GameState.Screen.EXTRACTION_SUMMARY)
 				return
-			elif not countdown.is_empty():
-				action_feedback.text = "撤离倒计时继续：剩余 %d Tick%s。" % [
-					int(countdown.get("remaining_ticks", 0)),
-					"；遭到争夺" if bool(countdown.get("contested", false)) else "",
-				]
-			else:
-				action_feedback.text = "撤离状态已更新。"
+			if extraction_action_id in ["start", "wait"] and not countdown.is_empty():
+				_close_interaction()
+				_play_extraction_tick_feedback(
+					extraction_result,
+					tick_before,
+					remaining_before
+				)
+				return
+			action_feedback.text = (
+				"撤离已取消；本次未推进 Tick。"
+				if extraction_action_id == "cancel"
+				else "撤离状态已更新。"
+			)
 			_close_interaction()
 			_refresh_all()
+			if extraction_action_id == "cancel":
+				_show_objective_feedback(
+					"撤离回执",
+					"撤离流程已取消",
+					"Tick 未推进 · 已消耗的撤离进度不返还 · 可重新启动或继续深入",
+					Color("#efbd63"),
+					1.8
+				)
 		"cargo_replace":
 			var replaced := GameState.claim_extraction_node_reward(
 				"replace",
@@ -3696,6 +3922,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		get_viewport().set_input_as_handled()
 		_return_to_world_select()
+		return
+	if interaction_panel.visible:
+		# 模态面板拥有全部键盘输入；数字协议、地图移动与缩放不得穿透到背后。
+		get_viewport().set_input_as_handled()
+		return
+	if upgrade_panel.visible:
+		get_viewport().set_input_as_handled()
 		return
 	var map_pan_handled := false
 	if event is InputEventKey:

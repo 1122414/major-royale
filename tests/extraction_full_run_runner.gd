@@ -292,8 +292,11 @@ func _complete_stable_extraction(map: Node, state: Variant) -> void:
 
 
 func _select_extraction_action(map: Node, action_id: String) -> void:
-	map._open_current_node()
-	await _wait_frames(2)
+	while map._action_feedback_sequence_active:
+		await get_tree().process_frame
+	if not map.interaction_panel.visible:
+		map._open_current_node()
+		await _wait_frames(2)
 	assert(map.interaction_panel.visible, "撤离节点必须打开明确行动面板")
 	var action_index := -1
 	for index in map.interaction_actions.size():
