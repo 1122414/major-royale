@@ -1403,6 +1403,16 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		_visual_assert(screen.selected_movement_id == "mx_line_dash", "高级移动视觉态必须实际选中直线推进")
 		_visual_assert(screen.objective_step.text == "移动协议", "切换高级移动后必须显示协议确认反馈")
+		_visual_assert(
+			not screen.movement_buttons[1].disabled
+			and screen.movement_buttons[1].focus_mode == Control.FOCUS_ALL,
+			"高级移动解锁后必须恢复为可聚焦、可执行的真实选择"
+		)
+		_visual_assert(
+			not screen.movement_buttons[0].disabled
+			and "自动启用" not in screen.movement_buttons[0].text,
+			"离开首次引导后基础移动也必须恢复为可切换协议"
+		)
 	elif interaction_state == "advanced" and screen_id == "prep":
 		screen.advanced_button.button_pressed = true
 		screen._toggle_advanced_config(true)
@@ -1831,6 +1841,17 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.movement_title_label != null, "地图必须显示移动协议阶段标题")
 		_visual_assert(screen.movement_title_label.get_theme_font_size("font_size") >= 12, "移动协议标题不得低于12px")
 		_visual_assert(("首次行动" in screen.movement_title_label.text) == first_move_guided, "移动标题必须反映渐进解锁状态")
+		if first_move_guided:
+			_visual_assert(
+				screen.movement_buttons[0].disabled
+				and screen.movement_buttons[0].focus_mode == Control.FOCUS_NONE,
+				"首次只有一种移动方式时必须显示为状态条，不得伪装成可执行主按钮"
+			)
+			_visual_assert(
+				"当前协议" in screen.movement_buttons[0].text
+				and "自动启用" in screen.movement_buttons[0].text,
+				"首次移动状态条必须说明基础协议已自动启用"
+			)
 		for index in screen.movement_buttons.size():
 			var movement_button := screen.movement_buttons[index] as Button
 			var expected_movement_visible: bool = (

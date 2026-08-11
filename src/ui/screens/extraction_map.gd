@@ -1502,6 +1502,20 @@ func _movement_button_style(selected: bool, hovered: bool, disabled: bool) -> St
 	return style
 
 
+func _movement_status_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#e5ece8")
+	style.border_color = Color("#6f9f98")
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.set_corner_radius_all(1)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
+
+
 func _enter_dossier_target() -> void:
 	if _action_feedback_sequence_active:
 		return
@@ -2641,7 +2655,7 @@ func _refresh_movement_buttons() -> void:
 			available_advanced_count += 1
 	if movement_title_label != null:
 		if first_move_guided:
-			movement_title_label.text = "首次行动 · 先用基础移动"
+			movement_title_label.text = "首次行动 · 当前协议已自动启用"
 		elif available_advanced_count == 0:
 			movement_title_label.text = "移动方式 · 高级协议需道具"
 		else:
@@ -2651,27 +2665,41 @@ func _refresh_movement_buttons() -> void:
 		var pattern: Dictionary = Config.get_catalog_entry("movement", movement_id)
 		var charges := _movement_item_count(movement_id)
 		var available := index == 0 or charges > 0
+		var passive_status := first_move_guided and index == 0
 		var suffix := ""
 		if bool(pattern.get("consumes_item", false)):
 			suffix = " ×%d" % charges
 		movement_buttons[index].visible = index == 0 or (not first_move_guided and available)
 		movement_buttons[index].text = (
-			"八邻步行\n1格 · 首次推荐"
-			if first_move_guided and index == 0
+			"当前协议：八邻步行\n1格 · 自动启用"
+			if passive_status
 			else "%s%s\n%s" % [
 				compact_names[index],
 				suffix,
 				_movement_button_summary(movement_id),
 			]
 		)
-		movement_buttons[index].tooltip_text = "%d · %s\n%s" % [
-			index + 1,
-			str(pattern.get("display_name", movement_id)),
-			_movement_rule_detail(movement_id),
-		]
+		movement_buttons[index].tooltip_text = (
+			"当前协议已自动启用\n%s" % _movement_rule_detail(movement_id)
+			if passive_status
+			else "%d · %s\n%s" % [
+				index + 1,
+				str(pattern.get("display_name", movement_id)),
+				_movement_rule_detail(movement_id),
+			]
+		)
 		movement_buttons[index].disabled = (
-			bool(pattern.get("consumes_item", false))
-			and charges <= 0
+			passive_status
+			or (
+				bool(pattern.get("consumes_item", false))
+				and charges <= 0
+			)
+		)
+		movement_buttons[index].focus_mode = (
+			Control.FOCUS_NONE if passive_status else Control.FOCUS_ALL
+		)
+		movement_buttons[index].mouse_default_cursor_shape = (
+			Control.CURSOR_ARROW if passive_status else Control.CURSOR_POINTING_HAND
 		)
 		movement_buttons[index].button_pressed = movement_id == selected_movement_id
 		var selected := movement_id == selected_movement_id
@@ -2689,14 +2717,20 @@ func _refresh_movement_buttons() -> void:
 			"focus", _movement_button_style(true, true, disabled)
 		)
 		movement_buttons[index].add_theme_stylebox_override(
-			"disabled", _movement_button_style(false, false, true)
+			"disabled",
+			_movement_status_style()
+			if passive_status
+			else _movement_button_style(false, false, true)
 		)
 		movement_buttons[index].add_theme_color_override(
 			"font_color", Color("#f0f6f4") if not disabled else Color("#6f7c7d")
 		)
 		movement_buttons[index].add_theme_color_override("font_hover_color", Color.WHITE)
 		movement_buttons[index].add_theme_color_override("font_pressed_color", Color.WHITE)
-		movement_buttons[index].add_theme_color_override("font_disabled_color", Color("#6f7c7d"))
+		movement_buttons[index].add_theme_color_override(
+			"font_disabled_color",
+			Color("#294a4b") if passive_status else Color("#6f7c7d")
+		)
 	_refresh_board_reachability()
 
 
