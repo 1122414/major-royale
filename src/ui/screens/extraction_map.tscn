@@ -208,7 +208,7 @@ clip_text = true
 [node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.61, 0.76, 0.79, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 12
 text = "查看风险与代价，然后在右侧确认进入"
 clip_text = true
 

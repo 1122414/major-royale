@@ -389,6 +389,10 @@ func _draw_links() -> void:
 				bool(cell.get("revealed", false))
 				and bool(neighbor_cell.get("revealed", false))
 			)
+			var actionable_link := (
+				(coord == player_coord and reachable_coord_keys.has(board.coord_key(neighbor)))
+				or (neighbor == player_coord and reachable_coord_keys.has(board.coord_key(coord)))
+			)
 			var primary_link := (
 				_is_primary_visual_link(coord, neighbor)
 				or _is_primary_visual_link(neighbor, coord)
@@ -406,12 +410,31 @@ func _draw_links() -> void:
 					bool(cell.get("visited", false))
 					and bool(neighbor_cell.get("visited", false))
 				)
-				var color := COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED
-				draw_line(start, finish, Color(color, 0.08), 6.0, true)
-				draw_line(start, finish, Color(color, 0.86), 2.0 if both_visited else 1.35, true)
+				if not primary_link and not both_visited and not actionable_link:
+					continue
+				var color := (
+					COLOR_OUTER
+					if actionable_link
+					else (COLOR_LINK_VISITED if both_visited else COLOR_LINK_REVEALED)
+				)
+				draw_line(
+					start,
+					finish,
+					Color(color, 0.16 if actionable_link else 0.07),
+					7.0 if actionable_link else 5.0,
+					true
+				)
+				draw_line(
+					start,
+					finish,
+					Color(color, 0.96 if actionable_link else 0.78),
+					2.6 if actionable_link else (1.9 if both_visited else 1.2),
+					true
+				)
 				var midpoint := start.lerp(finish, 0.5)
 				draw_colored_polygon(
-					_regular_polygon(midpoint, 2.3, 4, 0.0), Color(color, 0.82)
+					_regular_polygon(midpoint, 2.6 if actionable_link else 2.0, 4, 0.0),
+					Color(color, 0.94 if actionable_link else 0.72)
 				)
 			elif macro_route:
 				var signal_color := _zone_color(str(cell.get("zone", "outer")))
@@ -533,7 +556,7 @@ func _draw_cells() -> void:
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
-		var radius := 18.0 if emphasized else (15.0 if revealed else (13.0 if inferred_signal else 12.0))
+		var radius := 18.0 if emphasized else (15.0 if revealed else (13.0 if inferred_signal else 10.5))
 		if selected:
 			radius += 2.0
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
@@ -561,11 +584,11 @@ func _draw_cells() -> void:
 				0.8
 			)
 		else:
-			draw_circle(position, radius, Color("#111426", 0.9))
-			draw_arc(position, radius, 0.0, TAU, 32, Color(node_color, 0.84), 1.45, true)
+			draw_circle(position, radius, Color("#111426", 0.78))
+			draw_arc(position, radius, 0.0, TAU, 32, Color(node_color, 0.58), 1.25, true)
 			var question := "?"
 			var question_size := ThemeDB.fallback_font.get_string_size(
-				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 13
+				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 12
 			)
 			draw_string(
 				ThemeDB.fallback_font,
@@ -573,8 +596,8 @@ func _draw_cells() -> void:
 				question,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				13,
-				Color(node_color, 0.9)
+				12,
+				Color(node_color, 0.7)
 			)
 		if bool(cell.get("visited", false)):
 			_draw_closed_polyline(
@@ -850,17 +873,17 @@ func _draw_entities() -> void:
 			_draw_target_brackets(position, 26.0, COLOR_CURSOR)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			var counter_position := position + Vector2(14, -13)
+			var counter_position := position + Vector2(15, -14)
 			draw_colored_polygon(
-				_regular_polygon(counter_position, 6.5, 4, 0.0), Color("#07111c", 0.96)
+				_regular_polygon(counter_position, 8.0, 4, 0.0), Color("#07111c", 0.96)
 			)
 			draw_string(
 				ThemeDB.fallback_font,
-				counter_position + Vector2(-2.5, 3),
+				counter_position + Vector2(-3.5, 4.0),
 				str(remaining),
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				9,
+				12,
 				color
 			)
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:

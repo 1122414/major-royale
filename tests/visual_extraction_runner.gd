@@ -246,6 +246,17 @@ func _validate_layout(screen: Node) -> void:
 		if interaction_state.is_empty():
 			assert("步骤 1/2" in decision_label.text, "战斗首帧必须告诉玩家先做什么")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
+	elif screen_id == "map":
+		var objective_detail := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
+		) as Label
+		assert(objective_detail != null and objective_detail.get_theme_font_size("font_size") >= 12, "720p地图行动说明不得低于12px")
+		assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
+		assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
+		assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
+		for movement_button in screen.movement_buttons:
+			assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
+			assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")
 	elif screen_id == "prep":
 		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
 		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label
