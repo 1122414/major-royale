@@ -809,9 +809,16 @@ func _validate_layout(screen: Node) -> void:
 		var advanced_button := screen.get_node_or_null("Center/Margin/VBox/RunConfig/AdvancedButton") as Button
 		var seed_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Seed") as LineEdit
 		var tester_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Tester") as LineEdit
+		var armory_button := screen.get_node_or_null("Center/Margin/VBox/Actions/ArmoryButton") as Button
 		_visual_assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
 		_visual_assert("第 2 步" in subtitle.text and "开始远征" in subtitle.text, "行前整备必须一次展示完整两步流程")
 		_visual_assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
+		_visual_assert(
+			armory_button != null
+			and "可选" in armory_button.text
+			and "直接开始" in armory_button.tooltip_text,
+			"行前整备首帧必须明确仓库是可跳过的准备路径"
+		)
 		_visual_assert(advanced_button != null and advanced_button.visible, "种子与测试编号必须保留可发现的高级入口")
 		_visual_assert(screen.protocol_buttons[0].focus_neighbor_right == screen.protocol_buttons[1].get_path(), "玩法选择必须支持横向焦点导航")
 		_visual_assert(screen.protocol_buttons[0].focus_neighbor_bottom == screen.difficulty_option.get_path(), "玩法选择必须能向下进入配置")

@@ -204,9 +204,10 @@ layout_mode = 2
 text = "← 返回"
 
 [node name="ArmoryButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(148, 42)
+custom_minimum_size = Vector2(158, 42)
 layout_mode = 2
-text = "查看仓库"
+text = "仓库（可选）"
+tooltip_text = "可选准备：不查看仓库也能直接开始标准远征。"
 
 [node name="ResumeButton" type="Button" parent="Center/Margin/VBox/Actions"]
 custom_minimum_size = Vector2(158, 42)

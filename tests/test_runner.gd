@@ -250,6 +250,15 @@ func _test_art_catalog_contract() -> void:
 		prep_view.get_node_or_null("Center/Margin/VBox/ContractConfig/ContractArt") != null,
 		"行前整备必须保留合同徽章图片槽"
 	)
+	var prep_armory_button := prep_view.get_node_or_null(
+		"Center/Margin/VBox/Actions/ArmoryButton"
+	) as Button
+	assert(
+		prep_armory_button != null
+		and "可选" in prep_armory_button.text
+		and "直接开始" in prep_armory_button.tooltip_text,
+		"行前整备必须明确仓库不是开始远征的前置步骤"
+	)
 	prep_view.free()
 	var map_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
 	var map_view := map_scene.instantiate()
