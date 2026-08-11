@@ -704,6 +704,14 @@ func _test_extraction_map_scene() -> void:
 		) >= 30.0,
 		"敌方棋子必须悬浮在脚下固定节点之外"
 	)
+	assert(
+		board_view.ENTITY_TOKEN_RADIUS >= board_view.NODE_RADIUS_UNKNOWN - 0.5,
+		"邻近敌方棋子主体不得明显小于普通未知节点，否则危险目标会退成图钉"
+	)
+	assert(
+		board_view.ENTITY_COMPACT_RADIUS >= 12.0,
+		"远端已知敌方棋子不得低于24px无标签图标下限"
+	)
 	var idle_tick_before := int(state.world_tick)
 	var idle_dossier_before: Array = scene.dossier_coord.duplicate()
 	var idle_focus_before := get_viewport().gui_get_focus_owner()

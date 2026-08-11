@@ -17,8 +17,8 @@ const WORLD_RESPONSE_TRAVEL_SECONDS := 0.34
 const WORLD_RESPONSE_HOLD_SECONDS := 0.36
 const WORLD_RESPONSE_FADE_SECONDS := 0.24
 const ENTITY_TOKEN_OFFSET := 24.0
-const ENTITY_TOKEN_RADIUS := 12.5
-const ENTITY_COMPACT_RADIUS := 9.5
+const ENTITY_TOKEN_RADIUS := 14.0
+const ENTITY_COMPACT_RADIUS := 12.0
 const ENTITY_TOKEN_MIN_SPACING := 40.0
 const ENTITY_PLAYER_MIN_SPACING := 40.0
 const ENTITY_NODE_SELECTION_MARGIN := 2.5
@@ -399,8 +399,8 @@ func _draw() -> void:
 	_refresh_displayed_coord_keys()
 	if MAP_TEXTURE != null:
 		# 保留底图的水域与晶体层次，让路线网络落在世界里，而不是浮在黑幕上。
-		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.6, 0.76, 0.9, 1.0))
-		draw_rect(world_rect, Color(0.003, 0.026, 0.052, 0.28), true)
+		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.5, 0.66, 0.8, 1.0))
+		draw_rect(world_rect, Color(0.003, 0.022, 0.046, 0.38), true)
 	_draw_map_atmosphere(world_rect)
 	_draw_region_field()
 	_draw_links()
@@ -1382,24 +1382,36 @@ func _draw_entities() -> void:
 					stub_end - arrow_direction * 5.0 + arrow_side * 3.5,
 					stub_end - arrow_direction * 5.0 - arrow_side * 3.5,
 				]), Color(color, 0.82 if selected else 0.48))
-		# 敌人悬浮在固定节点之上，以落点引线明确区分“会移动的棋子”和“不会移动的节点”。
-		draw_line(node_position, position, Color("#061019", 0.92), 4.0, true)
-		draw_line(node_position, position, Color(color, 0.78), 1.5, true)
+		# 敌人悬浮在固定节点之外；细虚线保留归属关系，但不再比棋子主体更抢眼。
+		draw_line(node_position, position, Color("#061019", 0.86), 3.0, true)
+		draw_dashed_line(
+			node_position,
+			position,
+			Color(color, 0.68),
+			1.2,
+			4.0,
+			true,
+			true
+		)
 		draw_circle(node_position, 4.2, Color("#061019", 0.94))
 		draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
 		var token_radius := ENTITY_TOKEN_RADIUS if prominent else ENTITY_COMPACT_RADIUS
+		var enemy_halo := _regular_polygon(position, token_radius + 4.0, 5, -PI * 0.5)
 		var enemy_frame := _regular_polygon(position, token_radius, 5, -PI * 0.5)
-		var enemy_inner := _regular_polygon(position, token_radius - 3.5, 5, -PI * 0.5)
-		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
-		_draw_closed_polyline(enemy_frame, Color(color, 1.0 if detailed else 0.82), 2.0 if detailed else 1.5)
-		draw_colored_polygon(enemy_inner, Color(color, 0.28 if detailed else 0.18))
-		_draw_closed_polyline(enemy_inner, Color(color, 0.72), 0.8)
+		var enemy_inner := _regular_polygon(position, token_radius - 4.0, 5, -PI * 0.5)
+		draw_colored_polygon(enemy_halo, Color(color, 0.14 if detailed else 0.07))
+		draw_colored_polygon(enemy_frame, Color("#05090f", 0.98))
+		_draw_closed_polyline(enemy_frame, Color(color, 1.0 if detailed else 0.9), 2.2 if detailed else 1.7)
+		draw_colored_polygon(enemy_inner, Color(color, 0.34 if detailed else 0.24))
+		_draw_closed_polyline(enemy_inner, Color(color, 0.82), 1.0)
 		_draw_enemy_symbol(
 			position,
 			enemy_id if not enemy_id.is_empty() else str(entity.get("behavior", "chase")),
 			color,
-			0.68 if prominent else 0.5
+			0.86 if prominent else 0.66
 		)
+		if detailed:
+			_draw_target_brackets(position, token_radius + 6.0, color.lightened(0.16))
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if detailed:
 			_draw_intent_icon(
@@ -1916,6 +1928,12 @@ func _entity_token_candidates(
 		offsets.append(Vector2(cos(angle), sin(angle)) * escape_radius)
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-(ENTITY_TOKEN_RADIUS + 3.0))
+	var safe_bottom := safe_rect.end.y
+	safe_rect.position.y = maxf(
+		safe_rect.position.y,
+		REGION_RAIL_HEIGHT + ENTITY_TOKEN_RADIUS + 4.0
+	)
+	safe_rect.size.y = maxf(0.0, safe_bottom - safe_rect.position.y)
 	var coord_key: String = board.coord_key(coord)
 	var player_position := Vector2(INF, INF)
 	if player_coord.size() == 2:
