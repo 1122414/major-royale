@@ -101,6 +101,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
 	resized.connect(_invalidate_projection)
+	mouse_exited.connect(_clear_hover_focus)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	# 地图标记应面向玩家；north 素材是背面，仅用于真实朝北移动动画。
 	_player_icon = ArtCatalog.player_map_texture("mimo_extraction", "south")
@@ -174,6 +175,26 @@ func set_cursor_coord(coord: Array) -> void:
 	if board != null and board.has_active_coord(coord):
 		cursor_coord = coord.duplicate()
 		queue_redraw()
+
+
+func reset_navigation_focus(coord: Array) -> void:
+	if board == null or not board.has_active_coord(coord):
+		return
+	cursor_coord = coord.duplicate()
+	_hovered_coord.clear()
+	if _selection_feedback_tween != null and _selection_feedback_tween.is_valid():
+		_selection_feedback_tween.kill()
+	_selection_feedback_tween = null
+	_selection_feedback_coord.clear()
+	_selection_feedback_progress = 0.0
+	queue_redraw()
+
+
+func _clear_hover_focus() -> void:
+	if _hovered_coord.is_empty():
+		return
+	_hovered_coord.clear()
+	queue_redraw()
 
 
 func pulse_selection(coord: Array) -> void:

@@ -1430,6 +1430,14 @@ func _apply_interaction_state(screen: Node) -> void:
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()
 		await get_tree().process_frame
+		var board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		_visual_assert(not screen.focus_route_coords.is_empty(), "高级移动视觉态必须先存在旧路线候选")
+		var stale_coord: Array = screen.focus_route_coords[0].duplicate()
+		screen._preview_target(stale_coord)
+		board._hovered_coord = stale_coord.duplicate()
+		board.pulse_selection(stale_coord)
 		screen._select_movement("mx_line_dash")
 		await get_tree().process_frame
 		_visual_assert(screen.selected_movement_id == "mx_line_dash", "高级移动视觉态必须实际选中直线推进")
@@ -1437,6 +1445,12 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(
 			screen.current_preview.is_empty() and not screen.dossier_known,
 			"切换移动协议后必须清空旧目标，等待玩家重新选路"
+		)
+		_visual_assert(
+			board.cursor_coord == GameState.extraction_run_state.player.get("coord", [])
+			and board._hovered_coord.is_empty()
+			and not board.is_selection_feedback_active(),
+			"切换移动协议后不得残留旧节点游标、悬停或选中脉冲"
 		)
 		_visual_assert(
 			screen.route_shortlist_panel.visible and not screen.focus_route_coords.is_empty(),

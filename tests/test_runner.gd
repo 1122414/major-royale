@@ -1045,6 +1045,21 @@ func _test_extraction_map_scene() -> void:
 			"玩家移动或世界 Tick 推进不得重排地图节点"
 		)
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
+	var stale_navigation_coord: Array = (
+		moved_cursor
+		if moved_cursor != initial_cursor
+		else state.board.get_active_coords()[0]
+	)
+	board_view.set_cursor_coord(stale_navigation_coord)
+	board_view._hovered_coord = stale_navigation_coord.duplicate()
+	board_view.pulse_selection(stale_navigation_coord)
+	board_view.reset_navigation_focus(state.player.get("coord", []))
+	assert(
+		board_view.cursor_coord == state.player.get("coord", [])
+		and board_view._hovered_coord.is_empty()
+		and not board_view.is_selection_feedback_active(),
+		"重选移动协议时必须清除旧节点游标、悬停与选中脉冲"
+	)
 	var projected_positions: Array[Vector2] = []
 	for coord in GameState.extraction_run_state.board.get_active_coords():
 		projected_positions.append(board_view._coord_to_position(coord))

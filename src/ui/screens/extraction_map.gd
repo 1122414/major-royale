@@ -1665,6 +1665,7 @@ func _select_movement(movement_id: String) -> void:
 		# 协议切换会改变整组可达节点与路线风险，旧路线档案不再是当前选择。
 		# 回到候选比较，让玩家先看重算后的 A—C，再明确选中新目标。
 		_preview_target([])
+		board_view.reset_navigation_focus(current_coord)
 		side_scroll.scroll_vertical = 0
 	_show_objective_feedback(
 		"移动协议",
