@@ -33,6 +33,9 @@ var zoom_factor := 1.0
 var pan_offset := Vector2.ZERO
 var _dragging := false
 var _drag_button := MOUSE_BUTTON_MIDDLE
+var _layout_anchor_coord: Array = []
+var _layout_normalized_cache: Dictionary = {}
+var _layout_cache_viewport_size := Vector2.ZERO
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
@@ -45,9 +48,13 @@ func _ready() -> void:
 
 
 func set_snapshot(next_board: Variant, next_player_coord: Array, next_world_tick: int = 0) -> void:
+	var board_changed: bool = board != next_board
 	board = next_board
 	player_coord = next_player_coord.duplicate()
 	world_tick = next_world_tick
+	if board_changed or _layout_anchor_coord.is_empty():
+		_layout_anchor_coord = _find_layout_anchor(next_player_coord)
+		_layout_normalized_cache.clear()
 	_projection_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	if cursor_coord.is_empty() or board == null or not board.has_active_coord(cursor_coord):
@@ -328,6 +335,10 @@ func _refresh_displayed_coord_keys() -> void:
 func _is_macro_landmark(cell: Dictionary) -> bool:
 	if bool(cell.get("revealed", false)):
 		return false
+	return _is_layout_macro_landmark(cell)
+
+
+func _is_layout_macro_landmark(cell: Dictionary) -> bool:
 	var coord: Array = cell.get("coord", [])
 	if coord.size() != 2:
 		return false
@@ -901,8 +912,7 @@ func _coord_at_position(position: Vector2) -> Array:
 func _coord_to_position(coord: Array) -> Vector2:
 	var metrics := _projection_metrics()
 	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
-	var normalized := _presentation_normalized_coord(coord, metrics)
-	normalized = _apply_visual_separation(coord, normalized, metrics)
+	var normalized := _stable_normalized_coord(coord, metrics)
 	return _transform_point(rect.position + normalized * rect.size, rect.get_center())
 
 
@@ -914,71 +924,98 @@ func _presentation_normalized_coord(coord: Array, metrics: Dictionary) -> Vector
 		(float(coord[1]) - minimum.y) / span.y
 	)
 	normalized = _warp_normalized_coord(normalized, coord)
-	if player_coord.size() == 2:
-		var player_normalized := Vector2(
-			(float(player_coord[0]) - minimum.x) / span.x,
-			(float(player_coord[1]) - minimum.y) / span.y
+	if _layout_anchor_coord.size() == 2:
+		var anchor_normalized := Vector2(
+			(float(_layout_anchor_coord[0]) - minimum.x) / span.x,
+			(float(_layout_anchor_coord[1]) - minimum.y) / span.y
 		)
-		player_normalized = _warp_normalized_coord(player_normalized, player_coord)
-		normalized = _focus_player_cluster(normalized, player_normalized)
+		anchor_normalized = _warp_normalized_coord(anchor_normalized, _layout_anchor_coord)
+		normalized = _focus_layout_cluster(normalized, anchor_normalized)
 	return normalized
 
 
-func _apply_visual_separation(
-	coord: Array,
-	normalized: Vector2,
-	metrics: Dictionary
-) -> Vector2:
-	if board == null or coord == player_coord or not displayed_coord_keys.has(board.coord_key(coord)):
-		return normalized
-	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
-	var own_clearance := _visual_clearance(coord)
-	var push := Vector2.ZERO
-	for other_coord in board.get_active_coords():
-		if other_coord == coord or not displayed_coord_keys.has(board.coord_key(other_coord)):
-			continue
-		var other_normalized := _presentation_normalized_coord(other_coord, metrics)
-		var delta_pixels := (normalized - other_normalized) * rect.size
-		var distance := delta_pixels.length()
-		var minimum_distance := own_clearance + _visual_clearance(other_coord)
-		if distance >= minimum_distance:
-			continue
-		var direction := delta_pixels.normalized()
-		if distance < 0.01:
-			var angle := float(absi(hash(board.coord_key(coord)))) * 0.001
-			direction = Vector2(cos(angle), sin(angle))
-		var factor := 1.0 if other_coord == player_coord else 0.55
-		push += direction * (minimum_distance - distance) * factor
-	push = push.limit_length(48.0)
-	var separated := normalized + Vector2(
-		push.x / maxf(1.0, rect.size.x),
-		push.y / maxf(1.0, rect.size.y)
+func _stable_normalized_coord(coord: Array, metrics: Dictionary) -> Vector2:
+	_ensure_layout_cache(metrics)
+	return _layout_normalized_cache.get(
+		board.coord_key(coord),
+		_presentation_normalized_coord(coord, metrics)
 	)
-	return Vector2(clampf(separated.x, 0.015, 0.985), clampf(separated.y, 0.015, 0.985))
+
+
+func _ensure_layout_cache(metrics: Dictionary) -> void:
+	if (
+		board == null
+		or (
+			not _layout_normalized_cache.is_empty()
+			and _layout_cache_viewport_size == size
+		)
+	):
+		return
+	_layout_normalized_cache.clear()
+	_layout_cache_viewport_size = size
+	var rect: Rect2 = metrics.get("rect", Rect2(Vector2.ZERO, size))
+	var coords: Array[Array] = board.get_active_coords()
+	for coord in coords:
+		_layout_normalized_cache[board.coord_key(coord)] = _presentation_normalized_coord(
+			coord, metrics
+		)
+	# 所有节点共同让位，避免单点推开造成互相穿插；固定迭代次数保证同一棋盘结果可复现。
+	for _iteration in 12:
+		var pushes := {}
+		for first_index in coords.size():
+			var first_coord: Array = coords[first_index]
+			var first_key: String = board.coord_key(first_coord)
+			var first_position: Vector2 = _layout_normalized_cache.get(first_key, Vector2.ZERO)
+			for second_index in range(first_index + 1, coords.size()):
+				var second_coord: Array = coords[second_index]
+				var second_key: String = board.coord_key(second_coord)
+				var second_position: Vector2 = _layout_normalized_cache.get(
+					second_key, Vector2.ZERO
+				)
+				var delta_pixels := (first_position - second_position) * rect.size
+				var distance := delta_pixels.length()
+				var minimum_distance := (
+					_visual_clearance(first_coord) + _visual_clearance(second_coord)
+				)
+				if distance >= minimum_distance:
+					continue
+				var direction := delta_pixels.normalized()
+				if distance < 0.01:
+					var angle := float(absi(hash("%s>%s" % [first_key, second_key]))) * 0.001
+					direction = Vector2(cos(angle), sin(angle))
+				var correction := direction * (minimum_distance - distance) * 0.52
+				pushes[first_key] = (pushes.get(first_key, Vector2.ZERO) as Vector2) + correction
+				pushes[second_key] = (pushes.get(second_key, Vector2.ZERO) as Vector2) - correction
+		for coord in coords:
+			var key: String = board.coord_key(coord)
+			var position: Vector2 = _layout_normalized_cache.get(key, Vector2.ZERO)
+			var push: Vector2 = pushes.get(key, Vector2.ZERO)
+			position += Vector2(
+				push.x / maxf(1.0, rect.size.x),
+				push.y / maxf(1.0, rect.size.y)
+			)
+			_layout_normalized_cache[key] = Vector2(
+				clampf(position.x, 0.02, 0.98),
+				clampf(position.y, 0.02, 0.98)
+			)
 
 
 func _visual_clearance(coord: Array) -> float:
-	if coord == player_coord:
-		return 27.0
-	if coord == cursor_coord:
-		return 25.0
 	var cell: Dictionary = board.get_cell(coord)
-	var entity: Dictionary = board.get_entity_at(coord)
-	if not entity.is_empty() and (
-		not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))
-	):
+	var node_type := str(cell.get("node_type", "empty"))
+	if node_type in ["battle", "elite", "boss", "exit_candidate"]:
 		return 22.0
-	if bool(cell.get("revealed", false)):
+	if node_type not in ["empty", "core"]:
 		return 19.0
-	if _is_inferred_signal(cell):
+	if _is_layout_macro_landmark(cell):
 		return 16.0
-	return 15.0
+	return 12.0
 
 
-func _focus_player_cluster(normalized: Vector2, player_normalized: Vector2) -> Vector2:
-	# 只重排视觉坐标：玩家附近的可行动簇被拉到画面中心，远端拓扑仍保留原位置。
+func _focus_layout_cluster(normalized: Vector2, anchor_normalized: Vector2) -> Vector2:
+	# 以开局投放点为永久布局锚点。玩家移动、游标选择和敌人行动都不得重排地图。
 	var focal_point := Vector2(0.5, 0.54)
-	var local := normalized - player_normalized
+	var local := normalized - anchor_normalized
 	var distance := local.length()
 	var centered := focal_point + Vector2(-local.x, local.y) * 1.65
 	var influence := 1.0 - smoothstep(0.28, 0.72, distance)
@@ -988,6 +1025,17 @@ func _focus_player_cluster(normalized: Vector2, player_normalized: Vector2) -> V
 	focused.y -= right_fold * 0.14
 	focused.y = 0.5 + (focused.y - 0.5) * 1.18
 	return Vector2(clampf(focused.x, 0.015, 0.985), clampf(focused.y, 0.015, 0.985))
+
+
+func _find_layout_anchor(fallback: Array) -> Array:
+	if board != null:
+		for cell in board.cells:
+			if (
+				bool(cell.get("active", false))
+				and str(cell.get("node_type", "")) == "start"
+			):
+				return (cell.get("coord", []) as Array).duplicate()
+	return fallback.duplicate()
 
 
 func _warp_normalized_coord(normalized: Vector2, coord: Array) -> Vector2:
@@ -1182,7 +1230,8 @@ func _projection_metrics() -> Dictionary:
 	)
 	var horizontal_padding := clampf(size.x * 0.07, 44.0, 78.0)
 	var top_padding := REGION_RAIL_HEIGHT + 20.0
-	var bottom_padding := 54.0
+	# 底部为“下一步”行动条留出安全区，任何节点都不得被引导信息盖住。
+	var bottom_padding := 78.0
 	var rect := Rect2(
 		Vector2(horizontal_padding, top_padding),
 		Vector2(
@@ -1232,5 +1281,6 @@ func _draw_closed_polyline(points: PackedVector2Array, color: Color, width: floa
 
 func _invalidate_projection() -> void:
 	_projection_cache.clear()
+	_layout_normalized_cache.clear()
 	pan_offset = _clamp_pan(pan_offset)
 	queue_redraw()

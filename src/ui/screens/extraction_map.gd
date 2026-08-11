@@ -29,6 +29,10 @@ const MOVEMENT_ITEM_IDS := {
 @onready var state_label: Label = $Margin/VBox/Header/RunState
 @onready var world_texture: TextureRect = $WorldTexture
 @onready var board_view: Control = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView
+@onready var objective_ribbon: PanelContainer = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon
+@onready var objective_step: Label = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Step
+@onready var objective_title: Label = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Title
+@onready var objective_detail: Label = $Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail
 @onready var template_label: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Template
 @onready var protocol_badge: PanelContainer = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge
 @onready var protocol_badge_text: Label = $Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/ProtocolBadge/BadgeText
@@ -162,7 +166,6 @@ func _ready() -> void:
 	):
 		call_deferred("_show_cargo_resolution")
 	board_view.grab_focus()
-	_preview_target(_initial_dossier_coord())
 
 
 func _fit_side_dossier_height() -> void:
@@ -601,6 +604,7 @@ func _preview_target(coord: Array) -> void:
 		dossier_known = false
 		dossier_coord = coord.duplicate()
 		_refresh_archive_dossier()
+		_refresh_objective_guide()
 		return
 	dossier_coord = coord.duplicate()
 	dossier_known = true
@@ -645,6 +649,7 @@ func _preview_target(coord: Array) -> void:
 		_path_mode_name(str(current_preview.get("path_mode", "trace"))),
 	]
 	_refresh_archive_dossier()
+	_refresh_objective_guide()
 
 
 func _refresh_archive_dossier() -> void:
@@ -735,6 +740,45 @@ func _refresh_archive_dossier() -> void:
 			else ("进入（消耗 %d AP）" % ap_cost if ap_cost > 0 else "路线未确认")
 		)
 	)
+
+
+func _refresh_objective_guide() -> void:
+	if objective_ribbon == null or state == null:
+		return
+	objective_ribbon.visible = true
+	if not state.inventory.get("pending_reward_choices", {}).is_empty():
+		objective_step.text = "必须处理"
+		objective_title.text = "选择一项回收奖励"
+		objective_detail.text = "完成奖励选择后，地图行动才会继续"
+		return
+	if not state.inventory.get("pending_node_reward", {}).is_empty():
+		objective_step.text = "必须处理"
+		objective_title.text = "整理待装货物"
+		objective_detail.text = "货舱已满或奖励待确认，先决定携带或放弃"
+		return
+	if node_action_button.visible and not node_action_button.disabled:
+		objective_step.text = "当前节点"
+		objective_title.text = node_action_button.text
+		objective_detail.text = "先处理脚下节点，再规划下一段路线"
+		return
+	if dossier_known and bool(current_preview.get("valid", false)):
+		var risk_name: String = str({
+			"low": "低",
+			"medium": "中",
+			"high": "高",
+			"extreme": "极高",
+		}.get(str(current_preview.get("risk", "medium")), "未知"))
+		objective_step.text = "步骤 2/2"
+		objective_title.text = "确认进入：%s" % dossier_title.text
+		objective_detail.text = "消耗 %d AP · 推进 %d Tick · %s风险；点击右侧“进入”" % [
+			int(current_preview.get("ap_cost", 0)),
+			int(current_preview.get("world_ticks", 0)),
+			str(risk_name),
+		]
+		return
+	objective_step.text = "步骤 1/2"
+	objective_title.text = "选择一个青色发光节点"
+	objective_detail.text = "节点位置整局固定；先比较路线，再确认进入"
 
 
 func _select_target(coord: Array) -> void:
@@ -890,8 +934,14 @@ func _refresh_all() -> void:
 	_refresh_support_button()
 	_refresh_node_action()
 	_refresh_movement_buttons()
-	_preview_target(board_view.cursor_coord)
+	var recommended_coord: Array = (
+		state.player.get("coord", []).duplicate()
+		if node_action_button.visible and not node_action_button.disabled
+		else _initial_dossier_coord()
+	)
+	_preview_target(recommended_coord)
 	_refresh_archive_dossier()
+	_refresh_objective_guide()
 	_maybe_show_extraction_tutorial()
 
 

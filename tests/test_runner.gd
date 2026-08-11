@@ -592,6 +592,9 @@ func _test_extraction_map_scene() -> void:
 	board_view.zoom_out()
 	board_view.reset_view()
 	assert(is_equal_approx(board_view.get_zoom_factor(), 1.0), "地图应支持一键复位视野")
+	var stable_layout_positions := {}
+	for coord in state.board.get_active_coords():
+		stable_layout_positions[state.board.coord_key(coord)] = board_view._coord_to_position(coord)
 	var initial_cursor: Array = board_view.cursor_coord.duplicate()
 	var initial_cursor_position: Vector2 = board_view._coord_to_position(initial_cursor)
 	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
@@ -602,6 +605,24 @@ func _test_extraction_map_scene() -> void:
 			board_view._coord_to_position(moved_cursor).x > initial_cursor_position.x,
 			"视觉重投影后，向右输入仍必须选择画面右侧节点"
 		)
+	board_view.set_reachable_coords(state.board.get_neighbor_coords(state.player.get("coord", []), true))
+	for coord in state.board.get_active_coords():
+		assert(
+			board_view._coord_to_position(coord).distance_to(
+				stable_layout_positions[state.board.coord_key(coord)]
+			) <= 0.01,
+			"切换游标或可达高亮不得移动地图节点"
+		)
+	var simulated_player_coord: Array = moved_cursor if moved_cursor != initial_cursor else [5, 5]
+	board_view.set_snapshot(state.board, simulated_player_coord, state.world_tick + 1)
+	for coord in state.board.get_active_coords():
+		assert(
+			board_view._coord_to_position(coord).distance_to(
+				stable_layout_positions[state.board.coord_key(coord)]
+			) <= 0.01,
+			"玩家移动或世界 Tick 推进不得重排地图节点"
+		)
+	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
 	var projected_positions: Array[Vector2] = []
 	for coord in GameState.extraction_run_state.board.get_active_coords():
 		projected_positions.append(board_view._coord_to_position(coord))
@@ -631,6 +652,24 @@ func _test_extraction_map_scene() -> void:
 			break
 		route_columns[column] = position.x
 	assert(has_organic_offset, "81点路线投影必须打破僵硬方格排列")
+	board_view._refresh_displayed_coord_keys()
+	var displayed_positions: Array[Vector2] = []
+	for coord in state.board.get_active_coords():
+		if board_view.displayed_coord_keys.has(state.board.coord_key(coord)):
+			displayed_positions.append(board_view._coord_to_position(coord))
+	var minimum_node_spacing := INF
+	for first_index in displayed_positions.size():
+		for second_index in range(first_index + 1, displayed_positions.size()):
+			minimum_node_spacing = minf(
+				minimum_node_spacing,
+				displayed_positions[first_index].distance_to(displayed_positions[second_index])
+			)
+	assert(minimum_node_spacing >= 24.0, "可见地图节点不得堆叠，最小间距 %.2f" % minimum_node_spacing)
+	var objective_ribbon := scene.get_node(
+		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon"
+	) as Control
+	var objective_title := objective_ribbon.get_node("Margin/Row/Copy/Title") as Label
+	assert(objective_ribbon.visible and not objective_title.text.is_empty(), "地图首帧必须显示唯一的下一步行动")
 	var tutorial_panel := scene.tutorial_panel as Control
 	assert(tutorial_panel.get_parent().name == "SideVBox", "教学卡必须收进右侧滚动栏，不得覆盖地图")
 	var board_rect: Rect2 = board_view.get_global_rect()
