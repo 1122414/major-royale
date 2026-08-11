@@ -463,20 +463,40 @@ func _refresh_compact_combat_hud() -> void:
 	_enemy_intent_badge.add_theme_stylebox_override("panel", badge_style)
 	_enemy_intent_value.add_theme_color_override("font_color", accent)
 	_enemy_intent_title.text = "敌方下一步 · %s" % _battle.enemy.display_name
-	_enemy_intent_value.text = "%s  %s" % [_intent_glyph(intent_id), _intent_short_name(intent_id)]
-	_enemy_intent_detail.text = intent_text
+	_enemy_intent_value.text = (
+		"%s  %s · %d 伤害" % [
+			_intent_glyph(intent_id),
+			_intent_short_name(intent_id),
+			int(preview.get("incoming_damage", 0)),
+		]
+		if is_attack
+		else "%s  %s" % [_intent_glyph(intent_id), _intent_short_name(intent_id)]
+	)
 	var response_type := str(_impact_display_snapshot.get(
 		"intent_response_type", _battle.get_intent_response_type()
 	))
 	var response_name := str({"attack": "攻击", "defense": "防御", "control": "控制"}.get(response_type, "任意"))
 	if is_attack:
-		_enemy_intent_hint.text = "预计失去 %d 生命 · 建议【%s】" % [
-			int(preview.get("hp_loss", 0)),
-			response_name,
-		]
+		var shield_absorbed := int(preview.get("shield_absorbed", 0))
+		var hp_loss := int(preview.get("hp_loss", 0))
+		_enemy_intent_detail.text = (
+			"◆%d 抵消 · 生命无损 · 可转攻" % shield_absorbed
+			if hp_loss <= 0
+			else "◆%d 抵消 · ♥-%d · 建议【%s】" % [
+				shield_absorbed,
+				hp_loss,
+				response_name,
+			]
+		)
+		_enemy_intent_hint.visible = false
+		_enemy_intent_hint.text = intent_text
 	elif response_type.is_empty():
+		_enemy_intent_detail.text = intent_text
+		_enemy_intent_hint.visible = false
 		_enemy_intent_hint.text = "本回合可自由出牌 · 留意后续状态"
 	else:
+		_enemy_intent_detail.text = intent_text
+		_enemy_intent_hint.visible = false
 		_enemy_intent_hint.text = "建议优先打出【%s】牌" % response_name
 	end_turn_button.text = (
 		"结束回合\n预计 -%d 生命" % int(preview.get("hp_loss", 0))
@@ -625,10 +645,16 @@ func _decision_turn_summary() -> String:
 		return "本回合目标 · 读取敌方意图"
 	var preview := _battle.get_enemy_intent_preview()
 	if bool(preview.get("is_attack", false)):
+		var incoming_damage := int(preview.get("incoming_damage", 0))
+		var shield_absorbed := int(preview.get("shield_absorbed", 0))
 		var hp_loss := int(preview.get("hp_loss", 0))
 		if hp_loss <= 0:
-			return "本回合目标 · 护盾已覆盖敌方伤害"
-		return "本回合目标 · 结束回合预计 -%d 生命；防御牌可减伤" % hp_loss
+			return "本回合目标 · %d 伤害已被护盾覆盖" % incoming_damage
+		return "本回合目标 · %d 伤害；护盾抵消 %d，生命 -%d；防御牌可减伤" % [
+			incoming_damage,
+			shield_absorbed,
+			hp_loss,
+		]
 	var guide := _battle.get_turn_guide()
 	guide = guide.trim_prefix("本回合：").trim_suffix("。")
 	return "本回合目标 · %s" % guide

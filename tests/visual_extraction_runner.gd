@@ -161,6 +161,19 @@ func _apply_interaction_state(screen: Node) -> void:
 		var state_label := screen.get_node_or_null("DecisionRibbon/VBox/StateLabel") as Label
 		assert(expected_loss >= 0, "攻击意图必须生成可用的生命损失预览")
 		assert(
+			str(preview.get("incoming_damage", -1)) in screen._enemy_intent_value.text,
+			"攻击意图标题必须显示含难度与状态修正后的实际伤害"
+		)
+		assert(
+			"◆%d" % int(preview.get("shield_absorbed", -1))
+				in screen._enemy_intent_detail.text,
+			"攻击意图提示必须显示当前护盾抵消值"
+		)
+		assert(
+			"♥-%d" % expected_loss in screen._enemy_intent_detail.text,
+			"攻击意图提示必须显示与规则一致的预计生命损失"
+		)
+		assert(
 			str(expected_loss) in screen.end_turn_button.text,
 			"结束回合按钮必须显示与规则一致的预计生命损失"
 		)
@@ -175,6 +188,21 @@ func _apply_interaction_state(screen: Node) -> void:
 			"模因远征攻击意图预览不得重新引入旧五倍惩罚"
 		)
 		assert(not screen.defense_window.visible, "模因远征攻击意图不得显示旧答辩窗口")
+		var original_shield := int(screen._battle.player.shield)
+		screen._battle.player.gain_shield(5)
+		screen._update_ui()
+		await get_tree().process_frame
+		var defended_preview: Dictionary = screen._battle.get_enemy_intent_preview()
+		var defended_loss := int(defended_preview.get("hp_loss", -1))
+		assert(defended_loss < expected_loss, "增加护盾后预计生命损失必须立即下降")
+		assert(
+			"♥-%d" % defended_loss in screen._enemy_intent_detail.text
+			and str(defended_loss) in screen.end_turn_button.text,
+			"防御变化后意图卡与结束回合按钮必须同步最终生命损失"
+		)
+		screen._battle.player.shield = original_shield
+		screen._update_ui()
+		await get_tree().process_frame
 	elif interaction_state == "end_ready" and screen_id == "battle":
 		screen._on_end_turn_hover()
 		await get_tree().process_frame
@@ -447,7 +475,14 @@ func _validate_layout(screen: Node) -> void:
 		assert(intent_detail != null and not intent_detail.text.is_empty(), "敌方意图必须直接显示效果，不得只放在提示框")
 		assert(intent_detail.get_theme_font_size("font_size") >= 12, "720p敌方意图正文不得低于12px")
 		assert(intent_hint != null and not intent_hint.text.is_empty(), "敌方意图必须显示应对建议或风险")
-		assert(not intent_hint.visible, "应对建议必须收进中央步骤条，避免与意图卡重复显示")
+		var visible_intent_preview: Dictionary = screen._battle.get_enemy_intent_preview()
+		assert(not intent_hint.visible, "意图卡必须保持三行紧凑结构，避免压缩战斗舞台")
+		if bool(visible_intent_preview.get("is_attack", false)):
+			assert(
+				str(visible_intent_preview.get("incoming_damage", -1)) in intent_value.text,
+				"敌方意图卡必须显示实际伤害，不能只显示基础动作文案"
+			)
+			assert("♥" in intent_detail.text or "生命无损" in intent_detail.text, "攻击意图必须直接显示生命结算")
 		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
 		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
 		assert(decision_steps != null and decision_steps.visible, "远征战斗必须显示看意图、出牌、结束三步动作链")
