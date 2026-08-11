@@ -98,6 +98,7 @@ var dossier_title: Label = null
 var dossier_version: Label = null
 var dossier_risk: Label = null
 var dossier_meta: Label = null
+var dossier_meta_panel: PanelContainer = null
 var dossier_decision_outcome: Label = null
 var dossier_outcome_value := ""
 var dossier_image: TextureRect = null
@@ -113,12 +114,20 @@ var dossier_loot_frames: Array[PanelContainer] = []
 var dossier_reward_title: Label = null
 var dossier_optional_sections: Array[Control] = []
 var dossier_tutorial_image_sections: Array[Control] = []
+var dossier_detail_sections: Array[Control] = []
 var dossier_normal_min_height := 0.0
 var movement_rail: HBoxContainer = null
 var dossier_route_from: Label = null
 var dossier_route_arrow: Label = null
 var dossier_route_to: Label = null
 var dossier_route_comparison: Label = null
+var dossier_route_panel: PanelContainer = null
+var route_shortlist_panel: PanelContainer = null
+var route_shortlist_buttons: Array[Button] = []
+var route_shortlist_badges: Array[Label] = []
+var route_shortlist_titles: Array[Label] = []
+var route_shortlist_details: Array[Label] = []
+var route_shortlist_risks: Array[Label] = []
 var dossier_coord: Array = []
 var dossier_known := false
 var focus_route_coords: Array[Array] = []
@@ -128,6 +137,7 @@ var movement_title_label: Label = null
 var _idle_hint_timer: Timer = null
 var _last_macro_goal_stage := -1
 var _macro_goal_tween: Tween = null
+var _dossier_tutorial_mode := false
 
 
 func _ready() -> void:
@@ -401,14 +411,14 @@ func _build_archive_dossier() -> void:
 	title_spacer.custom_minimum_size = Vector2(0, 5 if compact_layout else 11)
 	title_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(title_spacer)
-	var meta_panel := PanelContainer.new()
-	meta_panel.custom_minimum_size = Vector2(0, 42 if compact_layout else 48)
-	meta_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#849496"), Color("#e4e8e3")))
+	dossier_meta_panel = PanelContainer.new()
+	dossier_meta_panel.custom_minimum_size = Vector2(0, 42 if compact_layout else 48)
+	dossier_meta_panel.add_theme_stylebox_override("panel", _archive_box_style(Color("#849496"), Color("#e4e8e3")))
 	dossier_meta = _dossier_label("距离 —　·　消耗 — AP\nTick —　·　噪声 —", 12, Color("#344d54"))
 	dossier_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dossier_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	meta_panel.add_child(dossier_meta)
-	column.add_child(meta_panel)
+	dossier_meta_panel.add_child(dossier_meta)
+	column.add_child(dossier_meta_panel)
 	dossier_decision_outcome = _dossier_label("预计结果：待选择", 12, Color("#30474e"))
 	dossier_decision_outcome.custom_minimum_size = Vector2(0, 28 if compact_layout else 32)
 	dossier_decision_outcome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -449,6 +459,7 @@ func _build_archive_dossier() -> void:
 	dossier_section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section_margin.add_child(dossier_section)
 	column.add_child(section_panel)
+	_build_route_shortlist(column, compact_layout)
 	dossier_reward_title = _dossier_label("节点产出", 12, Color("#30474e"))
 	column.add_child(dossier_reward_title)
 	var loot_row := HBoxContainer.new()
@@ -488,15 +499,15 @@ func _build_archive_dossier() -> void:
 	dossier_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dossier_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(dossier_spacer)
-	var route_panel := PanelContainer.new()
-	route_panel.custom_minimum_size = Vector2(0, 92 if compact_layout else 112)
-	route_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	dossier_route_panel = PanelContainer.new()
+	dossier_route_panel.custom_minimum_size = Vector2(0, 92 if compact_layout else 112)
+	dossier_route_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var route_margin := MarginContainer.new()
 	route_margin.add_theme_constant_override("margin_left", 8)
 	route_margin.add_theme_constant_override("margin_top", 4)
 	route_margin.add_theme_constant_override("margin_right", 8)
 	route_margin.add_theme_constant_override("margin_bottom", 4)
-	route_panel.add_child(route_margin)
+	dossier_route_panel.add_child(route_margin)
 	var route_column := VBoxContainer.new()
 	route_column.add_theme_constant_override("separation", 2)
 	route_margin.add_child(route_column)
@@ -522,15 +533,18 @@ func _build_archive_dossier() -> void:
 	dossier_route_comparison.custom_minimum_size = Vector2(0, 18)
 	dossier_route_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	route_column.add_child(dossier_route_comparison)
-	column.add_child(route_panel)
-	dossier_optional_sections.assign([
+	column.add_child(dossier_route_panel)
+	dossier_detail_sections.assign([
+		dossier_meta_panel,
 		image_title,
 		image_frame,
 		dossier_reward_title,
 		loot_row,
 		dossier_spacer,
-		route_panel,
+		dossier_route_panel,
 	])
+	dossier_optional_sections.assign(dossier_detail_sections)
+	dossier_optional_sections.append(route_shortlist_panel)
 	dossier_tutorial_image_sections.assign([image_title, image_frame])
 	movement_title_label = _dossier_label(
 		"移动协议",
@@ -577,6 +591,100 @@ func _build_archive_dossier() -> void:
 	tutorial_panel.add_theme_stylebox_override("panel", _tutorial_style())
 	side_vbox.move_child(tutorial_panel, insert_index + 2)
 	dossier_image.texture = ArtCatalog.background_texture("battle_zero_maintenance", PackedStringArray(["battle_corridor"]))
+
+
+func _build_route_shortlist(parent: VBoxContainer, compact_layout: bool) -> void:
+	route_shortlist_panel = PanelContainer.new()
+	route_shortlist_panel.name = "RouteShortlist"
+	route_shortlist_panel.custom_minimum_size = Vector2(0, 196 if compact_layout else 220)
+	route_shortlist_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	parent.add_child(route_shortlist_panel)
+	var shortlist_column := VBoxContainer.new()
+	shortlist_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shortlist_column.add_theme_constant_override("separation", 4)
+	route_shortlist_panel.add_child(shortlist_column)
+	var shortlist_heading := _dossier_label("优先路线 · 单击一行查看完整档案", 12, Color("#30474e"))
+	shortlist_heading.custom_minimum_size = Vector2(0, 18)
+	shortlist_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shortlist_column.add_child(shortlist_heading)
+	for shortlist_index in FOCUS_ROUTE_LIMIT:
+		var button := Button.new()
+		button.name = "Candidate%s" % ["A", "B", "C"][shortlist_index]
+		button.custom_minimum_size = Vector2(0, 54 if compact_layout else 60)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_contents = true
+		button.text = ""
+		button.tooltip_text = "查看候选%s档案，不会直接移动" % ["A", "B", "C"][shortlist_index]
+		button.add_theme_stylebox_override("normal", _shortlist_row_style(Color("#3b9892"), false))
+		button.add_theme_stylebox_override("hover", _shortlist_row_style(Color("#3b9892"), true))
+		button.add_theme_stylebox_override("pressed", _shortlist_row_style(Color("#3b9892"), true))
+		button.add_theme_stylebox_override("focus", _shortlist_row_style(Color("#3b9892"), true))
+		button.pressed.connect(_select_shortlist_candidate.bind(shortlist_index))
+		shortlist_column.add_child(button)
+		route_shortlist_buttons.append(button)
+		var row_margin := MarginContainer.new()
+		row_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row_margin.add_theme_constant_override("margin_left", 7)
+		row_margin.add_theme_constant_override("margin_top", 5)
+		row_margin.add_theme_constant_override("margin_right", 7)
+		row_margin.add_theme_constant_override("margin_bottom", 5)
+		button.add_child(row_margin)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 7)
+		row_margin.add_child(row)
+		var badge := _dossier_label(["A", "B", "C"][shortlist_index], 14, Color("#dff9f4"))
+		badge.custom_minimum_size = Vector2(30, 30)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_stylebox_override("normal", _shortlist_badge_style(Color("#3b9892")))
+		row.add_child(badge)
+		route_shortlist_badges.append(badge)
+		var copy := VBoxContainer.new()
+		copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		copy.add_theme_constant_override("separation", 0)
+		row.add_child(copy)
+		var title := _dossier_label("未知信号 → 收益待解析", 13, Color("#172a31"))
+		title.clip_text = true
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		copy.add_child(title)
+		route_shortlist_titles.append(title)
+		var detail := _dossier_label("1 AP · +1 Tick · 后果预演", 12, Color("#556a70"))
+		detail.clip_text = true
+		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		copy.add_child(detail)
+		route_shortlist_details.append(detail)
+		var risk := _dossier_label("安全", 12, Color("#235f5b"))
+		risk.custom_minimum_size = Vector2(45, 0)
+		risk.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		risk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		risk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(risk)
+		route_shortlist_risks.append(risk)
+
+
+func _shortlist_row_style(accent: Color, highlighted: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#dcebe6") if highlighted else Color("#edf0eb")
+	style.border_color = accent if highlighted else Color("#9aa6a2")
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.set_corner_radius_all(1)
+	style.shadow_color = Color(accent, 0.12 if highlighted else 0.05)
+	style.shadow_size = 2 if highlighted else 1
+	return style
+
+
+func _shortlist_badge_style(accent: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#172a31")
+	style.border_color = accent
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(15)
+	return style
 
 
 func _route_link_label(text: String, accent: Color) -> Label:
@@ -1516,6 +1624,7 @@ func _refresh_archive_dossier() -> void:
 	if not dossier_known:
 		_refresh_empty_dossier()
 		return
+	_apply_dossier_content_mode()
 	var cell: Dictionary = state.board.get_cell(dossier_coord) if dossier_known else {}
 	var is_revealed := dossier_known and not cell.is_empty() and bool(cell.get("revealed", false))
 	var node_type := str(cell.get("node_type", "empty")) if not cell.is_empty() else ""
@@ -1700,6 +1809,111 @@ func _current_node_complete_hint(node_type: String) -> String:
 	return "已抵达 · 选择下一步"
 
 
+func _select_shortlist_candidate(shortlist_index: int) -> void:
+	if shortlist_index < 0 or shortlist_index >= focus_route_coords.size():
+		return
+	_preview_target_from_input(focus_route_coords[shortlist_index])
+	# 候选行只负责预览。焦点交回棋盘后，确认键仍遵循“预览一次、再次确认”的两步规则。
+	board_view.grab_focus()
+
+
+func _refresh_route_shortlist() -> void:
+	if route_shortlist_panel == null or state == null or state.board == null:
+		return
+	var previews_by_key := {}
+	for preview in _route_choice_previews():
+		var preview_coord: Array = preview.get("coord", [])
+		previews_by_key[state.board.coord_key(preview_coord)] = preview
+	var labels := ["A", "B", "C"]
+	for shortlist_index in route_shortlist_buttons.size():
+		var visible := shortlist_index < focus_route_coords.size()
+		route_shortlist_buttons[shortlist_index].visible = visible
+		if not visible:
+			continue
+		var coord: Array = focus_route_coords[shortlist_index]
+		var preview: Dictionary = previews_by_key.get(state.board.coord_key(coord), {})
+		var cell: Dictionary = state.board.get_cell(coord)
+		var revealed := not cell.is_empty() and bool(cell.get("revealed", false))
+		var node_type := str(cell.get("node_type", "empty"))
+		var entity: Dictionary = state.board.get_entity_at(coord)
+		var entity_visible := (
+			not entity.is_empty()
+			and (not bool(entity.get("hidden", false)) or revealed)
+		)
+		var target_name := _node_name(node_type) if revealed else "未知信号"
+		if entity_visible:
+			var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
+			target_name = str(enemy.name) if enemy != null else "敌方信号"
+		var reward_preview := _dossier_reward_preview(
+			node_type,
+			cell,
+			revealed,
+			entity,
+			entity_visible
+		)
+		var outcome_name := str(reward_preview.get("title", "收益待解析"))
+		if outcome_name == "节点产出 · 未解析":
+			outcome_name = "收益待解析"
+		var response: Dictionary = preview.get("world_response", {})
+		var response_bucket := _route_response_bucket(response)
+		var risk_name := str({
+			"clear": "安全",
+			"watch": "注意",
+			"danger": "危险",
+			"contact": "接战",
+			"unknown": "未知",
+		}.get(response_bucket, "安全"))
+		var palette := _world_response_palette(
+			"contact" if response_bucket == "contact" else response_bucket
+		)
+		var accent := _route_target_accent(node_type, revealed, entity_visible)
+		route_shortlist_badges[shortlist_index].text = labels[shortlist_index]
+		route_shortlist_badges[shortlist_index].add_theme_stylebox_override(
+			"normal", _shortlist_badge_style(accent)
+		)
+		route_shortlist_titles[shortlist_index].text = "%s → %s" % [target_name, outcome_name]
+		var detail_text := "%d AP · +%d Tick · %s" % [
+			int(preview.get("ap_cost", 0)),
+			int(preview.get("world_ticks", 0)),
+			_world_response_brief(response),
+		]
+		route_shortlist_details[shortlist_index].text = detail_text
+		route_shortlist_risks[shortlist_index].text = risk_name
+		route_shortlist_risks[shortlist_index].add_theme_color_override(
+			"font_color", palette.text
+		)
+		route_shortlist_buttons[shortlist_index].tooltip_text = (
+			"候选%s · %s\n%s\n单击只查看档案，不会直接移动"
+			% [labels[shortlist_index], route_shortlist_titles[shortlist_index].text, detail_text]
+		)
+		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
+			"normal", _shortlist_row_style(accent, false)
+		)
+		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
+			"hover", _shortlist_row_style(accent, true)
+		)
+		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
+			"pressed", _shortlist_row_style(accent, true)
+		)
+		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
+			"focus", _shortlist_row_style(accent, true)
+		)
+
+
+func _apply_dossier_content_mode() -> void:
+	if _dossier_tutorial_mode:
+		return
+	var show_shortlist := not dossier_known and not focus_route_coords.is_empty()
+	for section in dossier_detail_sections:
+		if is_instance_valid(section):
+			section.visible = dossier_known
+	# 没有可执行路线时保留代价与恢复提示，不能留下一个只有标题的空档案。
+	if not dossier_known and not show_shortlist:
+		dossier_meta_panel.visible = true
+		dossier_route_panel.visible = true
+	route_shortlist_panel.visible = show_shortlist
+
+
 func _refresh_empty_dossier() -> void:
 	var focus_range := _focus_candidate_range_text()
 	dossier_category.text = "节点档案 / 等待选择"
@@ -1741,6 +1955,8 @@ func _refresh_empty_dossier() -> void:
 		dossier_route_comparison.text = "选择节点后比较替代路线风险"
 	dossier_enter_button.text = "先选择青色节点"
 	dossier_enter_button.disabled = true
+	_refresh_route_shortlist()
+	_apply_dossier_content_mode()
 
 
 func _refresh_objective_guide() -> void:
@@ -3101,10 +3317,14 @@ func _show_tutorial(trigger: String) -> void:
 func _set_tutorial_sidebar_mode(enabled: bool) -> void:
 	if dossier_panel == null:
 		return
+	_dossier_tutorial_mode = enabled
 	var keep_image := enabled and size.y >= 800.0
-	for section in dossier_optional_sections:
-		if is_instance_valid(section):
-			section.visible = not enabled or (keep_image and section in dossier_tutorial_image_sections)
+	if enabled:
+		for section in dossier_optional_sections:
+			if is_instance_valid(section):
+				section.visible = keep_image and section in dossier_tutorial_image_sections
+	else:
+		_apply_dossier_content_mode()
 	dossier_panel.size_flags_vertical = (
 		Control.SIZE_SHRINK_BEGIN if enabled else Control.SIZE_EXPAND_FILL
 	)

@@ -594,6 +594,33 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.objective_detail.text.contains("细青仍可选"), "中央步骤必须说明次级节点并未被禁用")
 		_visual_assert(screen.dossier_route.text.contains("条可执行"), "等待态档案必须显示合法路线总数")
 		_visual_assert(screen.dossier_route_comparison.text.contains("候选A—C"), "等待态档案必须使用与地图相同的重点候选标签")
+		_visual_assert(screen.route_shortlist_panel.visible, "等待态右侧必须直接显示三条重点路线比较")
+		_visual_assert(screen.route_shortlist_buttons.size() == screen.FOCUS_ROUTE_LIMIT, "路线比较必须完整显示A—C三行")
+		for shortlist_index in screen.FOCUS_ROUTE_LIMIT:
+			_visual_assert(
+				screen.route_shortlist_buttons[shortlist_index].visible
+				and screen.route_shortlist_badges[shortlist_index].text
+					== ["A", "B", "C"][shortlist_index],
+				"路线比较行必须与地图A—C逐项对应"
+			)
+			_visual_assert(
+				"AP" in screen.route_shortlist_details[shortlist_index].text
+				and "Tick" in screen.route_shortlist_details[shortlist_index].text
+				and not screen.route_shortlist_risks[shortlist_index].text.is_empty(),
+				"每条重点路线必须在一行内同时公开成本与敌方后果"
+			)
+			_visual_assert(
+				screen.route_shortlist_buttons[shortlist_index].size.y >= 52.0
+				and screen.route_shortlist_details[shortlist_index].get_theme_font_size("font_size") >= 12
+				and screen.route_shortlist_risks[shortlist_index].get_theme_font_size("font_size") >= 12,
+				"720p路线比较必须保留可读字号与点击高度"
+			)
+		_visual_assert(
+			not screen.route_shortlist_panel.get_global_rect().intersects(
+				screen.dossier_action_dock.get_global_rect()
+			),
+			"路线比较不得被底部主操作遮挡"
+		)
 		for focus_index in screen.focus_route_coords.size():
 			_visual_assert(
 				board.focus_candidate_label(screen.focus_route_coords[focus_index])
@@ -824,8 +851,9 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		_visual_assert(not screen.tutorial_panel.visible, "收起教学后必须隐藏教学卡")
 		_visual_assert(screen.side_scroll.scroll_vertical == 0, "收起教学后档案必须回到顶部")
-		for optional_section in screen.dossier_optional_sections:
-			_visual_assert(optional_section.visible, "收起教学后必须恢复完整节点档案")
+		_visual_assert(screen.route_shortlist_panel.visible, "收起教学后必须恢复等待态路线比较")
+		for detail_section in screen.dossier_detail_sections:
+			_visual_assert(not detail_section.visible, "尚未选点时不得恢复大图与空奖励占位")
 	elif interaction_state == "resolved_loot" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)

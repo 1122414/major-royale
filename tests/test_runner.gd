@@ -750,6 +750,34 @@ func _test_extraction_map_scene() -> void:
 		assert(scene._focus_candidate_range_text() == "候选A—B", "双路线只能显示A—B候选")
 		scene.focus_route_coords.assign(original_focus_routes)
 		assert(scene._focus_candidate_range_text() == "候选A—C", "三条重点路线必须显示A—C候选")
+		assert(scene.route_shortlist_panel.visible, "等待选择时右侧必须直接显示A—C路线比较")
+		assert(scene.route_shortlist_buttons.size() == scene.FOCUS_ROUTE_LIMIT, "路线比较必须一行对应一个重点候选")
+		for shortlist_index in scene.FOCUS_ROUTE_LIMIT:
+			assert(
+				scene.route_shortlist_badges[shortlist_index].text
+					== ["A", "B", "C"][shortlist_index],
+				"路线比较行必须沿用地图A—C标签"
+			)
+			assert(
+				"AP" in scene.route_shortlist_details[shortlist_index].text
+				and "Tick" in scene.route_shortlist_details[shortlist_index].text,
+				"每条重点路线必须同屏公开AP与Tick成本"
+			)
+			assert(
+				scene.route_shortlist_details[shortlist_index].get_theme_font_size("font_size") >= 12
+				and scene.route_shortlist_risks[shortlist_index].get_theme_font_size("font_size") >= 12,
+				"720p路线比较中的成本与风险不得低于12px"
+			)
+			assert(
+				not scene.route_shortlist_risks[shortlist_index].text.is_empty(),
+				"每条重点路线必须同屏公开敌方后果等级"
+			)
+		var player_before_shortlist: Array = state.player.get("coord", []).duplicate()
+		var shortlist_target: Array = scene.focus_route_coords[1].duplicate()
+		scene.route_shortlist_buttons[1].pressed.emit()
+		assert(scene.dossier_known and scene.dossier_coord == shortlist_target, "点击候选行必须打开对应节点档案")
+		assert(state.player.get("coord", []) == player_before_shortlist, "候选行只能预览，不得跳过二次确认直接移动")
+		scene._preview_target([])
 	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
 	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
 	for index in range(1, scene.movement_buttons.size()):
@@ -821,6 +849,7 @@ func _test_extraction_map_scene() -> void:
 	scene._cancel_objective_feedback()
 	var first_target: Array = scene._initial_dossier_coord()
 	scene._preview_target_from_input(first_target)
+	await get_tree().process_frame
 	assert(bool(scene.current_preview.get("valid", false)), "首局推荐节点必须可执行")
 	assert(scene.objective_step.text == "步骤 2/2", "玩家主动选择节点后才可进入确认步骤")
 	assert(
