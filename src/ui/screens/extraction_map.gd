@@ -1642,9 +1642,30 @@ func _select_movement(movement_id: String) -> void:
 	AudioManager.play_sfx("click")
 	selected_movement_id = movement_id
 	_refresh_movement_buttons()
-	_preview_target(dossier_coord if dossier_known else board_view.cursor_coord)
-	if dossier_known:
-		board_view.pulse_selection(dossier_coord)
+	var current_coord: Array = state.player.get("coord", [])
+	var current_site := ExtractionSystemScript.get_site_at_coord(state, current_coord)
+	var must_resolve_current_node := (
+		dossier_known
+		and dossier_coord == current_coord
+		and (
+			(node_action_button.visible and not node_action_button.disabled)
+			or interaction_panel.visible
+			or upgrade_panel.visible
+			or (
+				not current_site.is_empty()
+				and str(current_site.get("status", "hidden")) != "hidden"
+			)
+		)
+	)
+	if must_resolve_current_node:
+		# 脚下节点是移动前的强制操作，切协议不能把它从档案中抹掉。
+		_preview_target(current_coord)
+		board_view.pulse_selection(current_coord)
+	else:
+		# 协议切换会改变整组可达节点与路线风险，旧路线档案不再是当前选择。
+		# 回到候选比较，让玩家先看重算后的 A—C，再明确选中新目标。
+		_preview_target([])
+		side_scroll.scroll_vertical = 0
 	_show_objective_feedback(
 		"移动协议",
 		"已选：%s" % str(pattern.get("display_name", movement_id)),
