@@ -2465,7 +2465,9 @@ func _test_battle_presentation() -> void:
 	var battle_view := battle_scene.instantiate()
 	var decision_ribbon := battle_view.get_node_or_null("DecisionRibbon") as PanelContainer
 	assert(decision_ribbon != null, "战斗画面必须具备卡牌决策反馈条")
-	assert(decision_ribbon.get_node_or_null("StateLabel") is Label, "战斗决策反馈条必须具备状态文本")
+	var decision_state := decision_ribbon.get_node_or_null("StateLabel") as Label
+	assert(decision_state != null, "战斗决策反馈条必须具备状态文本")
+	assert(decision_state.autowrap_mode != TextServer.AUTOWRAP_OFF, "两步战斗引导必须支持完整换行显示")
 	var extraction_hud := battle_view.get_node_or_null("ExtractionHUD") as Control
 	assert(extraction_hud != null, "模因远征战斗必须具备独立追猎 HUD")
 	assert(

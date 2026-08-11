@@ -90,7 +90,10 @@ var _compact_combat_hud: Control = null
 var _player_vitals_row: HBoxContainer = null
 var _enemy_vitals_row: HBoxContainer = null
 var _enemy_intent_badge: PanelContainer = null
+var _enemy_intent_title: Label = null
 var _enemy_intent_value: Label = null
+var _enemy_intent_detail: Label = null
+var _enemy_intent_hint: Label = null
 var _decision_mode := "idle"
 var _decision_reset_tween: Tween = null
 
@@ -240,29 +243,58 @@ func _build_compact_combat_hud() -> void:
 
 	_enemy_intent_badge = PanelContainer.new()
 	_enemy_intent_badge.name = "EnemyIntentBadge"
-	_enemy_intent_badge.position = Vector2(928.0, 88.0)
-	_enemy_intent_badge.size = Vector2(82.0, 58.0)
+	_enemy_intent_badge.position = Vector2(804.0, 66.0)
+	_enemy_intent_badge.size = Vector2(276.0, 112.0)
 	_enemy_intent_badge.mouse_filter = Control.MOUSE_FILTER_STOP
 	_compact_combat_hud.add_child(_enemy_intent_badge)
+	var intent_margin := MarginContainer.new()
+	intent_margin.add_theme_constant_override("margin_left", 12)
+	intent_margin.add_theme_constant_override("margin_top", 8)
+	intent_margin.add_theme_constant_override("margin_right", 12)
+	intent_margin.add_theme_constant_override("margin_bottom", 8)
+	_enemy_intent_badge.add_child(intent_margin)
+	var intent_column := VBoxContainer.new()
+	intent_column.add_theme_constant_override("separation", 1)
+	intent_margin.add_child(intent_column)
+	_enemy_intent_title = Label.new()
+	_enemy_intent_title.name = "IntentTitle"
+	_enemy_intent_title.add_theme_font_size_override("font_size", 11)
+	_enemy_intent_title.add_theme_color_override("font_color", Color("#a9c7c9"))
+	_enemy_intent_title.text = "敌方下一步"
+	intent_column.add_child(_enemy_intent_title)
 	_enemy_intent_value = Label.new()
-	_enemy_intent_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enemy_intent_value.name = "IntentValue"
+	_enemy_intent_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_enemy_intent_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_enemy_intent_value.add_theme_font_size_override("font_size", 20)
+	_enemy_intent_value.add_theme_font_size_override("font_size", 18)
 	_enemy_intent_value.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 	_enemy_intent_value.add_theme_constant_override("shadow_offset_x", 2)
 	_enemy_intent_value.add_theme_constant_override("shadow_offset_y", 2)
 	_enemy_intent_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_enemy_intent_badge.add_child(_enemy_intent_value)
+	intent_column.add_child(_enemy_intent_value)
+	_enemy_intent_detail = Label.new()
+	_enemy_intent_detail.name = "IntentDetail"
+	_enemy_intent_detail.add_theme_font_size_override("font_size", 11)
+	_enemy_intent_detail.add_theme_color_override("font_color", Color("#d5e4e2"))
+	_enemy_intent_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	intent_column.add_child(_enemy_intent_detail)
+	_enemy_intent_hint = Label.new()
+	_enemy_intent_hint.name = "IntentHint"
+	_enemy_intent_hint.add_theme_font_size_override("font_size", 11)
+	_enemy_intent_hint.add_theme_color_override("font_color", Color("#8ce9de"))
+	_enemy_intent_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	intent_column.add_child(_enemy_intent_hint)
 
 
 func _make_compact_chip(
 	glyph: String,
 	value: Variant,
 	accent: Color,
-	detail: String
+	detail: String,
+	minimum_width: float = 50.0
 ) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(50.0, 34.0)
+	panel.custom_minimum_size = Vector2(minimum_width, 34.0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.tooltip_text = detail
 	var style := _make_hud_style(Color(0.012, 0.035, 0.05, 0.9), accent)
@@ -339,49 +371,51 @@ func _refresh_compact_combat_hud() -> void:
 	_clear_compact_row(_player_vitals_row)
 	_clear_compact_row(_enemy_vitals_row)
 	_player_vitals_row.add_child(_make_compact_chip(
-		"♥", _battle.player.hp, Color("#ffaaa3"),
-		"生命 %d/%d" % [_battle.player.hp, _battle.player.max_hp]
+		"♥ ", "%d/%d" % [_battle.player.hp, _battle.player.max_hp], Color("#ffaaa3"),
+		"生命 %d/%d" % [_battle.player.hp, _battle.player.max_hp], 82.0
 	))
+	if _battle.player.shield > 0:
+		_player_vitals_row.add_child(_make_compact_chip(
+			"护盾 ", _battle.player.shield, UIColors.BORDER_CYAN_BRIGHT,
+			"护盾 %d\n优先抵消本次受到的伤害。" % _battle.player.shield, 70.0
+		))
 	_player_vitals_row.add_child(_make_compact_chip(
-		"◆", _battle.player.shield, UIColors.BORDER_CYAN_BRIGHT,
-		"护盾 %d\n优先抵消本次受到的伤害。" % _battle.player.shield
-	))
-	_player_vitals_row.add_child(_make_compact_chip(
-		"⚡", _battle.energy, UIColors.ACCENT_GOLD_BRIGHT,
-		"能量 %d/%d\n打出卡牌会消耗能量。" % [_battle.energy, _battle.max_energy]
+		"能量 ", "%d/%d" % [_battle.energy, _battle.max_energy], UIColors.ACCENT_GOLD_BRIGHT,
+		"能量 %d/%d\n打出卡牌会消耗能量。" % [_battle.energy, _battle.max_energy], 82.0
 	))
 	var run_state = GameState.extraction_run_state
 	var resource := _battle.get_world_resource_snapshot()
 	match str(run_state.protocol_id):
 		"record":
 			_player_vitals_row.add_child(_make_compact_chip(
-				"▣", int(resource.get("script_strength", 60)), UIColors.AI_PURPLE,
-				"脚本：%s\n复演强度 %d%%" % [resource.get("script_label", "空槽"), resource.get("script_strength", 60)]
+				"复演 ", "%d%%" % int(resource.get("script_strength", 60)), UIColors.AI_PURPLE,
+				"脚本：%s\n复演强度 %d%%" % [resource.get("script_label", "空槽"), resource.get("script_strength", 60)], 88.0
 			))
 		"trending":
 			_player_vitals_row.add_child(_make_compact_chip(
-				"●", int(resource.get("heat", 0)), UIColors.DANGER_RED,
-				"热度 %d/%d\n达到阈值后可执行话题引爆。" % [resource.get("heat", 0), resource.get("heat_cap", 10)]
+				"热度 ", "%d/%d" % [resource.get("heat", 0), resource.get("heat_cap", 10)], UIColors.DANGER_RED,
+				"热度 %d/%d\n达到阈值后可执行话题引爆。" % [resource.get("heat", 0), resource.get("heat_cap", 10)], 88.0
 			))
 		_:
 			_player_vitals_row.add_child(_make_compact_chip(
-				"✧", int(resource.get("pity", 0)), UIColors.AI_PURPLE,
+				"保底 ", "%d/%d" % [resource.get("pity", 0), resource.get("pity_cap", 6)], UIColors.AI_PURPLE,
 				"保底 %d/%d\n最近结果：%s" % [
 					resource.get("pity", 0),
 					resource.get("pity_cap", 6),
 					{"miss": "歪", "hit": "出货"}.get(str(resource.get("last_fate_outcome", "")), "—"),
-				]
+				], 88.0
 			))
 	_append_status_chips(_player_vitals_row, _battle.player.statuses)
 
 	_enemy_vitals_row.add_child(_make_compact_chip(
-		"♥", _battle.enemy.hp, Color("#ff7979"),
-		"%s\n生命 %d/%d" % [_battle.enemy.display_name, _battle.enemy.hp, _battle.enemy.max_hp]
+		"♥ ", "%d/%d" % [_battle.enemy.hp, _battle.enemy.max_hp], Color("#ff7979"),
+		"%s\n生命 %d/%d" % [_battle.enemy.display_name, _battle.enemy.hp, _battle.enemy.max_hp], 96.0
 	))
-	_enemy_vitals_row.add_child(_make_compact_chip(
-		"◆", _battle.enemy.shield, Color("#ffb075"),
-		"%s护盾 %d" % [_battle.enemy.display_name, _battle.enemy.shield]
-	))
+	if _battle.enemy.shield > 0:
+		_enemy_vitals_row.add_child(_make_compact_chip(
+			"护盾 ", _battle.enemy.shield, Color("#ffb075"),
+			"%s护盾 %d" % [_battle.enemy.display_name, _battle.enemy.shield], 70.0
+		))
 	_append_status_chips(_enemy_vitals_row, _battle.enemy.statuses)
 
 	var preview := _battle.get_enemy_intent_preview()
@@ -389,10 +423,30 @@ func _refresh_compact_combat_hud() -> void:
 	var is_attack := bool(preview.get("is_attack", false))
 	var accent := UIColors.DANGER_RED if is_attack else UIColors.ACCENT_GOLD
 	var badge_style := _make_hud_style(Color(0.045, 0.018, 0.026, 0.94), accent)
-	badge_style.set_border_width_all(2)
+	badge_style.set_border_width_all(1)
+	badge_style.border_width_left = 4
 	_enemy_intent_badge.add_theme_stylebox_override("panel", badge_style)
 	_enemy_intent_value.add_theme_color_override("font_color", accent)
-	_enemy_intent_value.text = "%s %d" % [_intent_glyph(intent_id), int(preview.get("hp_loss", 0))] if is_attack else _intent_glyph(intent_id)
+	_enemy_intent_title.text = "敌方下一步 · %s" % _battle.enemy.display_name
+	_enemy_intent_value.text = "%s  %s" % [_intent_glyph(intent_id), _intent_short_name(intent_id)]
+	_enemy_intent_detail.text = _battle.get_enemy_intent_text()
+	var response_type := _battle.get_intent_response_type()
+	var response_name := str({"attack": "攻击", "defense": "防御", "control": "控制"}.get(response_type, "任意"))
+	if is_attack:
+		_enemy_intent_hint.text = "预计失去 %d 生命 · 建议【%s】" % [
+			int(preview.get("hp_loss", 0)),
+			response_name,
+		]
+	elif response_type.is_empty():
+		_enemy_intent_hint.text = "本回合可自由出牌 · 留意后续状态"
+	else:
+		_enemy_intent_hint.text = "建议优先打出【%s】牌" % response_name
+	end_turn_button.text = (
+		"结束回合\n预计 -%d 生命" % int(preview.get("hp_loss", 0))
+		if is_attack and int(preview.get("hp_loss", 0)) > 0
+		else "结束回合\n敌人行动"
+	)
+	end_turn_button.tooltip_text = "结束你的出牌阶段，随后结算：%s" % _battle.get_enemy_intent_text()
 	var specialty := str(_enemy_res.specialty) if _enemy_res != null else ""
 	if is_attack:
 		_enemy_intent_badge.tooltip_text = (
@@ -417,19 +471,31 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 	_decision_mode = mode
 	var text := "待机 · 选择一张卡牌"
 	var color := Color("#8ce9de")
+	var is_extraction := extraction_hud != null and extraction_hud.visible and _battle != null
 	match mode:
 		"targeting":
-			text = "瞄准 · %s" % (detail if not detail.is_empty() else "锁定敌方节点")
+			text = (
+				"步骤 2/2 · 打出【%s】\n点击立即结算；攻击牌也可拖向敌人" % (detail if not detail.is_empty() else "所选卡牌")
+				if is_extraction
+				else "瞄准 · %s" % (detail if not detail.is_empty() else "锁定敌方节点")
+			)
 			color = Color("#ffd36a")
 		"resolution":
-			text = "结算 · %s" % (detail if not detail.is_empty() else "协议生效")
+			text = (
+				"已执行 · %s\n查看数值变化，再决定继续出牌或结束回合" % (detail if not detail.is_empty() else "协议生效")
+				if is_extraction
+				else "结算 · %s" % (detail if not detail.is_empty() else "协议生效")
+			)
 			color = Color("#ff8b78")
 		"enemy":
-			text = "结算 · 敌方意图"
+			text = "敌人行动中\n正在结算已公开的敌方意图" if is_extraction else "结算 · 敌方意图"
 			color = Color("#ff7b79")
 		"defense":
 			text = "瞄准 · 答辩窗口"
 			color = Color("#ffd36a")
+		_:
+			if is_extraction:
+				text = "步骤 1/2 · 先看敌方意图，再选择卡牌\n%s" % _battle.get_turn_guide()
 	decision_state_label.text = text
 	decision_state_label.add_theme_color_override("font_color", color)
 
@@ -443,8 +509,7 @@ func _on_card_hover(card_view: Control) -> void:
 	if _defense_active or not is_instance_valid(card_view):
 		return
 	_target_card = card_view
-	if not extraction_hud.visible:
-		_set_decision_state("targeting", _card_display_name(card_view))
+	_set_decision_state("targeting", _card_display_name(card_view))
 
 
 func _on_card_unhover(card_view: Control) -> void:
@@ -763,7 +828,12 @@ func _apply_mode_visuals() -> void:
 	$PlayerPanel.visible = false
 	$EnemyPanel.visible = false
 	$MessageLabel.visible = false
-	$DecisionRibbon.visible = false
+	$DecisionRibbon.visible = true
+	$DecisionRibbon.offset_left = 360.0
+	$DecisionRibbon.offset_top = 66.0
+	$DecisionRibbon.offset_right = 790.0
+	$DecisionRibbon.offset_bottom = 126.0
+	$DecisionRibbon/StateLabel.add_theme_font_size_override("font_size", 12)
 	$RelicToast.offset_left = 426.0
 	$RelicToast.offset_top = 66.0
 	$RelicToast.offset_right = 854.0
@@ -785,9 +855,10 @@ func _apply_mode_visuals() -> void:
 	$ActionPanel/VBox/PotionHeader.visible = false
 	$ActionPanel/VBox/SkillButton.custom_minimum_size = Vector2(0, 38)
 	$ActionPanel/VBox/SkillButton.add_theme_font_size_override("font_size", 13)
+	$ActionPanel/VBox/SkillButton.text = "技能｜%s" % $ActionPanel/VBox/SkillButton.text
 	$ActionPanel/VBox/EndTurnButton.custom_minimum_size = Vector2(0, 44)
 	$ActionPanel/VBox/EndTurnButton.add_theme_font_size_override("font_size", 15)
-	$ActionPanel/VBox/EndTurnButton.text = "结束"
+	$ActionPanel/VBox/EndTurnButton.text = "结束回合\n敌人行动"
 
 
 func _make_hud_style(background: Color, border: Color) -> StyleBoxFlat:
@@ -907,15 +978,15 @@ func _update_ui() -> void:
 			int(run_state.hunt.get("global", 0))
 		)
 		battle_title.text = "%s协议" % {
-			"pity": "垫池",
-			"record": "录制",
-			"trending": "嗯呢",
-		}.get(run_state.protocol_id, "垫池")
+			"pity": "概率校准",
+			"record": "复演脚本",
+			"trending": "话题热榜",
+		}.get(run_state.protocol_id, "概率校准")
 		player_title.text = "弥默"
 		player_title.tooltip_text = "弥默 · 模因回收员"
-		turn_label.text = "↻ %d" % _battle.turn_count
+		turn_label.text = "回合 %d" % _battle.turn_count
 		turn_label.tooltip_text = "战斗回合 %d" % _battle.turn_count
-		cargo_label.text = "▣ %d/%d" % [
+		cargo_label.text = "货物 %d/%d" % [
 			CargoSystemScript.used_slots(run_state),
 			int(run_state.inventory.get("cargo_capacity", 6)),
 		]
@@ -927,10 +998,10 @@ func _update_ui() -> void:
 			int(run_state.hunt.get("global", 0)),
 		]
 		global_hunt_bar.value = int(run_state.hunt.get("global", 0))
-		global_hunt_value.text = "◉ %d%%" % int(run_state.hunt.get("global", 0))
+		global_hunt_value.text = "追猎 %d%%" % int(run_state.hunt.get("global", 0))
 		global_hunt_value.tooltip_text = "世界追猎 %d%% · %s" % [int(run_state.hunt.get("global", 0)), str(phase.get("name", "潜伏"))]
 		combo_hunt_bar.value = int(run_state.hunt.get("combo", 0))
-		combo_hunt_value.text = "✦ %d/5" % int(run_state.hunt.get("combo", 0))
+		combo_hunt_value.text = "连猎 %d/5" % int(run_state.hunt.get("combo", 0))
 		combo_hunt_value.tooltip_text = "连续狩猎 %d/5" % int(run_state.hunt.get("combo", 0))
 		character_resource_label.visible = true
 		var script_label := str(resource.get("script_label", "空槽"))
@@ -990,17 +1061,20 @@ func _update_ui() -> void:
 		cargo_label.text = ""
 		character_resource_label.visible = false
 	var deck_total := _battle.player.deck.size()
-	draw_pile_label.text = "▤ %d" % _battle.player.draw_pile.size()
-	deck_total_label.text = "▦ %d" % deck_total
+	var is_extraction_battle := GameState.current_world_id == "meme_extraction"
+	draw_pile_label.text = ("抽牌 %d" if is_extraction_battle else "▤ %d") % _battle.player.draw_pile.size()
+	deck_total_label.text = ("牌库 %d" if is_extraction_battle else "▦ %d") % deck_total
 	draw_pile_label.tooltip_text = "开局会先抽到手牌；抽完后从弃牌堆洗回。"
 	deck_total_label.tooltip_text = "牌库共 %d 张牌" % deck_total
-	discard_pile_label.text = "▥ %d" % _battle.player.discard_pile.size()
+	discard_pile_label.text = ("弃牌 %d" if is_extraction_battle else "▥ %d") % _battle.player.discard_pile.size()
 	discard_pile_label.tooltip_text = "弃牌堆 %d 张；抽牌堆为空时会洗回。" % _battle.player.discard_pile.size()
 	relic_grid.refresh(GameState.run_relic_ids)
 	var usable_potion_slots: Array[bool] = []
 	for slot_index in GameState.POTION_CAPACITY:
 		usable_potion_slots.append(_battle.can_use_potion(slot_index))
 	potion_bar.refresh(GameState.run_potion_ids, usable_potion_slots)
+	if extraction_hud.visible:
+		potion_bar.visible = not GameState.run_potion_ids.is_empty()
 
 	_update_status_icons(enemy_status_container, _battle.enemy.statuses)
 	_update_status_icons(player_status_container, _battle.player.statuses)
@@ -1563,6 +1637,11 @@ func _intent_short_name(intent_id: String) -> String:
 	var names := {
 		"attack": "快速追问",
 		"heavy_attack": "高压重问",
+		"shield": "建立护盾",
+		"defend": "防守准备",
+		"heal": "恢复生命",
+		"counter": "反击蓄势",
+		"charge": "蓄力准备",
 		"stack_pressure": "压力施加",
 		"ask_algorithm": "算法追问",
 		"ask_ethics": "职业伦理",

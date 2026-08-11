@@ -21,8 +21,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.2).timeout
-	_validate_layout(screen)
 	await _apply_interaction_state(screen)
+	_validate_layout(screen)
 	var image := get_viewport().get_texture().get_image()
 	assert(image != null and not image.is_empty(), "无法取得视觉回归截图")
 	if output_path.is_empty():
@@ -63,6 +63,8 @@ func _apply_interaction_state(screen: Node) -> void:
 		if hand != null and hand.get_child_count() > 0:
 			screen._on_card_hover(hand.get_child(0) as Control)
 			await get_tree().process_frame
+			var state_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+			assert(state_label != null and "步骤 2/2" in state_label.text, "卡牌悬停必须进入第二步出牌引导")
 	elif interaction_state == "drag" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
@@ -219,3 +221,19 @@ func _validate_layout(screen: Node) -> void:
 		var rect := control.get_global_rect()
 		assert(rect.size.x > 0.0 and rect.size.y > 0.0, "关键视觉节点尺寸为0: %s" % path)
 		assert(rect.position.x < viewport_size.x and rect.position.y < viewport_size.y, "关键视觉节点完全超出视口: %s" % path)
+	if screen_id == "battle":
+		var intent_badge := screen._enemy_intent_badge as PanelContainer
+		var intent_value := screen._enemy_intent_value as Label
+		var intent_detail := screen._enemy_intent_detail as Label
+		var intent_hint := screen._enemy_intent_hint as Label
+		var decision_ribbon := screen.get_node_or_null("DecisionRibbon") as PanelContainer
+		var decision_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
+		assert(intent_badge != null and intent_badge.size.x >= 240.0, "敌方意图必须是可阅读的信息卡而非纯图标")
+		assert(intent_value != null and not intent_value.text.is_empty(), "敌方意图必须显示行动名称")
+		assert(intent_detail != null and not intent_detail.text.is_empty(), "敌方意图必须直接显示效果，不得只放在提示框")
+		assert(intent_hint != null and not intent_hint.text.is_empty(), "敌方意图必须显示应对建议或风险")
+		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
+		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
+		if interaction_state.is_empty():
+			assert("步骤 1/2" in decision_label.text, "战斗首帧必须告诉玩家先做什么")
+		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
