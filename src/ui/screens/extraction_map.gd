@@ -29,6 +29,7 @@ const OBJECTIVE_TITLE_COLOR := Color(0.94, 0.98, 0.98, 1.0)
 const OBJECTIVE_DETAIL_COLOR := Color(0.61, 0.76, 0.79, 1.0)
 const IDLE_HINT_SECONDS := 5.0
 const FOCUS_ROUTE_LIMIT := 3
+const QUIET_ACTION_RECEIPT_DELAY_SECONDS := 0.24
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
@@ -133,6 +134,9 @@ var dossier_known := false
 var focus_route_coords: Array[Array] = []
 var reachable_route_count := 0
 var _objective_feedback_tween: Tween = null
+var _action_feedback_sequence_tween: Tween = null
+var _action_feedback_sequence_active := false
+var _pending_action_receipt: Dictionary = {}
 var movement_title_label: Label = null
 var _idle_hint_timer: Timer = null
 var _last_macro_goal_stage := -1
@@ -161,6 +165,8 @@ func _ready() -> void:
 	back_button.pressed.connect(_return_to_world_select)
 	# 悬停只负责棋盘高亮，档案与路线必须由明确选择更新。
 	board_view.target_selected.connect(_preview_target_from_input)
+	board_view.world_response_started.connect(_on_world_response_started)
+	board_view.world_response_finished.connect(_on_world_response_finished)
 	_build_archive_dossier()
 	resized.connect(_fit_side_dossier_height)
 	call_deferred("_fit_side_dossier_height")
@@ -1495,6 +1501,8 @@ func _movement_button_style(selected: bool, hovered: bool, disabled: bool) -> St
 
 
 func _enter_dossier_target() -> void:
+	if _action_feedback_sequence_active:
+		return
 	if not dossier_known or dossier_coord.is_empty():
 		action_feedback.text = "当前节点尚未解析，无法进入。"
 		return
@@ -1524,6 +1532,8 @@ func _return_to_route_shortlist() -> void:
 
 
 func _select_movement(movement_id: String) -> void:
+	if _action_feedback_sequence_active:
+		return
 	if not Config.movement_patterns.has(movement_id):
 		return
 	if _is_first_move_guided() and movement_id != "mx_walk":
@@ -1565,6 +1575,8 @@ func _select_movement(movement_id: String) -> void:
 
 
 func _preview_target_from_input(coord: Array) -> void:
+	if _action_feedback_sequence_active:
+		return
 	_cancel_objective_feedback()
 	AudioManager.play_sfx("map_select")
 	_preview_target(coord)
@@ -2088,6 +2100,8 @@ func _refresh_objective_guide() -> void:
 func _select_target(coord: Array) -> void:
 	if state == null or coord.is_empty():
 		return
+	if _action_feedback_sequence_active:
+		return
 	if _is_map_action_blocked():
 		action_feedback.text = "请先完成当前选择。"
 		_show_objective_feedback(
@@ -2145,35 +2159,35 @@ func _select_target(coord: Array) -> void:
 	var deployment_result: Dictionary = result.get("deployment", {})
 	var moved_count := (ai_result.get("moved", []) as Array).size()
 	var deployed_count := (deployment_result.get("deployed", []) as Array).size()
-	action_feedback.text = "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
+	var action_receipt_text := "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
 		str(current_preview.get("movement_name", "移动")),
 		int(result.destination[0]),
 		int(result.destination[1]),
 		int(result.get("tick_advanced", 0)),
 	]
 	if moved_count > 0 or deployed_count > 0:
-		action_feedback.text += "\n敌人行动 %d；新部署 %d。" % [moved_count, deployed_count]
+		action_receipt_text += "\n敌人行动 %d；新部署 %d。" % [moved_count, deployed_count]
 	var pressure_result: Dictionary = result.get("pressure", {})
 	if bool(pressure_result.get("overload", false)):
-		action_feedback.text += "\n过载%d层：生命-%d，追猎+%d。" % [
+		action_receipt_text += "\n过载%d层：生命-%d，追猎+%d。" % [
 			int(pressure_result.get("next_stack", 0)),
 			int(pressure_result.get("damage", 0)),
 			int(pressure_result.get("hunt_gain", 0)),
 		]
 	if not str(result.get("item_rule_reason", "")).is_empty():
-		action_feedback.text += "\n%s。" % str(result.item_rule_reason)
+		action_receipt_text += "\n%s。" % str(result.item_rule_reason)
 	var node_result: Dictionary = result.get("node", {})
 	if not node_result.is_empty():
-		action_feedback.text += "\n%s" % _describe_node_result(node_result)
+		action_receipt_text += "\n%s" % _describe_node_result(node_result)
 	var combo_decay: Dictionary = result.get("combo_decay", {})
 	if bool(combo_decay.get("decayed", false)):
-		action_feedback.text += "\n连猎衰减：%d → %d。" % [
+		action_receipt_text += "\n连猎衰减：%d → %d。" % [
 			int(combo_decay.get("before", 0)),
 			int(combo_decay.get("after", 0)),
 		]
 	var warnings: Array = state.hunt.get("deployment_warnings", [])
 	if not warnings.is_empty():
-		action_feedback.text += "\n部署预告：%s方向，Tick %d抵达。" % [
+		action_receipt_text += "\n部署预告：%s方向，Tick %d抵达。" % [
 			str(warnings[0].get("direction", "未知")),
 			int(warnings[0].get("arrives_at_tick", state.world_tick + 1)),
 		]
@@ -2182,8 +2196,6 @@ func _select_target(coord: Array) -> void:
 	var visible_world_moves := _visible_world_moves(ai_result)
 	var visible_deployed_ids := _visible_deployed_ids(deployment_result)
 	_refresh_all()
-	board_view.play_world_response_feedback(visible_world_moves, visible_deployed_ids)
-	board_view.pulse_selection(destination)
 	var response_palette := _world_response_palette(
 		str(committed_world_response.get("threat_level", "clear"))
 	)
@@ -2191,17 +2203,95 @@ func _select_target(coord: Array) -> void:
 		"kind",
 		state.board.get_cell(destination).get("node_type", "empty")
 	))
-	_show_objective_feedback(
-		"刚才结算",
-		"已抵达 %s · 世界已结算" % _node_name(destination_kind),
-		"%d AP / +%d Tick · %s" % [
+	_begin_action_feedback_sequence({
+		"action_text": action_receipt_text,
+		"destination_name": _node_name(destination_kind),
+		"detail": "%d AP / +%d Tick · %s" % [
 			action_ap_cost,
 			int(result.get("tick_advanced", 0)),
 			_world_response_brief(committed_world_response),
 		],
-		response_palette.accent.lightened(0.1),
+		"accent": response_palette.accent.lightened(0.1),
+		"node_kind": str(node_result.get("kind", "")),
+	}, not visible_world_moves.is_empty() or not visible_deployed_ids.is_empty())
+	board_view.play_world_response_feedback(visible_world_moves, visible_deployed_ids)
+	board_view.pulse_selection(destination)
+
+
+func _is_map_action_blocked() -> bool:
+	return (
+		_action_feedback_sequence_active
+		or upgrade_panel.visible
+		or interaction_panel.visible
+		or not state.inventory.get("pending_reward_choices", {}).is_empty()
+	)
+
+
+func _begin_action_feedback_sequence(receipt: Dictionary, has_visible_response: bool) -> void:
+	if _action_feedback_sequence_tween != null and _action_feedback_sequence_tween.is_valid():
+		_action_feedback_sequence_tween.kill()
+	_pending_action_receipt = receipt.duplicate(true)
+	_action_feedback_sequence_active = true
+	board_view.set_preview({})
+	board_view.set_reachable_coords([])
+	action_feedback.text = "行动进行中：玩家正在移动。"
+	_set_action_feedback_phase(
+		"行动中",
+		"正在抵达 %s" % str(receipt.get("destination_name", "目标节点")),
+		"固定节点不动 · 白色玩家沿青线移动 · 红棋随后响应 Tick",
+		Color("#65d8cb")
+	)
+	if has_visible_response:
+		return
+	_action_feedback_sequence_tween = create_tween()
+	_action_feedback_sequence_tween.tween_interval(
+		0.04 if Settings.reduced_motion else QUIET_ACTION_RECEIPT_DELAY_SECONDS
+	)
+	_action_feedback_sequence_tween.tween_callback(_finish_action_feedback_sequence)
+
+
+func _on_world_response_started(moved_count: int, deployed_count: int) -> void:
+	if not _action_feedback_sequence_active:
+		return
+	AudioManager.play_sfx("world_response")
+	action_feedback.text = "世界响应中：红棋正在按本次 Tick 行动。"
+	_set_action_feedback_phase(
+		"世界响应",
+		"红棋正在行动",
+		"固定节点不动 · %d 枚红棋位移 · %d 枚红棋部署" % [
+			moved_count,
+			deployed_count,
+		],
+		Color("#ee5b67")
+	)
+
+
+func _on_world_response_finished() -> void:
+	_finish_action_feedback_sequence()
+
+
+func _finish_action_feedback_sequence() -> void:
+	if not _action_feedback_sequence_active:
+		return
+	if _action_feedback_sequence_tween != null and _action_feedback_sequence_tween.is_valid():
+		_action_feedback_sequence_tween.kill()
+	_action_feedback_sequence_tween = null
+	_action_feedback_sequence_active = false
+	var receipt := _pending_action_receipt.duplicate(true)
+	_pending_action_receipt.clear()
+	_refresh_all()
+	action_feedback.text = str(receipt.get("action_text", "本次行动已经结算。"))
+	_show_objective_feedback(
+		"刚才结算",
+		"已抵达 %s · 世界已结算" % str(receipt.get("destination_name", "目标节点")),
+		str(receipt.get("detail", "状态已经落地")),
+		receipt.get("accent", Color("#65d8cb")),
 		1.32
 	)
+	_present_post_action_resolution(str(receipt.get("node_kind", "")))
+
+
+func _present_post_action_resolution(node_kind: String) -> void:
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
 	else:
@@ -2212,7 +2302,7 @@ func _select_target(coord: Array) -> void:
 	):
 		_show_cargo_resolution()
 	if (
-		str(node_result.get("kind", "")) == "event"
+		node_kind == "event"
 		and state.inventory.get("pending_reward_choices", {}).is_empty()
 		and state.inventory.get("pending_node_reward", {}).is_empty()
 		and not upgrade_panel.visible
@@ -2222,12 +2312,20 @@ func _select_target(coord: Array) -> void:
 	_show_tutorial("first_move")
 
 
-func _is_map_action_blocked() -> bool:
-	return (
-		upgrade_panel.visible
-		or interaction_panel.visible
-		or not state.inventory.get("pending_reward_choices", {}).is_empty()
-	)
+func _set_action_feedback_phase(
+	step_text: String,
+	title_text: String,
+	detail_text: String,
+	color: Color
+) -> void:
+	_cancel_objective_feedback(false)
+	objective_step.text = step_text
+	objective_title.text = title_text
+	objective_detail.text = detail_text
+	objective_step.add_theme_color_override("font_color", color)
+	objective_title.add_theme_color_override("font_color", color.lightened(0.18))
+	objective_detail.add_theme_color_override("font_color", color.lightened(0.34))
+	objective_ribbon.modulate = Color.WHITE
 
 
 func _show_objective_feedback(
@@ -3653,6 +3751,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _move_cursor(direction: Vector2i) -> void:
+	if _action_feedback_sequence_active:
+		return
 	var before: Array = board_view.cursor_coord.duplicate()
 	var after: Array = board_view.move_cursor(direction)
 	if after != before:

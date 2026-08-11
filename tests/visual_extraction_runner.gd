@@ -522,7 +522,12 @@ func _apply_interaction_state(screen: Node) -> void:
 					not label_rect.intersects(label_node_bounds),
 					"当前节点名称标签不得覆盖任何固定节点"
 				)
-	elif interaction_state == "world_response" and screen_id == "map":
+	elif interaction_state in [
+		"world_response_player",
+		"world_response",
+		"world_response_reduced",
+		"world_response_receipt",
+	] and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.inventory["tutorial"] = {
 			"seen_steps": [],
@@ -538,29 +543,63 @@ func _apply_interaction_state(screen: Node) -> void:
 		state.board.cells[cell_index]["node_type"] = "empty"
 		state.board.cells[cell_index]["payload_id"] = ""
 		state.board.cells[cell_index]["reward_state"] = "hidden"
+		var origin: Array = state.player.get("coord", []).duplicate()
 		screen._preview_target(destination)
 		var expected_response: Dictionary = (
 			screen.current_preview.get("world_response", {}) as Dictionary
 		).duplicate(true)
 		_visual_assert(bool(expected_response.get("valid", false)), "世界响应视觉状态必须先得到合法预演")
+		if interaction_state == "world_response_reduced":
+			Settings.reduced_motion = true
 		screen._select_target(destination)
-		await get_tree().create_timer(0.12).timeout
+		var phase_wait_seconds := 0.34
+		if interaction_state == "world_response_player":
+			phase_wait_seconds = 0.08
+		elif interaction_state == "world_response_reduced":
+			phase_wait_seconds = 0.08
+		elif interaction_state == "world_response_receipt":
+			phase_wait_seconds = 0.98
+		await get_tree().create_timer(phase_wait_seconds).timeout
 		var board := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
-		_visual_assert(screen.objective_step.text == "刚才结算", "地图行动后必须明确这是上一行动的世界结算")
-		_visual_assert(screen.objective_title.text.contains("世界已结算"), "世界结算回执必须确认状态已经落地")
-		_visual_assert(
-			screen.objective_detail.text.contains(
-				screen._world_response_brief(expected_response)
-			),
-			"行动后回执必须与确认前预演使用同一份可读后果"
-		)
-		if int(expected_response.get("moved_count", 0)) > 0:
+		if interaction_state == "world_response_player":
+			_visual_assert(screen.objective_step.text == "行动中", "确认后必须先播放玩家移动阶段")
+			_visual_assert(screen.objective_title.text.contains("正在抵达"), "玩家移动阶段必须说明正在前往哪里")
+			_visual_assert(
+				board.player_visual_position().distance_to(board._coord_to_position(origin))
+				< board.player_visual_position().distance_to(board._coord_to_position(destination)),
+				"玩家移动阶段的真实标记必须仍靠近起点"
+			)
+		elif interaction_state == "world_response_receipt":
+			_visual_assert(screen.objective_step.text == "刚才结算", "世界响应结束后必须显示单一结算回执")
+			_visual_assert(screen.objective_title.text.contains("世界已结算"), "结算回执必须确认状态已经落地")
+			_visual_assert(not board.is_world_response_feedback_active(), "回执阶段不得残留敌方移动轨迹")
+			_visual_assert(
+				not board.reachable_coord_keys.is_empty(),
+				"结算回执出现时必须恢复下一步可选路线"
+			)
+		else:
+			_visual_assert(screen.objective_step.text == "世界响应", "玩家抵达后必须单独播放敌方世界响应")
+			_visual_assert(screen.objective_title.text.contains("红棋正在行动"), "世界响应阶段必须说明只有敌方棋子在移动")
+			_visual_assert(
+				board.reachable_coord_keys.is_empty() and board.movement_preview.is_empty(),
+				"世界响应阶段必须暂隐下一回合青色候选路线"
+			)
+			_visual_assert(
+				screen.objective_detail.text.contains("固定节点不动"),
+				"世界响应阶段必须明确固定地图节点不会移动"
+			)
+		if interaction_state in ["world_response", "world_response_reduced"] and int(expected_response.get("moved_count", 0)) > 0:
 			_visual_assert(
 				board.is_world_response_feedback_active()
 				and board.world_response_feedback_move_count() > 0,
 				"敌方发生移动时必须播放红色世界响应轨迹"
+			)
+		if interaction_state == "world_response_reduced":
+			_visual_assert(
+				is_equal_approx(float(board._world_response_progress), 1.0),
+				"减少动态效果开启后必须直接显示敌方响应终点"
 			)
 	elif interaction_state == "decision_shortlist" and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
@@ -1397,16 +1436,23 @@ func _validate_layout(screen: Node) -> void:
 				continue
 			_visual_assert(screen.dossier_loot_labels[reward_index].get_theme_font_size("font_size") >= 11, "节点产出标签不得使用不可读微缩字")
 		_visual_assert(screen.focus_route_coords.size() <= screen.FOCUS_ROUTE_LIMIT, "地图不得同时强高亮超过三个重点候选")
-		_visual_assert(
-			board_view.focus_reachable_coord_keys.size() == screen.focus_route_coords.size(),
-			"棋盘强高亮数量必须与流程候选清单一致"
-		)
-		_visual_assert(
-			board_view.focus_reachable_coord_order == screen.focus_route_coords,
-			"地图A—C候选标签顺序必须与路线评分顺序一致"
-		)
+		if screen._action_feedback_sequence_active:
+			_visual_assert(
+				board_view.focus_reachable_coord_keys.is_empty()
+				and board_view.focus_reachable_coord_order.is_empty(),
+				"行动反馈期间必须暂隐A—C候选，避免与移动回放争抢视线"
+			)
+		else:
+			_visual_assert(
+				board_view.focus_reachable_coord_keys.size() == screen.focus_route_coords.size(),
+				"棋盘强高亮数量必须与流程候选清单一致"
+			)
+			_visual_assert(
+				board_view.focus_reachable_coord_order == screen.focus_route_coords,
+				"地图A—C候选标签顺序必须与路线评分顺序一致"
+			)
 		_visual_assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
-		if bool(screen.current_preview.get("valid", false)):
+		if bool(screen.current_preview.get("valid", false)) and not screen._action_feedback_sequence_active:
 			_visual_assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")
 			_visual_assert(
 				"敌方" in screen.dossier_risk.text

@@ -61,6 +61,10 @@ func _ready() -> void:
 	assert(Config.enemies.has("gpa_anxiety"), "缺少普通敌人")
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
+	assert(
+		AudioManager._sfx_placeholders.has("world_response"),
+		"地图世界响应阶段必须具有独立音效，不能只靠视觉轨迹"
+	)
 	_test_art_catalog_contract()
 	_test_world_package_contract()
 	_test_extraction_catalog_contract()
@@ -1191,6 +1195,9 @@ func _test_extraction_map_scene() -> void:
 		scene.dossier_route_from.get_parent().get_child_count() == 3,
 		"路线档案不得伪造中间节点"
 	)
+	var fixed_positions_before_response: Dictionary = (
+		board_view._active_node_screen_positions().duplicate()
+	)
 	board_view.play_world_response_feedback([{
 		"entity_id": "scene-contact-hound",
 		"from": contact_spawn.duplicate(),
@@ -1201,6 +1208,26 @@ func _test_extraction_map_scene() -> void:
 		and board_view.world_response_feedback_move_count() == 1,
 		"敌方世界结算必须在固定节点之间播放可见移动回放"
 	)
+	assert(
+		is_zero_approx(float(board_view._world_response_alpha))
+		and is_zero_approx(float(board_view._world_response_progress)),
+		"敌方世界响应必须等玩家抵达后再开始，不得与青色路线同帧争抢视线"
+	)
+	assert(
+		board_view.world_response_entity_visual_position("scene-contact-hound").distance_to(
+			board_view._entity_token_position(contact_spawn)
+		) <= 0.01,
+		"敌方回放开始前，真实红棋必须停在旧节点，不能提前出现在终点"
+	)
+	board_view._set_world_response_progress(0.5)
+	var fixed_positions_during_response: Dictionary = board_view._active_node_screen_positions()
+	for fixed_coord_key in fixed_positions_before_response:
+		assert(
+			(fixed_positions_before_response[fixed_coord_key] as Vector2).distance_to(
+				fixed_positions_during_response[fixed_coord_key] as Vector2
+			) <= 0.01,
+			"敌方棋子移动过程中，固定地图节点坐标不得变化"
+		)
 	var reduced_motion_before := Settings.reduced_motion
 	Settings.reduced_motion = true
 	board_view.play_world_response_feedback([{
@@ -1268,15 +1295,40 @@ func _test_extraction_map_scene() -> void:
 	var confirm := InputEventAction.new()
 	confirm.action = "ui_accept"
 	confirm.pressed = true
+	var player_visual_origin: Vector2 = board_view._coord_to_position(state.player.coord)
 	scene._unhandled_input(confirm)
 	await get_tree().process_frame
 	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
 	assert(
+		scene.objective_step.text == "行动中"
+		and scene.objective_title.text.contains("正在抵达")
+		and scene.objective_detail.text.contains("固定节点不动"),
+		"地图确认后必须先展示玩家路线阶段，不得在同一帧提前宣告世界已结算"
+	)
+	assert(
+		board_view.player_visual_position().distance_to(player_visual_origin)
+		< board_view.player_visual_position().distance_to(
+			board_view._coord_to_position(movement_target)
+		),
+		"确认移动后，真实玩家标记必须从起点出发，不能先瞬移到终点"
+	)
+	assert(
+		board_view.reachable_coord_keys.is_empty(),
+		"行动反馈期间必须暂隐下一回合候选，避免青线与红棋响应同时铺满地图"
+	)
+	await get_tree().create_timer(0.3).timeout
+	assert(
 		scene.objective_step.text == "刚才结算"
 		and scene.objective_title.text.contains("世界已结算")
 		and scene.objective_detail.text.contains("已知敌方暂无行动"),
-		"地图行动后必须先显示真实世界结算回执，再恢复下一步引导"
+		"没有敌方行动时，玩家抵达后必须再展示真实世界结算回执"
+	)
+	assert(
+		board_view.player_visual_position().distance_to(
+			board_view._coord_to_position(movement_target)
+		) <= 0.01,
+		"玩家抵达反馈结束后，真实玩家标记必须稳定落在新节点"
 	)
 	assert(not scene._is_first_move_guided(), "首次移动完成后必须结束基础移动教学阶段")
 	assert(scene.movement_buttons[0].visible, "首次移动完成后必须保留基础步行")

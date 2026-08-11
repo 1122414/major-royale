@@ -3,6 +3,8 @@ extends Control
 ## 模因远征路线图：保留 11×11 逻辑坐标，将活跃节点投影为铺满画布的探索网络。
 
 signal target_selected(coord: Array)
+signal world_response_started(moved_count: int, deployed_count: int)
+signal world_response_finished()
 const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
 const VISUAL_GRID_SIZE := 9
 const LAYOUT_RELAXATION_STEPS := 144
@@ -13,9 +15,11 @@ const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
 const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
 const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
+const WORLD_RESPONSE_DELAY_SECONDS := 0.24
 const WORLD_RESPONSE_TRAVEL_SECONDS := 0.34
-const WORLD_RESPONSE_HOLD_SECONDS := 0.36
-const WORLD_RESPONSE_FADE_SECONDS := 0.24
+const WORLD_RESPONSE_HOLD_SECONDS := 0.14
+const WORLD_RESPONSE_FADE_SECONDS := 0.18
+const WORLD_RESPONSE_MOVE_WINDOW_FRACTION := 0.38
 const ENTITY_TOKEN_OFFSET := 24.0
 const ENTITY_TOKEN_RADIUS := 14.0
 const ENTITY_COMPACT_RADIUS := 12.0
@@ -221,6 +225,17 @@ func is_route_feedback_active() -> bool:
 	return not _route_feedback_from.is_empty() and not _route_feedback_to.is_empty()
 
 
+func player_visual_position() -> Vector2:
+	if player_coord.size() != 2:
+		return Vector2.ZERO
+	if not is_route_feedback_active():
+		return _coord_to_position(player_coord)
+	return _coord_to_position(_route_feedback_from).lerp(
+		_coord_to_position(_route_feedback_to),
+		clampf(_route_feedback_progress, 0.0, 1.0)
+	)
+
+
 func play_world_response_feedback(moves: Array, deployed_ids: Array) -> void:
 	if _world_response_tween != null and _world_response_tween.is_valid():
 		_world_response_tween.kill()
@@ -247,10 +262,14 @@ func play_world_response_feedback(moves: Array, deployed_ids: Array) -> void:
 		_clear_world_response_feedback()
 		return
 	_world_response_progress = 1.0 if Settings.reduced_motion else 0.0
-	_world_response_alpha = 1.0
+	_world_response_alpha = 1.0 if Settings.reduced_motion else 0.0
 	queue_redraw()
 	_world_response_tween = create_tween()
-	if not Settings.reduced_motion:
+	if Settings.reduced_motion:
+		_begin_world_response_feedback()
+	else:
+		_world_response_tween.tween_interval(WORLD_RESPONSE_DELAY_SECONDS)
+		_world_response_tween.tween_callback(_begin_world_response_feedback)
 		_world_response_tween.tween_method(
 			_set_world_response_progress,
 			0.0,
@@ -264,7 +283,7 @@ func play_world_response_feedback(moves: Array, deployed_ids: Array) -> void:
 		0.0,
 		WORLD_RESPONSE_FADE_SECONDS
 	)
-	_world_response_tween.tween_callback(_clear_world_response_feedback)
+	_world_response_tween.tween_callback(_finish_world_response_feedback)
 
 
 func is_world_response_feedback_active() -> bool:
@@ -276,6 +295,18 @@ func is_world_response_feedback_active() -> bool:
 
 func world_response_feedback_move_count() -> int:
 	return _world_response_moves.size()
+
+
+func world_response_entity_visual_position(entity_id: String) -> Vector2:
+	var move := _world_response_move_for_entity(entity_id)
+	if move.is_empty():
+		var entity := _find_entity_by_id(entity_id)
+		return _entity_token_position(entity.get("coord", [])) if not entity.is_empty() else Vector2.ZERO
+	var endpoints := _world_response_move_endpoints(move)
+	return (endpoints[0] as Vector2).lerp(
+		endpoints[1] as Vector2,
+		_world_response_move_progress(move)
+	)
 
 
 func _set_selection_feedback_progress(value: float) -> void:
@@ -315,6 +346,20 @@ func _set_world_response_progress(value: float) -> void:
 func _set_world_response_alpha(value: float) -> void:
 	_world_response_alpha = value
 	queue_redraw()
+
+
+func _begin_world_response_feedback() -> void:
+	_world_response_alpha = 1.0
+	queue_redraw()
+	world_response_started.emit(
+		_world_response_moves.size(),
+		_world_response_deployed_ids.size()
+	)
+
+
+func _finish_world_response_feedback() -> void:
+	_clear_world_response_feedback()
+	world_response_finished.emit()
 
 
 func _clear_world_response_feedback() -> void:
@@ -934,7 +979,6 @@ func _draw_route_feedback() -> void:
 	var color := Color(_route_feedback_color, _route_feedback_alpha)
 	draw_line(start, current, Color(color, 0.24 * _route_feedback_alpha), 10.0, true)
 	draw_line(start, current, color, 3.4, true)
-	draw_circle(current, 6.0, Color(0.9, 1.0, 1.0, _route_feedback_alpha))
 	draw_arc(
 		finish,
 		22.0 + 4.0 * _route_feedback_progress,
@@ -950,15 +994,14 @@ func _draw_route_feedback() -> void:
 func _draw_world_response_feedback() -> void:
 	if board == null or _world_response_alpha <= 0.0:
 		return
-	var progress := clampf(_world_response_progress, 0.0, 1.0)
 	var enemy_color := Color("#f05a64", _world_response_alpha)
 	for move in _world_response_moves:
-		var from_coord: Array = move.get("from", [])
-		var to_coord: Array = move.get("to", [])
-		if from_coord.size() != 2 or to_coord.size() != 2:
+		var endpoints := _world_response_move_endpoints(move)
+		var start: Vector2 = endpoints[0]
+		var finish: Vector2 = endpoints[1]
+		var progress := _world_response_move_progress(move)
+		if progress <= 0.001 or progress >= 0.999:
 			continue
-		var start := _coord_to_position(from_coord)
-		var finish := _coord_to_position(to_coord)
 		var current := start.lerp(finish, progress)
 		draw_dashed_line(
 			start,
@@ -977,9 +1020,6 @@ func _draw_world_response_feedback() -> void:
 			true
 		)
 		draw_line(start, current, enemy_color, 2.6, true)
-		var ghost := _regular_polygon(current, 7.0, 5, -PI * 0.5)
-		draw_colored_polygon(ghost, Color("#071019", 0.94 * _world_response_alpha))
-		_draw_closed_polyline(ghost, enemy_color, 1.8)
 		_draw_route_arrow(start, finish, enemy_color)
 		draw_arc(
 			finish,
@@ -999,7 +1039,7 @@ func _draw_world_response_feedback() -> void:
 		if coord.size() != 2:
 			continue
 		var position := _coord_to_position(coord)
-		var pulse_radius := 9.0 + 18.0 * progress
+		var pulse_radius := 9.0 + 18.0 * clampf(_world_response_progress, 0.0, 1.0)
 		draw_circle(position, 7.0, Color("#f0a83a", 0.22 * _world_response_alpha))
 		draw_arc(
 			position,
@@ -1011,6 +1051,44 @@ func _draw_world_response_feedback() -> void:
 			2.2,
 			true
 		)
+
+
+func _world_response_move_for_entity(entity_id: String) -> Dictionary:
+	if entity_id.is_empty():
+		return {}
+	for move in _world_response_moves:
+		if str(move.get("entity_id", "")) == entity_id:
+			return move
+	return {}
+
+
+func _world_response_move_endpoints(move: Dictionary) -> Array[Vector2]:
+	var from_coord: Array = move.get("from", [])
+	var to_coord: Array = move.get("to", [])
+	return [
+		_entity_token_position(from_coord),
+		_entity_token_position(to_coord),
+	]
+
+
+func _world_response_move_progress(move: Dictionary) -> float:
+	var move_count := _world_response_moves.size()
+	if move_count <= 1:
+		return clampf(_world_response_progress, 0.0, 1.0)
+	var move_index := _world_response_moves.find(move)
+	if move_index < 0:
+		return clampf(_world_response_progress, 0.0, 1.0)
+	var start_fraction := (
+		float(move_index)
+		/ float(move_count)
+		* (1.0 - WORLD_RESPONSE_MOVE_WINDOW_FRACTION)
+	)
+	return clampf(
+		(_world_response_progress - start_fraction)
+		/ WORLD_RESPONSE_MOVE_WINDOW_FRACTION,
+		0.0,
+		1.0
+	)
 
 
 func _find_entity_by_id(entity_id: String) -> Dictionary:
@@ -1475,7 +1553,7 @@ func _draw_target_brackets(position: Vector2, radius: float, color: Color) -> vo
 func _draw_player() -> void:
 	if player_coord.size() != 2:
 		return
-	var position := _coord_to_position(player_coord)
+	var position := player_visual_position()
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	if not map_rect.grow(34.0).has_point(position):
 		return
@@ -1508,18 +1586,34 @@ func _draw_player() -> void:
 func _draw_entities() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for entity in board.entities:
+		var entity_id := str(entity.get("id", ""))
+		if entity_id in _world_response_deployed_ids and _world_response_alpha <= 0.0:
+			continue
 		var coord: Array = entity.get("coord", [])
 		var cell: Dictionary = board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
-		var detailed := _entity_forecast_visual_mode(coord) == "detail"
+		var replay_move := _world_response_move_for_entity(entity_id)
+		var replaying := not replay_move.is_empty()
+		var replay_progress := _world_response_move_progress(replay_move) if replaying else 1.0
+		var detailed := not replaying and _entity_forecast_visual_mode(coord) == "detail"
 		var prominent := (
-			detailed
+			replaying
+			or entity_id in _world_response_deployed_ids
+			or detailed
 			or bool(cell.get("revealed", false))
 			or _grid_distance(coord, player_coord) <= 3
 		)
 		var node_position := _coord_to_position(coord)
 		var position := _entity_token_position(coord)
+		if replaying:
+			var endpoints := _world_response_move_endpoints(replay_move)
+			position = (endpoints[0] as Vector2).lerp(
+				endpoints[1] as Vector2,
+				replay_progress
+			)
+			if replay_progress <= 0.001:
+				node_position = _coord_to_position(replay_move.get("from", []))
 		if not map_rect.grow(32.0).has_point(node_position):
 			continue
 		var color := Color("#ee5b67")
@@ -1561,19 +1655,20 @@ func _draw_entities() -> void:
 					arrow_center - arrow_direction * 5.0 + arrow_side * 3.5,
 					arrow_center - arrow_direction * 5.0 - arrow_side * 3.5,
 				]), Color(color, 0.84))
-		# 敌人悬浮在固定节点之外；细虚线保留归属关系，但不再比棋子主体更抢眼。
-		draw_line(node_position, position, Color("#061019", 0.86), 3.0, true)
-		draw_dashed_line(
-			node_position,
-			position,
-			Color(color, 0.68),
-			1.2,
-			4.0,
-			true,
-			true
-		)
-		draw_circle(node_position, 4.2, Color("#061019", 0.94))
-		draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
+		# 移动过程中只画棋子与轨迹；抵达前后再恢复归属短线，避免把固定节点看成被拖动。
+		if not replaying or replay_progress <= 0.001 or replay_progress >= 0.999:
+			draw_line(node_position, position, Color("#061019", 0.86), 3.0, true)
+			draw_dashed_line(
+				node_position,
+				position,
+				Color(color, 0.68),
+				1.2,
+				4.0,
+				true,
+				true
+			)
+			draw_circle(node_position, 4.2, Color("#061019", 0.94))
+			draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
 		var token_radius := ENTITY_TOKEN_RADIUS if prominent else ENTITY_COMPACT_RADIUS
 		var enemy_halo := _regular_polygon(position, token_radius + 4.0, 5, -PI * 0.5)
 		var enemy_frame := _regular_polygon(position, token_radius, 5, -PI * 0.5)

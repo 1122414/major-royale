@@ -98,6 +98,9 @@ func _generate_placeholders() -> void:
 	_sfx_placeholders["map_move"] = _generate_arpeggio(
 		PackedFloat32Array([246.9, 329.6, 440.0]), 0.16, 0.12
 	)
+	_sfx_placeholders["world_response"] = _generate_arpeggio(
+		PackedFloat32Array([220.0, 185.0, 146.8]), 0.18, 0.1
+	)
 	_sfx_placeholders["reward"] = _generate_arpeggio(
 		PackedFloat32Array([392.0, 523.3, 659.3, 784.0]), 0.28, 0.13
 	)
