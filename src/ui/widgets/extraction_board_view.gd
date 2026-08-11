@@ -13,6 +13,9 @@ const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
 const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
 const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
+const WORLD_RESPONSE_TRAVEL_SECONDS := 0.34
+const WORLD_RESPONSE_HOLD_SECONDS := 0.36
+const WORLD_RESPONSE_FADE_SECONDS := 0.24
 const ENTITY_TOKEN_OFFSET := 24.0
 const ENTITY_TOKEN_RADIUS := 12.5
 const ENTITY_COMPACT_RADIUS := 9.5
@@ -62,6 +65,11 @@ var _route_feedback_progress := 0.0
 var _route_feedback_alpha := 0.0
 var _route_feedback_color := COLOR_OUTER
 var _route_feedback_tween: Tween = null
+var _world_response_moves: Array[Dictionary] = []
+var _world_response_deployed_ids: Array[String] = []
+var _world_response_progress := 0.0
+var _world_response_alpha := 0.0
+var _world_response_tween: Tween = null
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
@@ -172,6 +180,63 @@ func is_route_feedback_active() -> bool:
 	return not _route_feedback_from.is_empty() and not _route_feedback_to.is_empty()
 
 
+func play_world_response_feedback(moves: Array, deployed_ids: Array) -> void:
+	if _world_response_tween != null and _world_response_tween.is_valid():
+		_world_response_tween.kill()
+	_world_response_moves.clear()
+	_world_response_deployed_ids.clear()
+	for raw_move in moves:
+		if raw_move is not Dictionary:
+			continue
+		var move: Dictionary = raw_move
+		var from_coord: Array = move.get("from", [])
+		var to_coord: Array = move.get("to", [])
+		if (
+			board != null
+			and board.has_active_coord(from_coord)
+			and board.has_active_coord(to_coord)
+			and from_coord != to_coord
+		):
+			_world_response_moves.append(move.duplicate(true))
+	for raw_entity_id in deployed_ids:
+		var entity_id := str(raw_entity_id)
+		if not entity_id.is_empty() and entity_id not in _world_response_deployed_ids:
+			_world_response_deployed_ids.append(entity_id)
+	if _world_response_moves.is_empty() and _world_response_deployed_ids.is_empty():
+		_clear_world_response_feedback()
+		return
+	_world_response_progress = 1.0 if Settings.reduced_motion else 0.0
+	_world_response_alpha = 1.0
+	queue_redraw()
+	_world_response_tween = create_tween()
+	if not Settings.reduced_motion:
+		_world_response_tween.tween_method(
+			_set_world_response_progress,
+			0.0,
+			1.0,
+			WORLD_RESPONSE_TRAVEL_SECONDS
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_world_response_tween.tween_interval(WORLD_RESPONSE_HOLD_SECONDS)
+	_world_response_tween.tween_method(
+		_set_world_response_alpha,
+		1.0,
+		0.0,
+		WORLD_RESPONSE_FADE_SECONDS
+	)
+	_world_response_tween.tween_callback(_clear_world_response_feedback)
+
+
+func is_world_response_feedback_active() -> bool:
+	return (
+		not _world_response_moves.is_empty()
+		or not _world_response_deployed_ids.is_empty()
+	)
+
+
+func world_response_feedback_move_count() -> int:
+	return _world_response_moves.size()
+
+
 func _set_selection_feedback_progress(value: float) -> void:
 	_selection_feedback_progress = value
 	queue_redraw()
@@ -198,6 +263,25 @@ func _clear_route_feedback() -> void:
 	_route_feedback_to.clear()
 	_route_feedback_progress = 0.0
 	_route_feedback_alpha = 0.0
+	queue_redraw()
+
+
+func _set_world_response_progress(value: float) -> void:
+	_world_response_progress = value
+	queue_redraw()
+
+
+func _set_world_response_alpha(value: float) -> void:
+	_world_response_alpha = value
+	queue_redraw()
+
+
+func _clear_world_response_feedback() -> void:
+	_world_response_moves.clear()
+	_world_response_deployed_ids.clear()
+	_world_response_progress = 0.0
+	_world_response_alpha = 0.0
+	_world_response_tween = null
 	queue_redraw()
 
 
@@ -309,6 +393,7 @@ func _draw() -> void:
 	_draw_preview()
 	_draw_route_feedback()
 	_draw_cells()
+	_draw_world_response_feedback()
 	_draw_entities()
 	_draw_player()
 	_draw_region_legend()
@@ -732,6 +817,81 @@ func _draw_route_feedback() -> void:
 		2.0,
 		true
 	)
+
+
+func _draw_world_response_feedback() -> void:
+	if board == null or _world_response_alpha <= 0.0:
+		return
+	var progress := clampf(_world_response_progress, 0.0, 1.0)
+	var enemy_color := Color("#f05a64", _world_response_alpha)
+	for move in _world_response_moves:
+		var from_coord: Array = move.get("from", [])
+		var to_coord: Array = move.get("to", [])
+		if from_coord.size() != 2 or to_coord.size() != 2:
+			continue
+		var start := _coord_to_position(from_coord)
+		var finish := _coord_to_position(to_coord)
+		var current := start.lerp(finish, progress)
+		draw_dashed_line(
+			start,
+			finish,
+			Color(enemy_color, 0.34 * _world_response_alpha),
+			1.4,
+			7.0,
+			true,
+			true
+		)
+		draw_line(
+			start,
+			current,
+			Color(enemy_color, 0.2 * _world_response_alpha),
+			8.0,
+			true
+		)
+		draw_line(start, current, enemy_color, 2.6, true)
+		var ghost := _regular_polygon(current, 7.0, 5, -PI * 0.5)
+		draw_colored_polygon(ghost, Color("#071019", 0.94 * _world_response_alpha))
+		_draw_closed_polyline(ghost, enemy_color, 1.8)
+		_draw_route_arrow(start, finish, enemy_color)
+		draw_arc(
+			finish,
+			11.0 + 7.0 * progress,
+			0.0,
+			TAU,
+			24,
+			Color(enemy_color, 0.74 * _world_response_alpha),
+			1.8,
+			true
+		)
+	for entity_id in _world_response_deployed_ids:
+		var entity: Dictionary = _find_entity_by_id(entity_id)
+		if entity.is_empty():
+			continue
+		var coord: Array = entity.get("coord", [])
+		if coord.size() != 2:
+			continue
+		var position := _coord_to_position(coord)
+		var pulse_radius := 9.0 + 18.0 * progress
+		draw_circle(position, 7.0, Color("#f0a83a", 0.22 * _world_response_alpha))
+		draw_arc(
+			position,
+			pulse_radius,
+			0.0,
+			TAU,
+			28,
+			Color("#f0a83a", 0.86 * _world_response_alpha),
+			2.2,
+			true
+		)
+
+
+func _find_entity_by_id(entity_id: String) -> Dictionary:
+	if board == null:
+		return {}
+	for entity in board.entities:
+		if str(entity.get("id", "")) == entity_id:
+			return entity
+	return {}
 
 
 func _draw_cells() -> void:

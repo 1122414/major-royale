@@ -235,6 +235,46 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.pulse_selection(destination)
 			await get_tree().create_timer(0.08).timeout
 			assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
+	elif interaction_state == "world_response" and screen_id == "map":
+		var state: Variant = GameState.extraction_run_state
+		state.inventory["tutorial"] = {
+			"seen_steps": [],
+			"dismissed": true,
+		}
+		var destination: Array = []
+		for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+			if state.board.get_entity_at(candidate).is_empty():
+				destination = candidate.duplicate()
+				break
+		assert(not destination.is_empty(), "世界响应视觉状态必须存在可移动邻接节点")
+		var cell_index: int = state.board.get_cell_index(destination)
+		state.board.cells[cell_index]["node_type"] = "empty"
+		state.board.cells[cell_index]["payload_id"] = ""
+		state.board.cells[cell_index]["reward_state"] = "hidden"
+		screen._preview_target(destination)
+		var expected_response: Dictionary = (
+			screen.current_preview.get("world_response", {}) as Dictionary
+		).duplicate(true)
+		assert(bool(expected_response.get("valid", false)), "世界响应视觉状态必须先得到合法预演")
+		screen._select_target(destination)
+		await get_tree().create_timer(0.12).timeout
+		var board := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		assert(screen.objective_step.text == "刚才结算", "地图行动后必须明确这是上一行动的世界结算")
+		assert(screen.objective_title.text.contains("世界已结算"), "世界结算回执必须确认状态已经落地")
+		assert(
+			screen.objective_detail.text.contains(
+				screen._world_response_brief(expected_response)
+			),
+			"行动后回执必须与确认前预演使用同一份可读后果"
+		)
+		if int(expected_response.get("moved_count", 0)) > 0:
+			assert(
+				board.is_world_response_feedback_active()
+				and board.world_response_feedback_move_count() > 0,
+				"敌方发生移动时必须播放红色世界响应轨迹"
+			)
 	elif interaction_state == "enemy" and screen_id == "map":
 		var selected_entity: Dictionary = {}
 		for entity in GameState.extraction_run_state.board.entities:

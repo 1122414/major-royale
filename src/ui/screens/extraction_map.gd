@@ -651,6 +651,37 @@ func _world_response_brief(response: Dictionary) -> String:
 	return " · ".join(parts)
 
 
+func _visible_world_moves(ai_result: Dictionary) -> Array[Dictionary]:
+	var output: Array[Dictionary] = []
+	for raw_move in ai_result.get("moved", []):
+		if raw_move is not Dictionary:
+			continue
+		var move: Dictionary = raw_move
+		if _is_entity_known(str(move.get("entity_id", ""))):
+			output.append(move.duplicate(true))
+	return output
+
+
+func _visible_deployed_ids(deployment_result: Dictionary) -> Array[String]:
+	var output: Array[String] = []
+	for raw_entity_id in deployment_result.get("deployed", []):
+		var entity_id := str(raw_entity_id)
+		if _is_entity_known(entity_id):
+			output.append(entity_id)
+	return output
+
+
+func _is_entity_known(entity_id: String) -> bool:
+	if state == null or entity_id.is_empty():
+		return false
+	for entity in state.board.entities:
+		if str(entity.get("id", "")) != entity_id:
+			continue
+		var cell: Dictionary = state.board.get_cell(entity.get("coord", []))
+		return not bool(entity.get("hidden", false)) or bool(cell.get("revealed", false))
+	return false
+
+
 func _loot_item_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#192c32")
@@ -1062,14 +1093,29 @@ func _select_target(coord: Array) -> void:
 		return
 	if _is_map_action_blocked():
 		action_feedback.text = "请先完成当前选择。"
+		_show_objective_feedback(
+			"无法行动",
+			"先完成当前选择",
+			"奖励、货物或节点事件处理完毕后才能继续移动",
+			Color("#ef6b70")
+		)
 		return
 	_preview_target(coord)
 	if not bool(current_preview.get("valid", false)):
 		action_feedback.text = "无法行动：%s" % current_preview.get("reason", "目标无效")
+		_show_objective_feedback(
+			"无法行动",
+			"这条路线不可执行",
+			str(current_preview.get("reason", "目标无效")),
+			Color("#ef6b70")
+		)
 		return
 	var origin_coord: Array = state.player.get("coord", []).duplicate()
 	var path_mode := str(current_preview.get("path_mode", "trace"))
 	var action_ap_cost := int(current_preview.get("ap_cost", 0))
+	var committed_world_response: Dictionary = (
+		current_preview.get("world_response", {}) as Dictionary
+	).duplicate(true)
 	var consumable_id := str(MOVEMENT_ITEM_IDS.get(selected_movement_id, ""))
 	var result: Dictionary = WorldTurnResolverScript.resolve_action(
 		state,
@@ -1081,6 +1127,12 @@ func _select_target(coord: Array) -> void:
 	)
 	if not bool(result.get("success", false)):
 		action_feedback.text = "行动失败：%s" % result.get("reason", "未知错误")
+		_show_objective_feedback(
+			"行动失败",
+			"地图状态没有改变",
+			str(result.get("reason", "未知错误")),
+			Color("#ef6b70")
+		)
 		return
 	BehaviorLogScript.record_movement(state, selected_movement_id, result)
 	GameState.save_extraction_checkpoint()
@@ -1130,16 +1182,28 @@ func _select_target(coord: Array) -> void:
 		]
 	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
 		selected_movement_id = "mx_walk"
+	var visible_world_moves := _visible_world_moves(ai_result)
+	var visible_deployed_ids := _visible_deployed_ids(deployment_result)
 	_refresh_all()
+	board_view.play_world_response_feedback(visible_world_moves, visible_deployed_ids)
 	board_view.pulse_selection(destination)
+	var response_palette := _world_response_palette(
+		str(committed_world_response.get("threat_level", "clear"))
+	)
+	var destination_kind := str(node_result.get(
+		"kind",
+		state.board.get_cell(destination).get("node_type", "empty")
+	))
 	_show_objective_feedback(
-		"行动完成",
-		"已抵达 %s" % _node_name(str(node_result.get("kind", "empty"))),
-		"消耗 %d AP · 推进 %d Tick；现在查看脚下节点或规划下一段路线" % [
+		"刚才结算",
+		"已抵达 %s · 世界已结算" % _node_name(destination_kind),
+		"%d AP / +%d Tick · %s" % [
 			action_ap_cost,
 			int(result.get("tick_advanced", 0)),
+			_world_response_brief(committed_world_response),
 		],
-		Color("#8ce9de")
+		response_palette.accent.lightened(0.1),
+		1.32
 	)
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
@@ -1173,7 +1237,8 @@ func _show_objective_feedback(
 	step_text: String,
 	title_text: String,
 	detail_text: String,
-	color: Color
+	color: Color,
+	hold_seconds: float = 0.72
 ) -> void:
 	_cancel_objective_feedback(false)
 	objective_step.text = step_text
@@ -1186,7 +1251,7 @@ func _show_objective_feedback(
 	_objective_feedback_tween.tween_property(
 		objective_ribbon, "modulate", Color.WHITE, 0.18
 	)
-	_objective_feedback_tween.tween_interval(0.72)
+	_objective_feedback_tween.tween_interval(maxf(0.2, hold_seconds))
 	_objective_feedback_tween.tween_callback(_finish_objective_feedback)
 
 

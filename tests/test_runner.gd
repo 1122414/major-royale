@@ -808,10 +808,47 @@ func _test_extraction_map_scene() -> void:
 		and scene.objective_detail.text.contains("接战"),
 		"已知敌人将在移动后追上玩家时，档案与中央步骤必须同时亮出接战预告"
 	)
+	board_view.play_world_response_feedback([{
+		"entity_id": "scene-contact-hound",
+		"from": contact_spawn.duplicate(),
+		"to": movement_target.duplicate(),
+	}], [])
+	assert(
+		board_view.is_world_response_feedback_active()
+		and board_view.world_response_feedback_move_count() == 1,
+		"敌方世界结算必须在固定节点之间播放可见移动回放"
+	)
+	var reduced_motion_before := Settings.reduced_motion
+	Settings.reduced_motion = true
+	board_view.play_world_response_feedback([{
+		"entity_id": "scene-contact-hound",
+		"from": contact_spawn.duplicate(),
+		"to": movement_target.duplicate(),
+	}], [])
+	assert(
+		is_equal_approx(float(board_view._world_response_progress), 1.0),
+		"减少动态效果开启后，敌方结算必须改为静态终点提示而非移动补间"
+	)
+	Settings.reduced_motion = reduced_motion_before
 	state.board.entities.clear()
 	for cell in state.board.cells:
 		cell["occupied_entity_id"] = ""
 	var tick_before_click: int = state.world_tick
+	var invalid_target: Array = []
+	for candidate in state.board.get_active_coords():
+		if _extraction_test_distance(candidate, state.player.get("coord", [])) > 1:
+			invalid_target = candidate.duplicate()
+			break
+	assert(not invalid_target.is_empty(), "地图场景测试必须存在基础步行不可达的远端节点")
+	scene._select_target(invalid_target)
+	assert(
+		scene.objective_step.text == "无法行动"
+		and scene.objective_title.text.contains("不可执行")
+		and not scene.objective_detail.text.is_empty(),
+		"确认不可达节点时必须在中央步骤条显示可恢复的失败原因"
+	)
+	assert(int(state.world_tick) == tick_before_click, "不可达路线的失败回执不得推进世界Tick")
+	scene._cancel_objective_feedback()
 	var selected_before_hover: Array = scene.dossier_coord.duplicate()
 	var hover := InputEventMouseMotion.new()
 	hover.position = board_view._coord_to_position(movement_target)
@@ -845,6 +882,12 @@ func _test_extraction_map_scene() -> void:
 	await get_tree().process_frame
 	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
+	assert(
+		scene.objective_step.text == "刚才结算"
+		and scene.objective_title.text.contains("世界已结算")
+		and scene.objective_detail.text.contains("已知敌方暂无行动"),
+		"地图行动后必须先显示真实世界结算回执，再恢复下一步引导"
+	)
 	assert(not scene._is_first_move_guided(), "首次移动完成后必须结束基础移动教学阶段")
 	for movement_button in scene.movement_buttons:
 		assert(movement_button.visible, "首次移动完成后必须解锁全部高级移动协议")
