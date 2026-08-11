@@ -11,6 +11,8 @@ const LAYOUT_CLEARANCE_MARGIN := 1.5
 const MIN_ZOOM := 0.72
 const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
+const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
+const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -39,6 +41,15 @@ var _drag_button := MOUSE_BUTTON_MIDDLE
 var _layout_anchor_coord: Array = []
 var _layout_normalized_cache: Dictionary = {}
 var _layout_cache_viewport_size := Vector2.ZERO
+var _selection_feedback_coord: Array = []
+var _selection_feedback_progress := 0.0
+var _selection_feedback_tween: Tween = null
+var _route_feedback_from: Array = []
+var _route_feedback_to: Array = []
+var _route_feedback_progress := 0.0
+var _route_feedback_alpha := 0.0
+var _route_feedback_color := COLOR_OUTER
+var _route_feedback_tween: Tween = null
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
@@ -82,6 +93,97 @@ func set_cursor_coord(coord: Array) -> void:
 	if board != null and board.has_active_coord(coord):
 		cursor_coord = coord.duplicate()
 		queue_redraw()
+
+
+func pulse_selection(coord: Array) -> void:
+	if board == null or not board.has_active_coord(coord):
+		return
+	if _selection_feedback_tween != null and _selection_feedback_tween.is_valid():
+		_selection_feedback_tween.kill()
+	_selection_feedback_coord = coord.duplicate()
+	_selection_feedback_progress = 0.0
+	queue_redraw()
+	if Settings.reduced_motion:
+		_selection_feedback_progress = 0.45
+		queue_redraw()
+		_selection_feedback_tween = create_tween()
+		_selection_feedback_tween.tween_interval(0.24)
+		_selection_feedback_tween.tween_callback(_clear_selection_feedback)
+		return
+	_selection_feedback_tween = create_tween()
+	_selection_feedback_tween.tween_method(
+		_set_selection_feedback_progress, 0.0, 1.0, 0.24
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_selection_feedback_tween.tween_callback(_clear_selection_feedback)
+
+
+func play_route_feedback(from_coord: Array, to_coord: Array, path_mode: String = "trace") -> void:
+	if (
+		board == null
+		or not board.has_active_coord(from_coord)
+		or not board.has_active_coord(to_coord)
+	):
+		return
+	if _route_feedback_tween != null and _route_feedback_tween.is_valid():
+		_route_feedback_tween.kill()
+	_route_feedback_from = from_coord.duplicate()
+	_route_feedback_to = to_coord.duplicate()
+	_route_feedback_progress = 1.0 if Settings.reduced_motion else 0.0
+	_route_feedback_alpha = 1.0
+	_route_feedback_color = _preview_color(path_mode)
+	queue_redraw()
+	_route_feedback_tween = create_tween()
+	if not Settings.reduced_motion:
+		_route_feedback_tween.tween_method(
+			_set_route_feedback_progress,
+			0.0,
+			1.0,
+			ROUTE_FEEDBACK_TRAVEL_SECONDS
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_route_feedback_tween.tween_method(
+		_set_route_feedback_alpha,
+		1.0,
+		0.0,
+		ROUTE_FEEDBACK_FADE_SECONDS
+	)
+	_route_feedback_tween.tween_callback(_clear_route_feedback)
+
+
+func is_selection_feedback_active() -> bool:
+	return not _selection_feedback_coord.is_empty()
+
+
+func is_route_feedback_active() -> bool:
+	return not _route_feedback_from.is_empty() and not _route_feedback_to.is_empty()
+
+
+func _set_selection_feedback_progress(value: float) -> void:
+	_selection_feedback_progress = value
+	queue_redraw()
+
+
+func _clear_selection_feedback() -> void:
+	_selection_feedback_coord.clear()
+	_selection_feedback_progress = 0.0
+	queue_redraw()
+
+
+func _set_route_feedback_progress(value: float) -> void:
+	_route_feedback_progress = value
+	queue_redraw()
+
+
+func _set_route_feedback_alpha(value: float) -> void:
+	_route_feedback_alpha = value
+	queue_redraw()
+
+
+func _clear_route_feedback() -> void:
+	_route_feedback_from.clear()
+	_route_feedback_to.clear()
+	_route_feedback_progress = 0.0
+	_route_feedback_alpha = 0.0
+	queue_redraw()
 
 
 func visual_point_count() -> int:
@@ -188,6 +290,7 @@ func _draw() -> void:
 	_draw_region_field()
 	_draw_links()
 	_draw_preview()
+	_draw_route_feedback()
 	_draw_cells()
 	_draw_entities()
 	_draw_player()
@@ -521,6 +624,32 @@ func _draw_route_arrow(start: Vector2, finish: Vector2, color: Color) -> void:
 	draw_polyline(arrow, color.lightened(0.12), 2.2, true)
 
 
+func _draw_route_feedback() -> void:
+	if (
+		_route_feedback_from.is_empty()
+		or _route_feedback_to.is_empty()
+		or _route_feedback_alpha <= 0.0
+	):
+		return
+	var start := _coord_to_position(_route_feedback_from)
+	var finish := _coord_to_position(_route_feedback_to)
+	var current := start.lerp(finish, clampf(_route_feedback_progress, 0.0, 1.0))
+	var color := Color(_route_feedback_color, _route_feedback_alpha)
+	draw_line(start, current, Color(color, 0.24 * _route_feedback_alpha), 10.0, true)
+	draw_line(start, current, color, 3.4, true)
+	draw_circle(current, 6.0, Color(0.9, 1.0, 1.0, _route_feedback_alpha))
+	draw_arc(
+		finish,
+		22.0 + 4.0 * _route_feedback_progress,
+		0.0,
+		TAU,
+		32,
+		Color(_route_feedback_color, 0.72 * _route_feedback_alpha),
+		2.0,
+		true
+	)
+
+
 func _draw_cells() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for cell in board.cells:
@@ -612,6 +741,20 @@ func _draw_cells() -> void:
 		elif hovered:
 			_draw_closed_polyline(
 				_regular_polygon(position, radius + 5.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.2
+			)
+		if coord == _selection_feedback_coord:
+			var pulse_alpha := 0.78 * (1.0 - _selection_feedback_progress)
+			if Settings.reduced_motion:
+				pulse_alpha = 0.58
+			draw_arc(
+				position,
+				radius + 7.0 + _selection_feedback_progress * 10.0,
+				0.0,
+				TAU,
+				32,
+				Color(COLOR_CURSOR, pulse_alpha),
+				2.2,
+				true
 			)
 
 

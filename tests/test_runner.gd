@@ -96,6 +96,7 @@ func _ready() -> void:
 	print("TEST: 开始战斗逻辑测试")
 	_test_battle_core()
 	_test_battle_presentation()
+	await _test_battle_feedback_timing()
 	_test_professional_asset_coverage()
 	_test_card_effect_and_cost_feedback()
 	_test_specialization_rules()
@@ -676,6 +677,18 @@ func _test_extraction_map_scene() -> void:
 	var board_rect: Rect2 = board_view.get_global_rect()
 	var tutorial_overlap: Rect2 = board_rect.intersection(tutorial_panel.get_global_rect())
 	assert(tutorial_overlap.size.x <= 4.0, "教学卡不得遮挡主地图路线")
+	board_view.grab_focus()
+	var cursor_before_pan: Array = board_view.cursor_coord.duplicate()
+	var pan_before: Vector2 = board_view.pan_offset
+	var shifted_pan := InputEventKey.new()
+	shifted_pan.keycode = KEY_D
+	shifted_pan.physical_keycode = KEY_D
+	shifted_pan.shift_pressed = true
+	shifted_pan.pressed = true
+	scene._unhandled_input(shifted_pan)
+	assert(board_view.pan_offset != pan_before, "Shift+WASD 必须只负责地图平移")
+	assert(board_view.cursor_coord == cursor_before_pan, "平移地图不得同时移动节点游标")
+	board_view.pan_offset = pan_before
 	var movement_target: Array = []
 	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
 		if state.board.get_entity_at(candidate).is_empty():
@@ -704,12 +717,18 @@ func _test_extraction_map_scene() -> void:
 	board_view._gui_input(click)
 	await get_tree().process_frame
 	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
+	assert(board_view.is_selection_feedback_active(), "单击节点必须立即显示选中反馈")
 	assert(state.player.coord != movement_target, "单击节点只选择档案，不得立即移动玩家")
 	assert(state.world_tick == tick_before_click, "单击选择档案不得推进世界Tick")
-	scene._enter_dossier_target()
+	board_view.grab_focus()
+	var confirm := InputEventAction.new()
+	confirm.action = "ui_accept"
+	confirm.pressed = true
+	scene._unhandled_input(confirm)
 	await get_tree().process_frame
-	assert(state.player.coord == movement_target, "确认进入81点真实节点必须更新玩家坐标")
+	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
+	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
 	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
 	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
@@ -2559,6 +2578,21 @@ func _test_battle_presentation() -> void:
 		"连猎条必须按0—5显示"
 	)
 	battle_view.free()
+
+
+func _test_battle_feedback_timing() -> void:
+	var packed := load("res://src/ui/widgets/battle_stage.tscn") as PackedScene
+	var stage := packed.instantiate() as BattleStage
+	add_child(stage)
+	await get_tree().process_frame
+	stage.set_meta("impact_called", false)
+	stage.play_attack(true, func() -> void: stage.set_meta("impact_called", true))
+	await get_tree().create_timer(0.06).timeout
+	assert(not bool(stage.get_meta("impact_called")), "攻击前摇期间不得提前播放命中反馈")
+	await get_tree().create_timer(0.12).timeout
+	assert(bool(stage.get_meta("impact_called")), "伤害数值、受击视觉与音效必须在约140ms接触帧同步触发")
+	stage.queue_free()
+	await get_tree().process_frame
 
 
 func _test_professional_asset_coverage() -> void:

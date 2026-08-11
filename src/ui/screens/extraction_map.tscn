@@ -319,7 +319,7 @@ autowrap_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.65, 0.72, 1)
 theme_override_font_sizes/font_size = 13
-text = "键盘/手柄：方向键移动游标，确认键选择档案\n数字 1—4 切换移动；Esc 返回"
+text = "键盘/手柄：方向键移动游标，确认键预览／再次确认进入\n数字 1—4 切换移动；Shift+WASD 平移；Esc 返回"
 autowrap_mode = 2
 
 [node name="Footer" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn"]

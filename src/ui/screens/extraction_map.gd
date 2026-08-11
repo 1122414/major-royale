@@ -24,6 +24,9 @@ const MOVEMENT_ITEM_IDS := {
 	"mx_phase_jump": "mx_phase_key",
 	"mx_anchor_teleport": "mx_teleport_beacon",
 }
+const OBJECTIVE_STEP_COLOR := Color(0.49, 0.95, 0.9, 1.0)
+const OBJECTIVE_TITLE_COLOR := Color(0.94, 0.98, 0.98, 1.0)
+const OBJECTIVE_DETAIL_COLOR := Color(0.61, 0.76, 0.79, 1.0)
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
@@ -106,6 +109,7 @@ var dossier_route_link_c: Label = null
 var dossier_route_to: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
+var _objective_feedback_tween: Tween = null
 
 
 func _ready() -> void:
@@ -123,7 +127,7 @@ func _ready() -> void:
 			GameState.save_extraction_checkpoint()
 	back_button.pressed.connect(_return_to_world_select)
 	# 悬停只负责棋盘高亮，档案与路线必须由明确选择更新。
-	board_view.target_selected.connect(_preview_target)
+	board_view.target_selected.connect(_preview_target_from_input)
 	_build_archive_dossier()
 	resized.connect(_fit_side_dossier_height)
 	call_deferred("_fit_side_dossier_height")
@@ -589,10 +593,20 @@ func _enter_dossier_target() -> void:
 func _select_movement(movement_id: String) -> void:
 	if not Config.movement_patterns.has(movement_id):
 		return
+	AudioManager.play_sfx("click")
 	selected_movement_id = movement_id
 	_refresh_movement_buttons()
 	_preview_target(dossier_coord if dossier_known else board_view.cursor_coord)
+	if dossier_known:
+		board_view.pulse_selection(dossier_coord)
 	board_view.grab_focus()
+
+
+func _preview_target_from_input(coord: Array) -> void:
+	_cancel_objective_feedback()
+	AudioManager.play_sfx("map_select")
+	_preview_target(coord)
+	board_view.pulse_selection(coord)
 
 
 func _preview_target(coord: Array) -> void:
@@ -796,6 +810,9 @@ func _select_target(coord: Array) -> void:
 	if not bool(current_preview.get("valid", false)):
 		action_feedback.text = "无法行动：%s" % current_preview.get("reason", "目标无效")
 		return
+	var origin_coord: Array = state.player.get("coord", []).duplicate()
+	var path_mode := str(current_preview.get("path_mode", "trace"))
+	var action_ap_cost := int(current_preview.get("ap_cost", 0))
 	var consumable_id := str(MOVEMENT_ITEM_IDS.get(selected_movement_id, ""))
 	var result: Dictionary = WorldTurnResolverScript.resolve_action(
 		state,
@@ -810,6 +827,9 @@ func _select_target(coord: Array) -> void:
 		return
 	BehaviorLogScript.record_movement(state, selected_movement_id, result)
 	GameState.save_extraction_checkpoint()
+	var destination: Array = result.get("destination", coord)
+	AudioManager.play_sfx("map_move")
+	board_view.play_route_feedback(origin_coord, destination, path_mode)
 	var encounter: Dictionary = result.get("encounter", {})
 	if not encounter.is_empty():
 		action_feedback.text = ""
@@ -854,6 +874,16 @@ func _select_target(coord: Array) -> void:
 	if selected_movement_id != "mx_walk" and not _has_movement_item(selected_movement_id):
 		selected_movement_id = "mx_walk"
 	_refresh_all()
+	board_view.pulse_selection(destination)
+	_show_objective_feedback(
+		"行动完成",
+		"已抵达 %s" % _node_name(str(node_result.get("kind", "empty"))),
+		"消耗 %d AP · 推进 %d Tick；现在查看脚下节点或规划下一段路线" % [
+			action_ap_cost,
+			int(result.get("tick_advanced", 0)),
+		],
+		Color("#8ce9de")
+	)
 	if not state.inventory.get("pending_reward_choices", {}).is_empty():
 		_show_reward_choices()
 	else:
@@ -872,9 +902,43 @@ func _select_target(coord: Array) -> void:
 	):
 		_open_current_node()
 	_show_tutorial("first_move")
-	board_view.modulate = Color("#bdefff")
-	var tween := create_tween()
-	tween.tween_property(board_view, "modulate", Color.WHITE, 0.16)
+
+
+func _show_objective_feedback(
+	step_text: String,
+	title_text: String,
+	detail_text: String,
+	color: Color
+) -> void:
+	_cancel_objective_feedback(false)
+	objective_step.text = step_text
+	objective_title.text = title_text
+	objective_detail.text = detail_text
+	objective_step.add_theme_color_override("font_color", color)
+	objective_title.add_theme_color_override("font_color", color.lightened(0.18))
+	objective_ribbon.modulate = Color("#d9ffff")
+	_objective_feedback_tween = create_tween()
+	_objective_feedback_tween.tween_property(
+		objective_ribbon, "modulate", Color.WHITE, 0.18
+	)
+	_objective_feedback_tween.tween_interval(0.72)
+	_objective_feedback_tween.tween_callback(_finish_objective_feedback)
+
+
+func _cancel_objective_feedback(refresh_guide: bool = true) -> void:
+	if _objective_feedback_tween != null and _objective_feedback_tween.is_valid():
+		_objective_feedback_tween.kill()
+	_objective_feedback_tween = null
+	objective_ribbon.modulate = Color.WHITE
+	objective_step.add_theme_color_override("font_color", OBJECTIVE_STEP_COLOR)
+	objective_title.add_theme_color_override("font_color", OBJECTIVE_TITLE_COLOR)
+	objective_detail.add_theme_color_override("font_color", OBJECTIVE_DETAIL_COLOR)
+	if refresh_guide and state != null:
+		_refresh_objective_guide()
+
+
+func _finish_objective_feedback() -> void:
+	_cancel_objective_feedback(true)
 
 
 func _refresh_all() -> void:
@@ -1487,9 +1551,17 @@ func _select_interaction(index: int) -> void:
 			if not bool(claimed.get("claimed", false)):
 				action_feedback.text = "奖励领取失败：%s" % claimed.get("reason", "未知错误")
 				return
-			action_feedback.text = "已选择：%s" % claimed.get("choice", {}).get("name", "回收奖励")
+			var reward_name := str(claimed.get("choice", {}).get("name", "回收奖励"))
+			action_feedback.text = "已选择：%s" % reward_name
+			AudioManager.play_sfx("reward")
 			_close_interaction()
 			_refresh_all()
+			_show_objective_feedback(
+				"回收完成",
+				"已获得：%s" % reward_name,
+				"奖励已经写入本局配置，地图行动重新开放",
+				Color("#f3c761")
+			)
 			if not state.inventory.get("pending_node_reward", {}).is_empty():
 				_show_cargo_resolution()
 			else:
@@ -1830,6 +1902,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_return_to_world_select()
 		return
+	var map_pan_handled := false
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
@@ -1841,10 +1914,25 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_EQUAL, KEY_KP_ADD: board_view.zoom_in()
 				KEY_MINUS, KEY_KP_SUBTRACT: board_view.zoom_out()
 				KEY_0, KEY_KP_0: board_view.reset_view()
-				KEY_A: board_view.pan_by(Vector2(28, 0))
-				KEY_D: board_view.pan_by(Vector2(-28, 0))
-				KEY_W: board_view.pan_by(Vector2(0, 28))
-				KEY_S: board_view.pan_by(Vector2(0, -28))
+				KEY_A:
+					if key_event.shift_pressed:
+						board_view.pan_by(Vector2(28, 0))
+						map_pan_handled = true
+				KEY_D:
+					if key_event.shift_pressed:
+						board_view.pan_by(Vector2(-28, 0))
+						map_pan_handled = true
+				KEY_W:
+					if key_event.shift_pressed:
+						board_view.pan_by(Vector2(0, 28))
+						map_pan_handled = true
+				KEY_S:
+					if key_event.shift_pressed:
+						board_view.pan_by(Vector2(0, -28))
+						map_pan_handled = true
+	if map_pan_handled:
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("move_left"):
 		_move_cursor(Vector2i.LEFT)
 	elif event.is_action_pressed("move_right"):
@@ -1854,14 +1942,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_down"):
 		_move_cursor(Vector2i.DOWN)
 	elif event.is_action_pressed("ui_accept") and board_view.has_focus():
-		_preview_target(board_view.cursor_coord)
+		if (
+			dossier_known
+			and dossier_coord == board_view.cursor_coord
+			and bool(current_preview.get("valid", false))
+		):
+			_select_target(board_view.cursor_coord)
+		else:
+			_preview_target_from_input(board_view.cursor_coord)
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
 func _move_cursor(direction: Vector2i) -> void:
-	board_view.move_cursor(direction)
+	var before: Array = board_view.cursor_coord.duplicate()
+	var after: Array = board_view.move_cursor(direction)
+	if after != before:
+		_cancel_objective_feedback()
+		AudioManager.play_sfx("map_select")
+		board_view.pulse_selection(after)
 
 
 func _zone_name(zone: String) -> String:

@@ -96,6 +96,10 @@ var _enemy_intent_detail: Label = null
 var _enemy_intent_hint: Label = null
 var _decision_mode := "idle"
 var _decision_reset_tween: Tween = null
+var _feedback_lock := false
+var _feedback_release_tween: Tween = null
+var _pending_outcome_impact_delay := 0.0
+var _impact_display_snapshot: Dictionary = {}
 
 const TARGET_CURVE_SAMPLES := 25
 
@@ -370,14 +374,28 @@ func _refresh_compact_combat_hud() -> void:
 		return
 	_clear_compact_row(_player_vitals_row)
 	_clear_compact_row(_enemy_vitals_row)
+	var display_player_hp := int(_impact_display_snapshot.get("player_hp", _battle.player.hp))
+	var display_player_shield := int(
+		_impact_display_snapshot.get("player_shield", _battle.player.shield)
+	)
+	var display_enemy_hp := int(_impact_display_snapshot.get("enemy_hp", _battle.enemy.hp))
+	var display_enemy_shield := int(
+		_impact_display_snapshot.get("enemy_shield", _battle.enemy.shield)
+	)
+	var display_player_statuses: Dictionary = _impact_display_snapshot.get(
+		"player_statuses", _battle.player.statuses
+	)
+	var display_enemy_statuses: Dictionary = _impact_display_snapshot.get(
+		"enemy_statuses", _battle.enemy.statuses
+	)
 	_player_vitals_row.add_child(_make_compact_chip(
-		"♥ ", "%d/%d" % [_battle.player.hp, _battle.player.max_hp], Color("#ffaaa3"),
-		"生命 %d/%d" % [_battle.player.hp, _battle.player.max_hp], 82.0
+		"♥ ", "%d/%d" % [display_player_hp, _battle.player.max_hp], Color("#ffaaa3"),
+		"生命 %d/%d" % [display_player_hp, _battle.player.max_hp], 82.0
 	))
-	if _battle.player.shield > 0:
+	if display_player_shield > 0:
 		_player_vitals_row.add_child(_make_compact_chip(
-			"护盾 ", _battle.player.shield, UIColors.BORDER_CYAN_BRIGHT,
-			"护盾 %d\n优先抵消本次受到的伤害。" % _battle.player.shield, 70.0
+			"护盾 ", display_player_shield, UIColors.BORDER_CYAN_BRIGHT,
+			"护盾 %d\n优先抵消本次受到的伤害。" % display_player_shield, 70.0
 		))
 	_player_vitals_row.add_child(_make_compact_chip(
 		"能量 ", "%d/%d" % [_battle.energy, _battle.max_energy], UIColors.ACCENT_GOLD_BRIGHT,
@@ -405,21 +423,28 @@ func _refresh_compact_combat_hud() -> void:
 					{"miss": "歪", "hit": "出货"}.get(str(resource.get("last_fate_outcome", "")), "—"),
 				], 88.0
 			))
-	_append_status_chips(_player_vitals_row, _battle.player.statuses)
+	_append_status_chips(_player_vitals_row, display_player_statuses)
 
 	_enemy_vitals_row.add_child(_make_compact_chip(
-		"♥ ", "%d/%d" % [_battle.enemy.hp, _battle.enemy.max_hp], Color("#ff7979"),
-		"%s\n生命 %d/%d" % [_battle.enemy.display_name, _battle.enemy.hp, _battle.enemy.max_hp], 96.0
+		"♥ ", "%d/%d" % [display_enemy_hp, _battle.enemy.max_hp], Color("#ff7979"),
+		"%s\n生命 %d/%d" % [_battle.enemy.display_name, display_enemy_hp, _battle.enemy.max_hp], 96.0
 	))
-	if _battle.enemy.shield > 0:
+	if display_enemy_shield > 0:
 		_enemy_vitals_row.add_child(_make_compact_chip(
-			"护盾 ", _battle.enemy.shield, Color("#ffb075"),
-			"%s护盾 %d" % [_battle.enemy.display_name, _battle.enemy.shield], 70.0
+			"护盾 ", display_enemy_shield, Color("#ffb075"),
+			"%s护盾 %d" % [_battle.enemy.display_name, display_enemy_shield], 70.0
 		))
-	_append_status_chips(_enemy_vitals_row, _battle.enemy.statuses)
+	_append_status_chips(_enemy_vitals_row, display_enemy_statuses)
 
-	var preview := _battle.get_enemy_intent_preview()
-	var intent_id := str(preview.get("intent_id", ""))
+	var preview: Dictionary = _impact_display_snapshot.get(
+		"intent_preview", _battle.get_enemy_intent_preview()
+	)
+	var intent_id := str(_impact_display_snapshot.get(
+		"intent_id", preview.get("intent_id", "")
+	))
+	var intent_text := str(_impact_display_snapshot.get(
+		"intent_text", _battle.get_enemy_intent_text()
+	))
 	var is_attack := bool(preview.get("is_attack", false))
 	var accent := UIColors.DANGER_RED if is_attack else UIColors.ACCENT_GOLD
 	var badge_style := _make_hud_style(Color(0.045, 0.018, 0.026, 0.94), accent)
@@ -429,8 +454,10 @@ func _refresh_compact_combat_hud() -> void:
 	_enemy_intent_value.add_theme_color_override("font_color", accent)
 	_enemy_intent_title.text = "敌方下一步 · %s" % _battle.enemy.display_name
 	_enemy_intent_value.text = "%s  %s" % [_intent_glyph(intent_id), _intent_short_name(intent_id)]
-	_enemy_intent_detail.text = _battle.get_enemy_intent_text()
-	var response_type := _battle.get_intent_response_type()
+	_enemy_intent_detail.text = intent_text
+	var response_type := str(_impact_display_snapshot.get(
+		"intent_response_type", _battle.get_intent_response_type()
+	))
 	var response_name := str({"attack": "攻击", "defense": "防御", "control": "控制"}.get(response_type, "任意"))
 	if is_attack:
 		_enemy_intent_hint.text = "预计失去 %d 生命 · 建议【%s】" % [
@@ -446,14 +473,14 @@ func _refresh_compact_combat_hud() -> void:
 		if is_attack and int(preview.get("hp_loss", 0)) > 0
 		else "结束回合\n敌人行动"
 	)
-	end_turn_button.tooltip_text = "结束你的出牌阶段，随后结算：%s" % _battle.get_enemy_intent_text()
+	end_turn_button.tooltip_text = "结束你的出牌阶段，随后结算：%s" % intent_text
 	var specialty := str(_enemy_res.specialty) if _enemy_res != null else ""
 	if is_attack:
 		_enemy_intent_badge.tooltip_text = (
 			"%s：%s\n本次生命损失 %d\n结算伤害 %d，护盾吸收 %d\n%s"
 		) % [
 			_battle.enemy.display_name,
-			_battle.get_enemy_intent_text(),
+			intent_text,
 			int(preview.get("hp_loss", 0)),
 			int(preview.get("incoming_damage", 0)),
 			int(preview.get("shield_absorbed", 0)),
@@ -462,7 +489,7 @@ func _refresh_compact_combat_hud() -> void:
 	else:
 		_enemy_intent_badge.tooltip_text = "%s：%s\n%s" % [
 			_battle.enemy.display_name,
-			_battle.get_enemy_intent_text(),
+			intent_text,
 			specialty,
 		]
 
@@ -506,7 +533,7 @@ func _card_display_name(card_view: Control) -> String:
 
 
 func _on_card_hover(card_view: Control) -> void:
-	if _defense_active or not is_instance_valid(card_view):
+	if _defense_active or _feedback_lock or not is_instance_valid(card_view):
 		return
 	_target_card = card_view
 	_set_decision_state("targeting", _card_display_name(card_view))
@@ -566,7 +593,7 @@ func _update_target_line() -> void:
 
 
 func _on_card_drag_started(index: int, pointer_global: Vector2, card_view: Control) -> void:
-	if _defense_active or index < 0 or index >= _battle.player.hand.size():
+	if _defense_active or _feedback_lock or index < 0 or index >= _battle.player.hand.size():
 		return
 	_card_drag_active = true
 	_target_card = card_view
@@ -1088,8 +1115,18 @@ func _update_ui() -> void:
 
 	_rebuild_hand()
 
-	end_turn_button.disabled = _battle.state != Battle.BattleState.PLAYER_TURN or _defense_active or _battle.has_world_choice_pending()
-	skill_button.disabled = _battle.state != Battle.BattleState.PLAYER_TURN or _defense_active or _battle.has_world_choice_pending()
+	end_turn_button.disabled = (
+		_battle.state != Battle.BattleState.PLAYER_TURN
+		or _defense_active
+		or _feedback_lock
+		or _battle.has_world_choice_pending()
+	)
+	skill_button.disabled = (
+		_battle.state != Battle.BattleState.PLAYER_TURN
+		or _defense_active
+		or _feedback_lock
+		or _battle.has_world_choice_pending()
+	)
 
 
 func _rebuild_hand() -> void:
@@ -1240,7 +1277,7 @@ func _resolve_world_choice(choice_id: String) -> void:
 
 
 func _on_card_clicked(index: int) -> void:
-	if _defense_active:
+	if _defense_active or _feedback_lock:
 		return
 	if index < 0 or index >= _battle.player.hand.size():
 		return
@@ -1249,24 +1286,38 @@ func _on_card_clicked(index: int) -> void:
 	_set_decision_state("targeting", str(card.name))
 	_hide_target_line()
 	var before := _combat_snapshot()
+	_pending_outcome_impact_delay = (
+		BattleStage.ATTACK_IMPACT_DELAY_SECONDS if card_type == "attack" else 0.0
+	)
+	if card_type == "attack":
+		_hold_impact_display(before)
 	if _battle.play_card(index):
 		var after := _combat_snapshot()
 		_set_decision_state("resolution", str(card.name))
 		AudioManager.play_sfx("card_play")
 		if card_type == "attack":
-			_play_attack_animation(true)
-			AudioManager.play_sfx("attack")
+			_play_attack_animation(true, func() -> void:
+				_release_impact_display()
+				AudioManager.play_sfx("attack")
+				_show_card_feedback(before, after)
+			)
 		elif card_type == "defense":
 			AudioManager.play_sfx("shield")
+			_show_card_feedback(before, after)
 		elif card_type == "heal":
 			AudioManager.play_sfx("heal")
+			_show_card_feedback(before, after)
 		else:
 			_flash_intent()
-		_show_card_feedback(before, after)
+			_show_card_feedback(before, after)
+		if _battle.state == Battle.BattleState.PLAYER_TURN:
+			_pending_outcome_impact_delay = 0.0
 		if GameState.current_world_id != "version_loop":
 			message_label.text = ""
 		_queue_decision_reset(0.62)
 	else:
+		_pending_outcome_impact_delay = 0.0
+		_release_impact_display()
 		message_label.text = "能量不足或无法出牌"
 		_set_decision_state("targeting", "能量不足")
 		_queue_decision_reset(0.4)
@@ -1288,18 +1339,54 @@ func _combat_snapshot() -> Dictionary:
 		"enemy_hp": _battle.enemy.hp,
 		"enemy_shield": _battle.enemy.shield,
 		"enemy_statuses": _battle.enemy.statuses.duplicate(true),
+		"intent_id": _battle.get_enemy_intent_id(),
+		"intent_text": _battle.get_enemy_intent_text(),
+		"intent_preview": _battle.get_enemy_intent_preview().duplicate(true),
+		"intent_response_type": _battle.get_intent_response_type(),
 	}
+
+
+func _hold_impact_display(snapshot: Dictionary) -> void:
+	_impact_display_snapshot = snapshot.duplicate(true)
+
+
+func _release_impact_display() -> void:
+	if _impact_display_snapshot.is_empty():
+		return
+	_impact_display_snapshot.clear()
+	_request_ui_update()
 
 
 func _show_card_feedback(before: Dictionary, after: Dictionary) -> void:
 	if not is_instance_valid(battle_stage):
 		return
 	var enemy_damage := int(before.enemy_hp) - int(after.enemy_hp)
+	var enemy_shield_loss := maxi(0, int(before.enemy_shield) - int(after.enemy_shield))
+	var player_damage := int(before.player_hp) - int(after.player_hp)
+	var player_shield_loss := maxi(0, int(before.player_shield) - int(after.player_shield))
 	var shield_gain := int(after.player_shield) - int(before.player_shield)
 	var heal_gain := int(after.player_hp) - int(before.player_hp)
 	var spirit_loss := int(before.player_spirit) - int(after.player_spirit)
-	if enemy_damage > 0:
-		battle_stage.show_feedback("-%d" % enemy_damage, true, UIColors.DANGER_RED)
+	if enemy_damage > 0 or enemy_shield_loss > 0:
+		var enemy_feedback := "-%d" % enemy_damage if enemy_damage > 0 else ""
+		if enemy_shield_loss > 0:
+			enemy_feedback += "%s破盾 -%d" % [
+				" · " if not enemy_feedback.is_empty() else "",
+				enemy_shield_loss,
+			]
+		battle_stage.show_feedback(
+			enemy_feedback,
+			true,
+			UIColors.DANGER_RED if enemy_damage > 0 else UIColors.ACCENT_GOLD
+		)
+	if player_damage > 0 or player_shield_loss > 0:
+		var player_feedback := "-%d" % player_damage if player_damage > 0 else ""
+		if player_shield_loss > 0:
+			player_feedback += "%s护盾 -%d" % [
+				" · " if not player_feedback.is_empty() else "",
+				player_shield_loss,
+			]
+		battle_stage.show_feedback(player_feedback, false, UIColors.DANGER_RED)
 	if shield_gain > 0:
 		battle_stage.show_feedback("+%d 护盾" % shield_gain, false, UIColors.BORDER_CYAN_BRIGHT)
 		battle_stage.pulse_figure(false, Color(0.55, 1.25, 1.35))
@@ -1327,12 +1414,15 @@ func _flash_intent() -> void:
 	tw.tween_property(enemy_intent_label, "modulate", Color.WHITE, 0.18)
 
 
-func _play_attack_animation(from_player: bool) -> void:
-	battle_stage.play_attack(from_player)
+func _play_attack_animation(
+	from_player: bool,
+	impact_callback: Callable = Callable()
+) -> void:
+	battle_stage.play_attack(from_player, impact_callback)
 
 
 func _on_end_turn() -> void:
-	if _defense_active:
+	if _defense_active or _feedback_lock:
 		return
 	AudioManager.play_sfx("click")
 	var context := _battle.begin_defense_window()
@@ -1345,7 +1435,13 @@ func _on_end_turn() -> void:
 func _complete_enemy_turn_without_window() -> void:
 	var intent_id: String = _battle.get_enemy_intent_id()
 	var before := _combat_snapshot()
+	if _is_attack_intent(intent_id):
+		_hold_impact_display(before)
+	_pending_outcome_impact_delay = (
+		BattleStage.ATTACK_IMPACT_DELAY_SECONDS if _is_attack_intent(intent_id) else 0.0
+	)
 	_battle.end_player_turn()
+	_pending_outcome_impact_delay = 0.0
 	var after := _combat_snapshot()
 	_show_enemy_turn_feedback(intent_id, before, after, "")
 
@@ -1416,40 +1512,105 @@ func _resolve_defense_window(confirmed: bool) -> void:
 	battle_stage.hide_defense_lanes(outcome)
 	_set_decision_state("resolution", _intent_short_name(intent_id))
 	_queue_decision_reset(0.8)
+	_pending_outcome_impact_delay = (
+		BattleStage.ATTACK_IMPACT_DELAY_SECONDS
+		if (_is_attack_intent(intent_id) or outcome == "perfect")
+		else 0.0
+	)
+	if _pending_outcome_impact_delay > 0.0:
+		_hold_impact_display(before)
 	if not _battle.resolve_defense_window(outcome, context):
+		_pending_outcome_impact_delay = 0.0
+		_release_impact_display()
 		return
+	_pending_outcome_impact_delay = 0.0
 	var after := _combat_snapshot()
 	_show_enemy_turn_feedback(intent_id, before, after, outcome)
 
 
 func _show_enemy_turn_feedback(intent_id: String, before: Dictionary, after: Dictionary, outcome: String) -> void:
-	# 若本回合意图是攻击类，播敌人冲刺动画。
-	if intent_id in ["attack", "multi_attack", "heavy_attack", "drain", "special_attack"]:
-		_play_attack_animation(false)
 	var damage_taken := int(before.player_hp) - int(after.player_hp)
-	if damage_taken > 0 and is_instance_valid(battle_stage):
-		battle_stage.show_feedback("-%d" % damage_taken, false, UIColors.DANGER_RED)
-		_vibrate_controllers(0.25, 0.65, 0.18)
+	var shield_lost := maxi(0, int(before.player_shield) - int(after.player_shield))
 	var counter_damage := int(before.enemy_hp) - int(after.enemy_hp)
-	if counter_damage > 0 and outcome == "perfect":
-		battle_stage.show_feedback("反驳 -%d" % counter_damage, true, UIColors.ACCENT_GOLD)
-	match outcome:
-		"perfect":
-			message_label.text = "精准反驳：打断行动并反击，下回合 +1 能量"
-			AudioManager.play_sfx("perfect")
-			_vibrate_controllers(0.45, 0.35, 0.16)
-		"dodge":
-			message_label.text = "换位成功：伤害减半并避开控制效果"
-			AudioManager.play_sfx("dodge")
-		"brace":
-			message_label.text = "正面招架：获得护盾并降低 25% 伤害"
-			AudioManager.play_sfx("brace")
-		"miss":
-			message_label.text = "答辩失误：承受完整行动"
-			AudioManager.play_sfx("damage")
+	_feedback_lock = true
+	end_turn_button.disabled = true
+	skill_button.disabled = true
+	_set_decision_state("enemy", _intent_short_name(intent_id))
+	var impact_feedback := func() -> void:
+		_release_impact_display()
+		if (damage_taken > 0 or shield_lost > 0) and is_instance_valid(battle_stage):
+			var player_feedback := "-%d" % damage_taken if damage_taken > 0 else ""
+			if shield_lost > 0:
+				player_feedback += "%s护盾 -%d" % [
+					" · " if not player_feedback.is_empty() else "",
+					shield_lost,
+				]
+			battle_stage.show_feedback(player_feedback, false, UIColors.DANGER_RED)
+			_vibrate_controllers(0.25, 0.65, 0.18)
+		if counter_damage > 0 and outcome == "perfect":
+			battle_stage.show_feedback(
+				"反驳 -%d" % counter_damage, true, UIColors.ACCENT_GOLD
+			)
+		match outcome:
+			"perfect":
+				message_label.text = "精准反驳：打断行动并反击，下回合 +1 能量"
+				AudioManager.play_sfx("perfect")
+				_vibrate_controllers(0.45, 0.35, 0.16)
+			"dodge":
+				message_label.text = "换位成功：伤害减半并避开控制效果"
+				AudioManager.play_sfx("dodge")
+			"brace":
+				message_label.text = "正面招架：获得护盾并降低 25% 伤害"
+				AudioManager.play_sfx("brace")
+			"miss":
+				message_label.text = "答辩失误：承受完整行动"
+				AudioManager.play_sfx("damage")
+			_:
+				message_label.text = "敌方行动已结算：%s" % _intent_short_name(intent_id)
+				if damage_taken > 0:
+					AudioManager.play_sfx("damage")
+		_set_decision_state("resolution", _intent_short_name(intent_id))
+		_queue_decision_reset(0.62)
+
+	if outcome == "perfect" and counter_damage > 0:
+		_play_attack_animation(true, impact_feedback)
+	elif _is_attack_intent(intent_id):
+		_play_attack_animation(false, impact_feedback)
+	else:
+		impact_feedback.call()
+	_queue_feedback_release(0.46 if _is_attack_intent(intent_id) or outcome == "perfect" else 0.28)
+
+
+func _is_attack_intent(intent_id: String) -> bool:
+	return intent_id in [
+		"attack",
+		"multi_attack",
+		"heavy_attack",
+		"drain",
+		"special_attack",
+		"ask_algorithm",
+		"resume_challenge",
+		"question_method",
+		"desk_reject",
+		"bleed_attack",
+	]
+
+
+func _queue_feedback_release(delay: float) -> void:
+	if _feedback_release_tween != null and _feedback_release_tween.is_valid():
+		_feedback_release_tween.kill()
+	_feedback_release_tween = create_tween()
+	_feedback_release_tween.tween_interval(delay)
+	_feedback_release_tween.tween_callback(_release_feedback_lock)
+
+
+func _release_feedback_lock() -> void:
+	_feedback_lock = false
+	_feedback_release_tween = null
+	_request_ui_update()
 
 func _on_skill() -> void:
-	if _defense_active:
+	if _defense_active or _feedback_lock:
 		return
 	if _battle.use_active_skill():
 		AudioManager.play_sfx("heal")
@@ -1574,6 +1735,8 @@ func _on_boss_phase_changed(phase_name: String) -> void:
 
 
 func _on_battle_ended(victory: bool) -> void:
+	var outcome_impact_delay := _pending_outcome_impact_delay
+	_pending_outcome_impact_delay = 0.0
 	end_turn_button.disabled = true
 	skill_button.disabled = true
 	GameState.player_stats["last_battle_victory"] = victory
@@ -1584,6 +1747,8 @@ func _on_battle_ended(victory: bool) -> void:
 	if is_extraction_battle:
 		var remaining_hp := _battle.player.hp if _battle != null and _battle.player != null else 0
 		GameState.complete_extraction_battle(victory, remaining_hp)
+	if outcome_impact_delay > 0.0:
+		await get_tree().create_timer(outcome_impact_delay).timeout
 	AudioManager.play_sfx("win" if victory else "lose")
 	if victory:
 		AudioManager.play_bgm_for_phase("victory")

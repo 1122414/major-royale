@@ -2,6 +2,8 @@ class_name BattleStage
 extends Control
 ## 战斗舞台表现层：角色贴图、站位与攻防动画，不读取或修改战斗数值。
 
+const ATTACK_IMPACT_DELAY_SECONDS := 0.14
+
 @onready var player_figure: TextureRect = $PlayerFigure
 @onready var enemy_figure: TextureRect = $EnemyFigure
 @onready var ai_pressure_zone: Polygon2D = $AIPressureZone
@@ -106,13 +108,15 @@ func _move_player_to_lane(player_lane: int) -> void:
 	_lane_tween.tween_property(player_figure, "position", target, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func play_attack(from_player: bool) -> void:
+func play_attack(from_player: bool, impact_callback: Callable = Callable()) -> void:
 	var attacker: Control = player_figure if from_player else enemy_figure
 	var defender: Control = enemy_figure if from_player else player_figure
 	if not is_instance_valid(attacker) or not is_instance_valid(defender):
 		return
 	if Settings.reduced_motion:
 		pulse_figure(not from_player, Color(1.35, 0.65, 0.65))
+		if impact_callback.is_valid():
+			impact_callback.call()
 		return
 	attacker.pivot_offset = attacker.size * 0.5
 	defender.pivot_offset = defender.size * 0.5
@@ -126,10 +130,13 @@ func play_attack(from_player: bool) -> void:
 	attack_tween.tween_property(attacker, "position", base + direction * 54.0, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	attack_tween.tween_property(attacker, "scale", Vector2(1.08, 0.92), 0.05)
 	attack_tween.tween_callback(_spawn_slash.bind(attacker, defender, from_player))
+	if impact_callback.is_valid():
+		attack_tween.tween_callback(impact_callback)
 	attack_tween.tween_property(attacker, "scale", Vector2.ONE, 0.08)
 	attack_tween.tween_property(attacker, "position", base, 0.14).set_trans(Tween.TRANS_SINE)
 
 	var hit_tween := create_tween()
+	hit_tween.tween_interval(ATTACK_IMPACT_DELAY_SECONDS)
 	hit_tween.tween_property(defender, "modulate", Color(1.5, 0.45, 0.45), 0.05)
 	hit_tween.tween_property(defender, "position", defender_base + Vector2(10 if from_player else -10, -4), 0.05)
 	hit_tween.tween_property(defender, "position", defender_base + Vector2(-6 if from_player else 6, 2), 0.05)

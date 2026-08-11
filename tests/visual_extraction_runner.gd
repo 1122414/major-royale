@@ -81,8 +81,20 @@ func _apply_interaction_state(screen: Node) -> void:
 			assert(curve_layer != null and curve_layer.clip_contents, "卡牌瞄准曲线必须限制在战斗舞台内")
 			assert(target_line != null and target_line.points.size() >= 20, "拖动卡牌时必须显示平滑曲线")
 	elif interaction_state == "resolution" and screen_id == "battle":
-		screen._on_card_clicked(0)
-		await get_tree().process_frame
+		var attack_index := 0
+		for index in screen._battle.player.hand.size():
+			if str(screen._battle.player.hand[index].type) == "attack":
+				attack_index = index
+				break
+		screen._on_card_clicked(attack_index)
+		await get_tree().create_timer(0.06).timeout
+		assert(
+			int(screen._impact_display_snapshot.get("enemy_shield", -1)) == 8,
+			"接触帧前必须保留敌方旧护盾显示，不能提前泄露结算结果"
+		)
+		assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
+		await get_tree().create_timer(0.1).timeout
+		assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -92,6 +104,15 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.zoom_in()
 			board.pan_by(Vector2(-24, 12))
 			await get_tree().process_frame
+	elif interaction_state == "feedback" and screen_id == "map":
+		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
+		if board != null:
+			var destination: Array = screen.dossier_coord.duplicate()
+			var origin: Array = GameState.extraction_run_state.player.get("coord", []).duplicate()
+			board.play_route_feedback(origin, destination, str(screen.current_preview.get("path_mode", "trace")))
+			board.pulse_selection(destination)
+			await get_tree().create_timer(0.08).timeout
+			assert(board.is_route_feedback_active(), "地图抵达反馈必须覆盖起点到终点")
 	elif interaction_state == "tutorial" and screen_id == "map":
 		screen._show_tutorial("first_move")
 		await get_tree().process_frame
@@ -254,6 +275,10 @@ func _validate_layout(screen: Node) -> void:
 		assert(screen.dossier_meta != null and screen.dossier_meta.get_theme_font_size("font_size") >= 12, "节点代价必须以至少12px直接显示")
 		assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
 		assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
+		var help := screen.get_node_or_null(
+			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
+		) as Label
+		assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
 		for movement_button in screen.movement_buttons:
 			assert(movement_button.get_theme_font_size("font_size") >= 12, "移动协议标签不得低于12px")
 			assert(movement_button.size.y >= 30.0, "PC地图移动协议点击目标不得低于30px")

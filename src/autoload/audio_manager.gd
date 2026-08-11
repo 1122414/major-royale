@@ -94,6 +94,13 @@ func _generate_placeholders() -> void:
 	_sfx_placeholders["dodge"] = _generate_arpeggio(PackedFloat32Array([523.3, 392.0]), 0.14, 0.1)
 	_sfx_placeholders["brace"] = _generate_arpeggio(PackedFloat32Array([174.6, 220.0]), 0.2, 0.11)
 	_sfx_placeholders["damage"] = _generate_soft_noise(0.16, 0.22)
+	_sfx_placeholders["map_select"] = _generate_soft_tone(523.3, 0.055, 0.09)
+	_sfx_placeholders["map_move"] = _generate_arpeggio(
+		PackedFloat32Array([246.9, 329.6, 440.0]), 0.16, 0.12
+	)
+	_sfx_placeholders["reward"] = _generate_arpeggio(
+		PackedFloat32Array([392.0, 523.3, 659.3, 784.0]), 0.28, 0.13
+	)
 	_sfx_placeholders["win"] = _generate_arpeggio(PackedFloat32Array([392.0, 523.3, 659.3]), 0.42, 0.14)
 	_sfx_placeholders["lose"] = _generate_arpeggio(PackedFloat32Array([196.0, 164.8, 130.8]), 0.45, 0.1)
 
