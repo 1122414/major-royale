@@ -3,6 +3,9 @@ extends Control
 ## 战斗舞台表现层：角色贴图、站位与攻防动画，不读取或修改战斗数值。
 
 const ATTACK_IMPACT_DELAY_SECONDS := 0.14
+const FEEDBACK_ANCHOR_Y_RATIO := 0.52
+const FEEDBACK_MIN_ANCHOR_Y := 120.0
+const FEEDBACK_RISE_DISTANCE := 46.0
 
 @onready var player_figure: TextureRect = $PlayerFigure
 @onready var enemy_figure: TextureRect = $EnemyFigure
@@ -158,8 +161,15 @@ func show_feedback(text: String, on_enemy: bool, color: Color) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.z_index = 30
 	add_child(label)
-	label.global_position = target.global_position + Vector2(target.size.x * 0.35, 42)
-	var end_position := label.position + Vector2(0, -46)
+	var feedback_anchor_y := maxf(
+		FEEDBACK_MIN_ANCHOR_Y,
+		target.size.y * FEEDBACK_ANCHOR_Y_RATIO
+	)
+	label.global_position = target.global_position + Vector2(
+		target.size.x * 0.35,
+		feedback_anchor_y
+	)
+	var end_position := label.position + Vector2(0, -FEEDBACK_RISE_DISTANCE)
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(label, "position", end_position, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, 0.75).set_delay(0.45)

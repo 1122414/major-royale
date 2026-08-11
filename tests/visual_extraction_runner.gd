@@ -234,6 +234,35 @@ func _apply_interaction_state(screen: Node) -> void:
 		)
 		var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 		_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "打出卡牌并重建手牌后必须恢复键盘焦点")
+	elif interaction_state == "feedback_safe" and screen_id == "battle":
+		var attack_index := 0
+		for index in screen._battle.player.hand.size():
+			if str(screen._battle.player.hand[index].type) == "attack":
+				attack_index = index
+				break
+		screen._on_card_clicked(attack_index)
+		await get_tree().create_timer(0.17).timeout
+		await get_tree().process_frame
+		var feedback_label: Label = null
+		for child in screen.battle_stage.get_children():
+			if child is Label:
+				feedback_label = child as Label
+				break
+		_visual_assert(feedback_label != null and not feedback_label.text.is_empty(), "攻击接触帧必须显示可读的敌方结算数字")
+		var intent_safe_rect: Rect2 = screen._enemy_intent_badge.get_global_rect().grow(8.0)
+		var decision_safe_rect: Rect2 = screen.decision_ribbon.get_global_rect().grow(8.0)
+		_visual_assert(
+			not feedback_label.get_global_rect().intersects(intent_safe_rect)
+			and not feedback_label.get_global_rect().intersects(decision_safe_rect),
+			"敌方结算数字出现时不得压住敌方意图卡或中央决策栏"
+		)
+		await get_tree().create_timer(0.5).timeout
+		_visual_assert(
+			is_instance_valid(feedback_label)
+			and not feedback_label.get_global_rect().intersects(intent_safe_rect)
+			and not feedback_label.get_global_rect().intersects(decision_safe_rect),
+			"敌方结算数字整个上浮轨迹都必须避开常驻战斗信息"
+		)
 	elif interaction_state == "post_resolution" and screen_id == "battle":
 		var attack_index := 0
 		for index in screen._battle.player.hand.size():
