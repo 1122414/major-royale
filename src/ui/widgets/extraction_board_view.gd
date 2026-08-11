@@ -15,6 +15,10 @@ const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
 const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
 const ENTITY_TOKEN_OFFSET := 24.0
 const ENTITY_TOKEN_RADIUS := 12.5
+const ENTITY_COMPACT_RADIUS := 9.5
+const LAYOUT_EDGE_MIN := 0.02
+const LAYOUT_EDGE_MAX := 0.98
+const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -483,10 +487,7 @@ func _is_layout_macro_landmark(cell: Dictionary) -> bool:
 	var coord: Array = cell.get("coord", [])
 	if coord.size() != 2:
 		return false
-	return (
-		"macro_route" in cell.get("terrain_tags", [])
-		and (int(coord[0]) * 3 + int(coord[1]) * 5) % 2 == 0
-	)
+	return "macro_route" in cell.get("terrain_tags", [])
 
 
 func _is_inferred_signal(cell: Dictionary) -> bool:
@@ -999,6 +1000,12 @@ func _draw_entities() -> void:
 		var cell: Dictionary = board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
+		var selected := coord == cursor_coord
+		var detailed := (
+			selected
+			or bool(cell.get("revealed", false))
+			or _grid_distance(coord, player_coord) <= 3
+		)
 		var node_position := _coord_to_position(coord)
 		var position := _entity_token_position(coord)
 		if not map_rect.grow(32.0).has_point(node_position):
@@ -1012,7 +1019,6 @@ func _draw_entities() -> void:
 			var next_position := _entity_token_position(next_coord)
 			var travel := next_position - position
 			var travel_distance := travel.length()
-			var selected := coord == cursor_coord
 			if selected:
 				draw_dashed_line(
 					position,
@@ -1049,40 +1055,65 @@ func _draw_entities() -> void:
 		draw_line(node_position, position, Color(color, 0.78), 1.5, true)
 		draw_circle(node_position, 4.2, Color("#061019", 0.94))
 		draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
-		var enemy_frame := _regular_polygon(position, ENTITY_TOKEN_RADIUS, 5, -PI * 0.5)
-		var enemy_inner := _regular_polygon(position, 9.0, 5, -PI * 0.5)
+		var token_radius := ENTITY_TOKEN_RADIUS if detailed else ENTITY_COMPACT_RADIUS
+		var enemy_frame := _regular_polygon(position, token_radius, 5, -PI * 0.5)
+		var enemy_inner := _regular_polygon(position, token_radius - 3.5, 5, -PI * 0.5)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
-		_draw_closed_polyline(enemy_frame, color, 2.0)
-		draw_colored_polygon(enemy_inner, Color(color, 0.28))
+		_draw_closed_polyline(enemy_frame, Color(color, 1.0 if detailed else 0.82), 2.0 if detailed else 1.5)
+		draw_colored_polygon(enemy_inner, Color(color, 0.28 if detailed else 0.18))
 		_draw_closed_polyline(enemy_inner, Color(color, 0.72), 0.8)
 		_draw_enemy_symbol(
 			position,
 			enemy_id if not enemy_id.is_empty() else str(entity.get("behavior", "chase")),
 			color,
-			0.68
+			0.68 if detailed else 0.5
 		)
-		_draw_intent_icon(position + Vector2(-10, -10), str(entity.get("behavior", "")), color)
+		if detailed:
+			_draw_intent_icon(position + Vector2(-10, -10), str(entity.get("behavior", "")), color)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			var counter_text := "T+%d" % remaining
-			var counter_size := ThemeDB.fallback_font.get_string_size(
-				counter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9
-			)
-			var counter_rect := Rect2(
-				position + Vector2(7.0, -20.0),
-				Vector2(counter_size.x + 8.0, 14.0)
-			)
-			draw_rect(counter_rect, Color("#07111c", 0.96), true)
-			draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
-			draw_string(
-				ThemeDB.fallback_font,
-				counter_rect.position + Vector2(4.0, 10.2),
-				counter_text,
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1,
-				9,
-				color
-			)
+			if detailed:
+				var counter_text := "T+%d" % remaining
+				var counter_size := ThemeDB.fallback_font.get_string_size(
+					counter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9
+				)
+				var counter_rect := Rect2(
+					position + Vector2(7.0, -20.0),
+					Vector2(counter_size.x + 8.0, 14.0)
+				)
+				draw_rect(counter_rect, Color("#07111c", 0.96), true)
+				draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
+				draw_string(
+					ThemeDB.fallback_font,
+					counter_rect.position + Vector2(4.0, 10.2),
+					counter_text,
+					HORIZONTAL_ALIGNMENT_LEFT,
+					-1,
+					9,
+					color
+				)
+			else:
+				var badge_position := position + Vector2(7.0, -8.0)
+				draw_circle(badge_position, 5.3, Color("#07111c", 0.98))
+				draw_arc(badge_position, 5.3, 0.0, TAU, 16, Color(color, 0.82), 1.0, true)
+				draw_string(
+					ThemeDB.fallback_font,
+					badge_position + Vector2(-2.7, 3.2),
+					str(remaining),
+					HORIZONTAL_ALIGNMENT_LEFT,
+					-1,
+					8,
+					color
+				)
+
+
+func _grid_distance(first: Array, second: Array) -> int:
+	if first.size() != 2 or second.size() != 2:
+		return 999
+	return maxi(
+		absi(int(first[0]) - int(second[0])),
+		absi(int(first[1]) - int(second[1]))
+	)
 
 
 func _entity_token_position(coord: Array) -> Vector2:
@@ -1274,8 +1305,63 @@ func _ensure_layout_cache(metrics: Dictionary) -> void:
 					)
 		if maximum_overlap <= LAYOUT_OVERLAP_EPSILON:
 			break
+	_fit_layout_positions(positions, anchor_index)
 	for coord_index in coords.size():
 		_layout_normalized_cache[board.coord_key(coords[coord_index])] = positions[coord_index]
+
+
+func _fit_layout_positions(positions: Array[Vector2], anchor_index: int) -> void:
+	if positions.is_empty():
+		return
+	var minimum := positions[0]
+	var maximum := positions[0]
+	for position in positions:
+		minimum.x = minf(minimum.x, position.x)
+		minimum.y = minf(minimum.y, position.y)
+		maximum.x = maxf(maximum.x, position.x)
+		maximum.y = maxf(maximum.y, position.y)
+	var anchor := (
+		positions[anchor_index]
+		if anchor_index >= 0 and anchor_index < positions.size()
+		else (minimum + maximum) * 0.5
+	)
+	# 投放点保持在行动画布中央，同时两侧最远路线触达安全边界。
+	# 分段单调映射保留每侧节点顺序，不会像整体平移那样把另一侧挤出画布。
+	for index in positions.size():
+		positions[index] = Vector2(
+			_fit_layout_axis(
+				positions[index].x,
+				minimum.x,
+				anchor.x,
+				maximum.x,
+				LAYOUT_FOCAL_POINT.x
+			),
+			_fit_layout_axis(
+				positions[index].y,
+				minimum.y,
+				anchor.y,
+				maximum.y,
+				LAYOUT_FOCAL_POINT.y
+			)
+		)
+
+
+func _fit_layout_axis(
+	value: float,
+	minimum: float,
+	anchor: float,
+	maximum: float,
+	focal: float
+) -> float:
+	if value <= anchor:
+		var lower_span := anchor - minimum
+		if lower_span <= 0.0001:
+			return focal
+		return lerpf(LAYOUT_EDGE_MIN, focal, (value - minimum) / lower_span)
+	var upper_span := maximum - anchor
+	if upper_span <= 0.0001:
+		return focal
+	return lerpf(focal, LAYOUT_EDGE_MAX, (value - anchor) / upper_span)
 
 
 func _clamp_layout_position(
@@ -1309,13 +1395,19 @@ func _edge_aware_separation_direction(
 
 
 func _contain_layout_axis(value: float) -> float:
-	const EDGE_MIN := 0.02
-	const EDGE_MAX := 0.98
 	const REFLECTION := 0.58
-	if value < EDGE_MIN:
-		return clampf(EDGE_MIN + (EDGE_MIN - value) * REFLECTION, EDGE_MIN, EDGE_MAX)
-	if value > EDGE_MAX:
-		return clampf(EDGE_MAX - (value - EDGE_MAX) * REFLECTION, EDGE_MIN, EDGE_MAX)
+	if value < LAYOUT_EDGE_MIN:
+		return clampf(
+			LAYOUT_EDGE_MIN + (LAYOUT_EDGE_MIN - value) * REFLECTION,
+			LAYOUT_EDGE_MIN,
+			LAYOUT_EDGE_MAX
+		)
+	if value > LAYOUT_EDGE_MAX:
+		return clampf(
+			LAYOUT_EDGE_MAX - (value - LAYOUT_EDGE_MAX) * REFLECTION,
+			LAYOUT_EDGE_MIN,
+			LAYOUT_EDGE_MAX
+		)
 	return value
 
 
@@ -1333,10 +1425,9 @@ func _visual_clearance(coord: Array) -> float:
 
 func _focus_layout_cluster(normalized: Vector2, anchor_normalized: Vector2) -> Vector2:
 	# 以开局投放点为永久布局锚点。玩家移动、游标选择和敌人行动都不得重排地图。
-	var focal_point := Vector2(0.5, 0.54)
 	var local := normalized - anchor_normalized
 	var distance := local.length()
-	var centered := focal_point + Vector2(-local.x, local.y) * 1.65
+	var centered := LAYOUT_FOCAL_POINT + Vector2(-local.x, local.y) * 1.65
 	var influence := 1.0 - smoothstep(0.28, 0.72, distance)
 	var focused := normalized.lerp(centered, influence)
 	# 轻抬远端右侧分支，避免档案面板一侧的路线全部沉到画布底部。

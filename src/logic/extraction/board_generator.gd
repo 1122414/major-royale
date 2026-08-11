@@ -64,9 +64,11 @@ static func generate_into_state(
 	transformed.sort_custom(_sort_coords)
 
 	var topology_coords := _topology_coords()
-	var start_coord := _choose_start(topology_coords, rng)
+	# 81 点底层负责移动与 AI，宏观骨架负责玩家真正看见和规划的路线。
+	# 起点与撤离若脱离骨架，首屏会退化成孤立节点和悬空敌人。
+	var start_coord := _choose_start(transformed, rng)
 	var extraction_coords := _choose_extractions(
-		topology_coords,
+		transformed,
 		start_coord,
 		int(chosen_template.get("extraction_candidates", 3)),
 		rng
@@ -82,12 +84,13 @@ static func generate_into_state(
 		elif coord == [CENTER.x, CENTER.y]:
 			node_type = "boss"
 		var terrain_tags: Array[String] = ["normal"]
+		var on_macro_route := _contains_coord(transformed, coord)
+		if on_macro_route:
+			terrain_tags.append("macro_route")
 		if node_type == "start":
 			terrain_tags.append("safe")
-		elif zone == "outer" and _neighbor_count(topology_coords, coord) <= 3:
+		elif on_macro_route and zone == "outer" and _neighbor_count(transformed, coord) <= 2:
 			terrain_tags.append("deployment_gate")
-		if _contains_coord(transformed, coord):
-			terrain_tags.append("macro_route")
 		var revealed := _distance(coord, start_coord) <= 1
 		cells.append({
 			"coord": coord.duplicate(),
@@ -464,15 +467,26 @@ static func _assign_content_nodes(
 	rng: RandomNumberGenerator,
 	start_coord: Array = []
 ) -> void:
-	var available_indices: Array[int] = []
+	var route_indices: Array[int] = []
+	var fallback_indices: Array[int] = []
 	for index in cells.size():
-		if str(cells[index].get("node_type", "")) == "empty":
-			available_indices.append(index)
-	for index in range(available_indices.size() - 1, 0, -1):
-		var swap_index := rng.randi_range(0, index)
-		var value := available_indices[index]
-		available_indices[index] = available_indices[swap_index]
-		available_indices[swap_index] = value
+		if str(cells[index].get("node_type", "")) != "empty":
+			continue
+		if "macro_route" in cells[index].get("terrain_tags", []):
+			route_indices.append(index)
+		else:
+			fallback_indices.append(index)
+	_shuffle_indices(route_indices, rng)
+	_shuffle_indices(fallback_indices, rng)
+	var available_indices: Array[int] = route_indices.duplicate()
+	available_indices.append_array(fallback_indices)
+	var opening_indices: Array[int] = []
+	if start_coord.size() == 2:
+		for cell_index in available_indices:
+			var cell_coord: Array = cells[cell_index].get("coord", [])
+			if cell_coord.size() == 2 and _distance(cell_coord, start_coord) == 1:
+				opening_indices.append(cell_index)
+	_shuffle_indices(opening_indices, rng)
 	var assignments := [
 		"merchant", "safe_house", "upgrade",
 		"event", "event",
@@ -483,18 +497,7 @@ static func _assign_content_nodes(
 	]
 	var event_index := rng.randi_range(0, NodeEconomyScript.EVENT_IDS.size() - 1)
 	# 首局第一步不能是三个无差别的空格。把一处物资和一处事件固定放进
-	# 起点相邻圈，保留总节点数量不变，让玩家开局就能比较“确定收益 / 未知选择”。
-	var opening_indices: Array[int] = []
-	if start_coord.size() == 2:
-		for cell_index in available_indices:
-			var cell_coord: Array = cells[cell_index].get("coord", [])
-			if cell_coord.size() == 2 and _distance(cell_coord, start_coord) == 1:
-				opening_indices.append(cell_index)
-	for index in range(opening_indices.size() - 1, 0, -1):
-		var swap_index := rng.randi_range(0, index)
-		var value := opening_indices[index]
-		opening_indices[index] = opening_indices[swap_index]
-		opening_indices[swap_index] = value
+	# 起点相邻圈；其余主要内容优先回到宏观航路，让全图形成可读的路线网。
 	for opening_type in ["loot", "event"]:
 		if opening_indices.is_empty():
 			break
@@ -510,8 +513,16 @@ static func _assign_content_nodes(
 	for node_type in assignments:
 		if available_indices.is_empty():
 			break
-		var cell_index: int = available_indices.pop_back()
+		var cell_index: int = available_indices.pop_front()
 		event_index = _apply_content_node(cells, cell_index, node_type, event_index)
+
+
+static func _shuffle_indices(indices: Array[int], rng: RandomNumberGenerator) -> void:
+	for index in range(indices.size() - 1, 0, -1):
+		var swap_index := rng.randi_range(0, index)
+		var value := indices[index]
+		indices[index] = indices[swap_index]
+		indices[swap_index] = value
 
 
 static func _apply_content_node(

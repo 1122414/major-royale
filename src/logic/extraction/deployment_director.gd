@@ -154,7 +154,8 @@ static func _choose_enemy(
 
 
 static func _spawn_cells(state: Variant, initial: bool = false) -> Array[Array]:
-	var output: Array[Array] = []
+	var preferred: Array[Array] = []
+	var fallback: Array[Array] = []
 	var player_coord: Array = state.player.get("coord", [])
 	for cell in state.board.cells:
 		var coord: Array = cell.get("coord", [])
@@ -168,10 +169,24 @@ static func _spawn_cells(state: Variant, initial: bool = false) -> Array[Array]:
 			continue
 		if _distance(coord, player_coord) <= (2 if initial else 1):
 			continue
-		if initial or "deployment_gate" in cell.get("terrain_tags", []) or str(cell.get("zone", "")) == "outer":
-			output.append(coord.duplicate())
-	output.sort_custom(_sort_coords)
-	return output
+		var tags: Array = cell.get("terrain_tags", [])
+		var on_macro_route := "macro_route" in tags
+		var on_deployment_gate := "deployment_gate" in tags
+		if initial:
+			if on_macro_route:
+				preferred.append(coord.duplicate())
+			else:
+				fallback.append(coord.duplicate())
+		elif on_deployment_gate or (on_macro_route and str(cell.get("zone", "")) == "outer"):
+			preferred.append(coord.duplicate())
+		elif str(cell.get("zone", "")) == "outer":
+			fallback.append(coord.duplicate())
+	preferred.sort_custom(_sort_coords)
+	fallback.sort_custom(_sort_coords)
+	if not preferred.is_empty() and (not initial or preferred.size() >= INITIAL_ENEMY_IDS.size()):
+		return preferred
+	preferred.append_array(fallback)
+	return preferred
 
 
 static func _choose_spawn_coord(state: Variant, rng: RandomNumberGenerator) -> Array:

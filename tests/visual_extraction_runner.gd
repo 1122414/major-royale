@@ -350,6 +350,18 @@ func _validate_layout(screen: Node) -> void:
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
 		assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
+		board_view._refresh_displayed_coord_keys()
+		assert(
+			board_view.displayed_coord_keys.size() >= 24
+			and board_view.displayed_coord_keys.size() <= 44,
+			"地图首屏必须维持24—44个有决策价值的稀疏节点"
+		)
+		assert(
+			"macro_route" in GameState.extraction_run_state.board.get_cell(
+				GameState.extraction_run_state.player.get("coord", [])
+			).get("terrain_tags", []),
+			"玩家必须从可见宏观航路开始"
+		)
 		var objective_detail := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 		) as Label

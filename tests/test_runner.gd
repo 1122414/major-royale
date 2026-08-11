@@ -424,6 +424,15 @@ func _test_extraction_board_generation() -> void:
 		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
 		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
 		var start_coord: Array = state.board.get_coords_by_node_type("start")[0]
+		assert(
+			"macro_route" in state.board.get_cell(start_coord).get("terrain_tags", []),
+			"种子%d的起点必须落在宏观航路" % seed
+		)
+		for site in state.extraction.get("sites", []):
+			assert(
+				"macro_route" in state.board.get_cell(site.get("coord", [])).get("terrain_tags", []),
+				"种子%d的撤离点必须落在宏观航路" % seed
+			)
 		var opening_types := {}
 		for opening_coord in state.board.get_neighbor_coords(start_coord, true):
 			var opening_cell: Dictionary = state.board.get_cell(opening_coord)
@@ -438,6 +447,17 @@ func _test_extraction_board_generation() -> void:
 				not state.board.get_coords_by_node_type(required_node_type).is_empty(),
 				"种子%d缺少必需节点：%s" % [seed, required_node_type]
 			)
+		var routed_content := 0
+		for cell in state.board.cells:
+			if (
+				str(cell.get("node_type", "")) in [
+					"merchant", "safe_house", "upgrade", "event", "teleport",
+					"treasure", "loot", "elite", "battle",
+				]
+				and "macro_route" in cell.get("terrain_tags", [])
+			):
+				routed_content += 1
+		assert(routed_content >= 14, "种子%d的大部分内容必须回到宏观航路" % seed)
 		assert(state.extraction.get("sites", []).size() == 3, "每张地图必须预选三个持久化撤离候选")
 		assert(state.validate(), "生成后的根状态必须通过完整校验")
 		var template_id := str(state.board.template_id)
@@ -692,8 +712,20 @@ func _test_extraction_map_scene() -> void:
 		and absf(player_position.y - projection_center.y) <= board_view.size.y * 0.1,
 		"地图视觉投影必须把玩家行动簇稳定放在主画布中央"
 	)
-	assert(projected_bounds.size.x >= board_view.size.x * 0.78, "活跃路线必须铺满地图主画布宽度")
-	assert(projected_bounds.size.y >= board_view.size.y * 0.68, "活跃路线必须铺满地图主画布高度")
+	assert(
+		projected_bounds.size.x >= board_view.size.x * 0.78,
+		"活跃路线必须铺满地图主画布宽度：路线%.1f / 画布%.1f" % [
+			projected_bounds.size.x,
+			board_view.size.x,
+		]
+	)
+	assert(
+		projected_bounds.size.y >= board_view.size.y * 0.68,
+		"活跃路线必须铺满地图主画布高度：路线%.1f / 画布%.1f" % [
+			projected_bounds.size.y,
+			board_view.size.y,
+		]
+	)
 	assert(
 		projected_bounds.position.y >= board_view.REGION_RAIL_HEIGHT + 20.0,
 		"地图顶部必须为分区标签保留独立信息轨，节点不得覆盖文字"
@@ -828,6 +860,12 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 			)
 			assert(bool(generation.get("valid", false)), "布局覆盖种子生成失败：%d" % int(layout_seed))
 			probe.set_snapshot(layout_state.board, layout_state.player.get("coord", []), 0)
+			probe._refresh_displayed_coord_keys()
+			assert(
+				probe.displayed_coord_keys.size() >= 24
+				and probe.displayed_coord_keys.size() <= 44,
+				"布局种子%d必须保持24—44个首屏决策节点" % int(layout_seed)
+			)
 			for entity in layout_state.board.entities:
 				var entity_coord: Array = entity.get("coord", [])
 				assert(
@@ -840,6 +878,38 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 			var active_coords: Array[Array] = layout_state.board.get_active_coords()
 			for coord in active_coords:
 				positions.append(probe._coord_to_position(coord))
+			var bounds := Rect2(positions[0], Vector2.ZERO)
+			for position in positions:
+				bounds = bounds.expand(position)
+			assert(
+				bounds.size.x >= layout_size.x * 0.78,
+				"布局种子%d在%.0fx%.0f下未铺满横向画布：%.1f" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					bounds.size.x,
+				]
+			)
+			assert(
+				bounds.size.y >= layout_size.y * 0.68,
+				"布局种子%d在%.0fx%.0f下未铺满纵向画布：%.1f" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					bounds.size.y,
+				]
+			)
+			var projection_center: Vector2 = probe._projection_metrics().get(
+				"rect", Rect2()
+			).get_center()
+			var start_position: Vector2 = probe._coord_to_position(
+				layout_state.player.get("coord", [])
+			)
+			assert(
+				absf(start_position.x - projection_center.x) <= layout_size.x * 0.08
+					and absf(start_position.y - projection_center.y) <= layout_size.y * 0.1,
+				"布局种子%d必须把投放点稳定放在行动画布中央" % int(layout_seed)
+			)
 			var minimum_spacing := INF
 			var nearest_pair := ""
 			for first_index in positions.size():
@@ -933,6 +1003,7 @@ func _test_extraction_map_ai_and_deployment() -> void:
 		)
 		var cell: Dictionary = generated.board.get_cell(entity.get("coord", []))
 		assert(str(cell.get("node_type", "")) not in ["start", "exit_candidate", "boss"], "初始怪不得封死关键锚点")
+		assert("macro_route" in cell.get("terrain_tags", []), "初始敌人必须落在可读宏观航路上")
 	assert(turn_orders.size() == 5, "每个地图实体必须拥有唯一持久化turn_order")
 	ExtractionMapAIControllerScript.refresh_ghost_previews(generated, Config.enemies, Config.movement_patterns)
 	var restored: Variant = ExtractionRunStateScript.from_dict(generated.to_dict())
