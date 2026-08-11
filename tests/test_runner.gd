@@ -244,6 +244,14 @@ func _test_art_catalog_contract() -> void:
 		ArtCatalog.enemy_phase_texture("mx_red_executor", "missing") == null,
 		"未交付的阶段层必须安全返回空纹理"
 	)
+	var ui_theme := load("res://src/ui/theme.tres") as Theme
+	assert(ui_theme != null, "全局 UI 主题必须可加载")
+	for scrollbar_type in [&"HScrollBar", &"VScrollBar"]:
+		for style_name in [&"scroll", &"scroll_focus", &"grabber", &"grabber_highlight", &"grabber_pressed"]:
+			assert(
+				ui_theme.has_stylebox(style_name, scrollbar_type),
+				"%s 必须覆盖 %s，不能泄露引擎默认灰色控件" % [scrollbar_type, style_name]
+			)
 	var prep_scene := load("res://src/ui/screens/extraction_prep.tscn") as PackedScene
 	var prep_view := prep_scene.instantiate()
 	assert(

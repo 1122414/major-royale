@@ -754,6 +754,17 @@ func _validate_layout(screen: Node) -> void:
 		var help := screen.get_node_or_null(
 			"Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/Help"
 		) as Label
+		var side_scrollbar := screen.side_scroll.get_v_scroll_bar() as VScrollBar
+		var scrollbar_grabber := (
+			side_scrollbar.get_theme_stylebox("grabber") as StyleBoxFlat
+			if side_scrollbar != null
+			else null
+		)
+		_visual_assert(
+			scrollbar_grabber != null
+			and scrollbar_grabber.bg_color.g > scrollbar_grabber.bg_color.r * 2.0,
+			"地图档案滚动条必须使用青色数据海主题，不能显示引擎默认灰条"
+		)
 		_visual_assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
 		var first_move_guided: bool = bool(screen._is_first_move_guided())
 		_visual_assert(screen.movement_buttons[0].visible, "首次行动必须保留基础移动")
