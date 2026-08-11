@@ -2254,14 +2254,22 @@ func _select_interaction(index: int) -> void:
 			_show_shop()
 		"node":
 			var node_result := GameState.interact_extraction_node(str(action.get("action", "")))
-			action_feedback.text = (
+			var node_message := (
 				str(node_result.get("message", "节点已处理"))
 				if bool(node_result.get("applied", false))
 				else "节点交互失败：%s" % node_result.get("reason", "未知错误")
 			)
+			action_feedback.text = node_message
 			_close_interaction()
 			_refresh_all()
 			if bool(node_result.get("applied", false)):
+				_show_objective_feedback(
+					"节点回执",
+					node_message,
+					"地图 Tick 未推进 · %s" % _next_step_after_reward(),
+					Color("#72d8ce"),
+					2.4
+				)
 				_show_tutorial("node_resolved")
 		"extraction":
 			var extraction_result := GameState.resolve_extraction_action(

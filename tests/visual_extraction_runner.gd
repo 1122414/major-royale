@@ -605,6 +605,33 @@ func _apply_interaction_state(screen: Node) -> void:
 		screen._refresh_all()
 		_visual_assert(not screen.node_action_button.visible, "无装备可管理的已耗尽安全屋不得占用当前主任务")
 		_visual_assert(screen.objective_step.text == "步骤 1/2", "已耗尽安全屋必须直接引导下一段路线")
+	elif interaction_state == "safe_house_receipt" and screen_id == "map":
+		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
+		var current_index: int = GameState.extraction_run_state.board.get_cell_index(player_coord)
+		_visual_assert(current_index >= 0, "安全屋服务回执视觉状态必须存在当前节点")
+		GameState.extraction_run_state.board.cells[current_index]["node_type"] = "safe_house"
+		GameState.extraction_run_state.board.cells[current_index]["reward_state"] = "available"
+		GameState.extraction_run_state.board.cells[current_index]["revealed"] = true
+		GameState.extraction_run_state.player["hp"] = 40
+		GameState.extraction_run_state.inventory["cargo_items"] = []
+		screen._refresh_all()
+		var tick_before := int(GameState.extraction_run_state.world_tick)
+		screen._show_safe_house_actions(GameState.extraction_run_state.board.cells[current_index])
+		await get_tree().process_frame
+		var heal_index := -1
+		for action_index in screen.interaction_actions.size():
+			if str(screen.interaction_actions[action_index].get("action", "")) == "heal":
+				heal_index = action_index
+				break
+		_visual_assert(heal_index >= 0, "安全屋服务视觉状态必须提供修复生命选项")
+		screen._select_interaction(heal_index)
+		await get_tree().process_frame
+		_visual_assert(screen.objective_step.text == "节点回执", "安全屋服务后必须显示节点回执")
+		_visual_assert("修复生命 18" in screen.objective_title.text, "节点回执必须显示实际回复量")
+		_visual_assert("地图 Tick 未推进" in screen.objective_detail.text, "节点回执必须公开 Tick 结果")
+		_visual_assert("选择一个青色发光节点" in screen.objective_detail.text, "节点回执必须衔接下一段选路")
+		_visual_assert(int(GameState.extraction_run_state.world_tick) == tick_before, "安全屋服务不得推进地图 Tick")
+		_visual_assert(not screen.node_action_button.visible, "已使用且无装备的安全屋不得继续抢占主任务")
 	elif interaction_state == "current_start" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		screen._preview_target(player_coord)

@@ -1016,6 +1016,34 @@ func _test_extraction_map_scene() -> void:
 	)
 	assert(not scene.node_action_button.visible, "已结算物资节点不得继续占用当前主任务入口")
 	assert(scene.objective_step.text == "步骤 1/2", "查看回收记录不得阻止下一段路线指引")
+	state.board.cells[event_index]["node_type"] = "safe_house"
+	state.board.cells[event_index]["reward_state"] = "available"
+	state.player["coord"] = movement_target.duplicate()
+	state.player["hp"] = 40
+	state.inventory["cargo_items"] = []
+	scene._refresh_all()
+	var safe_house_tick_before := int(state.world_tick)
+	scene._show_safe_house_actions(state.board.cells[event_index])
+	var safe_house_heal_index := -1
+	for interaction_index in scene.interaction_actions.size():
+		if str(scene.interaction_actions[interaction_index].get("action", "")) == "heal":
+			safe_house_heal_index = interaction_index
+			break
+	assert(safe_house_heal_index >= 0, "可用安全屋必须提供修复生命选项")
+	scene._select_interaction(safe_house_heal_index)
+	assert(int(state.player.get("hp", 0)) == 58, "安全屋修复生命必须立即生效")
+	assert(int(state.world_tick) == safe_house_tick_before, "安全屋服务回执不得额外推进地图 Tick")
+	assert(
+		scene.objective_step.text == "节点回执"
+		and "修复生命 18" in scene.objective_title.text
+		and "地图 Tick 未推进" in scene.objective_detail.text
+		and "选择一个青色发光节点" in scene.objective_detail.text,
+		"安全屋服务完成后必须确认收益、Tick 规则与下一步"
+	)
+	assert(not scene.node_action_button.visible, "无装备可管理的已耗尽安全屋必须退出当前主任务")
+	if scene.tutorial_panel.visible:
+		scene._close_tutorial()
+	scene._cancel_objective_feedback()
 	var start_coords: Array[Array] = state.board.get_coords_by_node_type("start")
 	assert(start_coords.size() == 1, "地图状态必须保留唯一投放点")
 	var start_coord: Array = start_coords[0].duplicate()
