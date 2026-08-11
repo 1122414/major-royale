@@ -13,6 +13,8 @@ const MAX_ZOOM := 1.72
 const REGION_RAIL_HEIGHT := 56.0
 const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
 const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
+const ENTITY_TOKEN_OFFSET := 24.0
+const ENTITY_TOKEN_RADIUS := 12.5
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
 const COLOR_LINK_REVEALED := Color("#78aeb8")
@@ -1042,10 +1044,12 @@ func _draw_entities() -> void:
 					stub_end - arrow_direction * 5.0 + arrow_side * 3.5,
 					stub_end - arrow_direction * 5.0 - arrow_side * 3.5,
 				]), Color(color, 0.82 if selected else 0.48))
-		# 敌人是附着在固定节点上的移动棋子，不再复用节点六边形，也不遮住脚下节点。
-		draw_line(node_position, position, Color(color, 0.48), 1.25, true)
-		draw_circle(node_position, 2.2, Color(color, 0.86))
-		var enemy_frame := _regular_polygon(position, 12.5, 5, -PI * 0.5)
+		# 敌人悬浮在固定节点之上，以落点引线明确区分“会移动的棋子”和“不会移动的节点”。
+		draw_line(node_position, position, Color("#061019", 0.92), 4.0, true)
+		draw_line(node_position, position, Color(color, 0.78), 1.5, true)
+		draw_circle(node_position, 4.2, Color("#061019", 0.94))
+		draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
+		var enemy_frame := _regular_polygon(position, ENTITY_TOKEN_RADIUS, 5, -PI * 0.5)
 		var enemy_inner := _regular_polygon(position, 9.0, 5, -PI * 0.5)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
 		_draw_closed_polyline(enemy_frame, color, 2.0)
@@ -1060,29 +1064,57 @@ func _draw_entities() -> void:
 		_draw_intent_icon(position + Vector2(-10, -10), str(entity.get("behavior", "")), color)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
 		if remaining <= 9:
-			var counter_position := position + Vector2(10, -10)
-			draw_colored_polygon(
-				_regular_polygon(counter_position, 6.5, 4, 0.0), Color("#07111c", 0.96)
+			var counter_text := "T+%d" % remaining
+			var counter_size := ThemeDB.fallback_font.get_string_size(
+				counter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9
 			)
+			var counter_rect := Rect2(
+				position + Vector2(7.0, -20.0),
+				Vector2(counter_size.x + 8.0, 14.0)
+			)
+			draw_rect(counter_rect, Color("#07111c", 0.96), true)
+			draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
 			draw_string(
 				ThemeDB.fallback_font,
-				counter_position + Vector2(-3.2, 3.6),
-				str(remaining),
+				counter_rect.position + Vector2(4.0, 10.2),
+				counter_text,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				10,
+				9,
 				color
 			)
 
 
 func _entity_token_position(coord: Array) -> Vector2:
 	var node_position := _coord_to_position(coord)
-	var offset := Vector2(13.0, -13.0)
-	if node_position.x > size.x - 34.0:
-		offset.x = -13.0
-	if node_position.y < REGION_RAIL_HEIGHT + 34.0:
-		offset.y = 13.0
-	return node_position + offset
+	var offsets: Array[Vector2] = [
+		Vector2(ENTITY_TOKEN_OFFSET, -ENTITY_TOKEN_OFFSET),
+		Vector2(-ENTITY_TOKEN_OFFSET, -ENTITY_TOKEN_OFFSET),
+		Vector2(ENTITY_TOKEN_OFFSET, ENTITY_TOKEN_OFFSET),
+		Vector2(-ENTITY_TOKEN_OFFSET, ENTITY_TOKEN_OFFSET),
+	]
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
+	var safe_rect := map_rect.grow(-(ENTITY_TOKEN_RADIUS + 3.0))
+	var best_position := node_position + offsets[0]
+	var best_score := -INF
+	for offset_index in offsets.size():
+		var candidate := node_position + offsets[offset_index]
+		var nearest_node_distance := INF
+		if board != null:
+			for other_coord in board.get_active_coords():
+				if other_coord == coord:
+					continue
+				nearest_node_distance = minf(
+					nearest_node_distance,
+					candidate.distance_to(_coord_to_position(other_coord))
+				)
+		var score := nearest_node_distance - float(offset_index) * 0.01
+		if not safe_rect.has_point(candidate):
+			score -= 1000.0
+		if score > best_score:
+			best_score = score
+			best_position = candidate
+	return best_position
 
 
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:

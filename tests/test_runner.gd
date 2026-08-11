@@ -620,9 +620,19 @@ func _test_extraction_map_scene() -> void:
 	assert(
 		board_view._entity_token_position(entity_coord).distance_to(
 			board_view._coord_to_position(entity_coord)
-		) >= 17.0,
-		"敌方棋子必须偏置绘制，不能覆盖脚下固定节点"
+		) >= 30.0,
+		"敌方棋子必须悬浮在脚下固定节点之外"
 	)
+	var idle_tick_before := int(state.world_tick)
+	var idle_dossier_before: Array = scene.dossier_coord.duplicate()
+	var idle_focus_before := get_viewport().gui_get_focus_owner()
+	scene._on_idle_hint_timeout()
+	assert(board_view.is_selection_feedback_active(), "五秒无输入后必须脉冲当前可执行目标")
+	assert(scene.objective_step.text == "下一步", "五秒无输入后必须重新说明下一步")
+	assert(int(state.world_tick) == idle_tick_before, "空闲提示不得推进世界Tick")
+	assert(scene.dossier_coord == idle_dossier_before, "空闲提示不得改变节点选择")
+	assert(get_viewport().gui_get_focus_owner() == idle_focus_before, "空闲提示不得抢走键盘或手柄焦点")
+	scene._cancel_objective_feedback()
 	scene._preview_target(entity_coord)
 	assert(scene.dossier_category.text.contains("敌方棋子"), "选中敌人时档案必须明确这是会行动的棋子")
 	assert(
@@ -818,6 +828,14 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 			)
 			assert(bool(generation.get("valid", false)), "布局覆盖种子生成失败：%d" % int(layout_seed))
 			probe.set_snapshot(layout_state.board, layout_state.player.get("coord", []), 0)
+			for entity in layout_state.board.entities:
+				var entity_coord: Array = entity.get("coord", [])
+				assert(
+					probe._entity_token_position(entity_coord).distance_to(
+						probe._coord_to_position(entity_coord)
+					) >= 30.0,
+					"布局种子%d的敌方棋子不得压住脚下固定节点" % int(layout_seed)
+				)
 			var positions: Array[Vector2] = []
 			var active_coords: Array[Array] = layout_state.board.get_active_coords()
 			for coord in active_coords:

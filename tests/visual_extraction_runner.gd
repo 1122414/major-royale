@@ -160,6 +160,18 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
 		assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
+	elif interaction_state == "idle_hint" and screen_id == "map":
+		var tick_before := int(GameState.extraction_run_state.world_tick)
+		var dossier_before: Array = screen.dossier_coord.duplicate()
+		var focus_before := screen.get_viewport().gui_get_focus_owner()
+		screen._on_idle_hint_timeout()
+		await get_tree().create_timer(0.05).timeout
+		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
+		assert(board != null and board.is_selection_feedback_active(), "地图空闲提示必须脉冲当前目标")
+		assert(screen.objective_step.text == "下一步", "地图空闲提示必须重新说明下一步")
+		assert(int(GameState.extraction_run_state.world_tick) == tick_before, "空闲提示不得推进世界Tick")
+		assert(screen.dossier_coord == dossier_before, "空闲提示不得更改玩家选择")
+		assert(screen.get_viewport().gui_get_focus_owner() == focus_before, "空闲提示不得抢走当前焦点")
 	elif interaction_state == "tutorial" and screen_id == "map":
 		GameState.extraction_run_state.world_tick = 1
 		screen._refresh_all()

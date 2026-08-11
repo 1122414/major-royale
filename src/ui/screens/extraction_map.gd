@@ -27,6 +27,7 @@ const MOVEMENT_ITEM_IDS := {
 const OBJECTIVE_STEP_COLOR := Color(0.49, 0.95, 0.9, 1.0)
 const OBJECTIVE_TITLE_COLOR := Color(0.94, 0.98, 0.98, 1.0)
 const OBJECTIVE_DETAIL_COLOR := Color(0.61, 0.76, 0.79, 1.0)
+const IDLE_HINT_SECONDS := 5.0
 
 @onready var back_button: Button = $Margin/VBox/Header/BackButton
 @onready var state_label: Label = $Margin/VBox/Header/RunState
@@ -111,6 +112,7 @@ var dossier_coord: Array = []
 var dossier_known := false
 var _objective_feedback_tween: Tween = null
 var movement_title_label: Label = null
+var _idle_hint_timer: Timer = null
 
 
 func _ready() -> void:
@@ -119,6 +121,11 @@ func _ready() -> void:
 	if GameState.extraction_run_state == null:
 		GameState.start_extraction_run()
 	state = GameState.extraction_run_state
+	_idle_hint_timer = Timer.new()
+	_idle_hint_timer.one_shot = true
+	_idle_hint_timer.wait_time = IDLE_HINT_SECONDS
+	_idle_hint_timer.timeout.connect(_on_idle_hint_timeout)
+	add_child(_idle_hint_timer)
 	var generation := GameState.ensure_extraction_board()
 	if not bool(generation.get("valid", false)):
 		action_feedback.text = "地图生成失败：%s" % generation.get("reason", "未知错误")
@@ -171,6 +178,62 @@ func _ready() -> void:
 	):
 		call_deferred("_show_cargo_resolution")
 	board_view.grab_focus()
+	_restart_idle_hint_timer()
+
+
+func _input(event: InputEvent) -> void:
+	var active_input := false
+	if event is InputEventMouseMotion:
+		active_input = (event as InputEventMouseMotion).relative.length_squared() > 0.1
+	elif event is InputEventMouseButton:
+		active_input = (event as InputEventMouseButton).pressed
+	elif event is InputEventKey:
+		active_input = (event as InputEventKey).pressed and not (event as InputEventKey).echo
+	elif event is InputEventJoypadButton:
+		active_input = (event as InputEventJoypadButton).pressed
+	elif event is InputEventJoypadMotion:
+		active_input = absf((event as InputEventJoypadMotion).axis_value) >= 0.5
+	if active_input:
+		_restart_idle_hint_timer()
+
+
+func _restart_idle_hint_timer() -> void:
+	if _idle_hint_timer != null and is_inside_tree():
+		_idle_hint_timer.start(IDLE_HINT_SECONDS)
+
+
+func _on_idle_hint_timeout() -> void:
+	if (
+		state == null
+		or tutorial_panel.visible
+		or upgrade_panel.visible
+		or interaction_panel.visible
+	):
+		_restart_idle_hint_timer()
+		return
+	var pulse_coord: Array = []
+	var title_text := "选择一个青色发光节点"
+	var detail_text := "方向键或鼠标选择；确认键查看，再次确认进入"
+	if node_action_button.visible and not node_action_button.disabled:
+		pulse_coord = state.player.get("coord", []).duplicate()
+		title_text = node_action_button.text
+		detail_text = "先处理脚下节点；等待不会自动推进世界 Tick"
+	elif dossier_known and bool(current_preview.get("valid", false)):
+		pulse_coord = dossier_coord.duplicate()
+		title_text = "%s：%s" % [
+			"确认接战" if not state.board.get_entity_at(dossier_coord).is_empty() else "确认进入",
+			dossier_title.text,
+		]
+		detail_text = "按确认键或点击右侧按钮；等待不会自动推进世界 Tick"
+	if not pulse_coord.is_empty():
+		board_view.pulse_selection(pulse_coord)
+	_show_objective_feedback(
+		"下一步",
+		title_text,
+		detail_text,
+		Color("#8ce9de")
+	)
+	_restart_idle_hint_timer()
 
 
 func _fit_side_dossier_height() -> void:
