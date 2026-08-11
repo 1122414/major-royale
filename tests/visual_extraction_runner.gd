@@ -411,6 +411,28 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
 		_visual_assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
 		_visual_assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
+	elif interaction_state == "route_compare" and screen_id == "map":
+		var route_previews: Array[Dictionary] = screen._route_choice_previews()
+		_visual_assert(route_previews.size() >= 2, "路线取舍视觉状态必须至少存在两条可执行路线")
+		var route_target: Array = route_previews[0].get("coord", [])
+		screen._preview_target(route_target)
+		await get_tree().process_frame
+		_visual_assert(bool(screen.current_preview.get("valid", false)), "路线取舍视觉状态必须选中合法目标")
+		_visual_assert(
+			screen.dossier_route.text.contains("本步取舍")
+			and screen.dossier_route.text.contains("可执行"),
+			"合法目标的右侧档案必须同时说明当前选择与可执行路线总数"
+		)
+		_visual_assert(
+			screen.dossier_route_comparison.text.begins_with("替代路线：")
+			or screen.dossier_route_comparison.text == "没有其他可执行路线",
+			"路线档案必须给出真实替代路线风险，不得使用装饰性假链路"
+		)
+		_visual_assert(screen.dossier_route_arrow.text == "━━━━", "合法选中路线必须显示实线连接")
+		_visual_assert(
+			screen.dossier_route_from.get_parent().get_child_count() == 3,
+			"路线图只能保留当前位置、真实连线和目标，不得伪造中间节点"
+		)
 	elif interaction_state == "enemy" and screen_id == "map":
 		var selected_entity: Dictionary = {}
 		for entity in GameState.extraction_run_state.board.entities:
@@ -423,6 +445,18 @@ func _apply_interaction_state(screen: Node) -> void:
 		await get_tree().process_frame
 		_visual_assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
 		_visual_assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
+		_visual_assert(
+			screen.dossier_route_from.get_parent().get_child_count() == 3,
+			"敌方路线预览不得恢复装饰性中间节点"
+		)
+		if not bool(screen.current_preview.get("valid", false)):
+			_visual_assert(screen.dossier_route.text.contains("当前不可达"), "不可达敌方必须明确标记当前不可达")
+			_visual_assert(screen.dossier_route_arrow.text == "┄┄┄", "不可达敌方不得显示实线假连接")
+			_visual_assert(
+				screen.dossier_route_comparison.text.begins_with("替代路线：")
+				or screen.dossier_route_comparison.text.contains("恢复 AP"),
+				"不可达目标必须给出替代路线或恢复方式"
+			)
 	elif interaction_state == "enemy_cluster" and screen_id == "map":
 		for entity in GameState.extraction_run_state.board.entities:
 			entity["hidden"] = false
@@ -875,6 +909,8 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.dossier_section != null and screen.dossier_section.get_theme_font_size("font_size") >= 12, "节点档案正文不得低于12px")
 		_visual_assert(screen.dossier_category != null and screen.dossier_category.get_theme_font_size("font_size") >= 12, "节点档案分类标签不得低于12px")
 		_visual_assert(screen.dossier_route != null and screen.dossier_route.get_theme_font_size("font_size") >= 12, "路线预览标题不得低于12px")
+		_visual_assert(screen.dossier_route_comparison != null and screen.dossier_route_comparison.get_theme_font_size("font_size") >= 12, "替代路线摘要不得低于12px")
+		_visual_assert(screen.dossier_route_from.get_parent().get_child_count() == 3, "路线预览只允许显示真实起点、连线和目标")
 		_visual_assert(screen.dossier_meta.get_line_count() >= 2, "距离、AP、Tick与噪声必须拆行显示，避免横向挤压")
 		if bool(screen.current_preview.get("valid", false)):
 			_visual_assert(screen.dossier_risk.visible, "合法路线必须在档案标题下显示世界响应预演")

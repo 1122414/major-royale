@@ -106,11 +106,8 @@ var dossier_normal_min_height := 0.0
 var movement_rail: HBoxContainer = null
 var dossier_route_from: Label = null
 var dossier_route_arrow: Label = null
-var dossier_route_via: Label = null
-var dossier_route_link_b: Label = null
-var dossier_route_unknown: Label = null
-var dossier_route_link_c: Label = null
 var dossier_route_to: Label = null
+var dossier_route_comparison: Label = null
 var dossier_coord: Array = []
 var dossier_known := false
 var _objective_feedback_tween: Tween = null
@@ -440,7 +437,7 @@ func _build_archive_dossier() -> void:
 	dossier_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(dossier_spacer)
 	var route_panel := PanelContainer.new()
-	route_panel.custom_minimum_size = Vector2(0, 82 if compact_layout else 112)
+	route_panel.custom_minimum_size = Vector2(0, 92 if compact_layout else 112)
 	route_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var route_margin := MarginContainer.new()
 	route_margin.add_theme_constant_override("margin_left", 8)
@@ -462,19 +459,17 @@ func _build_archive_dossier() -> void:
 	route_row.add_child(dossier_route_from)
 	dossier_route_arrow = _route_link_label("━━━━", Color("#2e9c98"))
 	route_row.add_child(dossier_route_arrow)
-	dossier_route_via = _route_label("▣", Color("#43b9b0"))
-	dossier_route_via.tooltip_text = "已确认节点"
-	route_row.add_child(dossier_route_via)
-	dossier_route_link_b = _route_link_label("┄┄┄", Color("#78858a"))
-	route_row.add_child(dossier_route_link_b)
-	dossier_route_unknown = _route_label("?", Color("#88869f"))
-	dossier_route_unknown.tooltip_text = "未知信号"
-	route_row.add_child(dossier_route_unknown)
-	dossier_route_link_c = _route_link_label("┄┄┄", Color("#a55b61"))
-	route_row.add_child(dossier_route_link_c)
-	dossier_route_to = _route_label("✣", Color("#d15354"))
+	dossier_route_to = _route_label("?", Color("#88869f"))
 	dossier_route_to.tooltip_text = "路线目标"
 	route_row.add_child(dossier_route_to)
+	dossier_route_comparison = _dossier_label(
+		"选择目标后显示替代路线风险",
+		12,
+		Color("#556a70")
+	)
+	dossier_route_comparison.custom_minimum_size = Vector2(0, 18)
+	dossier_route_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	route_column.add_child(dossier_route_comparison)
 	column.add_child(route_panel)
 	dossier_optional_sections.assign([
 		image_title,
@@ -541,6 +536,14 @@ func _route_label(text: String, accent: Color) -> Label:
 	label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_set_route_label_accent(label, accent)
+	return label
+
+
+func _set_route_label_accent(label: Label, accent: Color) -> void:
+	if label == null:
+		return
+	label.add_theme_color_override("font_color", accent.lightened(0.18))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#15252b")
 	style.border_color = accent
@@ -549,7 +552,6 @@ func _route_label(text: String, accent: Color) -> Label:
 	style.shadow_color = Color(accent, 0.22)
 	style.shadow_size = 3
 	label.add_theme_stylebox_override("normal", style)
-	return label
 
 
 func _archive_box_style(border: Color, background: Color) -> StyleBoxFlat:
@@ -654,6 +656,130 @@ func _world_response_brief(response: Dictionary) -> String:
 	if pressure_damage > 0:
 		parts.append("过载生命-%d" % pressure_damage)
 	return " · ".join(parts)
+
+
+func _route_choice_previews() -> Array[Dictionary]:
+	var output: Array[Dictionary] = []
+	if state == null or state.board == null:
+		return output
+	var origin: Array = state.player.get("coord", [])
+	var available_ap := int(state.player.get("action_points", 0))
+	var pattern: Dictionary = Config.get_catalog_entry("movement", selected_movement_id)
+	var consumable_id := str(MOVEMENT_ITEM_IDS.get(selected_movement_id, ""))
+	for coord in state.board.get_active_coords():
+		if coord == origin:
+			continue
+		var preview: Dictionary = MovementResolverScript.preview(
+			state.board,
+			origin,
+			coord,
+			pattern
+		)
+		if (
+			not bool(preview.get("valid", false))
+			or int(preview.get("ap_cost", 0)) > available_ap
+		):
+			continue
+		preview["coord"] = (coord as Array).duplicate()
+		preview["world_response"] = WorldTurnResolverScript.preview_action_consequences(
+			state,
+			pattern,
+			coord,
+			consumable_id,
+			Config.enemies,
+			Config.movement_patterns
+		)
+		output.append(preview)
+	return output
+
+
+func _route_response_bucket(response: Dictionary) -> String:
+	if not bool(response.get("valid", false)):
+		return "unknown"
+	if bool(response.get("will_contact", false)):
+		return "contact"
+	var threat_level := str(response.get("threat_level", "clear"))
+	return threat_level if threat_level in ["clear", "watch", "danger", "unknown"] else "clear"
+
+
+func _route_choice_summary(
+	selected_coord: Array,
+	selected_valid: bool,
+	is_same_coord: bool
+) -> Dictionary:
+	var previews := _route_choice_previews()
+	var counts := {
+		"clear": 0,
+		"watch": 0,
+		"danger": 0,
+		"contact": 0,
+		"unknown": 0,
+	}
+	for preview in previews:
+		var coord: Array = preview.get("coord", [])
+		if selected_valid and coord == selected_coord:
+			continue
+		var bucket := _route_response_bucket(preview.get("world_response", {}))
+		counts[bucket] = int(counts.get(bucket, 0)) + 1
+	var title := "本步取舍 · %d条可执行" % previews.size()
+	if is_same_coord:
+		title = "当前位置 · %d条路线可选" % previews.size()
+	elif not selected_valid:
+		title = (
+			"当前不可达 · 无可执行路线"
+			if previews.is_empty()
+			else "当前不可达 · 另有%d条可执行" % previews.size()
+		)
+	var alternatives: Array[String] = []
+	for entry in [
+		["clear", "○安全"],
+		["watch", "△注意"],
+		["danger", "◇危险"],
+		["contact", "✣接战"],
+		["unknown", "?未知"],
+	]:
+		var count := int(counts.get(str(entry[0]), 0))
+		if count > 0:
+			alternatives.append("%s%d" % [str(entry[1]), count])
+	var detail := "替代路线：%s" % " / ".join(alternatives)
+	if alternatives.is_empty():
+		detail = (
+			"切换移动协议或恢复 AP"
+			if not selected_valid and previews.is_empty()
+			else "没有其他可执行路线"
+		)
+	return {"title": title, "detail": detail, "count": previews.size()}
+
+
+func _route_target_glyph(node_type: String, revealed: bool, entity_visible: bool) -> String:
+	if entity_visible:
+		return "敌"
+	if not revealed:
+		return "?"
+	return str({
+		"start": "◇",
+		"exit_candidate": "撤",
+		"boss": "核",
+		"battle": "战",
+		"elite": "危",
+		"loot": "资",
+		"treasure": "宝",
+		"merchant": "商",
+		"safe_house": "安",
+		"upgrade": "升",
+		"event": "?",
+		"teleport": "跃",
+	}.get(node_type, "·"))
+
+
+func _route_target_accent(node_type: String, revealed: bool, entity_visible: bool) -> Color:
+	if entity_visible or node_type in ["battle", "elite", "boss"]:
+		return Color("#d15354")
+	if not revealed or node_type in ["event", "teleport", "exit_candidate"]:
+		return Color("#8d6ab8")
+	if node_type in ["treasure", "upgrade"]:
+		return Color("#bd8630")
+	return Color("#2e9c98")
 
 
 func _visible_world_moves(ai_result: Dictionary) -> Array[Dictionary]:
@@ -1018,18 +1144,24 @@ func _refresh_archive_dossier() -> void:
 		)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color.WHITE if is_revealed else Color(0.55, 0.6, 0.62, 0.42)
-	dossier_route.text = "路线预览"
+	var route_summary := _route_choice_summary(dossier_coord, route_valid, is_same_coord)
+	dossier_route.text = str(route_summary.get("title", "本步取舍"))
 	dossier_route_from.text = "◆"
 	dossier_route_from.tooltip_text = "当前位置"
-	dossier_route_to.text = "▼" if entity_visible else ("✣" if node_type in ["battle", "elite", "boss"] else "◇")
+	dossier_route_to.text = _route_target_glyph(node_type, is_revealed, entity_visible)
 	dossier_route_to.tooltip_text = dossier_title.text if dossier_known else "未确认目标"
-	dossier_route_arrow.text = "━━━━" if bool(current_preview.get("valid", false)) else "┄┄┄"
-	dossier_route_arrow.add_theme_color_override(
-		"font_color",
-		Color("#267f77")
-		if bool(current_preview.get("valid", false)) or can_open_current
+	var target_accent := (
+		_route_target_accent(node_type, is_revealed, entity_visible)
+		if route_valid or is_same_coord
 		else Color("#7d8584")
 	)
+	_set_route_label_accent(dossier_route_to, target_accent)
+	dossier_route_arrow.text = "当前" if is_same_coord else ("━━━━" if route_valid else "┄┄┄")
+	dossier_route_arrow.add_theme_color_override(
+		"font_color",
+		Color("#267f77") if route_valid or is_same_coord else Color("#7d8584")
+	)
+	dossier_route_comparison.text = str(route_summary.get("detail", "没有其他可执行路线"))
 	var has_pending_choice: bool = not state.inventory.get("pending_reward_choices", {}).is_empty()
 	var has_pending_cargo: bool = not state.inventory.get("pending_node_reward", {}).is_empty()
 	var record_only: bool = (
@@ -1117,13 +1249,15 @@ func _refresh_empty_dossier() -> void:
 	)
 	for loot_icon in dossier_loot_icons:
 		loot_icon.modulate = Color(0.55, 0.6, 0.62, 0.28)
-	dossier_route.text = "路线预览 · 等待目标"
+	dossier_route.text = "本步取舍 · 等待目标"
 	dossier_route_from.text = "◆"
 	dossier_route_from.tooltip_text = "当前位置"
 	dossier_route_to.text = "?"
 	dossier_route_to.tooltip_text = "尚未选择目标"
+	_set_route_label_accent(dossier_route_to, Color("#88869f"))
 	dossier_route_arrow.text = "┄┄┄"
 	dossier_route_arrow.add_theme_color_override("font_color", Color("#7d8584"))
+	dossier_route_comparison.text = "选择节点后比较替代路线风险"
 	dossier_enter_button.text = "先选择青色节点"
 	dossier_enter_button.disabled = true
 

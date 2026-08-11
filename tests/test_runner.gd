@@ -899,6 +899,21 @@ func _test_extraction_map_scene() -> void:
 		and scene.objective_detail.text.contains("接战"),
 		"已知敌人将在移动后追上玩家时，档案与中央步骤必须同时亮出接战预告"
 	)
+	assert(
+		scene.dossier_route.text.contains("本步取舍")
+		and scene.dossier_route.text.contains("可执行"),
+		"合法路线档案必须展示本步选择与当前可执行路线总数"
+	)
+	assert(
+		scene.dossier_route_comparison.text.begins_with("替代路线：")
+		or scene.dossier_route_comparison.text == "没有其他可执行路线",
+		"合法路线档案必须展示真实替代路线风险"
+	)
+	assert(scene.dossier_route_arrow.text == "━━━━", "合法路线必须使用实线连接当前位置与目标")
+	assert(
+		scene.dossier_route_from.get_parent().get_child_count() == 3,
+		"路线档案不得伪造中间节点"
+	)
 	board_view.play_world_response_feedback([{
 		"entity_id": "scene-contact-hound",
 		"from": contact_spawn.duplicate(),
@@ -937,6 +952,13 @@ func _test_extraction_map_scene() -> void:
 		and scene.objective_title.text.contains("不可执行")
 		and not scene.objective_detail.text.is_empty(),
 		"确认不可达节点时必须在中央步骤条显示可恢复的失败原因"
+	)
+	assert(scene.dossier_route.text.contains("当前不可达"), "不可达目标的档案必须明确标记当前不可达")
+	assert(scene.dossier_route_arrow.text == "┄┄┄", "不可达目标不得显示实线假连接")
+	assert(
+		scene.dossier_route_comparison.text.begins_with("替代路线：")
+		or scene.dossier_route_comparison.text.contains("恢复 AP"),
+		"不可达目标必须提示替代路线或 AP 恢复方式"
 	)
 	assert(int(state.world_tick) == tick_before_click, "不可达路线的失败回执不得推进世界Tick")
 	scene._cancel_objective_feedback()
