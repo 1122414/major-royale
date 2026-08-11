@@ -248,21 +248,21 @@ func _build_compact_combat_hud() -> void:
 	_enemy_intent_badge = PanelContainer.new()
 	_enemy_intent_badge.name = "EnemyIntentBadge"
 	_enemy_intent_badge.position = Vector2(804.0, 66.0)
-	_enemy_intent_badge.size = Vector2(276.0, 112.0)
+	_enemy_intent_badge.size = Vector2(276.0, 88.0)
 	_enemy_intent_badge.mouse_filter = Control.MOUSE_FILTER_STOP
 	_compact_combat_hud.add_child(_enemy_intent_badge)
 	var intent_margin := MarginContainer.new()
 	intent_margin.add_theme_constant_override("margin_left", 12)
-	intent_margin.add_theme_constant_override("margin_top", 8)
+	intent_margin.add_theme_constant_override("margin_top", 6)
 	intent_margin.add_theme_constant_override("margin_right", 12)
-	intent_margin.add_theme_constant_override("margin_bottom", 8)
+	intent_margin.add_theme_constant_override("margin_bottom", 6)
 	_enemy_intent_badge.add_child(intent_margin)
 	var intent_column := VBoxContainer.new()
 	intent_column.add_theme_constant_override("separation", 1)
 	intent_margin.add_child(intent_column)
 	_enemy_intent_title = Label.new()
 	_enemy_intent_title.name = "IntentTitle"
-	_enemy_intent_title.add_theme_font_size_override("font_size", 11)
+	_enemy_intent_title.add_theme_font_size_override("font_size", 12)
 	_enemy_intent_title.add_theme_color_override("font_color", Color("#a9c7c9"))
 	_enemy_intent_title.text = "敌方下一步"
 	intent_column.add_child(_enemy_intent_title)
@@ -278,7 +278,7 @@ func _build_compact_combat_hud() -> void:
 	intent_column.add_child(_enemy_intent_value)
 	_enemy_intent_detail = Label.new()
 	_enemy_intent_detail.name = "IntentDetail"
-	_enemy_intent_detail.add_theme_font_size_override("font_size", 11)
+	_enemy_intent_detail.add_theme_font_size_override("font_size", 12)
 	_enemy_intent_detail.add_theme_color_override("font_color", Color("#d5e4e2"))
 	_enemy_intent_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	intent_column.add_child(_enemy_intent_detail)
@@ -287,6 +287,7 @@ func _build_compact_combat_hud() -> void:
 	_enemy_intent_hint.add_theme_font_size_override("font_size", 11)
 	_enemy_intent_hint.add_theme_color_override("font_color", Color("#8ce9de"))
 	_enemy_intent_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_enemy_intent_hint.visible = false
 	intent_column.add_child(_enemy_intent_hint)
 
 

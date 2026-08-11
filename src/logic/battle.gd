@@ -779,15 +779,15 @@ func is_card_recommended(card: Resource) -> bool:
 func get_turn_guide() -> String:
 	var response_type := get_intent_response_type()
 	if response_type.is_empty():
-		return "本回合：优先打出红色攻击牌，尽快结束战斗。"
+		return "本回合：优先打出带★标记的攻击牌，尽快结束战斗。"
 	var type_name: String = str({"attack": "攻击", "defense": "防御", "control": "控制"}.get(response_type, response_type))
 	if is_intent_response_met():
 		return "本回合应对已完成：可以按你的构筑继续出牌。"
 	if response_type == "defense":
-		return "敌方即将造成伤害：优先打出【%s】牌，否则本次伤害 ×5。" % type_name
+		return "敌方即将造成伤害：优先打出带★标记的【%s】牌，否则本次伤害 ×5。" % type_name
 	if response_type == "control":
-		return "敌方正在施压或蓄力：优先打出【%s】牌，可削弱这次意图。" % type_name
-	return "敌方准备回复或设防：优先打出【%s】牌，可削弱这次意图。" % type_name
+		return "敌方正在施压或蓄力：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name
+	return "敌方准备回复或设防：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name
 
 
 func _is_card_intent_response(card: Resource) -> bool:

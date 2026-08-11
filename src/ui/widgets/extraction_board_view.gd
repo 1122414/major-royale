@@ -726,23 +726,34 @@ func _draw_cells() -> void:
 				Color(COLOR_OUTER, 0.66),
 				1.5
 			)
-		if revealed or inferred_signal:
+		if revealed:
 			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
-			draw_colored_polygon(frame, Color("#07141d", 0.88 if revealed else 0.68))
+			draw_colored_polygon(frame, Color("#07141d", 0.88))
 			_draw_closed_polyline(
 				frame,
-				Color(node_color, 0.98 if revealed else 0.72),
-				1.9 if emphasized else (1.45 if revealed else 1.2)
+				Color(node_color, 0.98),
+				1.9 if emphasized else 1.45
 			)
 			_draw_closed_polyline(
 				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
-				Color(node_color, 0.38 if revealed else 0.24),
+				Color(node_color, 0.38),
 				0.8
 			)
 		else:
 			draw_circle(position, radius, Color("#111426", 0.78))
-			draw_arc(position, radius, 0.0, TAU, 32, Color(node_color, 0.58), 1.25, true)
-			var question := "?"
+			draw_arc(position, radius, 0.0, TAU, 32, Color("#9187ad", 0.64), 1.25, true)
+			if inferred_signal:
+				draw_arc(
+					position,
+					radius + 2.0,
+					-PI * 0.82,
+					-PI * 0.18,
+					12,
+					Color(node_color, 0.82),
+					1.6,
+					true
+				)
+			var question := _unresolved_node_glyph()
 			var question_size := ThemeDB.fallback_font.get_string_size(
 				question, HORIZONTAL_ALIGNMENT_LEFT, -1, 12
 			)
@@ -753,7 +764,7 @@ func _draw_cells() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
 				12,
-				Color(node_color, 0.7)
+				Color("#aaa7bb", 0.74)
 			)
 		if bool(cell.get("visited", false)):
 			_draw_closed_polyline(
@@ -761,8 +772,6 @@ func _draw_cells() -> void:
 			)
 		if revealed:
 			_draw_node_pictogram(position, node_type, node_color.lightened(0.34), radius)
-		elif inferred_signal:
-			_draw_signal_pictogram(position, coord, node_color.lightened(0.28), radius)
 		if selected:
 			_draw_target_brackets(position, radius + 8.0, COLOR_CURSOR)
 		elif hovered:
@@ -785,32 +794,8 @@ func _draw_cells() -> void:
 			)
 
 
-func _draw_signal_pictogram(
-	position: Vector2,
-	coord: Array,
-	color: Color,
-	radius: float
-) -> void:
-	var variant := absi(hash("glyph:%d:%d" % [int(coord[0]), int(coord[1])])) % 4
-	var half := radius * 0.38
-	var width := 1.05
-	match variant:
-		0:
-			_draw_closed_polyline(_regular_polygon(position, half, 4, 0.0), color, width)
-			draw_circle(position, 1.6, color)
-		1:
-			draw_arc(position, half, 0.0, TAU, 16, color, width, true)
-			draw_line(position + Vector2(-half, 0), position + Vector2(half, 0), color, width, true)
-			draw_line(position + Vector2(0, -half), position + Vector2(0, half), color, width, true)
-		2:
-			_draw_spark(position, half, color, width)
-		3:
-			draw_polyline(PackedVector2Array([
-				position + Vector2(-half, half * 0.65),
-				position + Vector2(0, -half),
-				position + Vector2(half, half * 0.65),
-			]), color, width, true)
-			draw_circle(position + Vector2(0, half * 0.28), 1.5, color)
+func _unresolved_node_glyph() -> String:
+	return "?"
 
 
 func _node_display_color(node_type: String, zone: String) -> Color:

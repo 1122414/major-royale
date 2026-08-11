@@ -271,15 +271,23 @@ func _validate_layout(screen: Node) -> void:
 		var decision_ribbon := screen.get_node_or_null("DecisionRibbon") as PanelContainer
 		var decision_label := screen.get_node_or_null("DecisionRibbon/StateLabel") as Label
 		assert(intent_badge != null and intent_badge.size.x >= 240.0, "敌方意图必须是可阅读的信息卡而非纯图标")
+		assert(intent_badge.size.y <= 92.0, "720p敌方意图卡不得占用超过92px垂直战斗空间")
 		assert(intent_value != null and not intent_value.text.is_empty(), "敌方意图必须显示行动名称")
 		assert(intent_detail != null and not intent_detail.text.is_empty(), "敌方意图必须直接显示效果，不得只放在提示框")
+		assert(intent_detail.get_theme_font_size("font_size") >= 12, "720p敌方意图正文不得低于12px")
 		assert(intent_hint != null and not intent_hint.text.is_empty(), "敌方意图必须显示应对建议或风险")
+		assert(not intent_hint.visible, "应对建议必须收进中央步骤条，避免与意图卡重复显示")
 		assert(decision_ribbon != null and decision_ribbon.visible, "远征战斗必须常驻显示当前行动步骤")
 		assert(decision_label != null and not decision_label.text.is_empty(), "远征战斗必须说明当前行动")
 		if interaction_state.is_empty():
 			assert("步骤 1/2" in decision_label.text, "战斗首帧必须告诉玩家先做什么")
+			assert("★" in decision_label.text, "战斗引导必须引用卡牌实际使用的★推荐标记")
 		assert(not intent_badge.get_global_rect().intersects(decision_ribbon.get_global_rect()), "意图卡与行动引导不得互相遮挡")
 	elif screen_id == "map":
+		var board_view := screen.get_node_or_null(
+			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
+		)
+		assert(board_view != null and board_view._unresolved_node_glyph() == "?", "所有未解析地图节点必须共享问号语义")
 		var objective_detail := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
 		) as Label
