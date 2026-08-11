@@ -19,8 +19,8 @@ const WORLD_RESPONSE_FADE_SECONDS := 0.24
 const ENTITY_TOKEN_OFFSET := 24.0
 const ENTITY_TOKEN_RADIUS := 12.5
 const ENTITY_COMPACT_RADIUS := 9.5
-const ENTITY_TOKEN_MIN_SPACING := 28.0
-const ENTITY_PLAYER_MIN_SPACING := 34.0
+const ENTITY_TOKEN_MIN_SPACING := 40.0
+const ENTITY_PLAYER_MIN_SPACING := 40.0
 const LAYOUT_EDGE_MIN := 0.02
 const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
@@ -919,23 +919,12 @@ func _draw_cells() -> void:
 		if revealed:
 			node_color = _node_display_color(node_type, str(cell.get("zone", "outer")))
 		var emphasized := revealed and node_type in [
-			"start",
-			"exit_candidate",
-			"boss",
-			"elite",
-			"merchant",
-			"safe_house",
+			"start", "exit_candidate", "boss", "elite", "merchant", "safe_house",
 		]
 		var selected := coord == cursor_coord
 		var hovered := coord == _hovered_coord
 		var reachable := reachable_coord_keys.has(key)
-		var radius := (
-			NODE_RADIUS_EMPHASIZED
-			if emphasized
-			else (NODE_RADIUS_REVEALED if revealed else NODE_RADIUS_UNKNOWN)
-		)
-		if selected:
-			radius += 2.0
+		var radius := _node_visual_radius(coord)
 		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
 		draw_colored_polygon(
 			glow,
@@ -1010,6 +999,32 @@ func _draw_cells() -> void:
 
 func _unresolved_node_glyph() -> String:
 	return "?"
+
+
+func _node_visual_radius(coord: Array) -> float:
+	var cell: Dictionary = board.get_cell(coord) if board != null else {}
+	if cell.is_empty():
+		return NODE_RADIUS_UNKNOWN
+	return _cell_visual_radius(cell, coord == cursor_coord)
+
+
+func _cell_visual_radius(cell: Dictionary, selected: bool = false) -> float:
+	var revealed := bool(cell.get("revealed", false))
+	var node_type := str(cell.get("node_type", "empty"))
+	var emphasized := revealed and node_type in [
+		"start",
+		"exit_candidate",
+		"boss",
+		"elite",
+		"merchant",
+		"safe_house",
+	]
+	var radius := (
+		NODE_RADIUS_EMPHASIZED
+		if emphasized
+		else (NODE_RADIUS_REVEALED if revealed else NODE_RADIUS_UNKNOWN)
+	)
+	return radius + 2.0 if selected else radius
 
 
 func _node_display_color(node_type: String, zone: String) -> Color:
@@ -1212,8 +1227,9 @@ func _draw_entities() -> void:
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
 			continue
 		var selected := coord == cursor_coord
-		var detailed := (
-			selected
+		var detailed := _is_entity_detail_visible(coord)
+		var prominent := (
+			detailed
 			or bool(cell.get("revealed", false))
 			or _grid_distance(coord, player_coord) <= 3
 		)
@@ -1266,7 +1282,7 @@ func _draw_entities() -> void:
 		draw_line(node_position, position, Color(color, 0.78), 1.5, true)
 		draw_circle(node_position, 4.2, Color("#061019", 0.94))
 		draw_arc(node_position, 4.2, 0.0, TAU, 18, Color(color, 0.92), 1.4, true)
-		var token_radius := ENTITY_TOKEN_RADIUS if detailed else ENTITY_COMPACT_RADIUS
+		var token_radius := ENTITY_TOKEN_RADIUS if prominent else ENTITY_COMPACT_RADIUS
 		var enemy_frame := _regular_polygon(position, token_radius, 5, -PI * 0.5)
 		var enemy_inner := _regular_polygon(position, token_radius - 3.5, 5, -PI * 0.5)
 		draw_colored_polygon(enemy_frame, Color("#05090f", 0.96))
@@ -1277,21 +1293,19 @@ func _draw_entities() -> void:
 			position,
 			enemy_id if not enemy_id.is_empty() else str(entity.get("behavior", "chase")),
 			color,
-			0.68 if detailed else 0.5
+			0.68 if prominent else 0.5
 		)
-		if detailed:
-			_draw_intent_icon(position + Vector2(-10, -10), str(entity.get("behavior", "")), color)
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
+		if detailed:
+			_draw_intent_icon(
+				_entity_intent_position(position, coord, remaining),
+				str(entity.get("behavior", "")),
+				color
+			)
 		if remaining <= 9:
 			if detailed:
 				var counter_text := "T+%d" % remaining
-				var counter_size := ThemeDB.fallback_font.get_string_size(
-					counter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9
-				)
-				var counter_rect := Rect2(
-					position + Vector2(7.0, -20.0),
-					Vector2(counter_size.x + 8.0, 14.0)
-				)
+				var counter_rect := _entity_counter_rect(position, coord, counter_text)
 				draw_rect(counter_rect, Color("#07111c", 0.96), true)
 				draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
 				draw_string(
@@ -1304,7 +1318,7 @@ func _draw_entities() -> void:
 					color
 				)
 			else:
-				var badge_position := position + Vector2(7.0, -8.0)
+				var badge_position := _entity_badge_position(position, coord)
 				draw_circle(badge_position, 5.3, Color("#07111c", 0.98))
 				draw_arc(badge_position, 5.3, 0.0, TAU, 16, Color(color, 0.82), 1.0, true)
 				draw_string(
@@ -1316,6 +1330,180 @@ func _draw_entities() -> void:
 					8,
 					color
 				)
+
+
+func _is_entity_detail_visible(coord: Array) -> bool:
+	return coord == cursor_coord or coord == _hovered_coord
+
+
+func _entity_counter_rect(position: Vector2, coord: Array, counter_text: String) -> Rect2:
+	var counter_size := ThemeDB.fallback_font.get_string_size(
+		counter_text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		9
+	) + Vector2(8.0, 0.0)
+	var rect_size := Vector2(counter_size.x, 14.0)
+	var offsets: Array[Vector2] = [
+		Vector2(7.0, -rect_size.y - 6.0),
+		Vector2(-rect_size.x - 7.0, -rect_size.y - 6.0),
+		Vector2(7.0, 6.0),
+		Vector2(-rect_size.x - 7.0, 6.0),
+	]
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
+	var safe_rect := map_rect.grow(-2.0)
+	var node_position := _coord_to_position(coord)
+	var outward := (position - node_position).normalized()
+	var node_positions := _active_node_screen_positions()
+	var node_radii := _active_node_visual_radii()
+	var best_rect := Rect2(position + offsets[0], rect_size)
+	var best_score := -INF
+	for offset_index in offsets.size():
+		var candidate := Rect2(position + offsets[offset_index], rect_size)
+		var candidate_center := candidate.get_center()
+		var score := (candidate_center - position).normalized().dot(outward) * 24.0
+		if not safe_rect.encloses(candidate):
+			score -= 100000.0
+		for other_coord_key in node_positions:
+			var other_position: Vector2 = node_positions[other_coord_key]
+			var distance := candidate_center.distance_to(other_position)
+			score += minf(distance, 72.0) * 0.12
+			var node_radius := float(node_radii.get(other_coord_key, NODE_RADIUS_EMPHASIZED + 2.0))
+			var node_bounds := Rect2(
+				other_position - Vector2.ONE * node_radius,
+				Vector2.ONE * node_radius * 2.0
+			)
+			if candidate.intersects(node_bounds):
+				score -= 5000.0
+		for token_position_value in _entity_token_position_cache.values():
+			var token_position := token_position_value as Vector2
+			if token_position.is_equal_approx(position):
+				continue
+			var distance := candidate_center.distance_to(token_position)
+			score += minf(distance, 72.0) * 0.18
+			if candidate.grow(15.0).has_point(token_position):
+				score -= 8000.0
+		# 同分时保持固定角落顺序，避免悬停时标签抖动。
+		score -= float(offset_index) * 0.01
+		if score > best_score:
+			best_score = score
+			best_rect = candidate
+	return best_rect
+
+
+func _entity_badge_position(position: Vector2, coord: Array) -> Vector2:
+	return _entity_auxiliary_position(
+		position,
+		coord,
+		[
+			Vector2(7.0, -8.0),
+			Vector2(-7.0, -8.0),
+			Vector2(7.0, 8.0),
+			Vector2(-7.0, 8.0),
+		],
+		5.3
+	)
+
+
+func _entity_intent_position(position: Vector2, coord: Array, remaining: int) -> Vector2:
+	var blocked_rect := Rect2()
+	if remaining <= 9:
+		blocked_rect = _entity_counter_rect(position, coord, "T+%d" % remaining)
+	return _entity_auxiliary_position(
+		position,
+		coord,
+		[
+			Vector2(-10.0, -10.0),
+			Vector2(10.0, -10.0),
+			Vector2(-10.0, 10.0),
+			Vector2(10.0, 10.0),
+		],
+		5.5,
+		blocked_rect
+	)
+
+
+func _entity_auxiliary_position(
+	position: Vector2,
+	coord: Array,
+	offsets: Array,
+	radius: float,
+	blocked_rect: Rect2 = Rect2()
+) -> Vector2:
+	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
+	var safe_rect := map_rect.grow(-(radius + 1.0))
+	var node_position := _coord_to_position(coord)
+	var outward := (position - node_position).normalized()
+	var node_positions := _active_node_screen_positions()
+	var node_radii := _active_node_visual_radii()
+	var best_position := position + (offsets[0] as Vector2)
+	var best_score := -INF
+	for offset_index in offsets.size():
+		var candidate := position + (offsets[offset_index] as Vector2)
+		var candidate_bounds := Rect2(
+			candidate - Vector2.ONE * radius,
+			Vector2.ONE * radius * 2.0
+		)
+		var score := (candidate - position).normalized().dot(outward) * 24.0
+		if not safe_rect.has_point(candidate):
+			score -= 100000.0
+		if blocked_rect.size != Vector2.ZERO and candidate_bounds.intersects(blocked_rect):
+			score -= 20000.0
+		for node_key in node_positions:
+			var other_position: Vector2 = node_positions[node_key]
+			var node_radius := float(node_radii.get(node_key, NODE_RADIUS_EMPHASIZED + 2.0))
+			var clearance := candidate.distance_to(other_position) - node_radius - radius
+			score += minf(maxf(clearance, 0.0), 48.0) * 0.12
+			if clearance < 0.0:
+				score -= (1.0 - clearance) * 8000.0
+		for token_position_value in _entity_token_position_cache.values():
+			var token_position := token_position_value as Vector2
+			if token_position.is_equal_approx(position):
+				continue
+			var clearance := candidate.distance_to(token_position) - ENTITY_TOKEN_RADIUS - radius
+			if clearance < 0.0:
+				score -= (1.0 - clearance) * 10000.0
+		score -= float(offset_index) * 0.01
+		if score > best_score:
+			best_score = score
+			best_position = candidate
+	return best_position
+
+
+func _entity_visual_parts(entity: Dictionary) -> Array[Rect2]:
+	var parts: Array[Rect2] = []
+	var coord: Array = entity.get("coord", [])
+	if board == null or coord.size() != 2:
+		return parts
+	var cell: Dictionary = board.get_cell(coord)
+	if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):
+		return parts
+	var detailed := _is_entity_detail_visible(coord)
+	var prominent := (
+		detailed
+		or bool(cell.get("revealed", false))
+		or _grid_distance(coord, player_coord) <= 3
+	)
+	var position := _entity_token_position(coord)
+	var token_radius := ENTITY_TOKEN_RADIUS if prominent else ENTITY_COMPACT_RADIUS
+	parts.append(Rect2(
+		position - Vector2.ONE * token_radius,
+		Vector2.ONE * token_radius * 2.0
+	))
+	var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - world_tick)
+	if remaining > 9:
+		return parts
+	if detailed:
+		var intent_position := _entity_intent_position(position, coord, remaining)
+		parts.append(Rect2(intent_position - Vector2.ONE * 5.5, Vector2.ONE * 11.0))
+		parts.append(_entity_counter_rect(position, coord, "T+%d" % remaining))
+	else:
+		var badge_position := _entity_badge_position(position, coord)
+		parts.append(Rect2(
+			badge_position - Vector2.ONE * 5.3,
+			Vector2.ONE * 10.6
+		))
+	return parts
 
 
 func _grid_distance(first: Array, second: Array) -> int:
@@ -1351,21 +1539,27 @@ func _rebuild_entity_token_position_cache() -> void:
 	var ordered_entities: Array[Dictionary] = board.entities.duplicate()
 	ordered_entities.sort_custom(_sort_entity_tokens)
 	var node_positions := _active_node_screen_positions()
+	var node_radii := _active_node_visual_radii()
 	var entity_choices := {}
 	for entity in ordered_entities:
 		var entity_id := str(entity.get("id", ""))
 		entity_choices[entity_id] = _entity_token_candidates(
 			entity.get("coord", []),
-			node_positions
+			node_positions,
+			node_radii,
+			int(_entity_token_slot_memory.get(entity_id, -1))
 		)
 	var best_layout: Dictionary = {}
 	var best_slots: Dictionary = {}
+	var best_has_legal_node_clearance := false
+	var best_minimum_node_clearance := -INF
 	var best_minimum_spacing := -INF
 	var best_quality := -INF
 	for rotation in ordered_entities.size():
 		var layout: Dictionary = {}
 		var layout_slots: Dictionary = {}
 		var assigned_positions: Array[Vector2] = []
+		var layout_minimum_node_clearance := INF
 		var layout_quality := 0.0
 		for offset_index in ordered_entities.size():
 			var entity_index := (rotation + offset_index) % ordered_entities.size()
@@ -1383,21 +1577,124 @@ func _rebuild_entity_token_position_cache() -> void:
 			layout[board.coord_key(coord)] = position
 			layout_slots[entity_id] = int(choice.get("slot", 0))
 			assigned_positions.append(position)
+			layout_minimum_node_clearance = minf(
+				layout_minimum_node_clearance,
+				float(choice.get("node_clearance", -INF))
+			)
 			layout_quality += float(choice.get("score", 0.0))
 		var minimum_spacing := _minimum_position_spacing(assigned_positions)
+		var has_legal_node_clearance := layout_minimum_node_clearance >= -0.25
 		if (
-			minimum_spacing > best_minimum_spacing + 0.01
+			(has_legal_node_clearance and not best_has_legal_node_clearance)
 			or (
-				is_equal_approx(minimum_spacing, best_minimum_spacing)
-				and layout_quality > best_quality
+				has_legal_node_clearance == best_has_legal_node_clearance
+				and (
+					(
+						has_legal_node_clearance
+						and (
+							minimum_spacing > best_minimum_spacing + 0.01
+							or (
+								is_equal_approx(minimum_spacing, best_minimum_spacing)
+								and layout_quality > best_quality
+							)
+						)
+					)
+					or (
+						not has_legal_node_clearance
+						and (
+							layout_minimum_node_clearance > best_minimum_node_clearance + 0.01
+							or (
+								is_equal_approx(layout_minimum_node_clearance, best_minimum_node_clearance)
+								and minimum_spacing > best_minimum_spacing
+							)
+						)
+					)
+				)
 			)
 		):
 			best_layout = layout
 			best_slots = layout_slots
+			best_has_legal_node_clearance = has_legal_node_clearance
+			best_minimum_node_clearance = layout_minimum_node_clearance
 			best_minimum_spacing = minimum_spacing
 			best_quality = layout_quality
+	var repaired_layout := _repair_entity_token_spacing(
+		best_layout,
+		best_slots,
+		ordered_entities,
+		entity_choices
+	)
+	best_layout = repaired_layout.get("layout", best_layout)
+	best_slots = repaired_layout.get("slots", best_slots)
 	_entity_token_position_cache = best_layout
 	_entity_token_slot_memory = best_slots
+
+
+func _repair_entity_token_spacing(
+	layout: Dictionary,
+	slots: Dictionary,
+	ordered_entities: Array[Dictionary],
+	entity_choices: Dictionary
+) -> Dictionary:
+	var repaired_layout := layout.duplicate()
+	var repaired_slots := slots.duplicate()
+	var current_spacing := _minimum_layout_spacing(repaired_layout)
+	for _repair_pass in ordered_entities.size():
+		if current_spacing >= ENTITY_TOKEN_MIN_SPACING - 0.01:
+			break
+		var best_spacing := current_spacing
+		var best_coord_key := ""
+		var best_entity_id := ""
+		var best_choice: Dictionary = {}
+		for entity in ordered_entities:
+			var coord: Array = entity.get("coord", [])
+			if coord.size() != 2:
+				continue
+			var coord_key: String = board.coord_key(coord)
+			var entity_id := str(entity.get("id", ""))
+			for raw_choice in entity_choices.get(entity_id, []):
+				var choice: Dictionary = raw_choice
+				if float(choice.get("node_clearance", -INF)) < -0.25:
+					continue
+				var candidate: Vector2 = choice.get("position", Vector2.ZERO)
+				var candidate_spacing := _minimum_layout_spacing_with_replacement(
+					repaired_layout,
+					coord_key,
+					candidate
+				)
+				if candidate_spacing > best_spacing + 0.01:
+					best_spacing = candidate_spacing
+					best_coord_key = coord_key
+					best_entity_id = entity_id
+					best_choice = choice
+		if best_choice.is_empty():
+			break
+		repaired_layout[best_coord_key] = best_choice.get("position", Vector2.ZERO)
+		repaired_slots[best_entity_id] = int(best_choice.get("slot", 0))
+		current_spacing = best_spacing
+	return {
+		"layout": repaired_layout,
+		"slots": repaired_slots,
+	}
+
+
+func _minimum_layout_spacing(layout: Dictionary) -> float:
+	var positions: Array[Vector2] = []
+	for position_value in layout.values():
+		positions.append(position_value as Vector2)
+	return _minimum_position_spacing(positions)
+
+
+func _minimum_layout_spacing_with_replacement(
+	layout: Dictionary,
+	replaced_key: String,
+	replacement: Vector2
+) -> float:
+	var positions: Array[Vector2] = []
+	for coord_key_value in layout:
+		var coord_key := str(coord_key_value)
+		positions.append(replacement if coord_key == replaced_key else layout[coord_key] as Vector2)
+	return _minimum_position_spacing(positions)
 
 
 func _best_entity_token_candidate(
@@ -1405,8 +1702,10 @@ func _best_entity_token_candidate(
 	reserved_positions: Array[Vector2],
 	preferred_slot: int
 ) -> Dictionary:
+	var node_positions := _active_node_screen_positions()
+	var node_radii := _active_node_visual_radii()
 	return _best_entity_token_choice(
-		_entity_token_candidates(coord, _active_node_screen_positions()),
+		_entity_token_candidates(coord, node_positions, node_radii, preferred_slot),
 		reserved_positions,
 		preferred_slot
 	)
@@ -1421,7 +1720,24 @@ func _active_node_screen_positions() -> Dictionary:
 	return positions
 
 
-func _entity_token_candidates(coord: Array, node_positions: Dictionary) -> Array[Dictionary]:
+func _active_node_visual_radii() -> Dictionary:
+	var radii := {}
+	if board == null:
+		return radii
+	for cell in board.cells:
+		if not bool(cell.get("active", false)):
+			continue
+		var coord: Array = cell.get("coord", [])
+		radii[board.coord_key(coord)] = _cell_visual_radius(cell, coord == cursor_coord)
+	return radii
+
+
+func _entity_token_candidates(
+	coord: Array,
+	node_positions: Dictionary,
+	node_radii: Dictionary = {},
+	required_slot: int = -1
+) -> Array[Dictionary]:
 	var choices: Array[Dictionary] = []
 	if board == null or coord.size() != 2:
 		return choices
@@ -1436,6 +1752,18 @@ func _entity_token_candidates(coord: Array, node_positions: Dictionary) -> Array
 		Vector2(0.0, ENTITY_TOKEN_OFFSET * 1.42),
 		Vector2(-ENTITY_TOKEN_OFFSET * 1.42, 0.0),
 	]
+	# 每名敌人固定保留近环和远环，拥挤节点再用中环16方位补缝隙。
+	var far_radius := ENTITY_TOKEN_OFFSET * 2.6
+	for direction_index in 8:
+		var angle := -PI * 0.5 + TAU * float(direction_index) / 8.0
+		offsets.append(Vector2(cos(angle), sin(angle)) * far_radius)
+	var outer_radius := ENTITY_TOKEN_OFFSET * 1.92
+	for direction_index in 16:
+		var angle := -PI * 0.5 + TAU * float(direction_index) / 16.0
+		offsets.append(Vector2(cos(angle), sin(angle)) * outer_radius)
+	for direction_index in 8:
+		var angle := -PI * 0.375 + TAU * float(direction_index) / 8.0
+		offsets.append(Vector2(cos(angle), sin(angle)) * far_radius)
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2(Vector2.ZERO, size))
 	var safe_rect := map_rect.grow(-(ENTITY_TOKEN_RADIUS + 3.0))
 	var coord_key: String = board.coord_key(coord)
@@ -1446,15 +1774,25 @@ func _entity_token_candidates(coord: Array, node_positions: Dictionary) -> Array
 			player_position = node_positions[player_key] as Vector2
 		else:
 			player_position = _coord_to_position(player_coord)
+	var legal_candidate_count := 0
 	for offset_index in offsets.size():
 		var candidate := node_position + offsets[offset_index]
 		var nearest_node_distance := INF
-		for other_coord_key in node_positions:
-			if str(other_coord_key) == coord_key:
+		var nearest_node_clearance := INF
+		for other_coord_key_value in node_positions:
+			var other_coord_key := str(other_coord_key_value)
+			if other_coord_key == coord_key:
 				continue
+			var other_position: Vector2 = node_positions[other_coord_key]
+			var other_radius := float(node_radii.get(other_coord_key, NODE_RADIUS_EMPHASIZED + 2.0))
+			var node_distance := candidate.distance_to(other_position)
 			nearest_node_distance = minf(
 				nearest_node_distance,
-				candidate.distance_to(node_positions[other_coord_key] as Vector2)
+				node_distance
+			)
+			nearest_node_clearance = minf(
+				nearest_node_clearance,
+				node_distance - other_radius - ENTITY_TOKEN_RADIUS
 			)
 		var player_distance := (
 			candidate.distance_to(player_position)
@@ -1464,17 +1802,34 @@ func _entity_token_candidates(coord: Array, node_positions: Dictionary) -> Array
 		var base_score := (
 			minf(player_distance, 80.0) * 3.0
 			+ minf(nearest_node_distance, 64.0)
+			- maxf(0.0, candidate.distance_to(node_position) - ENTITY_TOKEN_OFFSET * 1.42) * 1.4
 			- float(offset_index) * 0.01
 		)
 		if player_distance < ENTITY_PLAYER_MIN_SPACING:
 			base_score -= (ENTITY_PLAYER_MIN_SPACING - player_distance) * 800.0
+		if nearest_node_clearance < 1.0:
+			base_score -= (1.0 - nearest_node_clearance) * 1200.0
 		if not safe_rect.has_point(candidate):
 			base_score -= 100000.0
+		if (
+			nearest_node_clearance >= -0.25
+			and player_distance >= ENTITY_PLAYER_MIN_SPACING
+			and safe_rect.has_point(candidate)
+		):
+			legal_candidate_count += 1
 		choices.append({
 			"position": candidate,
 			"base_score": base_score,
+			"node_clearance": nearest_node_clearance,
 			"slot": offset_index,
 		})
+		# 常规节点只需近环；拥挤或贴边节点才逐级启用外环，避免每帧穷举40个落点。
+		if (
+			offset_index in [15, 31]
+			and required_slot <= offset_index
+			and legal_candidate_count >= 6
+		):
+			break
 	return choices
 
 
@@ -1486,10 +1841,14 @@ func _best_entity_token_choice(
 	if choices.is_empty():
 		return {}
 	var best_choice: Dictionary = choices[0]
+	var best_node_clearance := -INF
+	var best_has_legal_node_clearance := false
 	var best_score := -INF
 	for raw_choice in choices:
 		var choice: Dictionary = raw_choice
 		var candidate: Vector2 = choice.get("position", Vector2.ZERO)
+		var node_clearance := float(choice.get("node_clearance", -INF))
+		var has_legal_node_clearance := node_clearance >= -0.25
 		var nearest_token_distance := INF
 		for reserved_position in reserved_positions:
 			nearest_token_distance = minf(
@@ -1504,9 +1863,33 @@ func _best_entity_token_choice(
 			score += 1000.0
 		if nearest_token_distance < ENTITY_TOKEN_MIN_SPACING:
 			score -= (ENTITY_TOKEN_MIN_SPACING - nearest_token_distance) * 1000.0
-		if score > best_score:
+		# 固定节点不可被移动棋子盖住：先满足节点净距，再在合法位置里优化敌人间距。
+		if (
+			(has_legal_node_clearance and not best_has_legal_node_clearance)
+			or (
+				has_legal_node_clearance == best_has_legal_node_clearance
+				and (
+					(
+						has_legal_node_clearance
+						and score > best_score
+					)
+					or (
+						not has_legal_node_clearance
+						and (
+							node_clearance > best_node_clearance + 0.01
+							or (
+								is_equal_approx(node_clearance, best_node_clearance)
+								and score > best_score
+							)
+						)
+					)
+				)
+			)
+		):
 			best_score = score
 			best_choice = choice
+			best_node_clearance = node_clearance
+			best_has_legal_node_clearance = has_legal_node_clearance
 	var result := best_choice.duplicate()
 	result["score"] = best_score
 	return result

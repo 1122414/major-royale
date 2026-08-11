@@ -333,9 +333,21 @@ func _apply_interaction_state(screen: Node) -> void:
 		var board := screen.get_node_or_null("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 		assert(board != null, "密集棋子视觉状态必须存在地图画布")
 		assert(GameState.extraction_run_state.board.entities.size() >= 5, "密集棋子视觉状态必须部署至少5只敌人")
+		var focused_entity: Dictionary = GameState.extraction_run_state.board.entities[0]
+		screen._preview_target(focused_entity.get("coord", []))
+		await get_tree().process_frame
 		var token_positions: Array[Vector2] = []
+		var visual_parts: Array[Array] = []
+		var entity_coords: Array[Array] = []
+		var detailed_count := 0
 		for entity in GameState.extraction_run_state.board.entities:
-			token_positions.append(board._entity_token_position(entity.get("coord", [])))
+			var coord: Array = entity.get("coord", [])
+			entity_coords.append(coord)
+			token_positions.append(board._entity_token_position(coord))
+			visual_parts.append(board._entity_visual_parts(entity))
+			if board._is_entity_detail_visible(coord):
+				detailed_count += 1
+		assert(detailed_count == 1, "密集敌群必须只展开当前选中敌人的行为与T+标签")
 		var minimum_token_spacing := INF
 		for first_index in token_positions.size():
 			for second_index in range(first_index + 1, token_positions.size()):
@@ -343,10 +355,37 @@ func _apply_interaction_state(screen: Node) -> void:
 					minimum_token_spacing,
 					token_positions[first_index].distance_to(token_positions[second_index])
 				)
+				for first_part_value in visual_parts[first_index]:
+					var first_part: Rect2 = first_part_value
+					for second_part_value in visual_parts[second_index]:
+						var second_part: Rect2 = second_part_value
+						assert(
+							not first_part.intersects(second_part),
+							"密集敌群的棋子、数字、意图或T+标签不得互相覆盖"
+						)
 		assert(
 			minimum_token_spacing >= board.ENTITY_TOKEN_MIN_SPACING,
 			"密集棋子截图中的标记不得堆叠，实际 %.2f" % minimum_token_spacing
 		)
+		var node_positions: Dictionary = board._active_node_screen_positions()
+		var node_radii: Dictionary = board._active_node_visual_radii()
+		for entity_index in visual_parts.size():
+			for part_index in range(1, visual_parts[entity_index].size()):
+				var auxiliary_part: Rect2 = visual_parts[entity_index][part_index]
+				for node_key in node_positions:
+					var node_radius := float(node_radii.get(node_key, 22.0))
+					var node_position: Vector2 = node_positions[node_key]
+					var node_bounds := Rect2(
+						node_position - Vector2.ONE * node_radius,
+						Vector2.ONE * node_radius * 2.0
+					)
+					assert(
+						not auxiliary_part.intersects(node_bounds),
+						"敌方数字、意图或T+标签不得覆盖固定节点：%s / %s" % [
+							str(entity_coords[entity_index]),
+							str(node_key),
+						]
+					)
 	elif interaction_state == "idle_hint" and screen_id == "map":
 		var tick_before := int(GameState.extraction_run_state.world_tick)
 		var dossier_before: Array = screen.dossier_coord.duplicate()

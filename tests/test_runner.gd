@@ -1067,6 +1067,23 @@ func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
 					) >= ExtractionBoardView.ENTITY_PLAYER_MIN_SPACING,
 					"布局种子%d的敌方棋子不得贴住玩家标记" % int(layout_seed)
 				)
+				for other_coord in layout_state.board.get_active_coords():
+					if other_coord == entity_coord:
+						continue
+					var node_clearance := (
+						entity_position.distance_to(probe._coord_to_position(other_coord))
+						- probe._node_visual_radius(other_coord)
+						- ExtractionBoardView.ENTITY_TOKEN_RADIUS
+					)
+					assert(
+						node_clearance >= -0.25,
+						"布局种子%d的敌方棋子外框不得覆盖其他固定节点：%s / %s，净距 %.2f" % [
+							int(layout_seed),
+							str(entity_coord),
+							str(other_coord),
+							node_clearance,
+						]
+					)
 			for first_entity_index in layout_state.board.entities.size():
 				for second_entity_index in range(first_entity_index + 1, layout_state.board.entities.size()):
 					var first_entity_coord: Array = layout_state.board.entities[first_entity_index].get("coord", [])
