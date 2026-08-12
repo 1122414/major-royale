@@ -1244,6 +1244,17 @@ func _apply_interaction_state(screen: Node) -> void:
 			or screen.dossier_route_comparison.text == "没有其他可执行路线",
 			"路线档案必须给出真实替代路线风险，不得使用装饰性假链路"
 		)
+		_visual_assert(
+			screen.route_reselect_button != null
+			and screen.route_reselect_button.visible
+			and "重选A—C" in screen.route_reselect_button.text,
+			"步骤2/2必须保留返回A—C比较的次级入口"
+		)
+		_visual_assert(
+			screen.route_reselect_button.get_parent()
+			== screen.dossier_enter_button.get_parent(),
+			"重选与确认必须同处固定操作坞，避免玩家回地图寻找入口"
+		)
 		_visual_assert(screen.dossier_route_arrow.text == "━━━━", "合法选中路线必须显示实线连接")
 		_visual_assert(
 			screen.dossier_route_from.get_parent().get_child_count() == 3,

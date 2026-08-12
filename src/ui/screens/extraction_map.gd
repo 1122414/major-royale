@@ -186,6 +186,7 @@ var dossier_image: TextureRect = null
 var dossier_section: Label = null
 var dossier_route: Label = null
 var dossier_enter_button: Button = null
+var route_reselect_button: Button = null
 var side_layout: VBoxContainer = null
 var dossier_action_dock: PanelContainer = null
 var dossier_loot_icons: Array[TextureRect] = []
@@ -661,7 +662,7 @@ func _build_archive_dossier() -> void:
 	dossier_enter_button.pressed.connect(_enter_dossier_target)
 	dossier_action_dock = PanelContainer.new()
 	dossier_action_dock.name = "ActionDock"
-	dossier_action_dock.custom_minimum_size = Vector2(0, 62 if compact_layout else 84)
+	dossier_action_dock.custom_minimum_size = Vector2(0, 98 if compact_layout else 120)
 	dossier_action_dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dossier_action_dock.add_theme_stylebox_override("panel", _action_dock_style())
 	var action_margin := MarginContainer.new()
@@ -671,8 +672,29 @@ func _build_archive_dossier() -> void:
 	action_margin.add_theme_constant_override("margin_right", 5)
 	action_margin.add_theme_constant_override("margin_bottom", 6)
 	dossier_action_dock.add_child(action_margin)
+	var action_column := VBoxContainer.new()
+	action_column.name = "Actions"
+	action_column.add_theme_constant_override("separation", 4)
+	action_margin.add_child(action_column)
+	route_reselect_button = Button.new()
+	route_reselect_button.name = "RouteReselect"
+	route_reselect_button.custom_minimum_size = Vector2(0, 30 if compact_layout else 34)
+	route_reselect_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	route_reselect_button.text = "← 重选 A—C"
+	route_reselect_button.tooltip_text = "返回本步重点候选比较，不消耗 AP，不推进 Tick"
+	route_reselect_button.add_theme_font_size_override("font_size", 12 if compact_layout else 13)
+	route_reselect_button.add_theme_color_override("font_color", Color("#b9d9d5"))
+	route_reselect_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	route_reselect_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	route_reselect_button.add_theme_stylebox_override("normal", _record_button_style(false))
+	route_reselect_button.add_theme_stylebox_override("hover", _record_button_style(true))
+	route_reselect_button.add_theme_stylebox_override("pressed", _record_button_style(true))
+	route_reselect_button.add_theme_stylebox_override("focus", _record_button_style(true))
+	route_reselect_button.pressed.connect(_return_to_route_shortlist)
+	route_reselect_button.visible = false
+	action_column.add_child(route_reselect_button)
 	dossier_enter_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_margin.add_child(dossier_enter_button)
+	action_column.add_child(dossier_enter_button)
 	side_layout.add_child(dossier_action_dock)
 	side_vbox.move_child(action_feedback, insert_index + 1)
 	tutorial_panel.reparent(side_vbox)
@@ -2005,6 +2027,18 @@ func _refresh_archive_dossier() -> void:
 		and not is_same_coord
 		and reachable_route_count > 0
 	)
+	var can_reselect_route: bool = (
+		route_valid
+		and not is_same_coord
+		and not can_open_current
+		and not focus_route_coords.is_empty()
+	)
+	route_reselect_button.visible = can_reselect_route
+	if can_reselect_route:
+		route_reselect_button.text = "← 重选%s · %d条可达" % [
+			_focus_candidate_range_text().trim_prefix("候选"),
+			reachable_route_count,
+		]
 	dossier_enter_button.disabled = not route_valid and not can_open_current and not route_recovery
 	if can_open_current and has_pending_choice:
 		dossier_enter_button.text = "选择回收奖励"
@@ -2022,9 +2056,9 @@ func _refresh_archive_dossier() -> void:
 	elif not route_valid:
 		dossier_enter_button.text = "当前不可达"
 	elif entity_visible:
-		dossier_enter_button.text = "接战（消耗 %d AP）" % ap_cost
+		dossier_enter_button.text = "确认接战（消耗 %d AP）" % ap_cost
 	else:
-		dossier_enter_button.text = "进入（消耗 %d AP）" % ap_cost
+		dossier_enter_button.text = "确认进入（消耗 %d AP）" % ap_cost
 	var secondary_action := record_only or route_recovery
 	dossier_enter_button.add_theme_stylebox_override(
 		"normal", _record_button_style(false) if secondary_action else _enter_button_style(false)
@@ -2259,6 +2293,8 @@ func _refresh_empty_dossier() -> void:
 		dossier_route_comparison.text = "选择节点后比较替代路线风险"
 	dossier_enter_button.text = "先选择青色节点"
 	dossier_enter_button.disabled = true
+	if route_reselect_button != null:
+		route_reselect_button.visible = false
 	_refresh_route_shortlist()
 	_apply_dossier_content_mode()
 

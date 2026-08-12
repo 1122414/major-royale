@@ -868,6 +868,21 @@ func _test_extraction_map_scene() -> void:
 		scene.route_shortlist_buttons[1].pressed.emit()
 		assert(scene.dossier_known and scene.dossier_coord == shortlist_target, "点击候选行必须打开对应节点档案")
 		assert(state.player.get("coord", []) == player_before_shortlist, "候选行只能预览，不得跳过二次确认直接移动")
+		assert(
+			scene.route_reselect_button != null
+			and scene.route_reselect_button.visible
+			and "重选A—C" in scene.route_reselect_button.text,
+			"选中重点路线后必须保留一键返回A—C比较的入口"
+		)
+		var ap_before_reselect := int(state.player.get("action_points", 0))
+		var tick_before_reselect := int(state.world_tick)
+		scene.route_reselect_button.pressed.emit()
+		assert(not scene.dossier_known and scene.route_shortlist_panel.visible, "重选路线必须恢复A—C比较表")
+		assert(
+			int(state.player.get("action_points", 0)) == ap_before_reselect
+			and int(state.world_tick) == tick_before_reselect,
+			"重选路线只能恢复比较，不得消耗AP或推进Tick"
+		)
 		scene._preview_target([])
 	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
 	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
