@@ -24,6 +24,17 @@ const MOVEMENT_ITEM_IDS := {
 	"mx_phase_jump": "mx_phase_key",
 	"mx_anchor_teleport": "mx_teleport_beacon",
 }
+const UPGRADE_GROWTH_GLYPHS := {
+	"max_hp": "♥",
+	"restore_ap": "◆",
+	"reveal": "◇",
+	"cargo": "▣",
+	"delay_deployment": "□",
+	"combo_window": "↗",
+	"pity_cap": "◎",
+	"script_strength": "⟳",
+	"heat_threshold": "✦",
+}
 const OBJECTIVE_STEP_COLOR := Color(0.49, 0.95, 0.9, 1.0)
 const OBJECTIVE_TITLE_COLOR := Color(0.94, 0.98, 0.98, 1.0)
 const OBJECTIVE_DETAIL_COLOR := Color(0.61, 0.76, 0.79, 1.0)
@@ -79,11 +90,49 @@ const QUIET_ACTION_RECEIPT_DELAY_SECONDS := 0.24
 	$Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox/TeleportButton,
 ]
 @onready var upgrade_panel: PanelContainer = $UpgradePanel
+@onready var upgrade_context: Label = $UpgradePanel/Margin/VBox/HeaderMeta/Context
+@onready var upgrade_timing: Label = $UpgradePanel/Margin/VBox/HeaderMeta/Timing
+@onready var upgrade_journey_steps: Array[Label] = [
+	$UpgradePanel/Margin/VBox/JourneyRail/Step1,
+	$UpgradePanel/Margin/VBox/JourneyRail/Step2,
+	$UpgradePanel/Margin/VBox/JourneyRail/Step3,
+]
 @onready var upgrade_title: Label = $UpgradePanel/Margin/VBox/Title
+@onready var upgrade_queue_status: Label = $UpgradePanel/Margin/VBox/QueueStatus
 @onready var upgrade_buttons: Array[Button] = [
 	$UpgradePanel/Margin/VBox/Choices/Choice1,
 	$UpgradePanel/Margin/VBox/Choices/Choice2,
 	$UpgradePanel/Margin/VBox/Choices/Choice3,
+]
+@onready var upgrade_types: Array[Label] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/Type,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/Type,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/Type,
+]
+@onready var upgrade_arts: Array[TextureRect] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/Art,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/Art,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/Art,
+]
+@onready var upgrade_glyphs: Array[Label] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/Glyph,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/Glyph,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/Glyph,
+]
+@onready var upgrade_names: Array[Label] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/Name,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/Name,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/Name,
+]
+@onready var upgrade_effects: Array[Label] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/Effect,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/Effect,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/Effect,
+]
+@onready var upgrade_states: Array[Label] = [
+	$UpgradePanel/Margin/VBox/Choices/Choice1/State,
+	$UpgradePanel/Margin/VBox/Choices/Choice2/State,
+	$UpgradePanel/Margin/VBox/Choices/Choice3/State,
 ]
 @onready var interaction_panel: PanelContainer = $InteractionPanel
 @onready var interaction_scrim: ColorRect = $InteractionScrim
@@ -205,6 +254,7 @@ func _ready() -> void:
 	_refresh_movement_art()
 	for index in upgrade_buttons.size():
 		upgrade_buttons[index].pressed.connect(_select_upgrade.bind(index))
+	_configure_upgrade_panel()
 	for index in interaction_buttons.size():
 		interaction_buttons[index].pressed.connect(_select_interaction.bind(index))
 	support_button.pressed.connect(_show_support_actions)
@@ -4263,15 +4313,124 @@ func _resume_pending_encounter() -> void:
 		GameState.begin_extraction_encounter(state.encounter)
 
 
+func _configure_upgrade_panel() -> void:
+	var step_colors: Array[Color] = [
+		Color("#66d6d1"),
+		Color("#f0be55"),
+		Color("#72878d"),
+	]
+	for index in upgrade_journey_steps.size():
+		var step := upgrade_journey_steps[index]
+		var step_style := StyleBoxFlat.new()
+		step_style.bg_color = Color(step_colors[index], 0.13 if index == 1 else 0.055)
+		step_style.border_width_bottom = 2 if index == 1 else 1
+		step_style.border_color = Color(step_colors[index], 0.9 if index == 1 else 0.34)
+		step_style.set_corner_radius_all(2)
+		step.add_theme_stylebox_override("normal", step_style)
+	for button in upgrade_buttons:
+		button.focus_mode = Control.FOCUS_ALL
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.add_theme_font_size_override("font_size", 1)
+
+
+func _upgrade_card_style(accent: Color, state_name: String) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.045, 0.055, 0.98)
+	style.border_color = Color(accent, 0.72)
+	style.set_border_width_all(1)
+	style.border_width_left = 3
+	style.set_corner_radius_all(2)
+	style.content_margin_left = 0
+	style.content_margin_top = 0
+	style.content_margin_right = 0
+	style.content_margin_bottom = 0
+	match state_name:
+		"hover":
+			style.bg_color = Color(accent.darkened(0.88), 0.99)
+			style.border_color = accent.lightened(0.12)
+		"pressed":
+			style.bg_color = Color(accent.darkened(0.76), 1.0)
+			style.border_color = Color.WHITE
+		"focus":
+			style.bg_color = Color(0.015, 0.045, 0.055, 1.0)
+			style.border_color = Color("#f8d679")
+			style.set_border_width_all(2)
+			style.border_width_left = 4
+			style.shadow_color = Color(accent, 0.44)
+			style.shadow_size = 7
+	return style
+
+
+func _style_upgrade_button(button: Button, choice: Dictionary) -> void:
+	var accent := (
+		Color("#e5b85a")
+		if str(choice.get("type", "")) == "card_upgrade"
+		else Color("#64d3ce")
+	)
+	button.add_theme_stylebox_override("normal", _upgrade_card_style(accent, "normal"))
+	button.add_theme_stylebox_override("hover", _upgrade_card_style(accent, "hover"))
+	button.add_theme_stylebox_override("pressed", _upgrade_card_style(accent, "pressed"))
+	button.add_theme_stylebox_override("focus", _upgrade_card_style(accent, "focus"))
+
+
+func _upgrade_choice_texture(choice: Dictionary) -> Texture2D:
+	if str(choice.get("type", "")) != "card_upgrade" or state == null:
+		return null
+	var deck: Array = state.inventory.get("deck", [])
+	var deck_index := int(choice.get("deck_index", -1))
+	if deck_index < 0 or deck_index >= deck.size():
+		return null
+	var card_id := str(deck[deck_index])
+	var card_type := "skill"
+	var card_resource: Variant = Config.cards.get(card_id)
+	if card_resource != null:
+		card_type = str(card_resource.type)
+	return ArtCatalog.card_texture(card_id, card_type, "mimo_extraction")
+
+
+func _wire_upgrade_focus(visible_count: int) -> void:
+	for index in upgrade_buttons.size():
+		var button := upgrade_buttons[index]
+		button.focus_neighbor_left = NodePath()
+		button.focus_neighbor_right = NodePath()
+		button.focus_neighbor_top = NodePath()
+		button.focus_neighbor_bottom = NodePath()
+		button.focus_previous = NodePath()
+		button.focus_next = NodePath()
+	if visible_count <= 0:
+		return
+	for index in visible_count:
+		var button := upgrade_buttons[index]
+		var previous := upgrade_buttons[(index - 1 + visible_count) % visible_count]
+		var next := upgrade_buttons[(index + 1) % visible_count]
+		button.focus_neighbor_left = upgrade_buttons[maxi(0, index - 1)].get_path()
+		button.focus_neighbor_right = upgrade_buttons[mini(visible_count - 1, index + 1)].get_path()
+		button.focus_neighbor_top = button.get_path()
+		button.focus_neighbor_bottom = button.get_path()
+		button.focus_previous = previous.get_path()
+		button.focus_next = next.get_path()
+
+
 func _show_pending_upgrade() -> void:
 	if state == null:
 		upgrade_panel.visible = false
+		if not interaction_panel.visible:
+			interaction_scrim.visible = false
 		return
 	var choices: Array = state.progression.get("pending_choices", [])
 	upgrade_panel.visible = not choices.is_empty()
 	if choices.is_empty():
+		if not interaction_panel.visible:
+			interaction_scrim.visible = false
+		if not interaction_panel.visible and not tutorial_panel.visible:
+			board_view.grab_focus()
 		return
-	upgrade_title.text = "局内升级 · 等级 %d（三选一）" % int(state.player.get("run_level", 1))
+	interaction_scrim.visible = true
+	var queued_count := maxi(1, int(state.progression.get("queued_level_ups", 0)))
+	upgrade_context.text = "局内成长 / 强制三选一"
+	upgrade_timing.text = "剩余 %d 次 · 选择 +0 Tick" % queued_count
+	upgrade_title.text = "等级 %d · 选择本次成长" % int(state.player.get("run_level", 1))
+	upgrade_queue_status.text = "待处理 %d 次 · 确认后立即生效" % queued_count
 	for index in upgrade_buttons.size():
 		var button := upgrade_buttons[index]
 		if index >= choices.size():
@@ -4279,10 +4438,30 @@ func _show_pending_upgrade() -> void:
 			continue
 		button.visible = true
 		var choice: Dictionary = choices[index]
-		button.text = "%s\n%s" % [
+		var is_card_upgrade := str(choice.get("type", "")) == "card_upgrade"
+		var texture := _upgrade_choice_texture(choice)
+		button.text = ""
+		button.tooltip_text = "%s：%s" % [
 			str(choice.get("name", "成长")),
 			str(choice.get("description", "")),
 		]
+		upgrade_types[index].text = "▤ 卡牌强化" if is_card_upgrade else "◇ 本局成长"
+		upgrade_types[index].add_theme_color_override(
+			"font_color",
+			Color("#e9bb5b") if is_card_upgrade else Color("#72ded7")
+		)
+		upgrade_arts[index].texture = texture
+		upgrade_arts[index].visible = is_card_upgrade and texture != null
+		upgrade_glyphs[index].visible = not upgrade_arts[index].visible
+		upgrade_glyphs[index].text = str(UPGRADE_GROWTH_GLYPHS.get(
+			str(choice.get("growth_id", "")),
+			"▤" if is_card_upgrade else "◇"
+		))
+		upgrade_names[index].text = str(choice.get("name", "成长"))
+		upgrade_effects[index].text = str(choice.get("description", ""))
+		upgrade_states[index].text = "确认即生效 · 不推进 Tick"
+		_style_upgrade_button(button, choice)
+	_wire_upgrade_focus(mini(choices.size(), upgrade_buttons.size()))
 	upgrade_buttons[0].grab_focus()
 
 
@@ -4290,13 +4469,23 @@ func _select_upgrade(index: int) -> void:
 	var choices: Array = state.progression.get("pending_choices", []) if state != null else []
 	if index < 0 or index >= choices.size():
 		return
-	var result := GameState.apply_extraction_upgrade(str(choices[index].get("id", "")))
+	var selected_choice: Dictionary = (choices[index] as Dictionary).duplicate(true)
+	var result := GameState.apply_extraction_upgrade(str(selected_choice.get("id", "")))
 	if not bool(result.get("applied", false)):
 		action_feedback.text = "升级失败：%s" % result.get("reason", "未知错误")
 		return
-	action_feedback.text = "升级完成：%s" % choices[index].get("name", "成长")
+	var selected_name := str(selected_choice.get("name", "成长"))
+	action_feedback.text = "升级完成：%s" % selected_name
 	_refresh_all()
 	_show_pending_upgrade()
+	if not upgrade_panel.visible:
+		_show_objective_feedback(
+			"升级回执",
+			"已获得：%s" % selected_name,
+			"立即生效 · 下一步：选择青色发光节点继续路线",
+			Color("#c49ae8"),
+			2.4
+		)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -4306,6 +4495,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if upgrade_panel.visible:
+			get_viewport().set_input_as_handled()
 			return
 		if interaction_panel.visible:
 			if interaction_close_button.disabled:

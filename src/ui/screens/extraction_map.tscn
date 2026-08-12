@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
@@ -48,6 +48,20 @@ content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="UpgradePanelStyle"]
+bg_color = Color(0.007, 0.025, 0.035, 0.99)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 4
+border_color = Color(0.72, 0.55, 0.22, 0.94)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.72)
+shadow_size = 18
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -527,19 +541,20 @@ text = "当前节点"
 
 [node name="UpgradePanel" type="PanelContainer" parent="."]
 visible = false
-z_index = 20
+z_index = 30
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -470.0
-offset_top = -170.0
-offset_right = 470.0
-offset_bottom = 170.0
+offset_left = -480.0
+offset_top = -225.0
+offset_right = 480.0
+offset_bottom = 225.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("UpgradePanelStyle")
 
 [node name="Margin" type="MarginContainer" parent="UpgradePanel"]
 layout_mode = 2
@@ -550,41 +565,314 @@ theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="UpgradePanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
+
+[node name="HeaderMeta" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Context" type="Label" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.87, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = "局内成长 / 强制三选一"
+
+[node name="Spacer" type="Control" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Timing" type="Label" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "剩余 1 次 · 选择 +0 Tick"
+horizontal_alignment = 2
+
+[node name="JourneyRail" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Step1" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.4, 0.84, 0.82, 1)
+text = "01 等级提升 ✓"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step2" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.94, 0.75, 0.33, 1)
+text = "02 选择 1 项（必选）"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step3" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.53, 0.55, 1)
+text = "03 自动回图"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Title" type="Label" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.77, 0.3, 1)
 theme_override_font_sizes/font_size = 25
-text = "局内升级 · 三选一"
+text = "等级 2 · 选择本次成长"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.7, 0.76, 1)
-text = "每次至少出现一个显式卡牌升级；同一张牌不能重复升级。"
+theme_override_font_sizes/font_size = 12
+text = "至少一项为真实卡牌强化；所有选择仅在本次远征生效。"
 horizontal_alignment = 1
 
 [node name="Choices" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="Choice1" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项一"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.75, 0.33, 1)
+theme_override_font_sizes/font_size = 12
+text = "▤ 卡牌强化"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "◇"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
 
 [node name="Choice2" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项二"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.9, 0.87, 1)
+theme_override_font_sizes/font_size = 12
+text = "◇ 本局成长"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "♥"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
 
 [node name="Choice3" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项三"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.9, 0.87, 1)
+theme_override_font_sizes/font_size = 12
+text = "◇ 本局成长"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "◇"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
+
+[node name="QueueStatus" type="Label" parent="UpgradePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "待处理 1 次 · 确认后立即生效"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="InteractionScrim" type="ColorRect" parent="."]
 visible = false

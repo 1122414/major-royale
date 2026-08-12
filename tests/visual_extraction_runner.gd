@@ -1519,6 +1519,91 @@ func _apply_interaction_state(screen: Node) -> void:
 			and "自动启用" not in screen.movement_buttons[0].text,
 			"离开首次引导后基础移动也必须恢复为可切换协议"
 		)
+	elif interaction_state == "upgrade_choice" and screen_id == "map":
+		var upgrade_deck: Array = GameState.extraction_run_state.inventory.get("deck", [])
+		_visual_assert(not upgrade_deck.is_empty(), "升级视觉状态必须存在可强化卡牌")
+		GameState.extraction_run_state.player["run_level"] = 2
+		GameState.extraction_run_state.progression["queued_level_ups"] = 1
+		GameState.extraction_run_state.progression["pending_choices"] = [
+			{
+				"id": "card:0:visual",
+				"type": "card_upgrade",
+				"deck_index": 0,
+				"name": "升级「%s」" % str(Config.cards[str(upgrade_deck[0])].name),
+				"description": "卡牌基础效果获得显式强化。",
+			},
+			{
+				"id": "growth:max_hp:visual",
+				"type": "growth",
+				"growth_id": "max_hp",
+				"name": "缓存扩容",
+				"description": "最大生命+3并回复3点。",
+			},
+			{
+				"id": "growth:reveal:visual",
+				"type": "growth",
+				"growth_id": "reveal",
+				"name": "拓扑扫描",
+				"description": "揭示当前位置周围2格。",
+			},
+		]
+		screen._show_pending_upgrade()
+		await get_tree().process_frame
+		var upgrade_context := screen.get_node_or_null(
+			"UpgradePanel/Margin/VBox/HeaderMeta/Context"
+		) as Label
+		var upgrade_timing := screen.get_node_or_null(
+			"UpgradePanel/Margin/VBox/HeaderMeta/Timing"
+		) as Label
+		var upgrade_step_2 := screen.get_node_or_null(
+			"UpgradePanel/Margin/VBox/JourneyRail/Step2"
+		) as Label
+		var upgrade_step_3 := screen.get_node_or_null(
+			"UpgradePanel/Margin/VBox/JourneyRail/Step3"
+		) as Label
+		var queue_status := screen.get_node_or_null(
+			"UpgradePanel/Margin/VBox/QueueStatus"
+		) as Label
+		_visual_assert(screen.upgrade_panel.visible, "获得局内等级后必须显示成长选择")
+		_visual_assert(screen.interaction_scrim.visible, "强制成长选择必须遮罩并阻断背景地图")
+		_visual_assert(
+			upgrade_context != null
+			and "强制三选一" in upgrade_context.text
+			and upgrade_timing != null
+			and "Tick" in upgrade_timing.text,
+			"局内升级必须固定显示必选规则与Tick结果"
+		)
+		_visual_assert(
+			upgrade_step_2 != null
+			and "必选" in upgrade_step_2.text
+			and upgrade_step_3 != null
+			and "自动回图" in upgrade_step_3.text,
+			"局内升级三步轨必须说明当前选择和完成去向"
+		)
+		_visual_assert(queue_status != null and "待处理 1 次" in queue_status.text, "局内升级必须公开尚待处理的成长次数")
+		_visual_assert(screen.upgrade_panel.size.y >= 400.0, "成长卡信息扩展后必须保留足够可读高度")
+		for upgrade_index in screen.upgrade_buttons.size():
+			var upgrade_button: Button = screen.upgrade_buttons[upgrade_index]
+			var type_label := upgrade_button.get_node_or_null("Type") as Label
+			var name_label := upgrade_button.get_node_or_null("Name") as Label
+			var effect_label := upgrade_button.get_node_or_null("Effect") as Label
+			var state_label := upgrade_button.get_node_or_null("State") as Label
+			_visual_assert(upgrade_button.size.x >= 280.0 and upgrade_button.size.y >= 175.0, "局内成长必须显示为完整成长卡而非纯文字按钮")
+			_visual_assert(type_label != null and name_label != null and effect_label != null and state_label != null, "每张成长卡必须同时显示类型、名称、效果和生效规则")
+		var upgrade_art := screen.upgrade_buttons[0].get_node_or_null("Art") as TextureRect
+		var growth_glyph := screen.upgrade_buttons[1].get_node_or_null("Glyph") as Label
+		_visual_assert(upgrade_art != null and upgrade_art.texture != null, "卡牌强化成长必须显示真实卡图")
+		_visual_assert(growth_glyph != null and growth_glyph.visible and not growth_glyph.text.is_empty(), "系统成长必须显示稳定类型字形")
+		_visual_assert(screen.upgrade_buttons[0].focus_neighbor_right == screen.upgrade_buttons[1].get_path(), "成长卡必须支持显式横向焦点导航")
+		_visual_assert(screen.upgrade_buttons[2].focus_neighbor_bottom == screen.upgrade_buttons[2].get_path(), "强制成长焦点不得离开模态面板")
+		var upgrade_cancel := InputEventAction.new()
+		upgrade_cancel.action = "ui_cancel"
+		upgrade_cancel.pressed = true
+		screen._unhandled_input(upgrade_cancel)
+		_visual_assert(
+			screen.upgrade_panel.visible and screen.interaction_scrim.visible,
+			"强制成长不得被取消键跳过或露出可操作地图"
+		)
 	elif interaction_state == "advanced" and screen_id == "prep":
 		screen.advanced_button.button_pressed = true
 		screen._toggle_advanced_config(true)

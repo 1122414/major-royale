@@ -1670,6 +1670,60 @@ func _test_extraction_map_scene() -> void:
 		and scene.objective_detail.text.contains("结束本局"),
 		"最终确认必须明确退出后果，并保留继续深入选项"
 	)
+	var upgrade_deck: Array = state.inventory.get("deck", [])
+	assert(not upgrade_deck.is_empty(), "局内成长界面测试必须存在可强化卡牌")
+	state.player["run_level"] = 2
+	state.progression["queued_level_ups"] = 1
+	state.progression["pending_choices"] = [
+		{
+			"id": "card:0:ui_flow",
+			"type": "card_upgrade",
+			"deck_index": 0,
+			"name": "升级测试卡牌",
+			"description": "卡牌效果获得显式强化。",
+		},
+		{
+			"id": "growth:max_hp:ui_flow",
+			"type": "growth",
+			"growth_id": "max_hp",
+			"name": "缓存扩容",
+			"description": "最大生命+3并回复3点。",
+		},
+		{
+			"id": "growth:reveal:ui_flow",
+			"type": "growth",
+			"growth_id": "reveal",
+			"name": "拓扑扫描",
+			"description": "揭示当前位置周围2格。",
+		},
+	]
+	var upgrade_tick_before := int(state.world_tick)
+	var max_hp_before_upgrade := int(state.player.get("max_hp", 0))
+	scene._show_pending_upgrade()
+	assert(scene.upgrade_panel.visible and scene.interaction_scrim.visible, "强制成长必须以遮罩模态显示")
+	assert(scene.upgrade_context.text.contains("强制三选一"), "成长面板必须解释当前强制规则")
+	assert(scene.upgrade_timing.text.contains("+0 Tick"), "成长面板必须预先公开时间成本")
+	assert(
+		get_viewport().gui_get_focus_owner() == scene.upgrade_buttons[0]
+		and scene.upgrade_buttons[2].focus_neighbor_bottom == scene.upgrade_buttons[2].get_path(),
+		"强制成长焦点必须落在选项内且不能逃到背景地图"
+	)
+	var cancel_upgrade := InputEventAction.new()
+	cancel_upgrade.action = "ui_cancel"
+	cancel_upgrade.pressed = true
+	scene._unhandled_input(cancel_upgrade)
+	assert(scene.upgrade_panel.visible, "强制成长不得用取消键跳过")
+	scene._select_upgrade(1)
+	assert(int(state.player.get("max_hp", 0)) == max_hp_before_upgrade + 3, "选择成长后必须立即应用真实效果")
+	assert(int(state.world_tick) == upgrade_tick_before, "选择局内成长不得推进世界Tick")
+	assert(not scene.upgrade_panel.visible and not scene.interaction_scrim.visible, "成长结算后必须关闭模态并恢复地图")
+	assert(
+		scene.objective_step.text == "升级回执"
+		and scene.objective_title.text.contains("缓存扩容")
+		and scene.objective_detail.text.contains("选择青色发光节点"),
+		"成长结算后必须明确已获得内容和下一步地图行动"
+	)
+	assert(get_viewport().gui_get_focus_owner() == board_view, "成长结算后键盘焦点必须返回固定地图节点")
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
