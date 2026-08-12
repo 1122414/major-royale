@@ -152,6 +152,10 @@ func _ready() -> void:
 	end_turn_button.focus_entered.connect(_on_end_turn_hover)
 	end_turn_button.focus_exited.connect(_on_end_turn_unhover)
 	skill_button.pressed.connect(_on_skill)
+	skill_button.mouse_entered.connect(_on_skill_hover)
+	skill_button.mouse_exited.connect(_on_skill_unhover)
+	skill_button.focus_entered.connect(_on_skill_hover)
+	skill_button.focus_exited.connect(_on_skill_unhover)
 	settings_button.pressed.connect(_on_settings)
 	defense_left_button.pressed.connect(_set_defense_lane.bind(0))
 	defense_center_button.pressed.connect(_set_defense_lane.bind(1))
@@ -164,17 +168,6 @@ func _ready() -> void:
 	skill_button.text = major.active_skill.get("name", "技能")
 	skill_button.tooltip_text = str(major.active_skill.get("description", ""))
 	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
-		var active_skills := {
-			"pity": ["概率校准", "消耗2保底；下一次随机必定出货。每战一次。"],
-			"record": ["执行脚本", "以当前复演强度执行脚本槽。每战一次。"],
-			"trending": ["话题引爆", "消耗5热度；造成18伤害并获得6格挡。每战一次。"],
-		}
-		var active_info: Array = active_skills.get(
-			GameState.extraction_run_state.protocol_id,
-			active_skills.pity
-		)
-		skill_button.text = str(active_info[0])
-		skill_button.tooltip_text = str(active_info[1])
 		player_spirit_label.visible = false
 		$PlayerPanel.offset_bottom = 476.0
 	player_title.text = "%s新生" % major.name
@@ -617,6 +610,25 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 				else "结束回合 · 敌人随后行动"
 			)
 			color = Color("#ffd36a")
+		"skill":
+			var skill_state := _active_skill_ui_state()
+			text = "主动技能【%s】· %s\n%s\n%s" % [
+				str(skill_state.get("name", "专业技能")),
+				str(skill_state.get("status", "查看使用条件")),
+				str(skill_state.get("effect", "每场战斗限用一次")),
+				turn_summary,
+			]
+			color = (
+				Color("#8ce9de")
+				if bool(skill_state.get("available", false))
+				else Color("#9baeb1")
+			)
+		"skill_used":
+			text = "主动技能【%s】已生效 · 本战不可再次使用\n%s" % [
+				detail if not detail.is_empty() else "专业技能",
+				turn_summary,
+			]
+			color = Color("#70cfc7")
 		"defense":
 			text = "瞄准 · 答辩窗口"
 			color = Color("#ffd36a")
@@ -715,6 +727,160 @@ func _on_end_turn_hover() -> void:
 func _on_end_turn_unhover() -> void:
 	if _decision_mode == "end_ready" and not _defense_active and not _feedback_lock:
 		_set_decision_state("idle")
+
+
+func _on_skill_hover() -> void:
+	if (
+		_battle == null
+		or _feedback_lock
+		or _decision_mode in ["resolution", "enemy", "skill_used"]
+		or not extraction_hud.visible
+	):
+		return
+	_set_decision_state("skill")
+
+
+func _on_skill_unhover() -> void:
+	if _decision_mode == "skill" and not _defense_active and not _feedback_lock:
+		_set_decision_state("idle")
+
+
+func _active_skill_ui_state() -> Dictionary:
+	var major: MajorResource = Config.majors[GameState.player_major_id]
+	var fallback_name := str(major.active_skill.get("name", "专业技能"))
+	var fallback_effect := str(major.active_skill.get("description", "每场战斗限用一次。"))
+	if (
+		GameState.current_world_id != "meme_extraction"
+		or GameState.extraction_run_state == null
+		or _battle == null
+	):
+		return {
+			"name": fallback_name,
+			"effect": fallback_effect,
+			"meter": "每场战斗限用一次",
+			"status": "可用" if _battle != null and _battle.can_use_active_skill() else "不可用",
+			"available": _battle != null and _battle.can_use_active_skill(),
+		}
+
+	var protocol_id := str(GameState.extraction_run_state.protocol_id)
+	var resource := _battle.get_world_resource_snapshot()
+	var name := "概率校准"
+	var effect := "下一次随机结果必定出货"
+	var meter := "保底 %d/%d · 消耗 2" % [
+		int(resource.get("pity", 0)),
+		int(resource.get("pity_cap", 6)),
+	]
+	if int(resource.get("pity", 0)) < 2:
+		meter += " · 差 %d" % (2 - int(resource.get("pity", 0)))
+	match protocol_id:
+		"record":
+			name = "执行脚本"
+			var strength := int(resource.get("script_strength", 60))
+			var script_label := str(resource.get("script_label", "空槽"))
+			effect = "以 %d%% 强度复演脚本槽效果" % strength
+			if bool(resource.get("script_ready", false)):
+				meter = "%s · %d%% 复演" % [script_label, strength]
+			elif bool(resource.get("record_armed", false)):
+				meter = "录制中 · 再打出 1 张牌"
+			else:
+				meter = "脚本槽空 · 先打出【录制】"
+		"trending":
+			name = "话题引爆"
+			effect = "对敌造成 18 伤害，并获得 6 格挡"
+			meter = "热度 %d/%d · 消耗 5" % [
+				int(resource.get("heat", 0)),
+				int(resource.get("heat_cap", 10)),
+			]
+			if int(resource.get("heat", 0)) < 5:
+				meter += " · 差 %d" % (5 - int(resource.get("heat", 0)))
+
+	var available := (
+		_battle.can_use_active_skill()
+		and not _defense_active
+		and not _feedback_lock
+	)
+	var status := "可用" if available else _battle.get_active_skill_unavailable_reason()
+	if _battle.is_active_skill_used():
+		status = "本战已使用"
+	elif _feedback_lock:
+		status = "正在结算"
+	elif _defense_active:
+		status = "先完成当前应对"
+	return {
+		"name": name,
+		"effect": effect,
+		"meter": meter,
+		"status": status,
+		"available": available,
+		"used": _battle.is_active_skill_used(),
+	}
+
+
+func _make_skill_button_style(background: Color, border: Color, width: int = 1) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(width)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 6.0
+	style.content_margin_top = 4.0
+	style.content_margin_right = 6.0
+	style.content_margin_bottom = 4.0
+	return style
+
+
+func _refresh_active_skill_button() -> void:
+	if skill_button == null or _battle == null:
+		return
+	var state := _active_skill_ui_state()
+	var used := bool(state.get("used", false))
+	var available := bool(state.get("available", false))
+	var name := str(state.get("name", "专业技能"))
+	var status := str(state.get("status", "不可用"))
+	var meter := str(state.get("meter", "每场战斗限用一次"))
+	if used:
+		skill_button.text = "✓ %s　已使用\n本战限用 1 次" % name
+	elif available:
+		skill_button.text = "◆ %s　可用\n%s" % [name, meter]
+	else:
+		skill_button.text = "◇ %s　未就绪\n%s" % [name, meter]
+	skill_button.tooltip_text = "【%s】\n%s\n当前：%s\n每场战斗限用一次。" % [
+		name,
+		str(state.get("effect", "")),
+		status,
+	]
+	skill_button.add_theme_color_override(
+		"font_color",
+		Color("#8ce9de") if available else Color("#91a9ad")
+	)
+	skill_button.add_theme_color_override(
+		"font_disabled_color",
+		Color("#6fb9b4") if used else Color("#91a9ad")
+	)
+	var normal_border := Color("#57c9be") if available else Color("#4b696d")
+	skill_button.add_theme_stylebox_override(
+		"normal",
+		_make_skill_button_style(Color(0.018, 0.09, 0.09, 0.96), normal_border)
+	)
+	skill_button.add_theme_stylebox_override(
+		"hover",
+		_make_skill_button_style(Color(0.035, 0.15, 0.145, 0.98), Color("#8ce9de"), 2)
+	)
+	skill_button.add_theme_stylebox_override(
+		"focus",
+		_make_skill_button_style(Color(0.035, 0.15, 0.145, 0.98), Color("#f1bd55"), 2)
+	)
+	skill_button.add_theme_stylebox_override(
+		"pressed",
+		_make_skill_button_style(Color(0.02, 0.07, 0.07, 1.0), Color("#f1bd55"), 2)
+	)
+	skill_button.add_theme_stylebox_override(
+		"disabled",
+		_make_skill_button_style(
+			Color(0.018, 0.045, 0.052, 0.9),
+			Color("#46807c") if used else Color("#455b60")
+		)
+	)
 
 
 func _decision_turn_summary() -> String:
@@ -817,7 +983,7 @@ func _on_card_hover(card_view: Control) -> void:
 	if (
 		_defense_active
 		or _feedback_lock
-		or _decision_mode == "resolution"
+		or _decision_mode in ["resolution", "skill_used"]
 		or not is_instance_valid(card_view)
 	):
 		return
@@ -1196,16 +1362,15 @@ func _apply_mode_visuals() -> void:
 	$DeckPanel/VBox/DeckRule.visible = false
 	$DeckPanel/VBox/RelicHeader.visible = false
 	$DeckPanel/VBox/RelicGrid.visible = false
-	$ActionPanel.offset_left = 1132.0
-	$ActionPanel.offset_top = 572.0
+	$ActionPanel.offset_left = 1084.0
+	$ActionPanel.offset_top = 536.0
 	$ActionPanel.offset_right = 1264.0
 	$ActionPanel.offset_bottom = 708.0
 	$ActionPanel/VBox/ActionTitle.visible = false
 	$ActionPanel/VBox/PotionHeader.visible = false
-	$ActionPanel/VBox/SkillButton.custom_minimum_size = Vector2(0, 38)
-	$ActionPanel/VBox/SkillButton.add_theme_font_size_override("font_size", 13)
-	$ActionPanel/VBox/SkillButton.text = "技能｜%s" % $ActionPanel/VBox/SkillButton.text
-	$ActionPanel/VBox/EndTurnButton.custom_minimum_size = Vector2(0, 44)
+	$ActionPanel/VBox/SkillButton.custom_minimum_size = Vector2(0, 58)
+	$ActionPanel/VBox/SkillButton.add_theme_font_size_override("font_size", 12)
+	$ActionPanel/VBox/EndTurnButton.custom_minimum_size = Vector2(0, 48)
 	$ActionPanel/VBox/EndTurnButton.add_theme_font_size_override("font_size", 15)
 	$ActionPanel/VBox/EndTurnButton.text = "结束回合\n敌人行动"
 
@@ -1246,10 +1411,10 @@ func _apply_responsive_battle_layout() -> void:
 		_set_horizontal_span($DecisionRibbon, 390.0, 792.0, offset_x)
 		_set_horizontal_span($RelicToast, 426.0, 854.0, offset_x)
 		_set_horizontal_span($DeckPanel, 18.0, 150.0, offset_x)
-		_set_horizontal_span($ActionPanel, 1132.0, 1264.0, offset_x)
+		_set_horizontal_span($ActionPanel, 1084.0, 1264.0, offset_x)
 		$DeckPanel.offset_top = 622.0 + bottom_offset
 		$DeckPanel.offset_bottom = 708.0 + bottom_offset
-		$ActionPanel.offset_top = 572.0 + bottom_offset
+		$ActionPanel.offset_top = 536.0 + bottom_offset
 		$ActionPanel.offset_bottom = 708.0 + bottom_offset
 		_set_horizontal_span(global_hunt_bar, 520.0, 720.0, offset_x)
 		_set_horizontal_span(global_hunt_value, 520.0, 720.0, offset_x)
@@ -1530,11 +1695,11 @@ func _update_ui() -> void:
 		or _battle.has_world_choice_pending()
 	)
 	skill_button.disabled = (
-		_battle.state != Battle.BattleState.PLAYER_TURN
+		not _battle.can_use_active_skill()
 		or _defense_active
 		or _feedback_lock
-		or _battle.has_world_choice_pending()
 	)
+	_refresh_active_skill_button()
 
 
 func _rebuild_hand() -> void:
@@ -2085,9 +2250,12 @@ func _on_skill() -> void:
 		return
 	if _battle.use_active_skill():
 		AudioManager.play_sfx("heal")
-		_update_ui()
+		_refresh_active_skill_button()
 	else:
-		message_label.text = "主动技能不可用：资源不足或本战已使用"
+		var reason := _battle.get_active_skill_unavailable_reason()
+		message_label.text = "主动技能不可用：%s" % reason
+		_set_decision_state("skill")
+		_refresh_active_skill_button()
 
 
 func _on_turn_changed(is_player_turn: bool) -> void:
@@ -2104,6 +2272,8 @@ func _on_turn_changed(is_player_turn: bool) -> void:
 
 func _on_skill_used(skill_name: String) -> void:
 	message_label.text = "使用了 %s" % skill_name
+	_set_decision_state("skill_used", skill_name)
+	_queue_decision_reset(0.9)
 
 
 func _on_world_rule_feedback(text: String) -> void:

@@ -2406,10 +2406,16 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 
 	GameState.start_extraction_run(81001, 0, "pity")
 	var pity_battle := _make_extraction_protocol_battle()
+	assert(not pity_battle.can_use_active_skill(), "1点开局保底不足以执行概率校准")
+	assert(pity_battle.get_active_skill_unavailable_reason() == "还差 1 保底", "概率校准必须返回具体资源缺口")
 	pity_battle.player.hand = [Config.cards["mx_missed"]]
 	pity_battle.energy = 9
 	assert(pity_battle.play_card(0), "垫池协议模块牌应可结算")
 	assert(int(pity_battle.get_world_resource_snapshot().get("pity", -1)) == 3, "垫池应以1点开局并获得2点保底")
+	assert(pity_battle.can_use_active_skill(), "达到2点保底后概率校准应立即变为可用")
+	assert(pity_battle.use_active_skill(), "概率校准可用态必须与真实结算一致")
+	assert(not pity_battle.can_use_active_skill(), "每场主动技能使用后必须立即变为不可用")
+	assert(pity_battle.get_active_skill_unavailable_reason() == "本场战斗已经使用", "使用后必须返回明确的一次性限制原因")
 	GameState.extraction_run_state.protocol["pity"] = 6
 	pity_battle.player.hand = [Config.cards["mx_single_pull"]]
 	pity_battle.energy = 9
@@ -2419,11 +2425,14 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 
 	GameState.start_extraction_run(81002, 0, "record")
 	var record_battle := _make_extraction_protocol_battle()
+	assert(not record_battle.can_use_active_skill(), "空脚本槽不得执行脚本")
+	assert("先打出【录制】" in record_battle.get_active_skill_unavailable_reason(), "空脚本槽必须说明如何完成录制")
 	record_battle.player.hand = [Config.cards["mx_record"], Config.cards["mx_barrage"]]
 	record_battle.energy = 9
 	assert(record_battle.play_card(0) and record_battle.play_card(0), "录制协议应先武装再记录直接伤害")
 	var recorded := record_battle.get_world_resource_snapshot()
 	assert(recorded.get("script_label") == "弹幕", "脚本槽必须记录下一张白名单动作")
+	assert(record_battle.can_use_active_skill(), "脚本槽非空后执行脚本应立即变为可用")
 	var hp_before_replay: int = int(record_battle.enemy.hp)
 	assert(record_battle.use_active_skill(), "脚本槽非空时应可执行协议主动")
 	assert(int(record_battle.enemy.hp) < hp_before_replay, "60%复演必须产生实际效果")
@@ -2431,12 +2440,16 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 
 	GameState.start_extraction_run(81003, 0, "trending")
 	var trending_battle := _make_extraction_protocol_battle()
+	assert(not trending_battle.can_use_active_skill(), "热度不足时不得引爆话题")
+	assert(trending_battle.get_active_skill_unavailable_reason() == "还差 5 热度", "话题引爆必须返回具体热度缺口")
 	trending_battle.player.hand = [Config.cards["mx_en_ne"]]
 	trending_battle.energy = 9
 	assert(trending_battle.play_card(0), "嗯呢协议模块牌应可结算")
 	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 5, "嗯呢应建立5点热度阈值")
+	assert(trending_battle.can_use_active_skill(), "达到5热度后话题引爆应立即变为可用")
 	assert(trending_battle.use_active_skill(), "达到5热度后必须可引爆话题")
 	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 0, "话题引爆必须消费5热度")
+	assert(not trending_battle.can_use_active_skill(), "话题引爆使用后必须保持本战不可再次使用")
 
 	var translation_battle := _make_extraction_protocol_battle()
 	translation_battle.player.hand = [

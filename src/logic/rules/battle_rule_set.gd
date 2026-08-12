@@ -46,6 +46,14 @@ func use_active_skill(_battle) -> String:
 	return ""
 
 
+func can_use_active_skill(_battle) -> bool:
+	return true
+
+
+func get_active_skill_unavailable_reason(_battle) -> String:
+	return ""
+
+
 func on_player_turn_started(_battle) -> void:
 	pass
 

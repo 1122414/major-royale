@@ -286,8 +286,38 @@ func _preview_card_heal(effect: Resource, preview: Dictionary) -> void:
 	preview.player_hp_after = mini(player.max_hp, int(preview.player_hp_after) + amount)
 
 
+func can_use_active_skill() -> bool:
+	return (
+		state == BattleState.PLAYER_TURN
+		and not _skill_used_this_battle
+		and not _defense_window_open
+		and not has_world_choice_pending()
+		and (_world_rules == null or _world_rules.can_use_active_skill(self))
+	)
+
+
+func get_active_skill_unavailable_reason() -> String:
+	if _skill_used_this_battle:
+		return "本场战斗已经使用"
+	if state != BattleState.PLAYER_TURN:
+		return "仅可在你的回合使用"
+	if _defense_window_open:
+		return "先完成当前应对"
+	if has_world_choice_pending():
+		return "先完成当前选择"
+	return (
+		str(_world_rules.get_active_skill_unavailable_reason(self))
+		if _world_rules != null
+		else "主动技能不可用"
+	)
+
+
+func is_active_skill_used() -> bool:
+	return _skill_used_this_battle
+
+
 func use_active_skill() -> bool:
-	if state != BattleState.PLAYER_TURN or _skill_used_this_battle or _defense_window_open or has_world_choice_pending():
+	if not can_use_active_skill():
 		return false
 
 	var skill_name: String = str(_world_rules.use_active_skill(self))

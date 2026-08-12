@@ -253,6 +253,30 @@ func use_active_skill(battle) -> String:
 	return ""
 
 
+func can_use_active_skill(battle) -> bool:
+	if battle.player.major_id == QIXU_ID:
+		return _get_pity() >= 2
+	if battle.player.major_id == FEILAN_ID:
+		return _get_heat() >= 5
+	if battle.player.major_id == XUNJI_ID:
+		return not _xunji_script.is_empty()
+	if battle.player.major_id == MIMO_ID:
+		return _get_meme_shards() >= 3
+	return false
+
+
+func get_active_skill_unavailable_reason(battle) -> String:
+	if battle.player.major_id == QIXU_ID:
+		return "还差 %d 保底" % maxi(0, 2 - _get_pity())
+	if battle.player.major_id == FEILAN_ID:
+		return "还差 %d 热度" % maxi(0, 5 - _get_heat())
+	if battle.player.major_id == XUNJI_ID:
+		return "先录制一个可复演效果"
+	if battle.player.major_id == MIMO_ID:
+		return "还差 %d 模因片" % maxi(0, 3 - _get_meme_shards())
+	return "当前角色没有可用的主动技能"
+
+
 func _resolve_random_outcome(battle) -> String:
 	var forced := str(GameState.get_character_run_state_value(FORCED_OUTCOME_KEY, ""))
 	var pity_before := _get_pity()

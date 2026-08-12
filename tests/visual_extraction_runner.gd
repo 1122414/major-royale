@@ -147,6 +147,72 @@ func _apply_interaction_state(screen: Node) -> void:
 	if interaction_state == "assertion_probe":
 		_visual_assert(false, "视觉回归失败出口探针")
 		return
+	elif interaction_state.begins_with("skill_") and screen_id == "battle":
+		var protocol_state: Dictionary = GameState.extraction_run_state.protocol
+		match interaction_state:
+			"skill_pity_locked":
+				protocol_state["pity"] = 1
+			"skill_pity_ready":
+				protocol_state["pity"] = 2
+			"skill_record_armed":
+				protocol_state["record_armed"] = true
+			"skill_record_ready":
+				protocol_state["script_payload"] = {
+					"kind": "damage",
+					"value": 8,
+					"status_id": "",
+					"stacks": 0,
+					"target": "enemy",
+					"label": "弹幕",
+				}
+			"skill_trending_ready", "skill_trending_used":
+				protocol_state["heat"] = 5
+		screen._update_ui()
+		await get_tree().process_frame
+		var skill_text: String = str(screen.skill_button.text)
+		match interaction_state:
+			"skill_pity_locked":
+				_visual_assert(screen.skill_button.disabled, "保底不足时概率校准必须真实禁用")
+				_visual_assert("概率校准" in skill_text and "保底 1/6" in skill_text and "消耗 2" in skill_text and "差 1" in skill_text, "概率校准按钮必须常驻显示当前保底、消耗与缺口")
+				_visual_assert("还差 1 保底" in screen.skill_button.tooltip_text, "概率校准提示必须解释具体资源缺口")
+			"skill_pity_ready":
+				_visual_assert(not screen.skill_button.disabled, "2点保底时概率校准按钮必须可用")
+				_visual_assert("可用" in skill_text and "保底 2/6" in skill_text, "概率校准可用态必须显示就绪与当前资源")
+			"skill_record_armed":
+				_visual_assert(screen.skill_button.disabled, "仅武装录制时脚本仍不得执行")
+				_visual_assert("录制中" in skill_text and "再打出 1 张牌" in skill_text, "录制中按钮必须直接说明下一步")
+			"skill_record_ready":
+				_visual_assert(not screen.skill_button.disabled, "脚本槽非空时执行脚本按钮必须可用")
+				_visual_assert("执行脚本" in skill_text and "弹幕" in skill_text and "60%" in skill_text, "执行脚本按钮必须显示已录制内容与复演强度")
+			"skill_trending_ready":
+				_visual_assert(not screen.skill_button.disabled, "5点热度时话题引爆按钮必须可用")
+				_visual_assert("话题引爆" in skill_text and "热度 5/10" in skill_text and "消耗 5" in skill_text, "话题引爆按钮必须显示当前热度与消耗")
+				screen.skill_button.grab_focus()
+				screen._on_skill_hover()
+				await get_tree().process_frame
+				_visual_assert(
+					"话题引爆" in screen.decision_state_label.text
+					and "18 伤害" in screen.decision_state_label.text
+					and "6 格挡" in screen.decision_state_label.text
+					and "本回合目标" in screen.decision_state_label.text,
+					"聚焦就绪技能时必须同时说明真实效果与当前回合目标"
+				)
+			"skill_trending_used":
+				var enemy_hp_before := int(screen._battle.enemy.hp)
+				var enemy_shield_before := int(screen._battle.enemy.shield)
+				var shield_before := int(screen._battle.player.shield)
+				screen.skill_button.grab_focus()
+				screen._on_skill()
+				await get_tree().process_frame
+				_visual_assert(screen.skill_button.disabled and "已使用" in screen.skill_button.text, "主动技能结算后按钮必须切换为本战已使用")
+				_visual_assert(
+					enemy_hp_before + enemy_shield_before
+					- int(screen._battle.enemy.hp)
+					- int(screen._battle.enemy.shield) == 18,
+					"话题引爆按钮必须执行真实18点伤害并正确经过护盾"
+				)
+				_visual_assert(int(screen._battle.player.shield) == shield_before + 6, "话题引爆按钮必须执行真实6点格挡")
+				_visual_assert("已生效" in screen.decision_state_label.text, "主动技能结算后中央行动条必须给出即时回执")
 	elif interaction_state == "target" and screen_id == "battle":
 		var hand := screen.get_node_or_null("HandContainer") as Control
 		if hand != null and hand.get_child_count() > 0:
@@ -1725,7 +1791,12 @@ func _build_screen(target: String) -> Node:
 			GameState.start_extraction_run(map_seed, 0, "record", "mx_contract_samples", "VISUAL")
 			return (load("res://src/ui/screens/extraction_map.tscn") as PackedScene).instantiate()
 		"battle":
-			GameState.start_extraction_run(9272702, 1, "trending", "mx_contract_elite", "VISUAL")
+			var battle_protocol := "trending"
+			if interaction_state.begins_with("skill_pity"):
+				battle_protocol = "pity"
+			elif interaction_state.begins_with("skill_record"):
+				battle_protocol = "record"
+			GameState.start_extraction_run(9272702, 1, battle_protocol, "mx_contract_elite", "VISUAL")
 			GameState.current_world_id = "meme_extraction"
 			GameState.player_major_id = "mimo_extraction"
 			GameState.player_stats["current_enemy_id"] = "mx_red_executor"
@@ -1993,6 +2064,7 @@ func _validate_layout(screen: Node) -> void:
 		var bottom_shade := screen.get_node_or_null("BottomShade") as Control
 		var deck_panel := screen.get_node_or_null("DeckPanel") as Control
 		var action_panel := screen.get_node_or_null("ActionPanel") as Control
+		var skill_button := screen.get_node_or_null("ActionPanel/VBox/SkillButton") as Button
 		_visual_assert(
 			arena != null
 			and absf(arena.position.x - expected_canvas_offset.x) <= 0.1
@@ -2012,6 +2084,19 @@ func _validate_layout(screen: Node) -> void:
 			and absf(screen.hand_container.get_rect().end.y - (root_control.size.y - 12.0)) <= 0.1,
 			"增高屏幕必须把牌组、手牌与回合操作锚定在底部安全区"
 		)
+		_visual_assert(skill_button != null and skill_button.size.x >= 158.0 and skill_button.size.y >= 58.0, "主动技能必须使用可扫读的双行操作尺寸")
+		_visual_assert(skill_button.get_theme_font_size("font_size") >= 12, "主动技能的成本与状态正文不得低于12px")
+		_visual_assert("话题引爆" in skill_button.text or "概率校准" in skill_button.text or "执行脚本" in skill_button.text, "主动技能按钮必须直接显示协议技能名")
+		_visual_assert(not action_panel.get_global_rect().intersects(screen.hand_container.get_global_rect()), "加宽主动技能面板不得挤压或覆盖手牌")
+		_visual_assert(
+			skill_button.focus_neighbor_bottom == screen.end_turn_button.get_path()
+			and screen.end_turn_button.focus_neighbor_top == skill_button.get_path(),
+			"主动技能与结束回合必须形成显式双向键盘/手柄焦点链"
+		)
+		if interaction_state.is_empty():
+			_visual_assert(skill_button.disabled, "默认0热度时话题引爆必须真实禁用")
+			_visual_assert("热度 0/10" in skill_button.text and "消耗 5" in skill_button.text and "差 5" in skill_button.text, "默认战斗首帧必须直接显示话题引爆的当前热度、成本与缺口")
+			_visual_assert("还差 5 热度" in skill_button.tooltip_text, "默认战斗首帧必须解释技能为何不可用")
 	elif screen_id == "map":
 		var board_view := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"

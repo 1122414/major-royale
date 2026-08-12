@@ -171,6 +171,34 @@ func use_active_skill(battle) -> String:
 			return _fate.use_active_skill(battle)
 
 
+func can_use_active_skill(_battle) -> bool:
+	var run_state = GameState.extraction_run_state
+	if run_state == null:
+		return false
+	match str(run_state.protocol_id):
+		"record":
+			return not _protocol_state.get("script_payload", {}).is_empty()
+		"trending":
+			return int(_protocol_state.get("heat", 0)) >= 5
+		_:
+			return int(_protocol_state.get("pity", 0)) >= 2
+
+
+func get_active_skill_unavailable_reason(_battle) -> String:
+	var run_state = GameState.extraction_run_state
+	if run_state == null:
+		return "远征协议尚未加载"
+	match str(run_state.protocol_id):
+		"record":
+			if bool(_protocol_state.get("record_armed", false)):
+				return "再打出一张可复演牌完成录制"
+			return "先打出【录制】，再打出一张可复演牌"
+		"trending":
+			return "还差 %d 热度" % maxi(0, 5 - int(_protocol_state.get("heat", 0)))
+		_:
+			return "还差 %d 保底" % maxi(0, 2 - int(_protocol_state.get("pity", 0)))
+
+
 func on_player_turn_started(_battle) -> void:
 	_cross.on_turn_started()
 	_trending.on_turn_started()
@@ -210,6 +238,8 @@ func get_resource_snapshot(_battle) -> Dictionary:
 		"pity_cap": int(_protocol_state.get("pity_cap", 6)),
 		"last_fate_outcome": str(_protocol_state.get("last_fate_outcome", "")),
 		"script_label": str(script_payload.get("label", "空槽")),
+		"script_ready": not script_payload.is_empty(),
+		"record_armed": bool(_protocol_state.get("record_armed", false)),
 		"script_strength": int(_protocol_state.get("script_strength", 60)),
 		"heat": int(_protocol_state.get("heat", 0)),
 		"heat_cap": int(_protocol_state.get("heat_cap", 10)),
