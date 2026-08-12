@@ -72,6 +72,9 @@ const BATTLE_REFERENCE_SIZE := Vector2(1280.0, 720.0)
 @onready var decision_play_step: Label = $DecisionRibbon/VBox/TurnSteps/PlayStep
 @onready var decision_end_step: Label = $DecisionRibbon/VBox/TurnSteps/EndStep
 @onready var decision_state_label: Label = $DecisionRibbon/VBox/StateLabel
+@onready var encounter_context: PanelContainer = $EncounterContext
+@onready var encounter_context_title: Label = $EncounterContext/Margin/VBox/Title
+@onready var encounter_context_body: Label = $EncounterContext/Margin/VBox/Body
 
 var _battle: Battle
 var _is_ai_battle: bool = false
@@ -101,6 +104,7 @@ var _enemy_intent_detail: Label = null
 var _enemy_intent_hint: Label = null
 var _decision_mode := "idle"
 var _decision_reset_tween: Tween = null
+var _encounter_context_tween: Tween = null
 var _feedback_lock := false
 var _feedback_release_tween: Tween = null
 var _pending_outcome_impact_delay := 0.0
@@ -154,6 +158,7 @@ func _ready() -> void:
 	defense_right_button.pressed.connect(_set_defense_lane.bind(2))
 	defense_confirm_button.pressed.connect(_resolve_defense_window.bind(true))
 	_build_decision_feedback()
+	_build_encounter_context()
 
 	var major: MajorResource = Config.majors[GameState.player_major_id]
 	skill_button.text = major.active_skill.get("name", "技能")
@@ -188,6 +193,7 @@ func _ready() -> void:
 			"battle_enter"
 		)
 		if not tutorial_step.is_empty():
+			_show_encounter_context(tutorial_step)
 			GameState.save_extraction_checkpoint()
 	for trigger in _battle.get_relic_trigger_history():
 		_queue_relic_toast(str(trigger.get("relic_id", "")), str(trigger.get("message", "")))
@@ -233,6 +239,49 @@ func _build_decision_feedback() -> void:
 	_target_arrow.visible = false
 	_target_curve_layer.add_child(_target_arrow)
 	_set_decision_state("idle")
+
+
+func _build_encounter_context() -> void:
+	var context_style := StyleBoxFlat.new()
+	context_style.bg_color = Color(0.008, 0.028, 0.038, 0.94)
+	context_style.border_color = Color(0.38, 0.82, 0.79, 0.84)
+	context_style.set_border_width_all(1)
+	context_style.border_width_left = 3
+	context_style.set_corner_radius_all(2)
+	encounter_context.add_theme_stylebox_override("panel", context_style)
+
+
+func _show_encounter_context(tutorial_step: Dictionary) -> void:
+	if _encounter_context_tween != null and _encounter_context_tween.is_valid():
+		_encounter_context_tween.kill()
+	_encounter_context_tween = null
+	encounter_context.modulate = Color.WHITE
+	encounter_context_title.text = "地图结算 ✓ · 接战 +0 Tick"
+	encounter_context_body.text = "胜利：移除红色棋子并结算掉落"
+	encounter_context.tooltip_text = "%s\n%s" % [
+		str(tutorial_step.get("title", "接战规则")),
+		str(tutorial_step.get("body", "")),
+	]
+	encounter_context.visible = true
+
+
+func _dismiss_encounter_context() -> void:
+	if not encounter_context.visible:
+		return
+	if _encounter_context_tween != null and _encounter_context_tween.is_valid():
+		_encounter_context_tween.kill()
+	_encounter_context_tween = create_tween()
+	_encounter_context_tween.tween_property(
+		encounter_context,
+		"modulate",
+		Color(1.0, 1.0, 1.0, 0.0),
+		0.12
+	)
+	_encounter_context_tween.tween_callback(func() -> void:
+		encounter_context.visible = false
+		encounter_context.modulate = Color.WHITE
+		_encounter_context_tween = null
+	)
 
 
 func _build_compact_combat_hud() -> void:
@@ -1193,6 +1242,7 @@ func _apply_responsive_battle_layout() -> void:
 	_set_horizontal_span($AIActionsPanel, 1032.0, 1268.0, offset_x)
 
 	if is_extraction:
+		_set_horizontal_span($EncounterContext, 18.0, 374.0, offset_x)
 		_set_horizontal_span($DecisionRibbon, 390.0, 792.0, offset_x)
 		_set_horizontal_span($RelicToast, 426.0, 854.0, offset_x)
 		_set_horizontal_span($DeckPanel, 18.0, 150.0, offset_x)
@@ -1712,6 +1762,7 @@ func _on_card_clicked(index: int) -> void:
 	if card_type == "attack":
 		_hold_impact_display(before)
 	if _battle.play_card(index):
+		_dismiss_encounter_context()
 		var after := _combat_snapshot()
 		_set_decision_state("resolution", str(card.name))
 		AudioManager.play_sfx("card_play")

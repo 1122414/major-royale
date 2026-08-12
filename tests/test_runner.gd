@@ -3912,6 +3912,21 @@ func _test_battle_presentation() -> void:
 	assert(decision_state != null, "战斗决策反馈条必须具备状态文本")
 	assert(decision_state.autowrap_mode != TextServer.AUTOWRAP_OFF, "三步战斗引导必须支持完整换行显示")
 	assert(decision_steps != null and decision_steps.get_child_count() == 5, "战斗决策反馈条必须具备三步动作链")
+	var encounter_context := battle_view.get_node_or_null("EncounterContext") as PanelContainer
+	var encounter_context_title := battle_view.get_node_or_null(
+		"EncounterContext/Margin/VBox/Title"
+	) as Label
+	var encounter_context_body := battle_view.get_node_or_null(
+		"EncounterContext/Margin/VBox/Body"
+	) as Label
+	assert(encounter_context != null and encounter_context.mouse_filter == Control.MOUSE_FILTER_IGNORE, "首次接战规则条必须非阻塞")
+	assert(encounter_context_title != null and "+0 Tick" in encounter_context_title.text, "首次接战必须公开地图时间成本")
+	assert(
+		encounter_context_body != null
+		and "胜利" in encounter_context_body.text
+		and "红色棋子" in encounter_context_body.text,
+		"首次接战必须公开胜利后的地图结果"
+	)
 	var extraction_hud := battle_view.get_node_or_null("ExtractionHUD") as Control
 	assert(extraction_hud != null, "模因远征战斗必须具备独立追猎 HUD")
 	assert(

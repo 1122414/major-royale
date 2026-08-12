@@ -169,6 +169,43 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
+[node name="EncounterContext" type="PanelContainer" parent="."]
+visible = false
+z_index = 18
+layout_mode = 0
+offset_left = 18.0
+offset_top = 60.0
+offset_right = 374.0
+offset_bottom = 106.0
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="EncounterContext"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 5
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="EncounterContext/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="EncounterContext/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.41, 0.85, 0.81, 1)
+theme_override_font_sizes/font_size = 12
+text = "地图结算 ✓ · 接战 +0 Tick"
+
+[node name="Body" type="Label" parent="EncounterContext/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.81, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "胜利：移除红色棋子并结算掉落"
+
 [node name="ExtractionHUD" type="Control" parent="."]
 visible = false
 z_index = 3

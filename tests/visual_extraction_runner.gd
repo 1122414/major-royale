@@ -226,6 +226,11 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(int(screen._battle.enemy.shield) == 0, "攻击逻辑必须已完成，显示延迟不得反向阻塞规则结算")
 		await get_tree().create_timer(0.1).timeout
 		_visual_assert(screen._impact_display_snapshot.is_empty(), "接触帧后必须立即释放生命、护盾与意图显示快照")
+		var resolved_context := screen.get_node_or_null("EncounterContext") as PanelContainer
+		_visual_assert(
+			resolved_context != null and not resolved_context.visible,
+			"玩家打出首张牌后，首次接战规则条必须自动收起"
+		)
 		var resolution_label := screen.get_node_or_null(
 			"DecisionRibbon/VBox/StateLabel"
 		) as Label
@@ -1914,6 +1919,37 @@ func _validate_layout(screen: Node) -> void:
 			"720p三步行动标签不得低于12px"
 		)
 		if interaction_state.is_empty():
+			var encounter_context := screen.get_node_or_null("EncounterContext") as PanelContainer
+			var encounter_context_title := screen.get_node_or_null(
+				"EncounterContext/Margin/VBox/Title"
+			) as Label
+			var encounter_context_body := screen.get_node_or_null(
+				"EncounterContext/Margin/VBox/Body"
+			) as Label
+			_visual_assert(
+				encounter_context != null and encounter_context.visible,
+				"首次接战必须实际显示地图到战斗的规则衔接，不能只把教学标记为已读"
+			)
+			_visual_assert(
+				encounter_context_title != null
+				and "+0 Tick" in encounter_context_title.text
+				and encounter_context_body != null
+				and "胜利" in encounter_context_body.text
+				and "红色棋子" in encounter_context_body.text,
+				"首次接战规则条必须说明时间成本和胜利后的地图结果"
+			)
+			_visual_assert(
+				encounter_context_body != null
+				and encounter_context_body.get_theme_font_size("font_size") >= 12,
+				"720p首次接战规则正文不得低于12px"
+			)
+			_visual_assert(
+				encounter_context != null
+				and encounter_context.mouse_filter == Control.MOUSE_FILTER_IGNORE
+				and not encounter_context.get_global_rect().intersects(decision_ribbon.get_global_rect())
+				and not encounter_context.get_global_rect().intersects(intent_badge.get_global_rect()),
+				"首次接战规则条不得阻挡输入或遮挡行动步骤与敌方意图"
+			)
 			var focus_owner := screen.get_viewport().gui_get_focus_owner() as Control
 			_visual_assert(focus_owner != null and screen.hand_container.is_ancestor_of(focus_owner), "战斗首帧必须聚焦一张可打出的手牌")
 			var focused_index := int(focus_owner.get("card_index"))
