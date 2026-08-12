@@ -1,8 +1,91 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_summary.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_archive_hall.png" id="3_archive"]
+
+[sub_resource type="StyleBoxFlat" id="GainPanel"]
+bg_color = Color(0.012, 0.043, 0.055, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2, 0.72, 0.75, 0.72)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.48)
+shadow_size = 5
+
+[sub_resource type="StyleBoxFlat" id="GainTile"]
+bg_color = Color(0.023, 0.078, 0.09, 0.9)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.27, 0.66, 0.68, 0.62)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="DetailPanel"]
+bg_color = Color(0.009, 0.029, 0.039, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.22, 0.59, 0.63, 0.62)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="ContractBand"]
+bg_color = Color(0.082, 0.043, 0.108, 0.9)
+border_width_left = 5
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.65, 0.38, 0.81, 0.72)
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+
+[sub_resource type="StyleBoxFlat" id="RunBand"]
+bg_color = Color(0.02, 0.066, 0.079, 0.92)
+border_width_left = 5
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.28, 0.72, 0.74, 0.72)
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+
+[sub_resource type="StyleBoxFlat" id="NoticeBand"]
+bg_color = Color(0.09, 0.069, 0.026, 0.92)
+border_width_left = 5
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.88, 0.67, 0.24, 0.82)
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="HeaderLine"]
+bg_color = Color(0.016, 0.052, 0.063, 0.9)
+border_width_bottom = 2
+border_color = Color(0.26, 0.79, 0.81, 0.8)
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
 
 [node name="ExtractionSummaryScreen" type="Control"]
 layout_mode = 3
@@ -22,7 +105,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-modulate = Color(0.42, 0.52, 0.58, 1)
+modulate = Color(0.38, 0.48, 0.55, 1)
 texture = ExtResource("3_archive")
 expand_mode = 1
 stretch_mode = 6
@@ -36,7 +119,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.003, 0.013, 0.023, 0.62)
+color = Color(0.003, 0.013, 0.023, 0.69)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -45,144 +128,303 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 72
-theme_override_constants/margin_top = 40
-theme_override_constants/margin_right = 72
-theme_override_constants/margin_bottom = 40
+theme_override_constants/margin_left = 50
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 50
+theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 20
 
 [node name="Outcome" type="Label" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.9, 0.98, 1)
 theme_override_font_sizes/font_size = 34
-text = "成功带出"
+theme_override_styles/normal = SubResource("HeaderLine")
+text = "◆ 成功带出"
+vertical_alignment = 1
 
 [node name="RunInfo" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.62, 0.7, 0.76, 1)
-text = "Run — · Tick —"
+theme_override_colors/font_color = Color(0.66, 0.75, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "档案 #— · 稳定撤离\n难度 1 · 行动 0 Tick"
+horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="GainPanel" type="PanelContainer" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 112)
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
+theme_override_styles/panel = SubResource("GainPanel")
 
 [node name="Margin" type="MarginContainer" parent="Margin/VBox/GainPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 9
 
 [node name="VBox" type="VBoxContainer" parent="Margin/VBox/GainPanel/Margin"]
 layout_mode = 2
+theme_override_constants/separation = 5
 
 [node name="Title" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
-theme_override_font_sizes/font_size = 19
-text = "局外结算"
+theme_override_font_sizes/font_size = 14
+text = "本局带回 / RECOVERED"
 
 [node name="Gains" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox"]
+visible = false
 layout_mode = 2
 text = "回收信用 +0　模因样本 +0　账号经验 +0"
 
-[node name="DetailRow" type="HBoxContainer" parent="Margin/VBox"]
+[node name="Tiles" type="HBoxContainer" parent="Margin/VBox/GainPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
+
+[node name="CreditsTile" type="PanelContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("GainTile")
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 4
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Name" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.83, 0.84, 1)
+theme_override_font_sizes/font_size = 11
+text = "◇ 回收信用"
+
+[node name="Value" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.77, 0.29, 1)
+theme_override_font_sizes/font_size = 24
+text = "+0"
+
+[node name="Balance" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.62, 0.65, 1)
+theme_override_font_sizes/font_size = 11
+text = "当前余额 0"
+
+[node name="SamplesTile" type="PanelContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("GainTile")
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 4
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Name" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.83, 0.84, 1)
+theme_override_font_sizes/font_size = 11
+text = "◆ 模因样本"
+
+[node name="Value" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.43, 0.88, 0.96, 1)
+theme_override_font_sizes/font_size = 24
+text = "+0"
+
+[node name="Balance" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.62, 0.65, 1)
+theme_override_font_sizes/font_size = 11
+text = "当前库存 0"
+
+[node name="XpTile" type="PanelContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("GainTile")
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 4
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Name" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.83, 0.84, 1)
+theme_override_font_sizes/font_size = 11
+text = "△ 账号经验"
+
+[node name="Value" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.61, 0.94, 1)
+theme_override_font_sizes/font_size = 24
+text = "+0 XP"
+
+[node name="Balance" type="Label" parent="Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.62, 0.65, 1)
+theme_override_font_sizes/font_size = 11
+text = "账号 Lv.1"
+
+[node name="DetailRow" type="HBoxContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
 
 [node name="CargoPanel" type="PanelContainer" parent="Margin/VBox/DetailRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("DetailPanel")
 
 [node name="Margin" type="MarginContainer" parent="Margin/VBox/DetailRow/CargoPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="Margin/VBox/DetailRow/CargoPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Margin/VBox/DetailRow/CargoPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-text = "货物结果"
+theme_override_colors/font_color = Color(0.54, 0.92, 0.9, 1)
+theme_override_font_sizes/font_size = 20
+text = "▣ 带出货舱"
+
+[node name="Subtitle" type="Label" parent="Margin/VBox/DetailRow/CargoPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.59, 0.63, 1)
+theme_override_font_sizes/font_size = 11
+text = "本局成功撤离或失联时处理的货物"
+
+[node name="Rule" type="HSeparator" parent="Margin/VBox/DetailRow/CargoPanel/Margin/VBox"]
+layout_mode = 2
 
 [node name="Content" type="Label" parent="Margin/VBox/DetailRow/CargoPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "—"
+theme_override_colors/font_color = Color(0.79, 0.87, 0.88, 1)
+theme_override_constants/line_spacing = 5
+theme_override_font_sizes/font_size = 15
+text = "◇ 货舱为空\n下局优先经过青色物资节点，再前往撤离点。"
+vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="GearPanel" type="PanelContainer" parent="Margin/VBox/DetailRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("DetailPanel")
 
 [node name="Margin" type="MarginContainer" parent="Margin/VBox/DetailRow/GearPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="Margin/VBox/DetailRow/GearPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 7
 
 [node name="Title" type="Label" parent="Margin/VBox/DetailRow/GearPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-text = "装备 / 元精"
+theme_override_colors/font_color = Color(0.78, 0.63, 0.95, 1)
+theme_override_font_sizes/font_size = 20
+text = "◈ 仓库更新"
+
+[node name="Subtitle" type="Label" parent="Margin/VBox/DetailRow/GearPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.59, 0.63, 1)
+theme_override_font_sizes/font_size = 11
+text = "装备、蓝图、元精与耐久变化"
+
+[node name="Rule" type="HSeparator" parent="Margin/VBox/DetailRow/GearPanel/Margin/VBox"]
+layout_mode = 2
 
 [node name="Content" type="Label" parent="Margin/VBox/DetailRow/GearPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "—"
+theme_override_colors/font_color = Color(0.79, 0.87, 0.88, 1)
+theme_override_constants/line_spacing = 5
+theme_override_font_sizes/font_size = 15
+text = "○ 仓库未更新\n本局没有回收装备或元精。"
+vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="Contract" type="Label" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.82, 0.72, 0.98, 1)
-text = "合同：—"
+theme_override_colors/font_color = Color(0.84, 0.72, 0.98, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("ContractBand")
+text = "◇ 可选合同｜—"
+vertical_alignment = 1
 
 [node name="RunSummary" type="Label" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
-text = "路线与构筑摘要"
-autowrap_mode = 2
+theme_override_colors/font_color = Color(0.61, 0.88, 0.9, 1)
+theme_override_constants/line_spacing = 3
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("RunBand")
+text = "路线档案｜0 步 · 0 节点 · 最深外缘区\n战斗记录｜0/0 胜 · 0 次撤离判断\n构筑留痕｜0 张牌 · 0 次升级 · 0 件遗物"
+vertical_alignment = 1
 
 [node name="Notice" type="Label" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.7, 0.76, 1)
-text = "结算说明"
+theme_override_colors/font_color = Color(0.92, 0.84, 0.62, 1)
+theme_override_constants/line_spacing = 3
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("NoticeBand")
+text = "档案已封存。\n下一步：查看仓库，或调整配置后再次远征。"
+vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="Actions" type="HBoxContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 alignment = 2
 
 [node name="ArmoryButton" type="Button" parent="Margin/VBox/Actions"]
-custom_minimum_size = Vector2(190, 52)
+custom_minimum_size = Vector2(210, 50)
 layout_mode = 2
 text = "查看仓库"
 
 [node name="ContinueButton" type="Button" parent="Margin/VBox/Actions"]
-custom_minimum_size = Vector2(230, 52)
+custom_minimum_size = Vector2(250, 50)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "返回行前整备"

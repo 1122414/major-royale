@@ -2,10 +2,19 @@ extends Control
 ## 模因远征独立结算页。奖励以 run_id 幂等写入，重复打开只重放同一份结果。
 
 const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
+const SUMMARY_CONTENT_WIDTH := 1180.0
+const SUMMARY_MIN_MARGIN := 32
 
+@onready var summary_margin: MarginContainer = $Margin
 @onready var outcome_label: Label = $Margin/VBox/Header/Outcome
 @onready var run_label: Label = $Margin/VBox/Header/RunInfo
 @onready var gain_label: Label = $Margin/VBox/GainPanel/Margin/VBox/Gains
+@onready var credits_value: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin/VBox/Value
+@onready var credits_balance: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/CreditsTile/Margin/VBox/Balance
+@onready var samples_value: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin/VBox/Value
+@onready var samples_balance: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/SamplesTile/Margin/VBox/Balance
+@onready var xp_value: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin/VBox/Value
+@onready var xp_balance: Label = $Margin/VBox/GainPanel/Margin/VBox/Tiles/XpTile/Margin/VBox/Balance
 @onready var cargo_label: Label = $Margin/VBox/DetailRow/CargoPanel/Margin/VBox/Content
 @onready var gear_label: Label = $Margin/VBox/DetailRow/GearPanel/Margin/VBox/Content
 @onready var contract_label: Label = $Margin/VBox/Contract
@@ -20,18 +29,22 @@ var run_summary: Dictionary = {}
 
 
 func _ready() -> void:
+	resized.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 	state = GameState.extraction_run_state
 	continue_button.pressed.connect(_continue_to_prep)
 	armory_button.pressed.connect(_open_armory)
+	_configure_focus_navigation()
 	if state == null:
-		outcome_label.text = "没有可结算的远征"
-		run_label.text = "独立远征存档为空"
+		outcome_label.text = "◇ 没有可结算的远征"
+		run_label.text = "档案 #— · 未建立\n请从行前整备开始新远征"
 		gain_label.text = "没有写入任何局外奖励。"
-		cargo_label.text = "—"
-		gear_label.text = "—"
-		contract_label.text = "请返回行前整备开始新远征。"
-		run_summary_label.text = "没有可生成的路线或构筑摘要。"
-		notice_label.text = ""
+		_render_gain_tiles({})
+		cargo_label.text = "◇ 货舱没有记录\n完成一次远征后，这里会列出带出或丢失的货物。"
+		gear_label.text = "○ 仓库没有记录\n完成一次远征后，这里会列出装备与元精变化。"
+		contract_label.text = "◇ 可选合同｜没有远征档案"
+		run_summary_label.text = "路线档案｜尚未生成\n战斗记录｜尚未生成\n构筑留痕｜尚未生成"
+		notice_label.text = "尚无可回顾的远征。\n下一步：返回行前整备，选择协议并开始远征。"
 		armory_button.disabled = true
 		continue_button.grab_focus()
 		return
@@ -44,27 +57,38 @@ func _ready() -> void:
 	continue_button.grab_focus()
 
 
+func _apply_responsive_layout() -> void:
+	## 超宽屏保持报告宽度，4:3窗口保留最小安全边距。
+	var horizontal_margin := maxi(
+		SUMMARY_MIN_MARGIN,
+		int(round((size.x - SUMMARY_CONTENT_WIDTH) * 0.5))
+	)
+	summary_margin.add_theme_constant_override("margin_left", horizontal_margin)
+	summary_margin.add_theme_constant_override("margin_right", horizontal_margin)
+
+
 func _render(success: bool) -> void:
 	if not bool(settlement.get("settled", false)):
-		outcome_label.text = "结算失败"
-		run_label.text = str(settlement.get("reason", "未知错误"))
+		outcome_label.text = "× 结算失败"
+		run_label.text = "档案写入未完成\n%s" % str(settlement.get("reason", "未知错误"))
 		gain_label.text = "局外档案未发生变化。"
-		cargo_label.text = "—"
-		gear_label.text = "—"
-		contract_label.text = "保留独立存档，可重新进入本页重试。"
-		run_summary_label.text = "结算成功后才会封存本局摘要。"
-		notice_label.text = ""
+		_render_gain_tiles({})
+		cargo_label.text = "◇ 货舱等待结算\n重新进入本页后会再次校验该远征。"
+		gear_label.text = "○ 仓库没有写入变化\n本次失败不会重复扣除或发放资源。"
+		contract_label.text = "◇ 可选合同｜等待结算重试"
+		run_summary_label.text = "路线档案｜等待封存\n战斗记录｜等待封存\n构筑留痕｜等待封存"
+		notice_label.text = "独立远征存档仍然保留。\n下一步：重新进入结算页完成档案写入。"
 		return
-	outcome_label.text = "成功带出" if success else "带出失败"
+	outcome_label.text = "◆ 成功带出" if success else "× 带出失败"
 	outcome_label.add_theme_color_override(
 		"font_color",
 		Color(0.42, 0.9, 0.98) if success else Color(0.96, 0.38, 0.42)
 	)
-	run_label.text = "Run %s · Tick %d · 难度 %d · %s" % [
+	run_label.text = "档案 #%s · %s\n难度 %d · 行动 %d Tick" % [
 		str(state.run_id),
-		int(state.world_tick),
-		int(state.difficulty) + 1,
 		_method_name(str(settlement.get("method", ""))) if success else "队伍失联",
+		int(state.difficulty) + 1,
+		int(state.world_tick),
 	]
 	gain_label.text = (
 		"回收信用 +%d　模因样本 +%d　账号经验 +%d\n"
@@ -77,6 +101,7 @@ func _render(success: bool) -> void:
 		int(settlement.get("samples_balance", 0)),
 		int(settlement.get("account_level", 1)),
 	]
+	_render_gain_tiles(settlement)
 	var raw_cargo_lines: Array = (
 		settlement.get("extracted_names", []) if success else settlement.get("lost_names", [])
 	)
@@ -89,7 +114,11 @@ func _render(success: bool) -> void:
 		])
 	cargo_label.text = _format_list(
 		cargo_lines,
-		"没有带出货物。" if success else "没有新货物可丢失。"
+		(
+			"◇ 货舱为空\n下局优先经过青色物资节点，再前往撤离点。"
+			if success
+			else "○ 没有新货物丢失\n下局先取得货物，再根据追猎压力选择撤离时机。"
+		)
 	)
 	var gear_lines: Array[String] = []
 	for entry in settlement.get("new_instances", []):
@@ -106,18 +135,26 @@ func _render(success: bool) -> void:
 		gear_lines.append("解锁蓝图：%s" % Config.equipment.get(str(blueprint_id), {}).get("name", blueprint_id))
 	for pet_id in settlement.get("new_pet_ids", []):
 		gear_lines.append("获得元精：%s" % Config.pets.get(str(pet_id), {}).get("name", pet_id))
-	gear_label.text = _format_list(gear_lines, "装备仓库没有变化。")
+	gear_label.text = _format_list(
+		gear_lines,
+		(
+			"○ 仓库未更新\n本局没有回收装备或元精；其他局外收益仍已结算。"
+			if success
+			else "○ 装备状态无新增变化\n带入装备会按失败规则处理耐久。"
+		)
+	)
 	var contract_name := str(Config.contracts.get(str(state.contract.get("id", "")), {}).get(
 		"name",
 		"未选择合同"
 	))
-	contract_label.text = "合同：%s · %s" % [
+	contract_label.text = "◇ 可选合同｜%s　%s" % [
 		contract_name,
-		"完成并计入奖励" if bool(state.contract.get("completed", false)) else "未完成，不影响撤离判定",
+		"✓ 已完成并计入奖励" if bool(state.contract.get("completed", false)) else "○ 未完成，不影响撤离判定",
 	]
 	run_summary_label.text = (
-		"路线：%d 步 / %d 节点 / 最深%s　战斗：%d/%d 胜　撤离判断：%d 次\n"
-		+ "构筑：%d 张牌 / %d 次显式升级 / %d 遗物%s"
+		"路线档案｜%d 步 · %d 节点 · 最深%s\n"
+		+ "战斗记录｜%d/%d 胜 · %d 次撤离判断%s\n"
+		+ "构筑留痕｜%d 张牌 · %d 次升级 · %d 件遗物"
 	) % [
 		int(run_summary.get("route_steps", 0)),
 		int(run_summary.get("unique_nodes", 0)),
@@ -125,25 +162,25 @@ func _render(success: bool) -> void:
 		int(run_summary.get("battles_won", 0)),
 		int(run_summary.get("battles_started", 0)),
 		int(run_summary.get("extraction_decisions", 0)),
-		(run_summary.get("deck_ids", []) as Array).size(),
-		(run_summary.get("upgraded_card_ids", []) as Array).size(),
-		(run_summary.get("relic_ids", []) as Array).size(),
 		(
-			"　失联对象：%s" % _enemy_name(str(run_summary.get("death_enemy_id", "")))
+			" · 失联对象 %s" % _enemy_name(str(run_summary.get("death_enemy_id", "")))
 			if not success and not str(run_summary.get("death_enemy_id", "")).is_empty()
 			else ""
 		),
+		(run_summary.get("deck_ids", []) as Array).size(),
+		(run_summary.get("upgraded_card_ids", []) as Array).size(),
+		(run_summary.get("relic_ids", []) as Array).size(),
 	]
 	var settlement_notice := (
-		"该 run_id 已结算；本页仅重放结果，不会重复发奖。"
+		"该档案已经结算；重复打开不会再次发放收益。"
 		if bool(settlement.get("already_settled", false))
 		else (
-			"成功结算已写入独立局外档案。"
+			"局外收益已安全写入独立档案。"
 			if success
 			else _failure_notice()
 		)
 	)
-	notice_label.text = "%s\n%s" % [
+	notice_label.text = "档案已封存｜%s\n%s" % [
 		settlement_notice,
 		(
 			"下一步：查看仓库处理新装备，或返回整备更换协议、合同后再次远征。"
@@ -153,6 +190,22 @@ func _render(success: bool) -> void:
 	]
 	armory_button.text = "查看新入库装备" if success else "检查装备耐久"
 	continue_button.text = "调整配置 · 再次远征" if success else "再试一次 · 返回整备"
+
+
+func _render_gain_tiles(data: Dictionary) -> void:
+	credits_value.text = "+%d" % int(data.get("credits_gain", 0))
+	credits_balance.text = "当前余额 %d" % int(data.get("credits_balance", 0))
+	samples_value.text = "+%d" % int(data.get("samples_gain", 0))
+	samples_balance.text = "当前库存 %d" % int(data.get("samples_balance", 0))
+	xp_value.text = "+%d XP" % int(data.get("account_xp_gain", 0))
+	xp_balance.text = "账号 Lv.%d" % int(data.get("account_level", 1))
+
+
+func _configure_focus_navigation() -> void:
+	armory_button.focus_neighbor_left = armory_button.get_path()
+	armory_button.focus_neighbor_right = continue_button.get_path()
+	continue_button.focus_neighbor_left = armory_button.get_path()
+	continue_button.focus_neighbor_right = continue_button.get_path()
 
 
 func _continue_to_prep() -> void:

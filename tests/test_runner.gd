@@ -3280,6 +3280,21 @@ func _test_extraction_meta_growth_and_support() -> void:
 	var armory_scene := load("res://src/ui/screens/extraction_armory.tscn") as PackedScene
 	var summary_scene := load("res://src/ui/screens/extraction_summary.tscn") as PackedScene
 	assert(armory_scene != null and summary_scene != null, "仓库与独立结算场景必须可加载")
+	var summary_view := summary_scene.instantiate()
+	var summary_gain_tiles := summary_view.get_node_or_null(
+		"Margin/VBox/GainPanel/Margin/VBox/Tiles"
+	) as HBoxContainer
+	assert(
+		summary_gain_tiles != null and summary_gain_tiles.get_child_count() == 3,
+		"结算页必须把信用、样本与经验拆成三张收益卡"
+	)
+	assert(
+		summary_view.get_node_or_null("Margin/VBox/Contract") != null
+		and summary_view.get_node_or_null("Margin/VBox/RunSummary") != null
+		and summary_view.get_node_or_null("Margin/VBox/Notice") != null,
+		"结算页必须保留合同、本局纪要与下一步三段回顾"
+	)
+	summary_view.free()
 	assert(early_no_gear_extraction_is_valid(), "标准难度必须允许无装备完成撤离")
 	print("TEST: 仓库、装备耐久、元精、支援与幂等局外结算通过")
 

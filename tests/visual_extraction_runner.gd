@@ -4,6 +4,7 @@ extends Node
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionMetaProfileScript := preload("res://src/logic/extraction/meta_profile.gd")
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
+const ExtractionCargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const VISUAL_RUN_TIMEOUT_SECONDS := 15.0
 
 var screen_id := "map"
@@ -1624,6 +1625,44 @@ func _build_screen(target: String) -> Node:
 			state.extraction["method"] = "" if failed else "stable"
 			state.world_tick = 24
 			state.contract["completed"] = not failed
+			if interaction_state == "loaded":
+				state.inventory["local_gold"] = 64
+				state.contract = {
+					"id": "mx_contract_samples",
+					"completed": true,
+					"reward": Config.contracts["mx_contract_samples"].get(
+						"reward", {}
+					).duplicate(true),
+				}
+				for reward in [
+					{
+						"catalog": "samples",
+						"content_id": "mx_meme_sample",
+						"name": "模因样本",
+						"quantity": 3,
+						"stack_limit": 3,
+						"slots": 1,
+						"value": 18,
+					},
+					{
+						"catalog": "equipment",
+						"content_id": "mx_buffer_vest",
+						"name": "缓冲护衣",
+						"slots": 1,
+						"value": 60,
+					},
+					{
+						"catalog": "pets",
+						"content_id": "mx_pet_path_moth",
+						"name": "寻径蛾核心",
+						"slots": 2,
+						"value": 90,
+					},
+				]:
+					_visual_assert(
+						bool(ExtractionCargoSystemScript.add_reward(state, reward).get("added", false)),
+						"满载结算视觉样本必须成功写入货物"
+					)
 			if failed:
 				state.inventory["run_metrics"]["battles_started"] = 1
 				state.inventory["run_metrics"]["last_battle_enemy_id"] = "mx_cache_hound"
@@ -2101,7 +2140,50 @@ func _validate_layout(screen: Node) -> void:
 	elif screen_id == "summary":
 		var notice := screen.get_node_or_null("Margin/VBox/Notice") as Label
 		var continue_button := screen.get_node_or_null("Margin/VBox/Actions/ContinueButton") as Button
+		var armory_button := screen.get_node_or_null("Margin/VBox/Actions/ArmoryButton") as Button
+		var gain_tiles := screen.get_node_or_null("Margin/VBox/GainPanel/Margin/VBox/Tiles") as HBoxContainer
+		var contract_band := screen.get_node_or_null("Margin/VBox/Contract") as Label
+		var run_band := screen.get_node_or_null("Margin/VBox/RunSummary") as Label
+		var summary_content := screen.get_node_or_null("Margin/VBox") as VBoxContainer
+		_visual_assert(
+			summary_content != null
+			and summary_content.get_global_rect().position.x >= 31.0
+			and summary_content.get_global_rect().end.x <= screen.size.x - 31.0
+			and summary_content.size.x <= 1181.0,
+			"结算报告在4:3和超宽屏中必须保持安全边距与最大阅读宽度"
+		)
+		_visual_assert(gain_tiles != null and gain_tiles.get_child_count() == 3, "远征结算必须把信用、样本与经验拆成三张可扫读收益卡")
+		if gain_tiles != null:
+			for tile in gain_tiles.get_children():
+				var value_label := tile.get_node_or_null("Margin/VBox/Value") as Label
+				_visual_assert(
+					value_label != null and value_label.get_theme_font_size("font_size") >= 24,
+					"局外收益增量必须成为结算页第一视觉层级"
+				)
+		_visual_assert(not screen.run_label.text.begins_with("Run ") and "档案" in screen.run_label.text, "结算页不得把内部Run字段直接作为玩家主信息")
+		if interaction_state == "loaded":
+			_visual_assert(screen.cargo_label.get_line_count() >= 3, "满载结算必须逐项显示带出货物")
+			_visual_assert(screen.gear_label.get_line_count() >= 3, "满载结算必须同时显示装备、蓝图与元精更新")
+			_visual_assert(
+				screen.cargo_label.get_global_rect().end.y
+					<= screen.cargo_label.get_parent().get_global_rect().end.y
+				and screen.gear_label.get_global_rect().end.y
+					<= screen.gear_label.get_parent().get_global_rect().end.y,
+				"满载结算多行内容不得溢出回顾卡"
+			)
+		else:
+			_visual_assert(screen.cargo_label.get_line_count() >= 2 and "下局" in screen.cargo_label.text, "空货舱结算必须解释结果并给出下一局行动建议")
+			_visual_assert(screen.gear_label.get_line_count() >= 2, "空装备结算必须使用完整空状态而不是一行占据大面板")
+		_visual_assert(contract_band != null and contract_band.get_theme_font_size("font_size") >= 14, "合同结果必须成为独立可扫读状态带")
+		_visual_assert(run_band != null and run_band.get_line_count() >= 3, "本局纪要必须按路线、战斗与构筑拆成三行")
 		_visual_assert(notice != null and "下一步" in notice.text, "远征结算必须明确告诉玩家下一步")
+		_visual_assert(notice != null and notice.get_theme_font_size("font_size") >= 14, "结算页下一步指引不得使用次要小字")
+		_visual_assert(
+			armory_button != null
+			and armory_button.focus_neighbor_right == continue_button.get_path()
+			and continue_button.focus_neighbor_left == armory_button.get_path(),
+			"结算页两个后续动作必须支持显式横向焦点导航"
+		)
 		if interaction_state == "failure":
 			_visual_assert("失联原因" in notice.text and "仓检犬" in notice.text, "战败结算必须显示可读的具体失败对象")
 			_visual_assert(continue_button != null and "再试一次" in continue_button.text, "战败后必须提供明确快速重试入口")
