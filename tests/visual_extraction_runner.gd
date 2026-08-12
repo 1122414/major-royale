@@ -1273,8 +1273,26 @@ func _apply_interaction_state(screen: Node) -> void:
 		var timing_label: Label = screen.get_node_or_null(
 			"InteractionPanel/Margin/VBox/HeaderMeta/Timing"
 		) as Label
+		var journey_step_1 := screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/JourneyRail/Step1"
+		) as Label
+		var journey_step_2 := screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/JourneyRail/Step2"
+		) as Label
+		var journey_step_3 := screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/JourneyRail/Step3"
+		) as Label
 		_visual_assert(context_label != null, "节点行动档案必须固定显示节点类别")
 		_visual_assert(timing_label != null, "节点行动档案必须固定显示 Tick 规则")
+		_visual_assert(
+			journey_step_1 != null
+			and journey_step_2 != null
+			and journey_step_3 != null
+			and journey_step_1.text.begins_with("01")
+			and journey_step_2.text.begins_with("02")
+			and journey_step_3.text.begins_with("03"),
+			"所有节点行动必须共享01抵达、02处理、03返回的三步轨"
+		)
 		if context_label != null and timing_label != null:
 			_visual_assert(not context_label.text.is_empty(), "节点类别不得留空")
 			_visual_assert("Tick" in timing_label.text, "行动档案首屏必须直接说明是否推进 Tick")
@@ -1285,16 +1303,19 @@ func _apply_interaction_state(screen: Node) -> void:
 				_visual_assert(screen.interaction_panel.size.y <= 550.0, "双选项事件不得继续占用600px高的通用弹窗")
 				_visual_assert(screen.interaction_actions_grid.columns == 2, "事件方案必须并排比较")
 				_visual_assert("方案 A" in screen.interaction_buttons[0].text, "事件选项必须使用稳定A/B标签")
+				_visual_assert(journey_step_2 != null and journey_step_3 != null and "选择方案" in journey_step_2.text and "返回路线" in journey_step_3.text, "事件三步轨必须解释选择后返回路线")
 			"node_safe_house":
 				_visual_assert(context_label.text == "节点服务 / 安全屋", "安全屋行动档案必须使用稳定类别语法")
 				_visual_assert("三选一" in timing_label.text, "安全屋必须说明服务互斥")
 				_visual_assert(screen.interaction_panel.size.y <= 440.0, "三选一安全屋必须使用紧凑服务档案")
 				_visual_assert(screen.interaction_actions_grid.columns == 3, "安全屋三项服务必须同屏横向比较")
+				_visual_assert(journey_step_2 != null and journey_step_3 != null and "选择服务" in journey_step_2.text and "返回路线" in journey_step_3.text, "安全屋三步轨必须解释服务互斥与返回路线")
 			"node_shop":
 				_visual_assert(context_label.text == "物资交易 / 游商终端", "商店行动档案必须使用稳定类别语法")
 				_visual_assert("金币 64" in timing_label.text, "商店首屏必须常驻当前余额")
-				_visual_assert(screen.interaction_panel.size.y <= 520.0, "六项商店库存不得留下无用途的底部空区")
+				_visual_assert(screen.interaction_panel.size.y <= 530.0, "六项商店库存与三步轨不得留下无用途的底部空区")
 				_visual_assert(screen.interaction_actions_grid.columns == 3, "商店六项库存必须形成三列两行")
+				_visual_assert(journey_step_2 != null and journey_step_3 != null and "浏览购买" in journey_step_2.text and "离开终端" in journey_step_3.text, "商店三步轨必须解释可连续购买与离开动作")
 	elif interaction_state == "reward_choice" and screen_id == "map":
 		var player_coord: Array = GameState.extraction_run_state.player.get("coord", [])
 		GameState.extraction_run_state.inventory["pending_reward_choices"] = {
@@ -1335,6 +1356,19 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.interaction_actions_grid.columns == 3, "三选一奖励必须在同一行横向比较")
 		_visual_assert(screen.interaction_context.text == "战利结算 / 强制三选一", "战后奖励必须使用稳定结算类别")
 		_visual_assert(screen.interaction_timing.text == "选择不推进 Tick", "战后奖励必须公开选择不会推进世界")
+		var reward_step_2 := screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/JourneyRail/Step2"
+		) as Label
+		var reward_step_3 := screen.get_node_or_null(
+			"InteractionPanel/Margin/VBox/JourneyRail/Step3"
+		) as Label
+		_visual_assert(
+			reward_step_2 != null
+			and "必选" in reward_step_2.text
+			and reward_step_3 != null
+			and "自动回图" in reward_step_3.text,
+			"强制奖励三步轨必须说明必选规则与选择后的自动回图"
+		)
 		_visual_assert(not screen.interaction_close_button.visible, "强制三选一不得出现伪装成第四项的关闭按钮")
 		_visual_assert(screen.interaction_scrim.visible, "强制奖励面板必须阻断背景地图点击")
 		_visual_assert(
@@ -1349,6 +1383,12 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.interaction_buttons[2].icon != null, "装备奖励必须显示真实装备图像")
 		_visual_assert("✦ 遗物" in screen.interaction_buttons[1].text, "无独立图片的遗物必须使用稳定类型字形")
 		_visual_assert("商品价格 -4" in screen.interaction_buttons[1].text, "遗物奖励必须公开真实规则效果")
+		for reward_button_index in 3:
+			var reward_focus_button := screen.interaction_buttons[reward_button_index] as Button
+			_visual_assert(
+				reward_focus_button.focus_neighbor_bottom != screen.interaction_close_button.get_path(),
+				"强制奖励最后一排焦点不得落入不可见关闭按钮"
+			)
 		var cancel_event := InputEventAction.new()
 		cancel_event.action = "ui_cancel"
 		cancel_event.pressed = true

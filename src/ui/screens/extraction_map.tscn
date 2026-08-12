@@ -617,13 +617,13 @@ grow_vertical = 2
 [node name="Margin" type="MarginContainer" parent="InteractionPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="InteractionPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="HeaderMeta" type="HBoxContainer" parent="InteractionPanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 18)
@@ -643,6 +643,51 @@ theme_override_colors/font_color = Color(0.94, 0.72, 0.3, 1)
 theme_override_font_sizes/font_size = 12
 text = "不推进 Tick"
 horizontal_alignment = 2
+
+[node name="JourneyRail" type="HBoxContainer" parent="InteractionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Step1" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "01 抵达节点 ✓"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Arrow1" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37, 0.52, 0.56, 1)
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step2" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "02 选择行动"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Arrow2" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37, 0.52, 0.56, 1)
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step3" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "03 返回路线"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Title" type="Label" parent="InteractionPanel/Margin/VBox"]
 layout_mode = 2

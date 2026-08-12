@@ -1434,6 +1434,11 @@ func _test_extraction_map_scene() -> void:
 	scene._refresh_movement_buttons()
 	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
 	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
+	assert(
+		"选择方案" in scene.interaction_journey_steps[1].text
+		and "返回路线" in scene.interaction_journey_steps[2].text,
+		"事件节点必须通过三步轨解释当前决策与返回路线"
+	)
 	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
 	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
 	scene.interaction_panel.visible = false
@@ -1498,7 +1503,12 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.interaction_context.text == "节点服务 / 安全屋", "安全屋行动档案必须固定显示节点类别")
 	assert("不推进 Tick" in scene.interaction_timing.text, "安全屋行动档案首屏必须公开 Tick 规则")
 	assert(scene.interaction_actions_grid.columns == 3, "安全屋三项互斥服务必须同屏横向比较")
-	assert(scene.interaction_panel.size.y <= 440.0, "安全屋不得继续使用600px高的通用弹窗")
+	assert(scene.interaction_panel.size.y <= 450.0, "安全屋三步轨不得退回600px高的通用弹窗")
+	assert(
+		"选择服务" in scene.interaction_journey_steps[1].text
+		and "返回路线" in scene.interaction_journey_steps[2].text,
+		"安全屋必须通过三步轨解释互斥服务与返回路线"
+	)
 	assert("40 → 58 / 72" in scene.interaction_buttons[safe_house_heal_index].text, "安全屋服务必须预览生命结算前后值")
 	assert(scene.interaction_buttons[1].disabled, "满 AP 且无过载时不得允许浪费安全屋充能")
 	assert(scene.interaction_buttons[2].disabled, "部署进度为0时不得允许浪费安全屋干扰")
@@ -1522,6 +1532,11 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.interaction_context.text == "物资交易 / 游商终端", "商店行动档案必须固定显示交易类别")
 	assert(scene.interaction_timing.text == "金币 20 · 不推进 Tick", "商店首屏必须同时显示余额与 Tick 规则")
 	assert(scene.interaction_actions_grid.columns == 3, "六项商店库存必须形成三列两行")
+	assert(
+		"浏览购买" in scene.interaction_journey_steps[1].text
+		and "离开终端" in scene.interaction_journey_steps[2].text,
+		"商店必须通过三步轨解释连续购买与离开动作"
+	)
 	var affordable_shop_actions := 0
 	var unaffordable_shop_actions := 0
 	for shop_button in scene.interaction_buttons:
@@ -1534,6 +1549,30 @@ func _test_extraction_map_scene() -> void:
 			affordable_shop_actions += 1
 	assert(affordable_shop_actions > 0 and unaffordable_shop_actions > 0, "低余额商店必须区分可买与不可买商品")
 	scene._close_interaction()
+	state.inventory["pending_reward_choices"] = {
+		"source_id": "focus-trap-reward",
+		"source_kind": "battle",
+		"coord": state.player.get("coord", []).duplicate(),
+		"choices": [
+			{"id": "focus-gold-1", "kind": "gold", "name": "代币一", "value": 4},
+			{"id": "focus-gold-2", "kind": "gold", "name": "代币二", "value": 5},
+			{"id": "focus-gold-3", "kind": "gold", "name": "代币三", "value": 6},
+		],
+	}
+	scene._show_reward_choices()
+	assert(
+		"必选" in scene.interaction_journey_steps[1].text
+		and "自动回图" in scene.interaction_journey_steps[2].text,
+		"强制奖励必须通过三步轨解释必选规则与完成去向"
+	)
+	for raw_reward_button in scene.interaction_buttons.slice(0, 3):
+		var reward_button := raw_reward_button as Button
+		assert(
+			reward_button.focus_neighbor_bottom != scene.interaction_close_button.get_path(),
+			"强制奖励焦点不得落入不可见关闭按钮"
+		)
+	scene._close_interaction()
+	state.inventory["pending_reward_choices"] = {}
 	var start_coords: Array[Array] = state.board.get_coords_by_node_type("start")
 	assert(start_coords.size() == 1, "地图状态必须保留唯一投放点")
 	var start_coord: Array = start_coords[0].duplicate()

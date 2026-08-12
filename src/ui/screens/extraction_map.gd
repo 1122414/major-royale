@@ -89,6 +89,11 @@ const QUIET_ACTION_RECEIPT_DELAY_SECONDS := 0.24
 @onready var interaction_scrim: ColorRect = $InteractionScrim
 @onready var interaction_context: Label = $InteractionPanel/Margin/VBox/HeaderMeta/Context
 @onready var interaction_timing: Label = $InteractionPanel/Margin/VBox/HeaderMeta/Timing
+@onready var interaction_journey_steps: Array[Label] = [
+	$InteractionPanel/Margin/VBox/JourneyRail/Step1,
+	$InteractionPanel/Margin/VBox/JourneyRail/Step2,
+	$InteractionPanel/Margin/VBox/JourneyRail/Step3,
+]
 @onready var interaction_title: Label = $InteractionPanel/Margin/VBox/Title
 @onready var interaction_art: TextureRect = $InteractionPanel/Margin/VBox/EventArt
 @onready var interaction_detail: Label = $InteractionPanel/Margin/VBox/Detail
@@ -3129,6 +3134,7 @@ func _open_current_node() -> void:
 					"event"
 				)
 				_set_interaction_header("异常事件 / 风险决策", "选择不额外推进 Tick")
+				_set_interaction_journey("抵达事件", "选择方案（可稍后）", "返回路线")
 				interaction_close_button.text = "返回地图 · 保留事件"
 		"teleport":
 			var target := NodeEconomyScript.get_teleport_target(state, coord)
@@ -3202,6 +3208,7 @@ func _show_safe_house_actions(cell: Dictionary) -> void:
 		detail += "\n货物栏中没有可换装的新装备。"
 	_show_interaction("安全屋", detail, actions, null, "service")
 	_set_interaction_header("节点服务 / 安全屋", "三选一 · 不推进 Tick")
+	_set_interaction_journey("抵达安全屋", "选择服务（三选一）", "返回路线")
 	interaction_close_button.text = "返回地图 · 保留服务"
 
 
@@ -3287,6 +3294,7 @@ func _show_shop() -> void:
 		"shop"
 	)
 	_set_interaction_header("物资交易 / 游商终端", "金币 %d · 不推进 Tick" % current_gold)
+	_set_interaction_journey("抵达终端", "浏览购买（可连续）", "离开终端")
 	interaction_close_button.text = "离开终端 · 不推进 Tick"
 
 
@@ -3391,6 +3399,17 @@ func _show_extraction_actions(site: Dictionary) -> void:
 	_set_interaction_header(
 		"撤离协议 / 三步流程",
 		"本次 +0 Tick" if status == "awaiting_confirmation" else "本次 +1 Tick"
+	)
+	_set_interaction_journey(
+		"抵达信标",
+		(
+			"确认带出"
+			if status == "awaiting_confirmation"
+			else "处理撤离受阻"
+			if status == "contested"
+			else "推进撤离"
+		),
+		"进入结算" if status == "awaiting_confirmation" else "返回路线"
 	)
 	interaction_close_button.text = "返回地图（不推进 Tick）"
 
@@ -3506,6 +3525,8 @@ func _show_cargo_resolution() -> void:
 		],
 		actions
 	)
+	_set_interaction_header("货舱整理 / 空间抉择", "选择不推进 Tick")
+	_set_interaction_journey("发现货物", "替换或放弃", "继续路线")
 
 
 func _show_reward_choices() -> void:
@@ -3560,6 +3581,7 @@ func _show_reward_choices() -> void:
 		"reward"
 	)
 	_set_interaction_header("战利结算 / 强制三选一", "选择不推进 Tick")
+	_set_interaction_journey("战斗完成", "选择 1 项（必选）", "自动回图")
 	interaction_close_button.disabled = true
 	interaction_close_button.text = "请选择一项奖励"
 
@@ -3573,6 +3595,7 @@ func _show_interaction(
 ) -> void:
 	interaction_title.text = title
 	_set_interaction_header("节点行动 / 数据海", "不额外推进 Tick")
+	_set_interaction_journey("抵达节点", "选择行动", "返回路线")
 	interaction_art.texture = art_texture
 	interaction_art.visible = art_texture != null
 	interaction_detail.text = detail
@@ -3622,6 +3645,21 @@ func _set_interaction_header(context_text: String, timing_text: String) -> void:
 	interaction_timing.text = timing_text
 
 
+func _set_interaction_journey(step_1: String, step_2: String, step_3: String) -> void:
+	var labels: Array[String] = ["01 %s ✓" % step_1, "02 %s" % step_2, "03 %s" % step_3]
+	var colors: Array[Color] = [Color("#66d6d1"), Color("#f0be55"), Color("#72878d")]
+	for index in interaction_journey_steps.size():
+		var label := interaction_journey_steps[index]
+		label.text = labels[index]
+		label.add_theme_color_override("font_color", colors[index])
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(colors[index], 0.13 if index == 1 else 0.055)
+		style.border_width_bottom = 2 if index == 1 else 1
+		style.border_color = Color(colors[index], 0.9 if index == 1 else 0.34)
+		style.set_corner_radius_all(2)
+		label.add_theme_stylebox_override("normal", style)
+
+
 func _configure_interaction_layout(layout_mode: String) -> void:
 	var is_reward_choice := layout_mode == "reward"
 	var is_extraction := layout_mode == "extraction"
@@ -3630,37 +3668,37 @@ func _configure_interaction_layout(layout_mode: String) -> void:
 	var is_shop := layout_mode == "shop"
 	var action_count := interaction_actions.size()
 	var panel_size := (
-		Vector2(800.0, 400.0)
+		Vector2(800.0, 416.0)
 		if action_count <= 2
-		else Vector2(860.0, 470.0)
+		else Vector2(860.0, 486.0)
 		if action_count <= 4
-		else Vector2(920.0, 600.0)
+		else Vector2(920.0, 612.0)
 	)
 	var columns := 2
 	var button_size := Vector2(350.0, 84.0) if action_count <= 2 else Vector2(380.0, 84.0)
 	var detail_height := 60.0 if action_count <= 2 else 70.0
 	match layout_mode:
 		"extraction":
-			panel_size = Vector2(780.0, 440.0)
+			panel_size = Vector2(780.0, 452.0)
 			button_size = Vector2(350.0, 88.0)
 			detail_height = 96.0
 		"reward":
-			panel_size = Vector2(920.0, 420.0)
+			panel_size = Vector2(920.0, 438.0)
 			columns = 3
 			button_size = Vector2(270.0, 150.0)
 			detail_height = 54.0
 		"event":
-			panel_size = Vector2(920.0, 530.0)
+			panel_size = Vector2(920.0, 545.0)
 			columns = 2
 			button_size = Vector2(400.0, 82.0)
 			detail_height = 54.0
 		"service":
-			panel_size = Vector2(840.0, 420.0)
+			panel_size = Vector2(840.0, 438.0)
 			columns = 3
 			button_size = Vector2(240.0, 112.0)
 			detail_height = 62.0
 		"shop":
-			panel_size = Vector2(920.0, 510.0)
+			panel_size = Vector2(920.0, 525.0)
 			columns = 3
 			button_size = Vector2(270.0, 104.0)
 			detail_height = 54.0
@@ -3696,6 +3734,12 @@ func _configure_interaction_layout(layout_mode: String) -> void:
 
 func _wire_interaction_focus() -> void:
 	var focusable: Array[Button] = []
+	interaction_close_button.focus_neighbor_left = NodePath()
+	interaction_close_button.focus_neighbor_right = NodePath()
+	interaction_close_button.focus_neighbor_top = NodePath()
+	interaction_close_button.focus_neighbor_bottom = NodePath()
+	interaction_close_button.focus_next = NodePath()
+	interaction_close_button.focus_previous = NodePath()
 	for button in interaction_buttons:
 		button.focus_neighbor_left = NodePath()
 		button.focus_neighbor_right = NodePath()
@@ -3708,6 +3752,7 @@ func _wire_interaction_focus() -> void:
 	if focusable.is_empty():
 		return
 	var column_count := maxi(1, interaction_actions_grid.columns)
+	var can_close := interaction_close_button.visible and not interaction_close_button.disabled
 	for index in focusable.size():
 		var button := focusable[index]
 		var previous := focusable[(index - 1 + focusable.size()) % focusable.size()]
@@ -3719,12 +3764,13 @@ func _wire_interaction_focus() -> void:
 		button.focus_neighbor_left = focusable[maxi(row_start, index - 1)].get_path()
 		button.focus_neighbor_right = focusable[mini(row_end, index + 1)].get_path()
 		button.focus_neighbor_top = focusable[maxi(0, index - column_count)].get_path()
-		button.focus_neighbor_bottom = (
-			focusable[index + column_count].get_path()
-			if index + column_count < focusable.size()
-			else interaction_close_button.get_path()
-		)
-	if interaction_close_button.visible and not interaction_close_button.disabled:
+		if index + column_count < focusable.size():
+			button.focus_neighbor_bottom = focusable[index + column_count].get_path()
+		elif can_close:
+			button.focus_neighbor_bottom = interaction_close_button.get_path()
+		else:
+			button.focus_neighbor_bottom = button.get_path()
+	if can_close:
 		interaction_close_button.focus_previous = focusable.back().get_path()
 		interaction_close_button.focus_next = focusable.front().get_path()
 		interaction_close_button.focus_neighbor_top = focusable.back().get_path()
