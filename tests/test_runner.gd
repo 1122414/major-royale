@@ -942,6 +942,7 @@ func _test_extraction_map_scene() -> void:
 	)
 	board_view._refresh_displayed_coord_keys()
 	var remote_unknown_count := 0
+	var remote_route_landmark_count := 0
 	var remote_unknown_probe: Array = []
 	for cell in state.board.cells:
 		var remote_coord: Array = cell.get("coord", [])
@@ -954,11 +955,27 @@ func _test_extraction_map_scene() -> void:
 		remote_unknown_count += 1
 		if remote_unknown_probe.is_empty():
 			remote_unknown_probe = remote_coord.duplicate()
-		assert(board_view._node_visual_radius(remote_coord) <= 9.0, "远端未知节点不得继续使用主节点尺寸")
-		assert(board_view._unknown_node_visual_alpha(remote_coord) <= 0.3, "远端未知节点必须退到环境层")
-		assert(board_view._unknown_node_glyph(remote_coord) == "·", "远端未知节点必须使用点状信号而不是完整问号")
+		var remote_route_landmark: bool = "macro_route" in cell.get("terrain_tags", [])
+		if remote_route_landmark:
+			remote_route_landmark_count += 1
+			assert(
+				board_view._node_visual_radius(remote_coord) >= 10.0
+				and board_view._node_visual_radius(remote_coord) <= 12.0,
+				"远端主路线地标必须保留弱于近域节点的小号轮廓"
+			)
+			assert(
+				board_view._unknown_node_visual_alpha(remote_coord) >= 0.34
+				and board_view._unknown_node_visual_alpha(remote_coord) <= 0.46,
+				"远端主路线地标必须可辨识但不得抢过当前候选"
+			)
+			assert(board_view._unknown_node_glyph(remote_coord) == "?", "远端主路线必须保持未知节点语义")
+		else:
+			assert(board_view._node_visual_radius(remote_coord) <= 9.0, "普通远端未知节点不得继续使用主节点尺寸")
+			assert(board_view._unknown_node_visual_alpha(remote_coord) <= 0.3, "普通远端未知节点必须退到环境层")
+			assert(board_view._unknown_node_glyph(remote_coord) == "·", "普通远端未知节点必须使用点状环境信号")
 		assert(board_view._node_hit_radius(remote_coord) <= 15.0, "远端小节点不得保留覆盖大片空白的隐形热区")
 	assert(remote_unknown_count >= 6, "默认地图必须存在足够远端未知节点验证层级降噪")
+	assert(remote_route_landmark_count >= 3, "默认地图必须存在足够远端主路线问号形成可读骨架")
 	var remote_probe_position: Vector2 = board_view._coord_to_position(remote_unknown_probe)
 	board_view._hovered_coord = remote_unknown_probe.duplicate()
 	assert(board_view._unknown_node_attention_tier(remote_unknown_probe) == "primary", "悬停远端信号必须恢复完整交互层")

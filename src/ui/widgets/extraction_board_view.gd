@@ -38,12 +38,14 @@ const LAYOUT_EDGE_MAX := 0.98
 const LAYOUT_FOCAL_POINT := Vector2(0.5, 0.54)
 const NODE_RADIUS_UNKNOWN := 14.5
 const NODE_RADIUS_CONTEXT_UNKNOWN := 11.0
+const NODE_RADIUS_REMOTE_ROUTE_UNKNOWN := 11.0
 const NODE_RADIUS_REMOTE_UNKNOWN := 8.0
 const NODE_RADIUS_REVEALED := 18.0
 const NODE_RADIUS_EMPHASIZED := 21.0
 const UNKNOWN_CONTEXT_GRID_DISTANCE := 3
 const UNKNOWN_ALPHA_PRIMARY := 0.9
 const UNKNOWN_ALPHA_CONTEXT := 0.56
+const UNKNOWN_ALPHA_REMOTE_ROUTE := 0.4
 const UNKNOWN_ALPHA_REMOTE := 0.24
 const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
 const COLOR_LINK_HIDDEN := Color("#7896a2")
@@ -718,7 +720,7 @@ func _draw_mobility_legend() -> void:
 
 
 func _mobility_legend_text() -> String:
-	return "A—C 优先 · 小点为远端信号 · 灰线固定 · 红棋随 Tick 行动"
+	return "A—C 优先 · ?远端主线 · 小点侧路 · 灰线固定 · 红棋随 Tick 行动"
 
 
 func _refresh_displayed_coord_keys() -> void:
@@ -1266,10 +1268,12 @@ func _draw_cells() -> void:
 				true
 			)
 			var unknown_glyph := _unknown_node_glyph(coord)
-			if unknown_tier == "remote":
+			if unknown_tier == "remote" and unknown_glyph == "·":
 				draw_circle(position, 1.45, Color("#c2bdcf", 0.46))
 			else:
-				var glyph_size := 14 if unknown_tier == "primary" else 12
+				var glyph_size := 14 if unknown_tier == "primary" else (
+					11 if unknown_tier == "remote" else 12
+				)
 				var question_size := ThemeDB.fallback_font.get_string_size(
 					unknown_glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size
 				)
@@ -1451,11 +1455,26 @@ func _unknown_node_visual_alpha(coord: Array) -> float:
 	match _unknown_node_attention_tier(coord):
 		"primary": return UNKNOWN_ALPHA_PRIMARY
 		"context": return UNKNOWN_ALPHA_CONTEXT
+		"remote":
+			return UNKNOWN_ALPHA_REMOTE_ROUTE if _is_remote_route_landmark(coord) else UNKNOWN_ALPHA_REMOTE
 	return UNKNOWN_ALPHA_REMOTE
 
 
 func _unknown_node_glyph(coord: Array) -> String:
-	return "·" if _unknown_node_attention_tier(coord) == "remote" else _unresolved_node_glyph()
+	if _unknown_node_attention_tier(coord) != "remote" or _is_remote_route_landmark(coord):
+		return _unresolved_node_glyph()
+	return "·"
+
+
+func _is_remote_route_landmark(coord: Array) -> bool:
+	if board == null or coord.size() != 2:
+		return false
+	var cell: Dictionary = board.get_cell(coord)
+	return (
+		not bool(cell.get("revealed", false))
+		and _unknown_node_attention_tier(coord) == "remote"
+		and "macro_route" in cell.get("terrain_tags", [])
+	)
 
 
 func _node_visual_radius(coord: Array) -> float:
@@ -1465,7 +1484,12 @@ func _node_visual_radius(coord: Array) -> float:
 	if not bool(cell.get("revealed", false)):
 		match _unknown_node_attention_tier(coord):
 			"context": return NODE_RADIUS_CONTEXT_UNKNOWN
-			"remote": return NODE_RADIUS_REMOTE_UNKNOWN
+			"remote":
+				return (
+					NODE_RADIUS_REMOTE_ROUTE_UNKNOWN
+					if _is_remote_route_landmark(coord)
+					else NODE_RADIUS_REMOTE_UNKNOWN
+				)
 	return _cell_visual_radius(cell, coord == cursor_coord)
 
 

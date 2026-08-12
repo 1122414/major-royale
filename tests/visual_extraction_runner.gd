@@ -946,6 +946,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			"路线比较不得被底部主操作遮挡"
 		)
 		var remote_unknown_count := 0
+		var remote_route_landmark_count := 0
 		for cell in GameState.extraction_run_state.board.cells:
 			var remote_coord: Array = cell.get("coord", [])
 			if (
@@ -957,17 +958,30 @@ func _apply_interaction_state(screen: Node) -> void:
 			):
 				continue
 			remote_unknown_count += 1
-			_visual_assert(
-				board._node_visual_radius(remote_coord) <= 9.0
-				and board._unknown_node_visual_alpha(remote_coord) <= 0.3
-				and board._unknown_node_glyph(remote_coord) == "·",
-				"远端未知节点必须缩小、降透明并改为点状环境信号"
-			)
+			var remote_route_landmark: bool = "macro_route" in cell.get("terrain_tags", [])
+			if remote_route_landmark:
+				remote_route_landmark_count += 1
+				_visual_assert(
+					board._node_visual_radius(remote_coord) >= 10.0
+					and board._node_visual_radius(remote_coord) <= 12.0
+					and board._unknown_node_visual_alpha(remote_coord) >= 0.34
+					and board._unknown_node_visual_alpha(remote_coord) <= 0.46
+					and board._unknown_node_glyph(remote_coord) == "?",
+					"远端主路线必须保留低权重小号问号，形成可读路线骨架"
+				)
+			else:
+				_visual_assert(
+					board._node_visual_radius(remote_coord) <= 9.0
+					and board._unknown_node_visual_alpha(remote_coord) <= 0.3
+					and board._unknown_node_glyph(remote_coord) == "·",
+					"普通远端未知节点必须缩小、降透明并改为点状环境信号"
+				)
 			_visual_assert(
 				board._node_hit_radius(remote_coord) <= 15.0,
 				"远端环境信号不得保留大面积隐形点击热区"
 			)
 		_visual_assert(remote_unknown_count >= 6, "复杂选路画面必须覆盖至少六个远端环境信号")
+		_visual_assert(remote_route_landmark_count >= 3, "复杂选路画面必须存在足够远端主路线问号形成路线骨架")
 		for focus_index in screen.focus_route_coords.size():
 			_visual_assert(
 				board.focus_candidate_label(screen.focus_route_coords[focus_index])
