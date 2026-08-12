@@ -203,11 +203,13 @@ var dossier_route_to: Label = null
 var dossier_route_comparison: Label = null
 var dossier_route_panel: PanelContainer = null
 var route_shortlist_panel: PanelContainer = null
+var route_shortlist_heading: Label = null
 var route_shortlist_buttons: Array[Button] = []
 var route_shortlist_badges: Array[Label] = []
 var route_shortlist_titles: Array[Label] = []
 var route_shortlist_details: Array[Label] = []
 var route_shortlist_risks: Array[Label] = []
+var route_shortlist_roles: Array[String] = []
 var dossier_coord: Array = []
 var dossier_known := false
 var focus_route_coords: Array[Array] = []
@@ -689,10 +691,10 @@ func _build_route_shortlist(parent: VBoxContainer, compact_layout: bool) -> void
 	shortlist_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shortlist_column.add_theme_constant_override("separation", 4)
 	route_shortlist_panel.add_child(shortlist_column)
-	var shortlist_heading := _dossier_label("优先路线 · 单击一行查看完整档案", 12, Color("#30474e"))
-	shortlist_heading.custom_minimum_size = Vector2(0, 18)
-	shortlist_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shortlist_column.add_child(shortlist_heading)
+	route_shortlist_heading = _dossier_label("候选取舍：等待路线", 12, Color("#30474e"))
+	route_shortlist_heading.custom_minimum_size = Vector2(0, 18)
+	route_shortlist_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shortlist_column.add_child(route_shortlist_heading)
 	for shortlist_index in FOCUS_ROUTE_LIMIT:
 		var button := Button.new()
 		button.name = "Candidate%s" % ["A", "B", "C"][shortlist_index]
@@ -981,12 +983,12 @@ func _route_response_bucket(response: Dictionary) -> String:
 
 func _route_shortlist_risk_text(response: Dictionary, response_bucket: String) -> String:
 	var heading := str({
-		"clear": "安全",
-		"watch": "注意",
-		"danger": "危险",
-		"contact": "接战",
-		"unknown": "未知",
-	}.get(response_bucket, "安全"))
+		"clear": "○安全",
+		"watch": "△注意",
+		"danger": "◇危险",
+		"contact": "✣接战",
+		"unknown": "?未知",
+	}.get(response_bucket, "○安全"))
 	if response_bucket == "contact":
 		return "%s\n本步" % heading
 	if response_bucket == "unknown":
@@ -1004,7 +1006,7 @@ func _route_shortlist_risk_text(response: Dictionary, response_bucket: String) -
 		return "%s\n部署警报" % heading
 	var nearest_distance := int(response.get("nearest_distance", -1))
 	if nearest_distance >= 0:
-		return "%s\n距%d步" % [heading, nearest_distance]
+		return "%s\n敌距%d步" % [heading, nearest_distance]
 	var approaching_count := int(response.get("approaching_count", 0))
 	if approaching_count > 0:
 		return "%s\n%d枚逼近" % [heading, approaching_count]
@@ -1091,6 +1093,41 @@ func _route_candidate_role(coord: Array) -> String:
 	if node_type == "exit_candidate":
 		return "exit"
 	return node_type
+
+
+func _route_candidate_decision_role(coord: Array, response: Dictionary = {}) -> String:
+	if _route_response_bucket(response) == "contact":
+		return "接战"
+	var entity: Dictionary = state.board.get_entity_at(coord) if state != null else {}
+	var cell: Dictionary = state.board.get_cell(coord) if state != null else {}
+	var revealed := not cell.is_empty() and bool(cell.get("revealed", false))
+	if not entity.is_empty() and (not bool(entity.get("hidden", false)) or revealed):
+		return "接战"
+	if not revealed:
+		return "侦察"
+	return {
+		"loot": "收益",
+		"treasure": "收益",
+		"merchant": "补给",
+		"safe_house": "补给",
+		"upgrade": "强化",
+		"event": "事件",
+		"teleport": "跃迁",
+		"exit_candidate": "撤离",
+		"battle": "作战",
+		"elite": "作战",
+		"boss": "作战",
+		"empty": "推进",
+		"start": "推进",
+	}.get(str(cell.get("node_type", "empty")), "推进")
+
+
+func _focus_route_tradeoff_summary() -> String:
+	var parts: Array[String] = []
+	var labels := ["A", "B", "C"]
+	for index in mini(route_shortlist_roles.size(), focus_route_coords.size()):
+		parts.append("%s%s" % [labels[index], route_shortlist_roles[index]])
+	return " · ".join(parts)
 
 
 func _route_candidate_focus_score(preview: Dictionary) -> float:
@@ -2059,6 +2096,7 @@ func _refresh_route_shortlist() -> void:
 		var preview_coord: Array = preview.get("coord", [])
 		previews_by_key[state.board.coord_key(preview_coord)] = preview
 	var labels := ["A", "B", "C"]
+	route_shortlist_roles.clear()
 	for shortlist_index in route_shortlist_buttons.size():
 		var visible := shortlist_index < focus_route_coords.size()
 		route_shortlist_buttons[shortlist_index].visible = visible
@@ -2091,6 +2129,8 @@ func _refresh_route_shortlist() -> void:
 		var compact_outcome_name := outcome_name.replace(" + ", "+")
 		var response: Dictionary = preview.get("world_response", {})
 		var response_bucket := _route_response_bucket(response)
+		var decision_role := _route_candidate_decision_role(coord, response)
+		route_shortlist_roles.append(decision_role)
 		var palette := _world_response_palette(
 			"contact" if response_bucket == "contact" else response_bucket
 		)
@@ -2099,7 +2139,8 @@ func _refresh_route_shortlist() -> void:
 		route_shortlist_badges[shortlist_index].add_theme_stylebox_override(
 			"normal", _shortlist_badge_style(accent)
 		)
-		route_shortlist_titles[shortlist_index].text = "%s → %s" % [
+		route_shortlist_titles[shortlist_index].text = "%s｜%s → %s" % [
+			decision_role,
 			target_name,
 			compact_outcome_name,
 		]
@@ -2145,6 +2186,12 @@ func _refresh_route_shortlist() -> void:
 		route_shortlist_buttons[shortlist_index].add_theme_stylebox_override(
 			"focus", _shortlist_row_style(accent, true)
 		)
+	var tradeoff_summary := _focus_route_tradeoff_summary()
+	route_shortlist_heading.text = (
+		"候选取舍：%s" % tradeoff_summary
+		if not tradeoff_summary.is_empty()
+		else "候选取舍：等待路线"
+	)
 
 
 func _apply_dossier_content_mode() -> void:
@@ -2290,10 +2337,9 @@ func _refresh_objective_guide() -> void:
 	objective_step.text = "步骤 1/2"
 	var focus_range := _focus_candidate_range_text()
 	if not focus_route_coords.is_empty():
-		objective_title.text = (
-			"优先查看%s" % focus_range
-			if reachable_route_count > focus_route_coords.size()
-			else "从%s中选择" % focus_range
+		var tradeoff_summary := _focus_route_tradeoff_summary()
+		objective_title.text = "选择路线：%s" % (
+			tradeoff_summary if not tradeoff_summary.is_empty() else focus_range
 		)
 		objective_detail.text = (
 			"鼠标/方向键选择%s · 细青仍可选 · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")

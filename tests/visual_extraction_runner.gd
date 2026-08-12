@@ -882,12 +882,34 @@ func _apply_interaction_state(screen: Node) -> void:
 			board.reachable_coord_keys.size() > board.focus_reachable_coord_keys.size(),
 			"其余合法路线必须保留为次级可选状态"
 		)
-		_visual_assert(screen.objective_title.text.contains("候选A—C"), "中央步骤必须把三项重点候选对应到地图标签")
+		_visual_assert(
+			screen.objective_title.text.begins_with("选择路线：")
+			and "A" in screen.objective_title.text
+			and "B" in screen.objective_title.text
+			and "C" in screen.objective_title.text,
+			"中央步骤必须把三项重点候选对应为可扫读的取舍角色"
+		)
 		_visual_assert(screen.objective_detail.text.contains("细青仍可选"), "中央步骤必须说明次级节点并未被禁用")
 		_visual_assert(screen.dossier_route.text.contains("条可执行"), "等待态档案必须显示合法路线总数")
 		_visual_assert(screen.dossier_route_comparison.text.contains("候选A—C"), "等待态档案必须使用与地图相同的重点候选标签")
 		_visual_assert(screen.route_shortlist_panel.visible, "等待态右侧必须直接显示三条重点路线比较")
 		_visual_assert(screen.route_shortlist_buttons.size() == screen.FOCUS_ROUTE_LIMIT, "路线比较必须完整显示A—C三行")
+		var shortlist_heading := screen.route_shortlist_heading as Label
+		_visual_assert(
+			shortlist_heading != null
+			and shortlist_heading.text.begins_with("候选取舍：")
+			and "A" in shortlist_heading.text
+			and "B" in shortlist_heading.text
+			and "C" in shortlist_heading.text,
+			"路线比较标题必须直接概括A—C各自的决策角色"
+		)
+		_visual_assert(
+			screen.objective_title.text.begins_with("选择路线：")
+			and "A" in screen.objective_title.text
+			and "B" in screen.objective_title.text
+			and "C" in screen.objective_title.text,
+			"地图中央第一步必须直接显示A—C的取舍差异"
+		)
 		for shortlist_index in screen.FOCUS_ROUTE_LIMIT:
 			_visual_assert(
 				screen.route_shortlist_buttons[shortlist_index].visible
@@ -900,6 +922,16 @@ func _apply_interaction_state(screen: Node) -> void:
 				and "Tick" in screen.route_shortlist_details[shortlist_index].text
 				and not screen.route_shortlist_risks[shortlist_index].text.is_empty(),
 				"每条重点路线必须在一行内同时公开成本与敌方后果"
+			)
+			_visual_assert(
+				screen.route_shortlist_risks[shortlist_index].text.left(1)
+					in ["○", "△", "◇", "✣", "?"],
+				"路线风险必须使用形状和文字双重编码，不能只依赖颜色"
+			)
+			_visual_assert(
+				"距" not in screen.route_shortlist_risks[shortlist_index].text
+				or "敌距" in screen.route_shortlist_risks[shortlist_index].text,
+				"风险卡中的距离必须明确是敌距，不能被误读为目标距离"
 			)
 			_visual_assert(
 				screen.route_shortlist_buttons[shortlist_index].size.y >= 52.0

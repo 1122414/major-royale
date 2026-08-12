@@ -774,8 +774,11 @@ func _test_extraction_map_scene() -> void:
 	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
 		assert(scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT, "复杂选路必须收束为三个重点候选")
 		assert(
-			"候选A—C" in scene.objective_title.text,
-			"中央步骤必须把三个重点候选对应为地图标签A—C"
+			scene.objective_title.text.begins_with("选择路线：")
+			and "A" in scene.objective_title.text
+			and "B" in scene.objective_title.text
+			and "C" in scene.objective_title.text,
+			"中央步骤必须直接概括三个重点候选的取舍角色"
 		)
 		assert(
 			"候选A—C" in scene.dossier_route_comparison.text,
@@ -788,7 +791,25 @@ func _test_extraction_map_scene() -> void:
 		assert(scene._focus_candidate_range_text() == "候选A—B", "双路线只能显示A—B候选")
 		scene.focus_route_coords.assign(original_focus_routes)
 		assert(scene._focus_candidate_range_text() == "候选A—C", "三条重点路线必须显示A—C候选")
+		var decision_role_probe: Array = scene.focus_route_coords[0]
+		var decision_role_index: int = state.board.get_cell_index(decision_role_probe)
+		var original_role_type := str(state.board.cells[decision_role_index].get("node_type", "empty"))
+		var original_role_revealed := bool(state.board.cells[decision_role_index].get("revealed", false))
+		state.board.cells[decision_role_index]["revealed"] = true
+		state.board.cells[decision_role_index]["node_type"] = "teleport"
+		assert(scene._route_candidate_decision_role(decision_role_probe) == "跃迁", "跃迁节点不得被泛化为事件")
+		state.board.cells[decision_role_index]["node_type"] = "upgrade"
+		assert(scene._route_candidate_decision_role(decision_role_probe) == "强化", "升格节点不得被泛化为补给")
+		state.board.cells[decision_role_index]["node_type"] = original_role_type
+		state.board.cells[decision_role_index]["revealed"] = original_role_revealed
 		assert(scene.route_shortlist_panel.visible, "等待选择时右侧必须直接显示A—C路线比较")
+		assert(
+			scene.route_shortlist_heading.text.begins_with("候选取舍：")
+			and "A" in scene.route_shortlist_heading.text
+			and "B" in scene.route_shortlist_heading.text
+			and "C" in scene.route_shortlist_heading.text,
+			"路线比较标题必须概括A—C各自的决策角色"
+		)
 		assert(scene.route_shortlist_buttons.size() == scene.FOCUS_ROUTE_LIMIT, "路线比较必须一行对应一个重点候选")
 		for shortlist_index in scene.FOCUS_ROUTE_LIMIT:
 			assert(
@@ -811,25 +832,30 @@ func _test_extraction_map_scene() -> void:
 				"每条重点路线必须同屏公开敌方后果等级"
 			)
 			assert(
+				scene.route_shortlist_risks[shortlist_index].text.left(1)
+					in ["○", "△", "◇", "✣", "?"],
+				"路线风险必须同时使用形状和文字编码"
+			)
+			assert(
 				"\n" in scene.route_shortlist_risks[shortlist_index].text,
 				"每条重点路线必须把风险等级与具体原因拆成两行"
 			)
 		assert(
 			scene._route_shortlist_risk_text({"nearest_distance": 3}, "watch")
-				== "注意\n距3步",
+				== "△注意\n敌距3步",
 			"注意路线必须直接公开最近敌距"
 		)
 		assert(
 			scene._route_shortlist_risk_text({"stolen_count": 2}, "danger")
-				== "危险\n失去2份",
+				== "◇危险\n失去2份",
 			"危险路线必须优先公开物资损失"
 		)
 		assert(
-			scene._route_shortlist_risk_text({}, "contact") == "接战\n本步",
+			scene._route_shortlist_risk_text({}, "contact") == "✣接战\n本步",
 			"接战路线必须明确本步就会进入战斗"
 		)
 		assert(
-			scene._route_shortlist_risk_text({}, "unknown") == "未知\n需侦察",
+			scene._route_shortlist_risk_text({}, "unknown") == "?未知\n需侦察",
 			"未知路线必须说明需要侦察"
 		)
 		var player_before_shortlist: Array = state.player.get("coord", []).duplicate()
@@ -1457,7 +1483,13 @@ func _test_extraction_map_scene() -> void:
 		"棋盘重点高亮必须与流程层候选清单一致"
 	)
 	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
-		assert(scene.objective_title.text.contains("候选A—C"), "首次移动后必须先引导地图上的A—C候选")
+		assert(
+			scene.objective_title.text.begins_with("选择路线：")
+			and "A" in scene.objective_title.text
+			and "B" in scene.objective_title.text
+			and "C" in scene.objective_title.text,
+			"首次移动后必须先说明地图A—C候选的取舍角色"
+		)
 		assert(
 			scene.objective_detail.text.contains("细青仍可选"),
 			"降级显示的合法节点必须明确保持可选，不能伪装成禁用"
