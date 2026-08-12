@@ -109,6 +109,11 @@ func _build_selector() -> void:
 
 func _make_world_card(world: Resource, compact: bool = false) -> Control:
 	var card := PanelContainer.new()
+	card.name = (
+		"MemeExtractionCard"
+		if str(world.id) == "meme_extraction"
+		else "%sCard" % str(world.id).to_pascal_case()
+	)
 	card.custom_minimum_size = Vector2(300 if compact else 760, 210 if compact else 350)
 	card.tooltip_text = "%s\n%s" % [world.chapter_title, world.description]
 	var style := StyleBoxFlat.new()
@@ -131,12 +136,14 @@ func _make_world_card(world: Resource, compact: bool = false) -> Control:
 	shade.color = Color(0.005, 0.018, 0.03, 0.5)
 	card.add_child(shade)
 	var margin := MarginContainer.new()
+	margin.name = "Margin"
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_top", 14)
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_bottom", 14)
 	card.add_child(margin)
 	var column := VBoxContainer.new()
+	column.name = "VBox"
 	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
 	var spacer := Control.new()
@@ -165,17 +172,94 @@ func _make_world_card(world: Resource, compact: bool = false) -> Control:
 		features.add_theme_color_override("font_color", UIColors.TEXT_PRIMARY)
 		features.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(features)
+	var can_resume := (
+		str(world.id) == "meme_extraction"
+		and _has_resumable_extraction_run()
+	)
+	if can_resume:
+		var checkpoint_notice := Label.new()
+		checkpoint_notice.name = "CheckpointNotice"
+		checkpoint_notice.text = _extraction_checkpoint_text()
+		checkpoint_notice.custom_minimum_size = Vector2(0, 48)
+		checkpoint_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		checkpoint_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		checkpoint_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		checkpoint_notice.add_theme_font_size_override("font_size", 13)
+		checkpoint_notice.add_theme_color_override("font_color", Color("#b9f3e5"))
+		checkpoint_notice.add_theme_stylebox_override("normal", _checkpoint_notice_style())
+		checkpoint_notice.tooltip_text = "远征已安全保存；继续时恢复原 Tick、生命与地图位置。"
+		column.add_child(checkpoint_notice)
 	var fragment := Label.new()
 	fragment.text = "◆ %s" % (world.fragment_name if MetaProgression.has_fragment(world.fragment_id) else "规则碎片未取得")
 	fragment.add_theme_color_override("font_color", UIColors.ACCENT_GOLD)
 	fragment.visible = not world.fragment_id.is_empty()
 	column.add_child(fragment)
 	var enter := Button.new()
-	enter.text = "进入  ▶" if compact else "进入远征  ▶"
+	enter.name = "PrimaryAction"
+	enter.text = (
+		"继续  ▶"
+		if compact and can_resume
+		else "继续当前远征  ▶"
+		if can_resume
+		else "进入  ▶"
+		if compact
+		else "进入远征  ▶"
+	)
 	enter.custom_minimum_size = Vector2(0, 42)
-	enter.pressed.connect(_enter_world.bind(world.id))
+	enter.theme_type_variation = &"PrimaryButton"
+	enter.tooltip_text = (
+		"恢复原位置、原 Tick 与当前生命；不会创建新远征。"
+		if can_resume
+		else "进入行前整备，选择玩法、难度与合同。"
+	)
+	enter.pressed.connect(_continue_or_enter_world.bind(world.id))
 	column.add_child(enter)
 	return card
+
+
+func _checkpoint_notice_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0c3438", 0.9)
+	style.border_color = Color("#68d9c9", 0.88)
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.set_corner_radius_all(2)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+
+func _has_resumable_extraction_run() -> bool:
+	return (
+		GameState.is_extraction_run_resumable(GameState.extraction_run_state)
+		or GameState.has_extraction_run_save()
+	)
+
+
+func _extraction_checkpoint_text() -> String:
+	var state: Variant = GameState.extraction_run_state
+	if GameState.is_extraction_run_resumable(state):
+		return "◆ 远征已保存 · Tick %02d · 生命 %d/%d\n安全暂停中 · 可从原位置继续" % [
+			int(state.world_tick),
+			int(state.player.get("hp", 0)),
+			int(state.player.get("max_hp", 72)),
+		]
+	return "◆ 检测到远征检查点\n安全暂停中 · 可从原位置继续"
+
+
+func _continue_or_enter_world(world_id: String) -> void:
+	if world_id == "meme_extraction" and _has_resumable_extraction_run():
+		AudioManager.play_sfx("click")
+		if not GameState.is_extraction_run_resumable(GameState.extraction_run_state):
+			if not GameState.resume_extraction_run():
+				GameState.change_screen(GameState.Screen.EXTRACTION_PREP)
+				return
+		GameState.current_world_id = "meme_extraction"
+		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+		return
+	_enter_world(world_id)
 
 
 func _world_art_path(world_id: String) -> String:

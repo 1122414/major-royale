@@ -37,6 +37,7 @@ func _run_extraction_journey() -> void:
 	var state: Variant = GameState.extraction_run_state
 	assert(state != null and state.protocol_id == "pity", "整备选择必须写入真实远征状态")
 	await _complete_first_move(map, state)
+	map = await _verify_safe_stop_and_resume(map, state)
 	if map.tutorial_panel.visible:
 		map._close_tutorial()
 	await _start_controlled_battle(state, "journey-success-hound")
@@ -193,6 +194,31 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	assert(map.dossier_enter_button.disabled, "重新选择节点前不得允许连续确认自动赶路")
 	await get_tree().create_timer(1.7).timeout
 	assert(map.objective_step.text == "步骤 1/2", "结算回执结束后必须回到明确选点步骤")
+
+
+func _verify_safe_stop_and_resume(map: Node, state: Variant) -> Node:
+	var tick_before := int(state.world_tick)
+	var coord_before: Array = state.player.get("coord", []).duplicate()
+	assert(
+		map.back_button.text.contains("保存")
+			and map.back_button.tooltip_text.contains("不算撤离"),
+		"地图离开入口必须明确这是一处安全停点"
+	)
+	map._return_to_world_select()
+	var world = await _wait_for_scene("WorldSelectScreen")
+	var continue_button := world.find_child("PrimaryAction", true, false) as Button
+	assert(
+		continue_button != null and continue_button.text.contains("继续当前远征"),
+		"返回中枢后必须直接提供继续当前远征主操作"
+	)
+	continue_button.pressed.emit()
+	var resumed_map = await _wait_for_scene("ExtractionMapScreen")
+	assert(
+		int(GameState.extraction_run_state.world_tick) == tick_before
+			and GameState.extraction_run_state.player.get("coord", []) == coord_before,
+		"从中枢继续远征必须恢复原 Tick 与原地图位置"
+	)
+	return resumed_map
 
 
 func _start_controlled_battle(state: Variant, entity_id: String) -> void:

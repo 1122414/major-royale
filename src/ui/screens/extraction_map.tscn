@@ -154,9 +154,10 @@ vertical_alignment = 1
 clip_text = true
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(100, 34)
+custom_minimum_size = Vector2(116, 34)
 layout_mode = 2
-text = "返回中枢"
+tooltip_text = "保存当前远征检查点并返回中枢；不算撤离、战败，也不会推进 Tick。"
+text = "保存并返回"
 
 [node name="Content" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2

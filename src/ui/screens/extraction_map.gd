@@ -385,7 +385,7 @@ func _configure_top_bar() -> void:
 	back_button.add_theme_stylebox_override("hover", hovered)
 	back_button.add_theme_stylebox_override("pressed", hovered)
 	back_button.add_theme_stylebox_override("focus", hovered)
-	back_button.custom_minimum_size = Vector2(100, 34)
+	back_button.custom_minimum_size = Vector2(116, 34)
 	back_button.add_theme_font_size_override("font_size", 14)
 
 

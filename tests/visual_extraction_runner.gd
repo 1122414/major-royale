@@ -598,6 +598,37 @@ func _apply_interaction_state(screen: Node) -> void:
 			screen.end_turn_button.theme_type_variation == &"PrimaryButton",
 			"玩家主动聚焦结束回合后，按钮必须升为金色主操作"
 		)
+	elif interaction_state == "resume" and screen_id == "world":
+		var world_card: Node = (
+			screen._primary_entries.get_child(0)
+			if screen._primary_entries != null
+				and screen._primary_entries.get_child_count() > 0
+			else null
+		)
+		var checkpoint_notice := (
+			world_card.find_child("CheckpointNotice", true, false) as Label
+			if world_card != null
+			else null
+		)
+		var continue_button := (
+			world_card.find_child("PrimaryAction", true, false) as Button
+			if world_card != null
+			else null
+		)
+		_visual_assert(world_card != null, "中枢必须保留模因远征主卡")
+		_visual_assert(
+			checkpoint_notice != null
+				and checkpoint_notice.visible
+				and "Tick 03" in checkpoint_notice.text
+				and "继续" in checkpoint_notice.text,
+			"中枢必须把当前检查点状态和继续语义直接显示在主卡上"
+		)
+		_visual_assert(
+			continue_button != null
+				and continue_button.text.contains("继续当前远征")
+				and continue_button.tooltip_text.contains("原位置"),
+			"存在检查点时，中枢唯一主操作必须直接继续当前远征"
+		)
 	elif interaction_state == "archive" and screen_id == "world":
 		screen._toggle_legacy_archive()
 		await get_tree().process_frame
@@ -1882,6 +1913,15 @@ func _build_screen(target: String) -> Node:
 			return (load("res://src/ui/screens/menu.tscn") as PackedScene).instantiate()
 		"world":
 			GameState.current_world_id = "meme_extraction"
+			if interaction_state == "resume":
+				GameState.start_extraction_run(
+					9272701,
+					0,
+					"record",
+					"mx_contract_samples",
+					"VISUAL"
+				)
+				GameState.extraction_run_state.world_tick = 3
 			return (load("res://src/ui/screens/world_select.tscn") as PackedScene).instantiate()
 		"prep":
 			GameState.current_world_id = "meme_extraction"
@@ -2197,7 +2237,38 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(skill_button.disabled, "默认0热度时话题引爆必须真实禁用")
 			_visual_assert("热度 0/10" in skill_button.text and "消耗 5" in skill_button.text and "差 5" in skill_button.text, "默认战斗首帧必须直接显示话题引爆的当前热度、成本与缺口")
 			_visual_assert("还差 5 热度" in skill_button.tooltip_text, "默认战斗首帧必须解释技能为何不可用")
+	elif screen_id == "world":
+		var world_card: Node = (
+			screen._primary_entries.get_child(0)
+			if screen._primary_entries != null
+				and screen._primary_entries.get_child_count() > 0
+			else null
+		)
+		var primary_action := (
+			world_card.find_child("PrimaryAction", true, false) as Button
+			if world_card != null
+			else null
+		)
+		_visual_assert(world_card != null and primary_action != null, "世界档案必须提供模因远征主操作")
+		if interaction_state == "resume":
+			_visual_assert(
+				primary_action.theme_type_variation == &"PrimaryButton",
+				"已有检查点时，继续当前远征必须是中枢唯一金色主操作"
+			)
+		else:
+			_visual_assert(
+				primary_action.text.contains("进入远征")
+					and not primary_action.text.contains("继续"),
+				"没有检查点时，中枢必须进入行前整备，不能伪装成续玩"
+			)
 	elif screen_id == "map":
+		_visual_assert(
+			screen.back_button.text.contains("保存")
+				and screen.back_button.text.contains("返回")
+				and screen.back_button.tooltip_text.contains("检查点")
+				and screen.back_button.tooltip_text.contains("不算撤离"),
+			"地图安全停点必须明确保存进度，并说明返回不等于撤离或战败"
+		)
 		var board_view := screen.get_node_or_null(
 			"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 		)
