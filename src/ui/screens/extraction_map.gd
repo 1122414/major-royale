@@ -4,6 +4,7 @@ extends Control
 const MovementResolverScript := preload("res://src/logic/extraction/movement_resolver.gd")
 const WorldTurnResolverScript := preload("res://src/logic/extraction/world_turn_resolver.gd")
 const PressureSystemScript := preload("res://src/logic/extraction/pressure_system.gd")
+const DeploymentDirectorScript := preload("res://src/logic/extraction/deployment_director.gd")
 const ProtocolMapRulesScript := preload("res://src/logic/extraction/protocol_map_rules.gd")
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
 const ContractSystemScript := preload("res://src/logic/extraction/contract_system.gd")
@@ -2677,16 +2678,16 @@ func _refresh_all() -> void:
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
 	var global_hunt := int(state.hunt.get("global", 0))
-	state_label.text = "TICK %02d　　生命 %d/%d　　AP %d/%d　　追猎 %d%% · %s" % [
+	state_label.text = "TICK %02d　生命 %d/%d　AP %d/%d　%s" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
 		int(state.player.get("action_points", 0)),
 		int(state.player.get("max_action_points", 18)),
-		global_hunt,
-		str(phase.get("name", "潜伏")),
+		_hunt_escalation_summary(global_hunt),
 	]
-	state_label.tooltip_text = "协议等级 %d · 敌方棋子 %d · 本局种子 %d" % [
+	state_label.tooltip_text = "%s\n协议等级 %d · 敌方棋子 %d · 本局种子 %d" % [
+		_hunt_escalation_tooltip(global_hunt),
 		int(state.player.get("run_level", 1)),
 		state.board.entities.size(),
 		state.seed,
@@ -2755,6 +2756,68 @@ func _refresh_all() -> void:
 	_refresh_archive_dossier()
 	_refresh_objective_guide()
 	_maybe_show_extraction_tutorial()
+
+
+func _hunt_escalation_summary(global_hunt: int) -> String:
+	var normalized := clampi(global_hunt, 0, 100)
+	var phase := PressureSystemScript.get_hunt_phase(normalized)
+	var current_parameters := DeploymentDirectorScript.get_phase_parameters(normalized)
+	var current_interval := int(current_parameters.get("interval", 6))
+	if normalized >= 100:
+		return "追猎 100%% · %s · 每Tick出现新敌" % str(phase.get("name", "坍缩"))
+	var next_threshold := mini(100, int(phase.get("maximum", normalized)) + 1)
+	var next_parameters := DeploymentDirectorScript.get_phase_parameters(next_threshold)
+	var next_interval := int(next_parameters.get("interval", current_interval))
+	var distance := maxi(1, next_threshold - normalized)
+	var escalation := (
+		"%d%%后每Tick出现新敌" % distance
+		if next_interval <= 1
+		else "%d%%后新敌 %d→%d Tick/次" % [distance, current_interval, next_interval]
+	)
+	return "追猎 %d%% · %s · %s" % [
+		normalized,
+		str(phase.get("name", "潜伏")),
+		escalation,
+	]
+
+
+func _hunt_escalation_tooltip(global_hunt: int) -> String:
+	var normalized := clampi(global_hunt, 0, 100)
+	var phase := PressureSystemScript.get_hunt_phase(normalized)
+	var current_parameters := DeploymentDirectorScript.get_phase_parameters(normalized)
+	var current_interval := int(current_parameters.get("interval", 6))
+	var current_budget := int(current_parameters.get("budget", 2))
+	var current_rate := (
+		"每 Tick 出现新敌"
+		if current_interval <= 1
+		else "每 %d Tick 出现新敌" % current_interval
+	)
+	if normalized >= 100:
+		return "追猎阶段：%s · %s · 新敌强度 %d\n已达最高强度，不会因等待自行下降。" % [
+			str(phase.get("name", "坍缩")),
+			current_rate,
+			current_budget,
+		]
+	var next_threshold := mini(100, int(phase.get("maximum", normalized)) + 1)
+	var next_phase := PressureSystemScript.get_hunt_phase(next_threshold)
+	var next_parameters := DeploymentDirectorScript.get_phase_parameters(next_threshold)
+	var next_interval := int(next_parameters.get("interval", current_interval))
+	var next_budget := int(next_parameters.get("budget", current_budget))
+	var next_rate := (
+		"每 Tick 出现新敌"
+		if next_interval <= 1
+		else "每 %d Tick 出现新敌" % next_interval
+	)
+	return "当前：%s · %s · 新敌强度 %d\n下一阶段：%s（%d%%）· %s · 强度 %d→%d" % [
+		str(phase.get("name", "潜伏")),
+		current_rate,
+		current_budget,
+		str(next_phase.get("name", "警觉")),
+		next_threshold,
+		next_rate,
+		current_budget,
+		next_budget,
+	]
 
 
 func _refresh_macro_goal_track() -> void:

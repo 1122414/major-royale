@@ -1140,6 +1140,33 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段唯一主按钮必须位于右侧档案卡")
 		_visual_assert(not screen.node_action_button.visible, "坚守阶段底栏不得复制第二个撤离按钮")
 		_visual_assert(screen.objective_detail.text.contains("敌方棋子也会行动"), "坚守阶段必须公开推进世界的后果")
+	elif interaction_state in ["hunt_warning", "hunt_collapse"] and screen_id == "map":
+		GameState.extraction_run_state.hunt["global"] = (
+			100 if interaction_state == "hunt_collapse" else 39
+		)
+		screen._refresh_all()
+		await get_tree().process_frame
+		if interaction_state == "hunt_collapse":
+			_visual_assert(
+				"追猎 100%" in screen.state_label.text
+					and "每Tick出现新敌" in screen.state_label.text,
+				"坍缩阶段必须直接显示当前最高部署频率"
+			)
+			_visual_assert(
+				"最高强度" in screen.state_label.tooltip_text,
+				"坍缩悬浮说明不得继续显示不存在的下一阶段"
+			)
+		else:
+			_visual_assert(
+				"追猎 39%" in screen.state_label.text
+					and "1%后新敌 5→4 Tick/次" in screen.state_label.text,
+				"地图顶栏必须把下一追猎阶段转译成真实部署频率变化"
+			)
+			_visual_assert(
+				"强度 3→4" in screen.state_label.tooltip_text
+					and "搜捕" in screen.state_label.tooltip_text,
+				"追猎悬浮说明必须公开下一阶段名称与部署预算"
+			)
 	elif interaction_state.begins_with("outcome_") and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		var target: Array = []

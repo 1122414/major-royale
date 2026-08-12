@@ -2545,6 +2545,34 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 			== phase_expectations[hunt_value],
 			"全局追猎阶段边界错误：%s" % hunt_value
 		)
+	var map_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var map_view = map_scene.instantiate()
+	assert(
+		map_view._hunt_escalation_summary(19)
+			== "追猎 19% · 潜伏 · 1%后新敌 6→5 Tick/次",
+		"潜伏末段必须预告下一档真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(39)
+			== "追猎 39% · 警觉 · 1%后新敌 5→4 Tick/次",
+		"警觉末段必须预告搜捕阶段真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(79)
+			== "追猎 79% · 围猎 · 1%后新敌 3→2 Tick/次",
+		"围猎末段必须预告猎杀阶段真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(99)
+			== "追猎 99% · 猎杀 · 1%后每Tick出现新敌",
+		"猎杀末段必须明确坍缩会每Tick部署"
+	)
+	assert(
+		map_view._hunt_escalation_summary(100)
+			== "追猎 100% · 坍缩 · 每Tick出现新敌",
+		"坍缩阶段必须直接公开当前部署频率"
+	)
+	map_view.free()
 
 	var combo_state: Variant = ExtractionRunStateScript.create(82002, 0, "pity", "", "combo")
 	var kill_result := ExtractionPressureSystemScript.register_effective_kill(
