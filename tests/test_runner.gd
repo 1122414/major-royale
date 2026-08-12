@@ -649,6 +649,11 @@ func _test_extraction_map_scene() -> void:
 		and scene.contract_state.text.contains("额外奖励"),
 		"地图首帧必须分开公开当前主线、稳定出口时点与可选合同"
 	)
+	for stage_detail in scene.mission_stage_details:
+		assert(
+			stage_detail.get_theme_font_size("font_size") >= 12,
+			"主线阶段的Tick、距离与倒计时细节不得低于720p HUD最小字号"
+		)
 	assert(
 		scene.contract_state.tooltip_text.contains("不是撤离硬条件"),
 		"宏观目标说明不得把可选合同误写成强制胜利条件"

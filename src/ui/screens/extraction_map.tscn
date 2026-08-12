@@ -230,7 +230,7 @@ clip_text = true
 
 [node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Copy"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "Tick 0/8 · 合同可选"
 clip_text = true
 
@@ -278,7 +278,7 @@ clip_text = true
 
 [node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Copy"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "出口尚未开放"
 clip_text = true
 
@@ -326,7 +326,7 @@ clip_text = true
 
 [node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Copy"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
 text = "启动后坚守 2 Tick"
 clip_text = true
 

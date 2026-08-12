@@ -2179,6 +2179,11 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(mission_rail != null and mission_rail.visible, "地图必须常驻显示三段远征主线")
 		_visual_assert(screen.mission_stage_panels.size() == 3, "宏观目标轨必须固定显示三个阶段")
 		_visual_assert(screen.mission_stage_titles[0].get_theme_font_size("font_size") >= 13, "阶段标题不得低于13px")
+		for stage_detail in screen.mission_stage_details:
+			_visual_assert(
+				stage_detail.get_theme_font_size("font_size") >= 12,
+				"720p主线阶段的Tick、距离与倒计时细节不得低于12px"
+			)
 		_visual_assert(
 			screen.mission_stage_panels[0].get_global_rect().end.x
 				< screen.mission_stage_panels[1].get_global_rect().position.x
