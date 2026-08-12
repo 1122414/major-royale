@@ -173,6 +173,15 @@ func player_map_texture(character_id: String, direction: String = "north") -> Te
 	return texture_from_path(declared, PackedStringArray([fallback]))
 
 
+func mimo_protocol_texture(protocol_id: String) -> Texture2D:
+	return texture_from_path(
+		declared_path(PackedStringArray(["mimo", "protocol_beacons", protocol_id])),
+		PackedStringArray([
+			"res://assets/sprites/chars/mimo/protocol_%s.png" % protocol_id,
+		])
+	)
+
+
 func enemy_battle_texture(enemy_id: String, fallback_path: String = "") -> Texture2D:
 	var declared := declared_path(PackedStringArray(["enemies", enemy_id, "battle"]))
 	var fallback_paths := PackedStringArray()

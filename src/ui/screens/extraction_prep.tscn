@@ -1,8 +1,38 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_prep.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_archive_hall.png" id="3_archive"]
+
+[sub_resource type="StyleBoxFlat" id="PrepPanel"]
+bg_color = Color(0.009, 0.031, 0.043, 0.965)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.18, 0.75, 0.78, 0.9)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.62)
+shadow_size = 10
+
+[sub_resource type="StyleBoxFlat" id="ProtocolDetailPanel"]
+bg_color = Color(0.025, 0.072, 0.086, 0.9)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.77, 0.75, 0.68)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
 
 [node name="ExtractionPrepScreen" type="Control"]
 layout_mode = 3
@@ -45,28 +75,29 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -450.0
-offset_top = -245.0
-offset_right = 450.0
-offset_bottom = 245.0
+offset_left = -550.0
+offset_top = -315.0
+offset_right = 550.0
+offset_bottom = 315.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("PrepPanel")
 
 [node name="Margin" type="MarginContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/margin_left = 30
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 30
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 22
 
 [node name="VBox" type="VBoxContainer" parent="Center/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Center/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.9, 0.98, 1)
-theme_override_font_sizes/font_size = 27
+theme_override_font_sizes/font_size = 30
 text = "行前整备"
 horizontal_alignment = 1
 
@@ -81,46 +112,228 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
 text = "账号 Lv.1 · XP 0 · 回收信用 0 · 模因样本 0"
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
+
+[node name="ProtocolStep" type="Label" parent="Center/Margin/VBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.9, 0.89, 1)
+theme_override_font_sizes/font_size = 14
+text = "步骤 1/2  ·  选择玩法协议"
+vertical_alignment = 1
 
 [node name="ProtocolRow" type="HBoxContainer" parent="Center/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="PityButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 72)
+custom_minimum_size = Vector2(320, 154)
 layout_mode = 2
 toggle_mode = true
-theme_override_font_sizes/font_size = 16
-text = "稳健 · 首次推荐\n概率校准"
+clip_contents = true
+
+[node name="Kicker" type="Label" parent="Center/Margin/VBox/ProtocolRow/PityButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 12.0
+offset_top = 7.0
+offset_right = -12.0
+offset_bottom = 27.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+text = "稳健 · 首次推荐"
+horizontal_alignment = 1
+
+[node name="Art" type="TextureRect" parent="Center/Margin/VBox/ProtocolRow/PityButton"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -42.0
+offset_top = 27.0
+offset_right = 42.0
+offset_bottom = 103.0
+grow_horizontal = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="Center/Margin/VBox/ProtocolRow/PityButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 103.0
+offset_right = -10.0
+offset_bottom = 130.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "概率校准"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="State" type="Label" parent="Center/Margin/VBox/ProtocolRow/PityButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 130.0
+offset_right = -10.0
+offset_bottom = 149.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+text = "● 当前协议"
+horizontal_alignment = 1
 
 [node name="RecordButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 72)
+custom_minimum_size = Vector2(320, 154)
 layout_mode = 2
 toggle_mode = true
-theme_override_font_sizes/font_size = 16
-text = "连携 · 规划牌序\n脚本复演"
+clip_contents = true
+
+[node name="Kicker" type="Label" parent="Center/Margin/VBox/ProtocolRow/RecordButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 12.0
+offset_top = 7.0
+offset_right = -12.0
+offset_bottom = 27.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+text = "连携 · 规划牌序"
+horizontal_alignment = 1
+
+[node name="Art" type="TextureRect" parent="Center/Margin/VBox/ProtocolRow/RecordButton"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -42.0
+offset_top = 27.0
+offset_right = 42.0
+offset_bottom = 103.0
+grow_horizontal = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="Center/Margin/VBox/ProtocolRow/RecordButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 103.0
+offset_right = -10.0
+offset_bottom = 130.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "脚本复演"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="State" type="Label" parent="Center/Margin/VBox/ProtocolRow/RecordButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 130.0
+offset_right = -10.0
+offset_bottom = 149.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+text = "○ 选择协议"
+horizontal_alignment = 1
 
 [node name="TrendingButton" type="Button" parent="Center/Margin/VBox/ProtocolRow"]
-custom_minimum_size = Vector2(250, 72)
+custom_minimum_size = Vector2(320, 154)
 layout_mode = 2
 toggle_mode = true
-theme_override_font_sizes/font_size = 16
-text = "爆发 · 连续战斗\n话题热榜"
+clip_contents = true
+
+[node name="Kicker" type="Label" parent="Center/Margin/VBox/ProtocolRow/TrendingButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 12.0
+offset_top = 7.0
+offset_right = -12.0
+offset_bottom = 27.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 13
+text = "爆发 · 连续战斗"
+horizontal_alignment = 1
+
+[node name="Art" type="TextureRect" parent="Center/Margin/VBox/ProtocolRow/TrendingButton"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -42.0
+offset_top = 27.0
+offset_right = 42.0
+offset_bottom = 103.0
+grow_horizontal = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="Center/Margin/VBox/ProtocolRow/TrendingButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 103.0
+offset_right = -10.0
+offset_bottom = 130.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+text = "话题热榜"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="State" type="Label" parent="Center/Margin/VBox/ProtocolRow/TrendingButton"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 130.0
+offset_right = -10.0
+offset_bottom = 149.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+text = "○ 选择协议"
+horizontal_alignment = 1
 
 [node name="ProtocolDetail" type="Label" parent="Center/Margin/VBox"]
 custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.78, 0.9, 0.89, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("ProtocolDetailPanel")
 text = "协议说明"
-horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
 
 [node name="Rule" type="HSeparator" parent="Center/Margin/VBox"]
 layout_mode = 2
+
+[node name="ConfigStep" type="Label" parent="Center/Margin/VBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.9, 0.89, 1)
+theme_override_font_sizes/font_size = 14
+text = "步骤 2/2  ·  确认难度与可选合同"
+vertical_alignment = 1
 
 [node name="RunConfig" type="HBoxContainer" parent="Center/Margin/VBox"]
 layout_mode = 2
@@ -165,7 +378,7 @@ vertical_alignment = 1
 
 [node name="Tester" type="LineEdit" parent="Center/Margin/VBox/RunConfig"]
 visible = false
-custom_minimum_size = Vector2(128, 42)
+custom_minimum_size = Vector2(160, 42)
 layout_mode = 2
 placeholder_text = "如 T01（可空）"
 max_length = 32
@@ -199,23 +412,23 @@ theme_override_constants/separation = 10
 alignment = 1
 
 [node name="BackButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(132, 42)
+custom_minimum_size = Vector2(132, 48)
 layout_mode = 2
 text = "← 返回"
 
 [node name="ArmoryButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(158, 42)
+custom_minimum_size = Vector2(158, 48)
 layout_mode = 2
 text = "仓库（可选）"
 tooltip_text = "可选准备：不查看仓库也能直接开始标准远征。"
 
 [node name="ResumeButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(158, 42)
+custom_minimum_size = Vector2(158, 48)
 layout_mode = 2
 text = "继续上次远征"
 
 [node name="StartButton" type="Button" parent="Center/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(172, 42)
+custom_minimum_size = Vector2(188, 48)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "▶ 开始远征"

@@ -37,11 +37,39 @@ const CONTRACT_OBJECTIVES := {
 	"resolve_core_event": "解决 %d 次核心异常",
 	"defeat_boss": "击败 %d 名首领",
 }
+const PROTOCOL_COLORS := [
+	Color("#e8bd5f"),
+	Color("#58d9df"),
+	Color("#d476e7"),
+]
+const PREP_REFERENCE_SIZE := Vector2(1100.0, 630.0)
+const PREP_VIEWPORT_MARGIN := Vector2(32.0, 32.0)
 
+@onready var prep_panel: PanelContainer = $Center
 @onready var protocol_buttons: Array[Button] = [
 	$Center/Margin/VBox/ProtocolRow/PityButton,
 	$Center/Margin/VBox/ProtocolRow/RecordButton,
 	$Center/Margin/VBox/ProtocolRow/TrendingButton,
+]
+@onready var protocol_arts: Array[TextureRect] = [
+	$Center/Margin/VBox/ProtocolRow/PityButton/Art,
+	$Center/Margin/VBox/ProtocolRow/RecordButton/Art,
+	$Center/Margin/VBox/ProtocolRow/TrendingButton/Art,
+]
+@onready var protocol_kickers: Array[Label] = [
+	$Center/Margin/VBox/ProtocolRow/PityButton/Kicker,
+	$Center/Margin/VBox/ProtocolRow/RecordButton/Kicker,
+	$Center/Margin/VBox/ProtocolRow/TrendingButton/Kicker,
+]
+@onready var protocol_names: Array[Label] = [
+	$Center/Margin/VBox/ProtocolRow/PityButton/Name,
+	$Center/Margin/VBox/ProtocolRow/RecordButton/Name,
+	$Center/Margin/VBox/ProtocolRow/TrendingButton/Name,
+]
+@onready var protocol_states: Array[Label] = [
+	$Center/Margin/VBox/ProtocolRow/PityButton/State,
+	$Center/Margin/VBox/ProtocolRow/RecordButton/State,
+	$Center/Margin/VBox/ProtocolRow/TrendingButton/State,
 ]
 @onready var protocol_detail: Label = $Center/Margin/VBox/ProtocolDetail
 @onready var difficulty_option: OptionButton = $Center/Margin/VBox/RunConfig/Difficulty
@@ -61,16 +89,19 @@ var contract_ids: Array[String] = []
 
 
 func _ready() -> void:
+	resized.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
 	for index in protocol_buttons.size():
 		protocol_buttons[index].pressed.connect(_select_protocol.bind(str(PROTOCOLS[index].id)))
-		protocol_buttons[index].text = "%s\n%s" % [
-			PROTOCOLS[index].role,
-			PROTOCOLS[index].name,
-		]
+		protocol_buttons[index].text = ""
+		protocol_kickers[index].text = str(PROTOCOLS[index].role)
+		protocol_names[index].text = str(PROTOCOLS[index].name)
+		protocol_arts[index].texture = ArtCatalog.mimo_protocol_texture(str(PROTOCOLS[index].id))
 		protocol_buttons[index].tooltip_text = "%s\n%s" % [
 			PROTOCOLS[index].summary,
 			PROTOCOLS[index].skill,
 		]
+		_configure_protocol_card(index)
 	for difficulty_name in DIFFICULTY_NAMES:
 		difficulty_option.add_item(difficulty_name)
 	for raw_contract_id in Config.contracts.keys():
@@ -115,18 +146,72 @@ func _ready() -> void:
 	start_button.tooltip_text = "使用当前玩法、难度与合同创建一局新远征。"
 
 
+func _apply_responsive_layout() -> void:
+	## 设计稿按 1100×630 排布；窄窗口整体等比收拢，避免协议卡与字段被裁切。
+	var available_size := Vector2(
+		maxf(1.0, size.x - PREP_VIEWPORT_MARGIN.x),
+		maxf(1.0, size.y - PREP_VIEWPORT_MARGIN.y)
+	)
+	var layout_scale := minf(
+		1.0,
+		minf(
+			available_size.x / PREP_REFERENCE_SIZE.x,
+			available_size.y / PREP_REFERENCE_SIZE.y
+		)
+	)
+	prep_panel.pivot_offset = PREP_REFERENCE_SIZE * 0.5
+	prep_panel.scale = Vector2.ONE * layout_scale
+
+
 func _select_protocol(protocol_id: String) -> void:
 	selected_protocol_id = protocol_id if protocol_id in ["pity", "record", "trending"] else "pity"
 	for index in protocol_buttons.size():
-		protocol_buttons[index].button_pressed = str(PROTOCOLS[index].id) == selected_protocol_id
+		var selected := str(PROTOCOLS[index].id) == selected_protocol_id
+		protocol_buttons[index].button_pressed = selected
+		protocol_states[index].text = "● 当前协议" if selected else "○ 选择协议"
+		protocol_states[index].add_theme_color_override(
+			"font_color", PROTOCOL_COLORS[index] if selected else Color("#71858d")
+		)
+		protocol_arts[index].modulate = Color.WHITE if selected else Color(0.72, 0.76, 0.8, 0.72)
 	var info: Dictionary = PROTOCOLS[["pity", "record", "trending"].find(selected_protocol_id)]
-	protocol_detail.text = "%s\n%s\n%s" % [
+	protocol_detail.text = "%s\n地图被动｜%s\n战斗主动｜%s" % [
 		str(info.role),
 		str(info.summary),
-		str(info.skill),
+		str(info.skill).trim_prefix("主动："),
 	]
 	protocol_detail.tooltip_text = "%s\n%s\n战斗主动：%s" % [str(info.name), str(info.summary), str(info.skill)]
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
+
+
+func _configure_protocol_card(index: int) -> void:
+	var button := protocol_buttons[index]
+	var accent: Color = PROTOCOL_COLORS[index]
+	button.add_theme_stylebox_override("normal", _protocol_card_style(accent, "normal"))
+	button.add_theme_stylebox_override("hover", _protocol_card_style(accent, "hover"))
+	button.add_theme_stylebox_override("focus", _protocol_card_style(accent, "focus"))
+	button.add_theme_stylebox_override("pressed", _protocol_card_style(accent, "selected"))
+	protocol_kickers[index].add_theme_color_override("font_color", accent.lightened(0.12))
+	protocol_names[index].add_theme_color_override("font_color", Color("#edf7f5"))
+
+
+func _protocol_card_style(accent: Color, state_name: String) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	var highlighted := state_name in ["hover", "focus", "selected"]
+	var base_color := Color("#07171d")
+	if state_name == "selected":
+		style.bg_color = base_color.lerp(accent, 0.17)
+	elif highlighted:
+		style.bg_color = base_color.lerp(accent, 0.08)
+	else:
+		style.bg_color = base_color
+	style.border_color = accent if highlighted else Color("#49616a")
+	style.set_border_width_all(2 if highlighted else 1)
+	if state_name in ["focus", "selected"]:
+		style.border_width_left = 4
+	style.set_corner_radius_all(2)
+	style.shadow_color = Color(accent, 0.2 if highlighted else 0.05)
+	style.shadow_size = 4 if highlighted else 1
+	return style
 
 
 func _configure_focus_navigation() -> void:

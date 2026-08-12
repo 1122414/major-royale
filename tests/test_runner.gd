@@ -230,6 +230,11 @@ func _test_art_catalog_contract() -> void:
 			ArtCatalog.contract_texture(str(contract_id)) != null,
 			"契约徽章必须可加载: %s" % contract_id
 		)
+	for protocol_id in ["pity", "record", "trending"]:
+		assert(
+			ArtCatalog.mimo_protocol_texture(protocol_id) != null,
+			"行前整备协议徽记必须可加载: %s" % protocol_id
+		)
 	for event in Config.events.values():
 		if str(event.area) == "meme_extraction":
 			assert(
@@ -259,6 +264,11 @@ func _test_art_catalog_contract() -> void:
 			)
 	var prep_scene := load("res://src/ui/screens/extraction_prep.tscn") as PackedScene
 	var prep_view := prep_scene.instantiate()
+	assert(
+		prep_view.get_node_or_null("Center/Margin/VBox/ProtocolStep") != null
+		and prep_view.get_node_or_null("Center/Margin/VBox/ConfigStep") != null,
+		"行前整备必须把玩法选择与难度合同分成清晰两步"
+	)
 	assert(
 		prep_view.get_node_or_null("Center/Margin/VBox/ContractConfig/ContractArt") != null,
 		"行前整备必须保留合同徽章图片槽"

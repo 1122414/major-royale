@@ -2051,15 +2051,37 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(board_view.has_focus(), "地图渐进教学出现后不得抢走棋盘焦点")
 			_visual_assert(not screen._is_map_action_blocked(), "右侧渐进教学不得阻塞地图选择与移动")
 	elif screen_id == "prep":
+		var prep_center := screen.get_node_or_null("Center") as PanelContainer
 		var subtitle := screen.get_node_or_null("Center/Margin/VBox/Subtitle") as Label
+		var protocol_step := screen.get_node_or_null("Center/Margin/VBox/ProtocolStep") as Label
+		var config_step := screen.get_node_or_null("Center/Margin/VBox/ConfigStep") as Label
 		var protocol_detail := screen.get_node_or_null("Center/Margin/VBox/ProtocolDetail") as Label
 		var advanced_button := screen.get_node_or_null("Center/Margin/VBox/RunConfig/AdvancedButton") as Button
 		var seed_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Seed") as LineEdit
 		var tester_edit := screen.get_node_or_null("Center/Margin/VBox/RunConfig/Tester") as LineEdit
 		var armory_button := screen.get_node_or_null("Center/Margin/VBox/Actions/ArmoryButton") as Button
+		_visual_assert(prep_center != null and prep_center.size.x >= 1080.0 and prep_center.size.y >= 600.0, "行前整备必须使用正式出征规划画布，不得继续缩成小型设置弹窗")
+		_visual_assert(
+			prep_center != null
+			and prep_center.global_position.x >= 8.0
+			and prep_center.global_position.y >= 8.0
+			and prep_center.global_position.x + prep_center.size.x * prep_center.scale.x <= screen.size.x - 8.0
+			and prep_center.global_position.y + prep_center.size.y * prep_center.scale.y <= screen.size.y - 8.0,
+			"行前整备规划画布在窄窗口中不得被屏幕边缘裁切"
+		)
 		_visual_assert(subtitle != null and subtitle.visible and "第 1 步" in subtitle.text, "行前整备首帧必须说明第一步")
 		_visual_assert("第 2 步" in subtitle.text and "开始远征" in subtitle.text, "行前整备必须一次展示完整两步流程")
-		_visual_assert(protocol_detail != null and protocol_detail.get_line_count() >= 3, "协议说明必须同时展示定位、地图效果与主动技能")
+		_visual_assert(protocol_step != null and "步骤 1/2" in protocol_step.text, "玩法协议必须拥有独立第一步标题")
+		_visual_assert(config_step != null and "步骤 2/2" in config_step.text, "难度与合同必须拥有独立第二步标题")
+		_visual_assert(protocol_detail != null and protocol_detail.get_line_count() >= 3 and protocol_detail.get_theme_font_size("font_size") >= 14, "协议说明必须以至少14px同时展示定位、地图效果与主动技能")
+		for protocol_index in screen.protocol_buttons.size():
+			var protocol_button: Button = screen.protocol_buttons[protocol_index]
+			var protocol_art := protocol_button.get_node_or_null("Art") as TextureRect
+			var protocol_state := protocol_button.get_node_or_null("State") as Label
+			_visual_assert(protocol_button.size.x >= 300.0 and protocol_button.size.y >= 150.0, "协议必须显示为可浏览的玩法卡，不得退化成单行设置按钮")
+			_visual_assert(protocol_art != null and protocol_art.texture != null, "每张协议卡必须接入已有协议徽记")
+			_visual_assert(protocol_state != null and ("●" in protocol_state.text or "○" in protocol_state.text), "协议卡选中态必须同时使用形状与文字")
+		_visual_assert(screen.start_button.size.x >= 188.0 and screen.start_button.size.y >= 48.0, "开始远征必须保持为整备页唯一的大型主操作")
 		_visual_assert(
 			armory_button != null
 			and "可选" in armory_button.text
