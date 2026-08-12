@@ -333,6 +333,17 @@ func world_response_feedback_move_count() -> int:
 	return _world_response_moves.size()
 
 
+func finish_action_feedback_immediately() -> void:
+	if _route_feedback_tween != null and _route_feedback_tween.is_valid():
+		_route_feedback_tween.kill()
+	_route_feedback_tween = null
+	_clear_route_feedback()
+	if _world_response_tween != null and _world_response_tween.is_valid():
+		_world_response_tween.kill()
+	_world_response_tween = null
+	_clear_world_response_feedback()
+
+
 func world_response_entity_visual_position(entity_id: String) -> Vector2:
 	var move := _world_response_move_for_entity(entity_id)
 	if move.is_empty():

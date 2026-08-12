@@ -174,6 +174,20 @@ func _complete_first_move(map: Node, state: Variant) -> void:
 	assert(map.movement_buttons[0].visible, "完整流程首次移动后必须保留基础步行")
 	assert(map.movement_buttons[1].visible, "完整流程首步后必须只开放已携带的直线推进")
 	assert(not map.movement_buttons[2].visible and not map.movement_buttons[3].visible, "完整流程不得显示尚未获得道具的相位与传送")
+	assert(
+		map._action_feedback_sequence_active
+			and not map.dossier_enter_button.disabled
+			and map.dossier_enter_button.text.contains("快速结算"),
+		"首次移动表现回放期间必须允许玩家主动快速结算"
+	)
+	var tick_after_action := int(state.world_tick)
+	map.dossier_enter_button.pressed.emit()
+	await _wait_frames(2)
+	assert(not map._action_feedback_sequence_active, "快速结算必须结束首次移动表现回放")
+	assert(
+		int(state.world_tick) == tick_after_action and state.player.get("coord", []) == target,
+		"首次移动快速结算不得重复推进Tick或自动赶路"
+	)
 	assert(map.current_preview.is_empty(), "地图结算后不得替玩家自动预览下一段路线")
 	assert(not map.dossier_known, "地图结算后必须等待玩家重新选择节点")
 	assert(map.dossier_enter_button.disabled, "重新选择节点前不得允许连续确认自动赶路")

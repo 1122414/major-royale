@@ -1698,6 +1698,7 @@ func _movement_status_style() -> StyleBoxFlat:
 
 func _enter_dossier_target() -> void:
 	if _action_feedback_sequence_active:
+		_skip_action_feedback_sequence()
 		return
 	if not dossier_known or dossier_coord.is_empty():
 		action_feedback.text = "当前节点尚未解析，无法进入。"
@@ -2489,8 +2490,11 @@ func _begin_action_feedback_sequence(receipt: Dictionary, has_visible_response: 
 	board_view.set_preview({})
 	board_view.set_reachable_coords([])
 	if dossier_enter_button != null:
-		dossier_enter_button.disabled = true
-		dossier_enter_button.text = str(receipt.get("locked_action_text", "正在结算…"))
+		dossier_enter_button.disabled = false
+		dossier_enter_button.text = str(receipt.get(
+			"skip_action_text",
+			"快速结算 · 不额外推进 Tick"
+		))
 	action_feedback.text = str(receipt.get("progress_text", "行动进行中：玩家正在移动。"))
 	_set_action_feedback_phase(
 		str(receipt.get("action_step", "行动中")),
@@ -2501,7 +2505,7 @@ func _begin_action_feedback_sequence(receipt: Dictionary, has_visible_response: 
 		str(receipt.get(
 			"action_detail",
 			"固定节点不动 · 白色玩家沿青线移动 · 红棋随后响应 Tick"
-		)),
+		)) + " · 确认键快速结算",
 		receipt.get("action_accent", Color("#65d8cb"))
 	)
 	if has_visible_response:
@@ -2532,12 +2536,19 @@ func _on_world_response_started(moved_count: int, deployed_count: int) -> void:
 			response_prefix,
 			moved_count,
 			deployed_count,
-		],
+		] + " · 确认键快速结算",
 		_pending_action_receipt.get("response_accent", Color("#ee5b67"))
 	)
 
 
 func _on_world_response_finished() -> void:
+	_finish_action_feedback_sequence()
+
+
+func _skip_action_feedback_sequence() -> void:
+	if not _action_feedback_sequence_active:
+		return
+	board_view.finish_action_feedback_immediately()
 	_finish_action_feedback_sequence()
 
 
@@ -4535,6 +4546,10 @@ func _select_upgrade(index: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _action_feedback_sequence_active and event.is_action_pressed("ui_accept"):
+		_skip_action_feedback_sequence()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		if tutorial_panel.visible:
 			_close_tutorial()

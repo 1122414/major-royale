@@ -667,6 +667,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		"world_response",
 		"world_response_reduced",
 		"world_response_receipt",
+		"world_response_skip",
 	] and screen_id == "map":
 		var state: Variant = GameState.extraction_run_state
 		state.inventory["tutorial"] = {
@@ -742,10 +743,23 @@ func _apply_interaction_state(screen: Node) -> void:
 				screen.objective_detail.text.contains("固定节点不动"),
 				"世界响应阶段必须明确固定地图节点不会移动"
 			)
-		if interaction_state in ["world_response", "world_response_reduced"] and int(expected_response.get("moved_count", 0)) > 0:
+			_visual_assert(
+				not screen.dossier_enter_button.disabled
+					and screen.dossier_enter_button.text.contains("快速结算")
+					and screen.dossier_enter_button.text.contains("不额外推进"),
+				"世界响应期间必须提供不改变玩法状态的快速结算主按钮"
+			)
+		if (
+			interaction_state in [
+				"world_response",
+				"world_response_reduced",
+				"world_response_skip",
+			]
+			and int(expected_response.get("moved_count", 0)) > 0
+		):
 			_visual_assert(
 				board.is_world_response_feedback_active()
-				and board.world_response_feedback_move_count() > 0,
+					and board.world_response_feedback_move_count() > 0,
 				"敌方发生移动时必须播放红色世界响应轨迹"
 			)
 		if interaction_state == "world_response_reduced":
@@ -753,13 +767,38 @@ func _apply_interaction_state(screen: Node) -> void:
 				is_equal_approx(float(board._world_response_progress), 1.0),
 				"减少动态效果开启后必须直接显示敌方响应终点"
 			)
+		if interaction_state == "world_response_skip":
+			var tick_after_action := int(state.world_tick)
+			var player_after_action: Array = state.player.get("coord", []).duplicate()
+			screen.dossier_enter_button.pressed.emit()
+			await get_tree().process_frame
+			_visual_assert(
+				not screen._action_feedback_sequence_active
+					and not board.is_world_response_feedback_active(),
+				"快速结算必须立即结束玩家与红棋的表现回放"
+			)
+			_visual_assert(
+				int(state.world_tick) == tick_after_action
+					and state.player.get("coord", []) == player_after_action,
+				"快速结算只能跳过表现，不能重复推进 Tick 或再次移动玩家"
+			)
+			_visual_assert(
+				screen.objective_step.text == "刚才结算"
+					and not board.reachable_coord_keys.is_empty(),
+				"快速结算后必须直接显示回执并恢复下一步路线"
+			)
 	elif interaction_state in [
 		"extraction_charging",
 		"extraction_response",
 		"extraction_reduced",
 		"extraction_ready",
+		"extraction_skip",
 	] and screen_id == "map":
-		var with_enemy := interaction_state in ["extraction_response", "extraction_reduced"]
+		var with_enemy := interaction_state in [
+			"extraction_response",
+			"extraction_reduced",
+			"extraction_skip",
+		]
 		await _prepare_extraction_visual_state(screen, "charging", 1, with_enemy)
 		_visual_assert(screen.interaction_panel.visible, "撤离倒计时必须打开专属行动面板")
 		if interaction_state == "extraction_charging":
@@ -809,7 +848,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			await get_tree().create_timer(
 				0.34 if interaction_state == "extraction_response" else (0.08 if interaction_state == "extraction_reduced" else 0.3)
 			).timeout
-			if interaction_state in ["extraction_response", "extraction_reduced"]:
+			if interaction_state in ["extraction_response", "extraction_reduced", "extraction_skip"]:
 				var board := screen.get_node_or_null(
 					"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"
 				)
@@ -823,14 +862,29 @@ func _apply_interaction_state(screen: Node) -> void:
 					"撤离 Tick 中已知红棋行动必须复用世界响应动画"
 				)
 				_visual_assert(
-					screen.dossier_enter_button.disabled
-					and screen.dossier_enter_button.text.contains("正在结算"),
-					"撤离世界响应结束前，右侧下一步主按钮不得提前抢焦点"
+					not screen.dossier_enter_button.disabled
+						and screen.dossier_enter_button.text.contains("快速结算")
+						and screen.dossier_enter_button.text.contains("不额外推进"),
+					"撤离世界响应期间必须允许跳过表现，并明确不会重复推进 Tick"
 				)
 				if interaction_state == "extraction_reduced":
 					_visual_assert(
 						is_equal_approx(float(board._world_response_progress), 1.0),
 						"减少动态效果开启后，撤离红棋响应必须直接呈现终点"
+					)
+				if interaction_state == "extraction_skip":
+					var tick_after_wait := int(GameState.extraction_run_state.world_tick)
+					screen.dossier_enter_button.pressed.emit()
+					await get_tree().process_frame
+					_visual_assert(
+						not screen._action_feedback_sequence_active
+							and int(GameState.extraction_run_state.world_tick) == tick_after_wait,
+						"撤离快速结算只能跳过表现，不能再次推进撤离 Tick"
+					)
+					_visual_assert(
+						screen.interaction_panel.visible
+							and screen.interaction_title.text.contains("撤离 3/3"),
+						"撤离快速结算后必须直接打开最终确认，不得丢失流程下一步"
 					)
 			else:
 				_visual_assert(
