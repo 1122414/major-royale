@@ -1247,13 +1247,22 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(
 			screen.route_reselect_button != null
 			and screen.route_reselect_button.visible
-			and "重选A—C" in screen.route_reselect_button.text,
+			and "重选 A—C" in screen.route_reselect_button.text,
 			"步骤2/2必须保留返回A—C比较的次级入口"
 		)
 		_visual_assert(
 			screen.route_reselect_button.get_parent()
 			== screen.dossier_enter_button.get_parent(),
 			"重选与确认必须同处固定操作坞，避免玩家回地图寻找入口"
+		)
+		_visual_assert(
+			absf(
+				screen.route_reselect_button.get_global_rect().get_center().y
+				- screen.dossier_enter_button.get_global_rect().get_center().y
+			) <= 2.0
+			and screen.dossier_action_dock.size.y
+				<= screen.dossier_enter_button.size.y + 22.0,
+			"路线重选必须与确认同排，不能增高固定操作坞挤压档案与教学"
 		)
 		_visual_assert(screen.dossier_route_arrow.text == "━━━━", "合法选中路线必须显示实线连接")
 		_visual_assert(

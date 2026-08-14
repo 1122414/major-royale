@@ -871,7 +871,7 @@ func _test_extraction_map_scene() -> void:
 		assert(
 			scene.route_reselect_button != null
 			and scene.route_reselect_button.visible
-			and "重选A—C" in scene.route_reselect_button.text,
+			and "重选 A—C" in scene.route_reselect_button.text,
 			"选中重点路线后必须保留一键返回A—C比较的入口"
 		)
 		var ap_before_reselect := int(state.player.get("action_points", 0))
@@ -1439,6 +1439,11 @@ func _test_extraction_map_scene() -> void:
 	confirm.pressed = true
 	var player_visual_origin: Vector2 = board_view._coord_to_position(state.player.coord)
 	scene._unhandled_input(confirm)
+	assert(
+		board_view.is_route_feedback_active()
+		and board_view.player_visual_position().distance_to(player_visual_origin) <= 0.01,
+		"确认移动的同步瞬间，真实玩家标记必须严格从起点出发"
+	)
 	await get_tree().process_frame
 	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
 	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
@@ -1447,13 +1452,6 @@ func _test_extraction_map_scene() -> void:
 		and scene.objective_title.text.contains("正在抵达")
 		and scene.objective_detail.text.contains("固定节点不动"),
 		"地图确认后必须先展示玩家路线阶段，不得在同一帧提前宣告世界已结算"
-	)
-	assert(
-		board_view.player_visual_position().distance_to(player_visual_origin)
-		< board_view.player_visual_position().distance_to(
-			board_view._coord_to_position(movement_target)
-		),
-		"确认移动后，真实玩家标记必须从起点出发，不能先瞬移到终点"
 	)
 	assert(
 		board_view.reachable_coord_keys.is_empty(),
