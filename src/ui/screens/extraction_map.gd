@@ -1979,11 +1979,11 @@ func _refresh_archive_dossier() -> void:
 		var remaining := maxi(0, int(entity.get("next_action_tick", 0)) - int(state.world_tick))
 		dossier_section.text = (
 			"红色五边形是会行动的敌方棋子，脚下六边形路线节点始终固定。\n"
-			+ "%s将在 %d Tick 后执行“%s”，预告落点 %s。每次确认地图移动都会推进世界。" % [
+			+ "%s将在 %d Tick 后执行“%s”。预告落点：%s。每次确认地图移动都会推进世界。" % [
 				entity_name,
 				remaining,
 				_behavior_name(str(entity.get("behavior", ""))),
-				str(next_coord),
+				_map_target_brief(next_coord),
 			]
 		)
 	else:
@@ -2453,10 +2453,14 @@ func _select_target(coord: Array) -> void:
 	var deployment_result: Dictionary = result.get("deployment", {})
 	var moved_count := (ai_result.get("moved", []) as Array).size()
 	var deployed_count := (deployment_result.get("deployed", []) as Array).size()
-	var action_receipt_text := "%s完成：移动到 %d,%d；世界只推进 %d Tick。" % [
+	var node_result: Dictionary = result.get("node", {})
+	var destination_kind := str(node_result.get(
+		"kind",
+		state.board.get_cell(destination).get("node_type", "empty")
+	))
+	var action_receipt_text := "%s完成：已抵达%s；世界只推进 %d Tick。" % [
 		str(current_preview.get("movement_name", "移动")),
-		int(result.destination[0]),
-		int(result.destination[1]),
+		_node_name(destination_kind),
 		int(result.get("tick_advanced", 0)),
 	]
 	if moved_count > 0 or deployed_count > 0:
@@ -2470,7 +2474,6 @@ func _select_target(coord: Array) -> void:
 		]
 	if not str(result.get("item_rule_reason", "")).is_empty():
 		action_receipt_text += "\n%s。" % str(result.item_rule_reason)
-	var node_result: Dictionary = result.get("node", {})
 	if not node_result.is_empty():
 		action_receipt_text += "\n%s" % _describe_node_result(node_result)
 	var combo_decay: Dictionary = result.get("combo_decay", {})
@@ -2493,10 +2496,6 @@ func _select_target(coord: Array) -> void:
 	var response_palette := _world_response_palette(
 		str(committed_world_response.get("threat_level", "clear"))
 	)
-	var destination_kind := str(node_result.get(
-		"kind",
-		state.board.get_cell(destination).get("node_type", "empty")
-	))
 	_begin_action_feedback_sequence({
 		"action_text": action_receipt_text,
 		"destination_name": _node_name(destination_kind),
@@ -3003,6 +3002,19 @@ func _map_distance(first: Array, second: Array) -> int:
 	)
 
 
+func _map_target_brief(coord: Array) -> String:
+	if state == null or coord.size() != 2:
+		return "地图标记位置"
+	var cell: Dictionary = state.board.get_cell(coord)
+	var target_name := "未知节点"
+	if not cell.is_empty() and bool(cell.get("revealed", false)):
+		target_name = _node_name(str(cell.get("node_type", "empty")))
+	var distance := _map_distance(state.player.get("coord", []), coord)
+	if distance >= 999:
+		return "%s（地图已标记）" % target_name
+	return "%s（距你 %d 步，地图已标记）" % [target_name, distance]
+
+
 func _pulse_macro_goal_track(accent: Color, stage: int) -> void:
 	if _macro_goal_tween != null and _macro_goal_tween.is_valid():
 		_macro_goal_tween.kill()
@@ -3347,7 +3359,11 @@ func _open_current_node() -> void:
 		"teleport":
 			var target := NodeEconomyScript.get_teleport_target(state, coord)
 			_show_interaction("传送中继", "使用节点传送会推进1个世界 Tick，但不消耗锚点信标。", [
-				{"kind": "teleport", "target": target, "text": "传送到 %d,%d" % [int(target[0]), int(target[1])]} if target.size() == 2 else {},
+				{
+					"kind": "teleport",
+					"target": target,
+					"text": "传送至%s\n+1 Tick" % _map_target_brief(target),
+				} if target.size() == 2 else {},
 			])
 		"loot":
 			_show_interaction(
@@ -4405,7 +4421,7 @@ func _node_archive_description(
 	var description := ""
 	match node_type:
 		"start":
-			description = "投放协议已完成。该信标记录本次远征的起始坐标，并持续回传局内状态。"
+			description = "投放协议已完成。该信标记录本次远征的起始位置，并持续回传局内状态。"
 		"loot":
 			description = (
 				"这处缓存已经结算，可查看本次回收记录；下一步请选择其他青色节点。"

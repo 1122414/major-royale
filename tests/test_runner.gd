@@ -1076,6 +1076,13 @@ func _test_extraction_map_scene() -> void:
 		scene.dossier_section.text.contains("脚下六边形路线节点始终固定"),
 		"敌方档案必须解释棋子移动与节点固定的区别"
 	)
+	assert(
+		"距你" in scene.dossier_section.text
+		and "地图已标记" in scene.dossier_section.text
+		and "[" not in scene.dossier_section.text
+		and "]" not in scene.dossier_section.text,
+		"敌方预告必须使用相对距离和地图标记，不得把数组坐标暴露给玩家"
+	)
 	if not bool(scene.current_preview.get("valid", false)):
 		assert(scene.dossier_meta.text.contains("不可达"), "远处敌方棋子不得伪装成距离0的可达节点")
 		assert(not scene.dossier_enter_button.disabled, "存在可达路线时，不可达档案底栏不得留下禁用死按钮")
@@ -1484,6 +1491,13 @@ func _test_extraction_map_scene() -> void:
 	assert("2–3格" in scene.objective_detail.text and "噪声+1" in scene.objective_detail.text, "协议选择反馈必须重复关键规则")
 	scene._select_movement("mx_walk")
 	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
+	assert(
+		scene._node_name(str(state.board.get_cell(movement_target).get("node_type", "empty")))
+			in scene.action_feedback.text
+		and "%d,%d" % [int(movement_target[0]), int(movement_target[1])]
+			not in scene.action_feedback.text,
+		"移动回执必须报告玩家可识别的节点名称，不得退回数字坐标"
+	)
 	scene._select_movement("mx_phase_jump")
 	assert(scene.selected_movement_id == "mx_walk", "数字快捷键不得选中未持有道具的隐藏协议")
 	assert(scene.objective_step.text == "协议未就绪", "误按隐藏协议必须说明如何解锁")

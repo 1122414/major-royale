@@ -1282,6 +1282,13 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.dossier_category.text.contains("敌方棋子"), "敌方档案标题必须区分移动棋子与固定节点")
 		_visual_assert(screen.dossier_section.text.contains("节点始终固定"), "敌方档案必须解释节点不会移动")
 		_visual_assert(
+			"距你" in screen.dossier_section.text
+			and "地图已标记" in screen.dossier_section.text
+			and "[" not in screen.dossier_section.text
+			and "]" not in screen.dossier_section.text,
+			"敌方预告必须使用相对距离和地图标记，不得显示数组坐标"
+		)
+		_visual_assert(
 			screen.dossier_route_from.get_parent().get_child_count() == 3,
 			"敌方路线预览不得恢复装饰性中间节点"
 		)
