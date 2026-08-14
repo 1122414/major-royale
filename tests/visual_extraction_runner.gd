@@ -640,17 +640,34 @@ func _apply_interaction_state(screen: Node) -> void:
 			)
 			for _zoom_step in 8:
 				board.zoom_out()
-			board.pan_by(Vector2(-24, 12))
 			_visual_assert(
 				is_equal_approx(board.get_zoom_factor(), 1.0),
 				"完整路线网不得缩到节点互相覆盖的比例"
 			)
-			_visual_assert(board.pan_offset == Vector2.ZERO, "100%完整视野不得允许拖动固定节点网络")
+			var drag_start: Vector2 = board._coord_to_position(
+				GameState.extraction_run_state.player.get("coord", [])
+			)
+			var drag_press := InputEventMouseButton.new()
+			drag_press.button_index = MOUSE_BUTTON_LEFT
+			drag_press.pressed = true
+			drag_press.position = drag_start
+			board._gui_input(drag_press)
+			var drag_motion := InputEventMouseMotion.new()
+			drag_motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+			drag_motion.position = drag_start + Vector2(-32, 18)
+			drag_motion.relative = Vector2(-32, 18)
+			board._gui_input(drag_motion)
+			var drag_release := InputEventMouseButton.new()
+			drag_release.button_index = MOUSE_BUTTON_LEFT
+			drag_release.pressed = false
+			drag_release.position = drag_motion.position
+			board._gui_input(drag_release)
+			_visual_assert(board.pan_offset != Vector2.ZERO, "100%默认视野必须支持鼠标左键拖动")
 			_visual_assert(
 				board._coord_to_position(
 					GameState.extraction_run_state.player.get("coord", [])
-				).distance_to(full_view_position) <= 0.01,
-				"无效缩小与平移不得改变固定节点位置"
+				).distance_to(full_view_position) >= 8.0,
+				"鼠标拖动必须产生可见地图位移"
 			)
 			board.zoom_in()
 			board.pan_by(Vector2(-24, 12))
@@ -2333,10 +2350,12 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(region_segments.size() == 3, "地图顶部必须保持三段被动区域深度标尺")
 		_visual_assert(board_view._coord_at_position(Vector2(32, 32)).is_empty(), "区域标尺点击不得误选节点")
 		_visual_assert(
-			"灰线" in board_view._mobility_legend_text()
+			"左键拖动" in board_view._mobility_legend_text()
+			and "滚轮缩放" in board_view._mobility_legend_text()
+			and "灰线" in board_view._mobility_legend_text()
 			and "红棋" in board_view._mobility_legend_text()
 			and "Tick" in board_view._mobility_legend_text(),
-			"地图图例必须同时解释固定路线与会行动的敌方棋子"
+			"地图图例必须同时解释拖拽缩放、固定路线与会行动的敌方棋子"
 		)
 		board_view._refresh_displayed_coord_keys()
 		_visual_assert(

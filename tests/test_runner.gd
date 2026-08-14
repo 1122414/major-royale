@@ -1283,11 +1283,42 @@ func _test_extraction_map_scene() -> void:
 	shifted_pan.shift_pressed = true
 	shifted_pan.pressed = true
 	scene._unhandled_input(shifted_pan)
-	assert(board_view.pan_offset == pan_before, "100%完整视野不得允许平移造成固定节点漂移")
+	assert(board_view.pan_offset != pan_before, "100%默认视野必须保留小范围平移响应")
 	board_view.zoom_in()
 	scene._unhandled_input(shifted_pan)
 	assert(board_view.pan_offset != pan_before, "放大后 Shift+WASD 必须平移地图")
 	assert(board_view.cursor_coord == cursor_before_pan, "放大后平移地图不得同时移动节点游标")
+	board_view.reset_view()
+	var dragged_targets: Array[Array] = []
+	var record_drag_target := func(coord: Array) -> void:
+		dragged_targets.append(coord.duplicate())
+	board_view.target_selected.connect(record_drag_target)
+	var drag_start: Vector2 = board_view._coord_to_position(state.player.get("coord", []))
+	var drag_press := InputEventMouseButton.new()
+	drag_press.button_index = MOUSE_BUTTON_LEFT
+	drag_press.pressed = true
+	drag_press.position = drag_start
+	board_view._gui_input(drag_press)
+	var drag_motion := InputEventMouseMotion.new()
+	drag_motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag_motion.position = drag_start + Vector2(38, 22)
+	drag_motion.relative = Vector2(38, 22)
+	board_view._gui_input(drag_motion)
+	var drag_release := InputEventMouseButton.new()
+	drag_release.button_index = MOUSE_BUTTON_LEFT
+	drag_release.pressed = false
+	drag_release.position = drag_motion.position
+	board_view._gui_input(drag_release)
+	assert(board_view.pan_offset != Vector2.ZERO, "默认视野必须支持鼠标左键拖动地图")
+	assert(dragged_targets.is_empty(), "超过拖拽阈值后不得误选起点或切换节点档案")
+	assert(
+		board_view.mouse_default_cursor_shape in [
+			Control.CURSOR_MOVE,
+			Control.CURSOR_POINTING_HAND,
+		],
+		"拖拽释放后地图必须退出抓取态并恢复平移或节点指向光标"
+	)
+	board_view.target_selected.disconnect(record_drag_target)
 	board_view.reset_view()
 	var movement_target: Array = []
 	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
@@ -1426,6 +1457,11 @@ func _test_extraction_map_scene() -> void:
 	click.pressed = true
 	click.position = board_view._coord_to_position(movement_target)
 	board_view._gui_input(click)
+	var click_release := InputEventMouseButton.new()
+	click_release.button_index = MOUSE_BUTTON_LEFT
+	click_release.pressed = false
+	click_release.position = click.position
+	board_view._gui_input(click_release)
 	await get_tree().process_frame
 	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
 	assert(board_view.is_selection_feedback_active(), "单击节点必须立即显示选中反馈")

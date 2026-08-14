@@ -12,6 +12,8 @@ const LAYOUT_OVERLAP_EPSILON := 0.2
 const LAYOUT_CLEARANCE_MARGIN := 1.5
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 1.72
+const POINTER_DRAG_THRESHOLD := 7.0
+const MIN_VIEW_PAN_MARGIN := 48.0
 const REGION_RAIL_HEIGHT := 56.0
 const ROUTE_FEEDBACK_TRAVEL_SECONDS := 0.22
 const ROUTE_FEEDBACK_FADE_SECONDS := 0.18
@@ -75,7 +77,9 @@ var _player_icon: Texture2D = null
 var zoom_factor := 1.0
 var pan_offset := Vector2.ZERO
 var _dragging := false
-var _drag_button := MOUSE_BUTTON_MIDDLE
+var _active_drag_button := MOUSE_BUTTON_NONE
+var _drag_origin := Vector2.ZERO
+var _pressed_coord: Array = []
 var _layout_anchor_coord: Array = []
 var _layout_normalized_cache: Dictionary = {}
 var _layout_cache_viewport_size := Vector2.ZERO
@@ -101,7 +105,8 @@ var _world_response_tween: Tween = null
 func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	mouse_default_cursor_shape = Control.CURSOR_CROSS
+	mouse_default_cursor_shape = Control.CURSOR_MOVE
+	tooltip_text = "按住左键拖动地图 · 滚轮缩放 · 单击节点查看档案"
 	resized.connect(_invalidate_projection)
 	mouse_exited.connect(_clear_hover_focus)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -478,18 +483,25 @@ func move_cursor(direction: Vector2i) -> Array:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
-		mouse_default_cursor_shape = (
-			Control.CURSOR_ARROW
-			if motion.position.y <= REGION_RAIL_HEIGHT + 4.0
-			else Control.CURSOR_CROSS
-		)
-		if _dragging:
-			pan_offset = _clamp_pan(pan_offset + motion.relative)
-			_clear_static_node_geometry_cache()
-			_entity_token_position_cache.clear()
-			queue_redraw()
+		if _active_drag_button != MOUSE_BUTTON_NONE:
+			if (
+				not _dragging
+				and motion.position.distance_to(_drag_origin) >= POINTER_DRAG_THRESHOLD
+			):
+				_dragging = true
+				_hovered_coord.clear()
+			if _dragging:
+				mouse_default_cursor_shape = Control.CURSOR_DRAG
+				pan_offset = _clamp_pan(pan_offset + motion.relative)
+				_clear_static_node_geometry_cache()
+				_entity_token_position_cache.clear()
+				queue_redraw()
+				accept_event()
+				return
+			mouse_default_cursor_shape = Control.CURSOR_DRAG
 			accept_event()
 			return
+		mouse_default_cursor_shape = _cursor_shape_at(motion.position)
 		var coord := _coord_at_position(motion.position)
 		if coord != _hovered_coord:
 			_hovered_coord = coord
@@ -504,20 +516,46 @@ func _gui_input(event: InputEvent) -> void:
 			_adjust_zoom(-0.12, click.position)
 			accept_event()
 			return
-		if click.button_index == _drag_button:
-			_dragging = click.pressed
-			if _dragging:
+		if click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+			if click.pressed:
+				if click.position.y <= REGION_RAIL_HEIGHT + 4.0:
+					return
+				_active_drag_button = click.button_index
+				_drag_origin = click.position
+				_pressed_coord = (
+					_coord_at_position(click.position)
+					if click.button_index == MOUSE_BUTTON_LEFT
+					else []
+				)
+				_dragging = click.button_index == MOUSE_BUTTON_MIDDLE
+				mouse_default_cursor_shape = Control.CURSOR_DRAG
 				grab_focus()
-			accept_event()
-			return
-		if click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
-			var coord := _coord_at_position(click.position)
-			if not coord.is_empty():
-				cursor_coord = coord.duplicate()
-				target_selected.emit(coord.duplicate())
 				accept_event()
-				queue_redraw()
 				return
+			if click.button_index != _active_drag_button:
+				return
+			var selected_coord := _pressed_coord.duplicate()
+			var was_dragging := _dragging
+			_active_drag_button = MOUSE_BUTTON_NONE
+			_dragging = false
+			_drag_origin = Vector2.ZERO
+			_pressed_coord.clear()
+			mouse_default_cursor_shape = _cursor_shape_at(click.position)
+			_clear_static_node_geometry_cache()
+			_entity_token_position_cache.clear()
+			queue_redraw()
+			accept_event()
+			if click.button_index == MOUSE_BUTTON_LEFT and not was_dragging and not selected_coord.is_empty():
+				cursor_coord = selected_coord.duplicate()
+				target_selected.emit(selected_coord)
+
+
+func _cursor_shape_at(position: Vector2) -> Control.CursorShape:
+	if position.y <= REGION_RAIL_HEIGHT + 4.0:
+		return Control.CURSOR_ARROW
+	if not _coord_at_position(position).is_empty():
+		return Control.CURSOR_POINTING_HAND
+	return Control.CURSOR_MOVE
 
 
 func _draw() -> void:
@@ -731,7 +769,7 @@ func _draw_mobility_legend() -> void:
 
 
 func _mobility_legend_text() -> String:
-	return "A—C 优先 · ?远端主线 · 小点侧路 · 灰线固定 · 红棋随 Tick 行动"
+	return "左键拖动 · 滚轮缩放 · A—C优先 · 灰线固定 · 红棋随 Tick 行动"
 
 
 func _refresh_displayed_coord_keys() -> void:
@@ -2888,11 +2926,16 @@ func _clamp_pan(value: Vector2) -> Vector2:
 	var rect: Rect2 = _projection_cache.get("rect", Rect2())
 	if rect.size == Vector2.ZERO:
 		return value
-	# 100% 已经展示完整路线网，继续缩小会压缩节点中心距，默认平移又会让固定节点
-	# 看起来像在漂移。只有放大后才开放平移，并保留少量边缘余量。
-	var overscroll := 36.0 if zoom_factor > MIN_ZOOM + 0.001 else 0.0
-	var max_x := maxf(0.0, (zoom_factor - 1.0) * rect.size.x * 0.5 + overscroll)
-	var max_y := maxf(0.0, (zoom_factor - 1.0) * rect.size.y * 0.5 + overscroll)
+	# 100% 仍保留小范围镜头平移，让左键拖动始终有可见响应；放大后再按溢出画幅
+	# 扩大范围。拓扑和逻辑坐标不会改变，复位仍能一键回到完整路线网。
+	var max_x := maxf(
+		MIN_VIEW_PAN_MARGIN,
+		(zoom_factor - 1.0) * rect.size.x * 0.5 + MIN_VIEW_PAN_MARGIN
+	)
+	var max_y := maxf(
+		MIN_VIEW_PAN_MARGIN,
+		(zoom_factor - 1.0) * rect.size.y * 0.5 + MIN_VIEW_PAN_MARGIN
+	)
 	return Vector2(clampf(value.x, -max_x, max_x), clampf(value.y, -max_y, max_y))
 
 
@@ -3022,7 +3065,7 @@ func _node_label_rect(position: Vector2, text: String) -> Rect2:
 
 
 func _draw_map_legend() -> void:
-	var text := "⬡ 已解码　○ 近域未知　· 远端信号　┄ 迷雾链路　⌖ 玩家位置　滚轮放大 · 放大后中键拖拽"
+	var text := "⬡ 已解码　○ 近域未知　· 远端信号　┄ 迷雾链路　⌖ 玩家位置　左键拖动 · 滚轮缩放"
 	var font := ThemeDB.fallback_font
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	var legend_rect := Rect2(Vector2(14, size.y - 30), text_size + Vector2(20, 12))
