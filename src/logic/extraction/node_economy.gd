@@ -101,6 +101,8 @@ static func interact_node(
 ) -> Dictionary:
 	if state == null:
 		return {"applied": false, "reason": "缺少一局状态"}
+	if CORE_V2.enabled(state) and (coord != state.player.coord or not state.encounter.is_empty()):
+		return {"applied":false,"reason":"请先抵达地点并完成遭遇"}
 	var index: int = state.board.get_cell_index(coord)
 	if index < 0:
 		return {"applied": false, "reason": "节点不存在"}
@@ -327,6 +329,8 @@ static func claim_pending_reward(
 	if index >= 0:
 		state.board.cells[index]["reward_state"] = "claimed"
 	state.inventory["pending_node_reward"] = {}
+	if CORE_V2.enabled(state) and action_id != "abandon" and str(reward.get("source",""))=="key_loot":
+		load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state,"key_loot")
 	return {"claimed": true, "result": result, "reward": reward}
 
 

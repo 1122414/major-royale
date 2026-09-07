@@ -104,7 +104,7 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 			var cargo_result: Dictionary = load("res://src/logic/extraction/cargo_system.gd").add_reward(state, recovered_loot)
 			if not cargo_result.get("added", false):
 				state.inventory.pending_node_reward = {"coord":state.player.coord.duplicate(),"reward":recovered_loot}
-			if str(recovered_loot.get("source", "")) == "key_loot":
+			if cargo_result.get("added",false) and str(recovered_loot.get("source", "")) == "key_loot":
 				load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state, "key_loot")
 		var receipt_gold := SupportSystemScript.get_relic_effect(state, "kill_gold")
 		if receipt_gold > 0:

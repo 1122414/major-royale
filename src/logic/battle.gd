@@ -146,6 +146,7 @@ func _init(p_player: Character, p_enemy_resource: Resource) -> void:
 		state = BattleState.PLAYER_LOST
 		return
 	_start_player_turn()
+	_world_rules.after_battle_initialized(self)
 	# 表达≥7：开局揭示意图
 	if GameState.get_effective_stat("表达") >= 7:
 		reveal_intent()
@@ -188,6 +189,7 @@ func play_card(card_index: int) -> bool:
 
 	_check_end_conditions()
 	_update_boss_phase()
+	_world_rules.save_checkpoint(self)
 	return true
 
 
@@ -227,10 +229,13 @@ func get_card_immediate_preview(card_index: int) -> Dictionary:
 		"player_hp_after": player.hp,
 		"player_shield_before": player.shield,
 		"player_shield_after": player.shield,
+		"player_statuses_after": player.statuses.duplicate(),
+		"enemy_statuses_after": enemy.statuses.duplicate(),
 		"draw_count": 0,
 		"has_unlisted_effects": false,
 	}
 	for effect in _world_rules.preview_effects(self, card):
+		if not _world_rules.uses_character_stats() and (int(preview.enemy_hp_after)<=0 or int(preview.player_hp_after)<=0): break
 		var effect_type := str(effect.type)
 		match effect_type:
 			"damage":
@@ -241,6 +246,11 @@ func get_card_immediate_preview(card_index: int) -> Dictionary:
 				_preview_card_heal(effect, preview)
 			"draw":
 				preview.draw_count = int(preview.draw_count) + maxi(0, int(effect.value))
+			"buff", "debuff", "status":
+				var status_key := "player_statuses_after" if str(effect.target)=="self" or (str(effect.type)=="buff" and str(effect.target).is_empty()) else "enemy_statuses_after"
+				var statuses: Dictionary = preview[status_key]
+				statuses[str(effect.status_id)] = int(statuses.get(str(effect.status_id),0)) + int(effect.status_stacks)
+				preview.has_unlisted_effects = true
 			"energy":
 				preview.energy_after = int(preview.energy_after) + int(effect.value)
 			_:
@@ -252,8 +262,8 @@ func _preview_card_damage(card: Resource, effect: Resource, preview: Dictionary)
 	var targets_player := str(effect.target) == "self"
 	var target: Character = player if targets_player else enemy
 	var amount := int(effect.value)
-	if str(card.type) == "attack" and player.has_status("adrenaline"):
-		amount += player.get_status_stacks("adrenaline")
+	if str(effect.params.get("preview_card_type",card.type)) == "attack":
+		amount += int(preview.player_statuses_after.get("adrenaline",0))
 	if _world_rules.uses_character_stats():
 		amount += int(GameState.get_effective_stat("学识") / 3)
 	if not targets_player:
@@ -262,7 +272,7 @@ func _preview_card_damage(card: Resource, effect: Resource, preview: Dictionary)
 		if configured_enemy is EnemyResource and (configured_enemy as EnemyResource).spirit_weak:
 			amount = int(round(float(amount) * 1.3))
 	amount = maxi(0, modify_card_damage(card, player, target, amount))
-	if target.has_status("vulnerable"):
+	if int(preview["player_statuses_after" if targets_player else "enemy_statuses_after"].get("vulnerable",0))>0:
 		amount = int(amount * 1.5)
 	if targets_player:
 		var shield_loss := mini(int(preview.player_shield_after), amount)
@@ -357,6 +367,7 @@ func use_potion(slot_index: int) -> bool:
 	hand_updated.emit()
 	character_resource_updated.emit()
 	_check_end_conditions()
+	_world_rules.save_checkpoint(self)
 	return true
 
 
@@ -673,6 +684,7 @@ func _start_player_turn() -> void:
 	_world_rules.on_player_hand_drawn(self)
 	_decide_enemy_intent()
 	_update_boss_phase()
+	_world_rules.save_checkpoint(self)
 	turn_changed.emit(true)
 	energy_updated.emit()
 	hand_updated.emit()

@@ -46,7 +46,10 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_record")), "录制可用")
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_barrage")), "记录攻击")
 			check(battle._world_rules.slots.size() == 1, "完整效果进入槽")
+			var hp_before: int = battle.enemy.hp
+			var player_before: int = player.hp
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_repeat")), "首回合复演可用")
+			check(battle.enemy.hp == hp_before - 6 and player.hp == player_before, "复演攻击必须命中敌人，不得命中自己")
 			battle._world_rules._record(battle._world_rules.payload(core.card(Config.cards.mx_defense)))
 			battle._world_rules._record(battle._world_rules.payload(core.card(Config.cards.mx_memo)))
 			check(battle._world_rules.slots.size() == 2 and battle._world_rules.slots[0].id == "mx_defense", "双槽FIFO替换")
@@ -69,6 +72,8 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
 			check(run.protocol.heat == 0, "释放消费全部")
 		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	check_journeys()
+	check_effect_order_and_resume()
 	check_extraction()
 	check_maps()
 	check_enemies()
@@ -119,9 +124,13 @@ func check_enemies() -> void:
 		for id in core.STARTERS.record: player.deck.append(core.card(Config.cards[id]))
 		player.draw_pile = player.deck.duplicate()
 		var battle := Battle.new(player, Config.enemies[enemy_id])
+		battle.delay_enemy(1)
+		battle.end_player_turn()
+		check(battle._world_rules._enemy_actions == 0, "延迟不推进敌人实际行动顺序")
 		check(battle.enemy.max_hp == {"mx_vault_guardian":40, "mx_cache_hound":32, "mx_resource_scavenger":36}[enemy_id], "敌人基线生命")
 		if enemy_id == "mx_vault_guardian":
 			battle.turn_count = 3
+			battle._world_rules._enemy_actions = 2
 			battle._decide_enemy_intent()
 			check(battle.get_enemy_intent_preview().incoming_damage == 14, "守卫重击预告")
 			battle.deal_direct_damage_to_enemy(12)
@@ -137,6 +146,7 @@ func check_enemies() -> void:
 			check(player.hp == 53 and not battle._world_rules._marked, "攻击与扑击一致且清标记")
 		else:
 			battle.turn_count = 4
+			battle._world_rules._enemy_actions = 3
 			battle.state = Battle.BattleState.ENEMY_TURN
 			battle._decide_enemy_intent()
 			battle._world_rules.execute_enemy_action(battle)
@@ -222,3 +232,72 @@ func check_extraction() -> void:
 	check(bridge.apply_battle_result(run,result).applied, "深入Boss结算")
 	check(run.extraction.status=="awaiting_confirmation" and cargo.total_value(run)>before, "Boss货物与快速撤离")
 	check(not bridge.apply_battle_result(run,result).applied, "Boss收益不重复")
+
+func check_effect_order_and_resume() -> void:
+	var core = load("res://src/logic/extraction/core_v2.gd")
+	var run = RunState.create(73,0,"record")
+	run.gameplay_version = 2
+	run.inventory.deck = core.STARTERS.record.duplicate()
+	run.encounter = {"encounter_id":"snapshot73","entity_id":"enemy73","enemy_id":"mx_vault_guardian","player_coord":[5,5],"enemy_coord":[5,5],"run_id":run.run_id,"world_tick":1,"contact_type":"active_engage","state":"in_battle"}
+	GameState.extraction_run_state = run
+	var player := Character.new("player","测试",72,true)
+	for id in run.inventory.deck: player.deck.append(core.card(Config.cards[id]))
+	player.draw_pile = player.deck.duplicate()
+	player.set_rng(run.make_rng("hand",0))
+	var battle := Battle.new(player,Config.enemies.mx_vault_guardian)
+	battle.enemy.max_hp = 100
+	battle.enemy.hp = 100
+	player.hp = 50
+	var composite: Resource = core.CARD.from_dict({"id":"test_sequence","name":"顺序验证","type":"attack","effects":[{"type":"debuff","status_id":"vulnerable","status_stacks":1,"target":"enemy"},{"type":"damage","value":6,"target":"enemy"},{"type":"heal","value":3,"target":"self"}]})
+	battle._world_rules._record(battle._world_rules.payload(composite))
+	player.hand.assign([core.card(Config.cards.mx_repeat)])
+	var preview := battle.get_card_immediate_preview(0)
+	check(int(preview.enemy_hp_after)==91 and int(preview.player_hp_after)==53,"状态先于伤害，预览依顺序结算")
+	check(battle.play_card(0),"复合脚本可执行")
+	check(battle.enemy.hp==91 and player.hp==53,"复演完整效果顺序与预览一致")
+	var saved: Dictionary = run.inventory.battle_checkpoint.duplicate(true)
+	check(not saved.is_empty(),"每次出牌保存检查点")
+	run = RunState.from_dict(JSON.parse_string(JSON.stringify(run.to_dict())))
+	check(run!=null,"战斗快照可序列化")
+	GameState.extraction_run_state = run
+	var restored_player := Character.new("player","恢复",72,true)
+	for id in run.inventory.deck: restored_player.deck.append(core.card(Config.cards[id]))
+	restored_player.draw_pile = restored_player.deck.duplicate()
+	restored_player.set_rng(run.make_rng("hand",0))
+	var resumed := Battle.new(restored_player,Config.enemies.mx_vault_guardian)
+	check(resumed.enemy.hp==91 and restored_player.hp==53 and resumed.energy==2,"异常退出恢复真实血量和能量")
+	check(resumed._world_rules.slots.size()==1 and resumed._world_rules.slots[0].effects.size()==3,"恢复完整双槽内容")
+	check(run.inventory.battle_checkpoint.piles==saved.piles,"恢复手牌抽弃牌堆不重复抽牌")
+	GameState.run_potion_ids.assign(["emergency_bandage"])
+	check(resumed.use_potion(0),"恢复后的战斗可使用药品")
+	check(run.inventory.battle_potion_ids.is_empty(),"药品消耗同步检查点，恢复不得返还")
+	var store_script = load("res://src/logic/extraction/extraction_save_store.gd")
+	var store = store_script.new("res://build/core-v2/resume-test.json","res://build/core-v2/resume-test.backup.json","res://build/core-v2/resume-test.tmp.json")
+	store.clear()
+	check(store.save_state(run) and store.save_state(run),"新版检查点原子写盘")
+	var broken := FileAccess.open("res://build/core-v2/resume-test.json",FileAccess.WRITE)
+	broken.store_string("interrupted{")
+	broken.close()
+	var backup = store.load_state()
+	check(backup!=null and backup.gameplay_version==2 and not backup.inventory.battle_checkpoint.is_empty(),"异常写盘后使用有效备份恢复")
+	store.clear()
+	resumed._world_rules.slots.clear()
+	var lethal: Resource = core.CARD.from_dict({"id":"test_lethal","name":"中断验证","type":"attack","effects":[{"type":"damage","value":999,"target":"enemy"},{"type":"heal","value":20,"target":"self"}]})
+	resumed._world_rules._record(resumed._world_rules.payload(lethal))
+	resumed._world_rules._record(resumed._world_rules.payload(core.card(Config.cards.mx_defense)))
+	restored_player.hand.assign([core.card(Config.cards.mx_perfect_axis)])
+	resumed.energy = 3
+	var before_hp := restored_player.hp
+	var before_shield := restored_player.shield
+	check(resumed.play_card(0),"全部复演可执行")
+	check(restored_player.hp==before_hp and restored_player.shield==before_shield,"击杀后停止本脚本和后续槽位")
+	check(resumed._world_rules.slots.is_empty() and run.protocol.heat==0 and run.inventory.battle_checkpoint.is_empty(),"战斗结束清资源与检查点")
+
+func check_journeys() -> void:
+	for mode in ["record","trending"]:
+		for deep in [false,true]:
+			var runner = load("res://tests/core_v2_journey.gd").new()
+			var result: Dictionary = runner.run(9272701,mode,deep)
+			print("CORE_V2_JOURNEY "+JSON.stringify(result))
+			check(result.errors.is_empty(),"完整闭环没有逻辑阻断")
+			check(result.success,"双开局常规及深入可通过实际卡牌完成")

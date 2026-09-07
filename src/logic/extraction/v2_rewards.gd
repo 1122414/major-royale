@@ -22,7 +22,7 @@ static func pool(state: Variant, catalog: Dictionary) -> Array[Resource]:
 		if c.id == "mx_storm_rollback": continue
 		var blocked := false
 		for effect in c.effects:
-			if str(effect.type) in ["mx_replay_slot", "mx_replay_all", "mx_merge_script", "mx_script_finisher"] and not can_record: blocked = true
+			if str(effect.type) in ["mx_replay_slot", "mx_replay_all", "mx_merge_script", "mx_script_finisher", "mx_script_power"] and not can_record: blocked = true
 			if str(effect.type) in ["mx_heat_spend_damage", "mx_heat_spend_delay"] and not can_heat: blocked = true
 		if not blocked: output.append(c)
 	output.sort_custom(func(a, b): return str(a.id) < str(b.id))

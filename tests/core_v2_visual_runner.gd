@@ -26,6 +26,23 @@ func _apply_interaction_state(screen: Node) -> void:
 			rules._record(rules.payload(load("res://src/logic/extraction/core_v2.gd").card(Config.cards.mx_barrage)))
 			rules._protocol_state.preserve_script = true
 			screen._update_ui()
+		if interaction_state == "input":
+			var index: int = screen._battle.player.hand.find_custom(func(c):return c.id=="mx_record")
+			_visual_assert(index>=0,"手柄测试有录制牌")
+			await get_tree().create_timer(0.6).timeout
+			screen.hand_container.get_child(index).grab_focus()
+			_visual_assert(screen.get_viewport().gui_get_focus_owner()==screen.hand_container.get_child(index),"手柄确认前焦点保持在录制牌")
+			var press := InputEventJoypadButton.new()
+			press.button_index = JOY_BUTTON_A
+			press.pressed = true
+			screen.get_viewport().push_input(press)
+			await get_tree().process_frame
+			press = InputEventJoypadButton.new()
+			press.button_index = JOY_BUTTON_A
+			press.pressed = false
+			screen.get_viewport().push_input(press)
+			await get_tree().create_timer(0.6).timeout
+			_visual_assert(GameState.extraction_run_state.protocol.record_armed,"手柄确认实际打出卡牌")
 		var hand: Control = screen.hand_container
 		if hand.get_child_count()>0:
 			hand.get_child(0).grab_focus()

@@ -1982,12 +1982,13 @@ func _on_card_clicked(index: int) -> void:
 		_pending_outcome_impact_delay = 0.0
 		_release_impact_display()
 		message_label.text = "能量不足或无法出牌"
-		_set_decision_state("targeting", "能量不足")
+		_set_decision_state("targeting", message_label.text)
 		_queue_decision_reset(0.4)
 
 
 func _on_card_rejected(_index: int) -> void:
-	message_label.text = "能量不足：请选择费用不高于当前能量的卡牌"
+	var reason := str(_battle.get_card_immediate_preview(_index).get("reason", ""))
+	message_label.text = reason if not reason.is_empty() else "能量不足：请选择费用不高于当前能量的卡牌"
 	_set_decision_state("targeting", "能量不足")
 	_queue_decision_reset(0.4)
 	AudioManager.play_sfx("click")

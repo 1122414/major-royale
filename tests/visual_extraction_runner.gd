@@ -2007,7 +2007,7 @@ func _build_screen(target: String) -> Node:
 				battle_protocol = "pity"
 			elif interaction_state.begins_with("skill_record"):
 				battle_protocol = "record"
-			GameState.start_extraction_run(9272702, 1, battle_protocol, "mx_contract_elite", "VISUAL")
+			GameState.start_extraction_run(9272702, 1, battle_protocol, "mx_contract_elite", "VISUAL", 1)
 			GameState.current_world_id = "meme_extraction"
 			GameState.player_major_id = "mimo_extraction"
 			GameState.player_stats["current_enemy_id"] = "mx_red_executor"

@@ -286,6 +286,8 @@ func _claim_battle_card_reward(map: Node, state: Variant) -> void:
 	assert(reward_index >= 0, "首场战斗必须给出可加入构筑的卡牌奖励")
 	var reward_content_id := str(map.interaction_actions[reward_index].get("content_id", ""))
 	var reward_card: Resource = Config.cards.get(reward_content_id) as Resource
+	if state.gameplay_version == 2 and reward_card != null:
+		reward_card = load("res://src/logic/extraction/core_v2.gd").card(reward_card)
 	var reward_name := str(reward_card.name) if reward_card != null else reward_content_id
 	var deck_size_before: int = int(state.inventory.get("deck", []).size())
 	map._select_interaction(reward_index)
@@ -365,6 +367,8 @@ func _wait_for_scene(scene_name: String) -> Node:
 		await get_tree().process_frame
 		var current := get_tree().current_scene
 		if current != null and current.name == scene_name:
+			# 本运行器保留旧版完整远征；新版闭环由core_v2_runner独立验证。
+			if scene_name == "ExtractionPrepScreen": current.gameplay_version = 1
 			return current
 	assert(false, "等待场景超时：%s" % scene_name)
 	_restore_runtime_flags()

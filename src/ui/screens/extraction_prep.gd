@@ -144,7 +144,7 @@ func _ready() -> void:
 	)
 	back_button.pressed.connect(func(): GameState.change_screen(GameState.Screen.WORLD_SELECT))
 	if gameplay_version == 2:
-		$Center/Margin/VBox/Subtitle.text = "选择一种卡牌组合，找到物资，再决定撤离还是深入。"
+		$Center/Margin/VBox/Subtitle.text = "第 1 步选择卡牌组合，找到物资，再决定撤离还是深入。"
 		$Center/Margin/VBox/ConfigStep.text = "开始前 · 确认难度"
 		protocol_buttons[0].hide()
 		protocol_names[1].text = "复制"

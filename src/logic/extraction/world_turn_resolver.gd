@@ -163,6 +163,9 @@ static func resolve_action(
 	)
 	if not bool(movement_preview.get("valid", false)):
 		return _failure_from_preview(movement_preview)
+	if state.gameplay_version == 2 and not state.journey.deep_entered:
+		for step in movement_preview.get("path", []):
+			if state.board.get_cell(step).get("v2_deep",false): return {"success":false,"reason":"路线经过深入区域，需先确认深入"}
 	var ap_cost := int(movement_preview.get("ap_cost", 0))
 	var available_ap := int(state.player.get("action_points", 0))
 	if ap_cost > available_ap and state.gameplay_version != 2:

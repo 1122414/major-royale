@@ -122,3 +122,9 @@ func execute_enemy_action(_battle) -> bool:
 
 func on_attack_damage(_battle, _amount: int) -> void:
 	pass
+
+func after_battle_initialized(_battle) -> void:
+	pass
+
+func save_checkpoint(_battle) -> void:
+	pass

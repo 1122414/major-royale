@@ -624,7 +624,7 @@ func _test_extraction_map_scene() -> void:
 	var previous_state: Variant = GameState.extraction_run_state
 	var previous_save_enabled := GameState.extraction_save_enabled
 	GameState.extraction_save_enabled = false
-	GameState.extraction_run_state = null
+	GameState.start_extraction_run(9272701, 0, "pity", "", "", 1)
 	var packed_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
 	var scene: Node = packed_scene.instantiate()
 	add_child(scene)
@@ -2513,7 +2513,7 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 		var started: Variant = GameState.start_extraction_run(
 			20260728,
 			0,
-			str(protocol_id)
+			str(protocol_id), "", "", 1
 		)
 		assert(started.inventory.deck.size() == 10, "三协议起始牌组必须保持10张")
 		assert(started.inventory.deck.count(module_cards[protocol_id]) == 1, "协议模块牌必须且只能替换一张弹幕")
@@ -2524,7 +2524,7 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 			"首局必须只携带一张加速券，不得同时塞入三种高级位移"
 		)
 
-	GameState.start_extraction_run(81001, 0, "pity")
+	GameState.start_extraction_run(81001, 0, "pity", "", "", 1)
 	var pity_battle := _make_extraction_protocol_battle()
 	assert(not pity_battle.can_use_active_skill(), "1点开局保底不足以执行概率校准")
 	assert(pity_battle.get_active_skill_unavailable_reason() == "还差 1 保底", "概率校准必须返回具体资源缺口")
@@ -2543,7 +2543,7 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 	var pity_snapshot := pity_battle.get_world_resource_snapshot()
 	assert(pity_snapshot.get("last_fate_outcome") == "hit" and int(pity_snapshot.get("pity", -1)) == 0, "6点保底必须强制高档并显式清零")
 
-	GameState.start_extraction_run(81002, 0, "record")
+	GameState.start_extraction_run(81002, 0, "record", "", "", 1)
 	var record_battle := _make_extraction_protocol_battle()
 	assert(not record_battle.can_use_active_skill(), "空脚本槽不得执行脚本")
 	assert("先打出【录制】" in record_battle.get_active_skill_unavailable_reason(), "空脚本槽必须说明如何完成录制")
@@ -2558,7 +2558,7 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 	assert(int(record_battle.enemy.hp) < hp_before_replay, "60%复演必须产生实际效果")
 	assert(int(record_battle.get_world_resource_snapshot().get("translation", -1)) <= 2, "自动复演不得形成无限跨流派触发")
 
-	GameState.start_extraction_run(81003, 0, "trending")
+	GameState.start_extraction_run(81003, 0, "trending", "", "", 1)
 	var trending_battle := _make_extraction_protocol_battle()
 	assert(not trending_battle.can_use_active_skill(), "热度不足时不得引爆话题")
 	assert(trending_battle.get_active_skill_unavailable_reason() == "还差 5 热度", "话题引爆必须返回具体热度缺口")

@@ -27,6 +27,9 @@ static func card(source: Resource) -> Resource:
 		"mx_repeat":
 			result.name = "复演"
 			result.description = "执行最早记录的脚本，保留脚本槽。"
+		"mx_repeater":
+			result.description = "能力：每回合首次打出复演时，额外执行一次最早脚本。"
+			result.upgrade_data = {}
 		"mx_merge_cards":
 			result.description = "需要两份脚本：顺序执行，然后清空双槽。"
 		"mx_perfect_axis":
