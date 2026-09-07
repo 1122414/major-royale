@@ -3822,6 +3822,7 @@ func _show_interaction(
 	art_texture: Texture2D = null,
 	layout_mode: String = ""
 ) -> void:
+	PaperTheme.schedule(self)
 	interaction_title.text = title
 	_set_interaction_header("节点行动 / 数据海", "不额外推进 Tick")
 	_set_interaction_journey("抵达节点", "选择行动", "返回路线")

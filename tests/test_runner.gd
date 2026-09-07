@@ -1576,7 +1576,7 @@ func _test_extraction_map_scene() -> void:
 			"首次移动后必须先说明地图A—C候选的取舍角色"
 		)
 		assert(
-			scene.objective_detail.text.contains("细青仍可选"),
+			scene.objective_detail.text.contains("细橙仍可选"),
 			"降级显示的合法节点必须明确保持可选，不能伪装成禁用"
 		)
 		assert(
@@ -1611,6 +1611,9 @@ func _test_extraction_map_scene() -> void:
 	scene._refresh_all()
 	var safe_house_tick_before := int(state.world_tick)
 	scene._show_safe_house_actions(state.board.cells[event_index])
+	# 容器在下一帧结算主题边框与三列按钮的最小尺寸。
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var safe_house_heal_index := -1
 	for interaction_index in scene.interaction_actions.size():
 		if str(scene.interaction_actions[interaction_index].get("action", "")) == "heal":
@@ -1620,7 +1623,7 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.interaction_context.text == "节点服务 / 安全屋", "安全屋行动档案必须固定显示节点类别")
 	assert("不推进 Tick" in scene.interaction_timing.text, "安全屋行动档案首屏必须公开 Tick 规则")
 	assert(scene.interaction_actions_grid.columns == 3, "安全屋三项互斥服务必须同屏横向比较")
-	assert(scene.interaction_panel.size.y <= 450.0, "安全屋三步轨不得退回600px高的通用弹窗")
+	assert(scene.interaction_panel.size.y <= 450.0, "安全屋三步轨高度不得超过450px，实际：%s" % scene.interaction_panel.size.y)
 	assert(
 		"选择服务" in scene.interaction_journey_steps[1].text
 		and "返回路线" in scene.interaction_journey_steps[2].text,

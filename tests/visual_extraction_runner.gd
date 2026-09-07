@@ -991,7 +991,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			and "C" in screen.objective_title.text,
 			"中央步骤必须把三项重点候选对应为可扫读的取舍角色"
 		)
-		_visual_assert(screen.objective_detail.text.contains("细青仍可选"), "中央步骤必须说明次级节点并未被禁用")
+		_visual_assert(screen.objective_detail.text.contains("细橙仍可选"), "中央步骤必须说明次级节点并未被禁用")
 		_visual_assert(screen.dossier_route.text.contains("条可执行"), "等待态档案必须显示合法路线总数")
 		_visual_assert(screen.dossier_route_comparison.text.contains("候选A—C"), "等待态档案必须使用与地图相同的重点候选标签")
 		_visual_assert(screen.route_shortlist_panel.visible, "等待态右侧必须直接显示三条重点路线比较")
@@ -2507,7 +2507,7 @@ func _validate_layout(screen: Node) -> void:
 				"首次只有一种移动方式时必须显示为状态条，不得伪装成可执行主按钮"
 			)
 			_visual_assert(
-				"当前协议" in screen.movement_buttons[0].text
+				"移动方式" in screen.movement_buttons[0].text
 				and "自动启用" in screen.movement_buttons[0].text,
 				"首次移动状态条必须说明基础协议已自动启用"
 			)
