@@ -5,7 +5,7 @@ extends Control
 signal target_selected(coord: Array)
 signal world_response_started(moved_count: int, deployed_count: int)
 signal world_response_finished()
-const MAP_TEXTURE := preload("res://assets/sprites/bg/meme_extraction_map.png")
+const MAP_TEXTURE := preload("res://assets/sprites/paper/paper_map.png")
 const VISUAL_GRID_SIZE := 9
 const LAYOUT_RELAXATION_STEPS := 144
 const LAYOUT_OVERLAP_EPSILON := 0.2
@@ -49,19 +49,19 @@ const UNKNOWN_ALPHA_PRIMARY := 0.9
 const UNKNOWN_ALPHA_CONTEXT := 0.56
 const UNKNOWN_ALPHA_REMOTE_ROUTE := 0.4
 const UNKNOWN_ALPHA_REMOTE := 0.24
-const COLOR_BG := Color(0.006, 0.02, 0.033, 0.98)
-const COLOR_LINK_HIDDEN := Color("#7896a2")
-const COLOR_LINK_REVEALED := Color("#78aeb8")
-const COLOR_LINK_VISITED := Color("#8be5cc")
-const COLOR_OUTER := Color("#67d7c2")
-const COLOR_DEEP := Color("#a78ad9")
-const COLOR_CORE := Color("#e6a95c")
-const COLOR_FOG := Color("#314552")
-const COLOR_UNRESOLVED := Color("#9187ad")
-const COLOR_ROUTE_UNKNOWN := Color("#b4c1cb")
-const COLOR_PLAYER := Color("#f4f7fb")
-const COLOR_CURSOR := Color("#f1f7f6")
-const COLOR_INVALID := Color("#d95365")
+const COLOR_BG := Color("#eee8db")
+const COLOR_LINK_HIDDEN := Color("#958d83")
+const COLOR_LINK_REVEALED := Color("#6f6860")
+const COLOR_LINK_VISITED := Color("#b95620")
+const COLOR_OUTER := Color("#b95620")
+const COLOR_DEEP := Color("#776286")
+const COLOR_CORE := Color("#98632e")
+const COLOR_FOG := Color("#b8b0a6")
+const COLOR_UNRESOLVED := Color("#8c857c")
+const COLOR_ROUTE_UNKNOWN := Color("#8c857c")
+const COLOR_PLAYER := Color("#66527c")
+const COLOR_CURSOR := Color("#b95620")
+const COLOR_INVALID := Color("#a33832")
 var board: Variant = null
 var player_coord: Array = []
 var cursor_coord: Array = []
@@ -565,11 +565,7 @@ func _draw() -> void:
 		return
 	_refresh_displayed_coord_keys()
 	if MAP_TEXTURE != null:
-		# 保留底图的水域与晶体层次，让路线网络落在世界里，而不是浮在黑幕上。
-		draw_texture_rect(MAP_TEXTURE, world_rect, false, Color(0.5, 0.66, 0.8, 1.0))
-		draw_rect(world_rect, Color(0.003, 0.022, 0.046, 0.38), true)
-	_draw_map_atmosphere(world_rect)
-	_draw_region_field()
+		draw_texture_rect(MAP_TEXTURE, world_rect, false)
 	_draw_links()
 	_draw_preview()
 	_draw_route_feedback()
@@ -673,11 +669,11 @@ func _draw_region_legend() -> void:
 	draw_string(
 		font,
 		Vector2(12, 16),
-		"区域深度 / ZONE DEPTH",
+		"探索区域",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		10,
-		Color("#8da4ad", 0.86)
+		Color("#736b61", 0.86)
 	)
 	var labels: Array[String] = ["外缘回收带", "深层噪声带", "核心污染区"]
 	var colors: Array[Color] = [COLOR_OUTER, COLOR_DEEP, COLOR_CORE]
@@ -717,7 +713,7 @@ func _draw_region_segment(rect: Rect2, index: int, text: String, color: Color) -
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		14,
-		Color("#dbe9ef")
+		Color("#302b29")
 	)
 	var baseline_y := rect.end.y - 2.0
 	draw_line(
@@ -744,7 +740,7 @@ func _draw_mobility_legend() -> void:
 	var rect := Rect2(Vector2(size.x - rect_size.x - 10.0, 22.0), rect_size)
 	if rect.position.x < 500.0:
 		return
-	draw_rect(rect, Color("#07131f", 0.82), true)
+	draw_rect(rect, Color("#eee8db", 0.82), true)
 	draw_rect(rect, Color("#72888b", 0.34), false, 1.0)
 	var node_position := rect.position + Vector2(12.0, rect.size.y * 0.5)
 	var enemy_position := rect.position + Vector2(28.0, rect.size.y * 0.5)
@@ -764,7 +760,7 @@ func _draw_mobility_legend() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		12,
-		Color("#c6d3d8")
+		Color("#302b29")
 	)
 
 
@@ -1252,153 +1248,50 @@ func _draw_cells() -> void:
 	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
 	for cell in board.cells:
 		var coord: Array = cell.get("coord", [])
-		var key: String = board.coord_key(coord)
-		if not displayed_coord_keys.has(key):
+		if not displayed_coord_keys.has(board.coord_key(coord)):
 			continue
 		var position := _coord_to_position(coord)
 		if not map_rect.grow(28.0).has_point(position):
 			continue
 		var revealed := bool(cell.get("revealed", false))
-		var node_type := str(cell.get("node_type", "empty"))
-		var node_color := COLOR_UNRESOLVED
-		if revealed:
-			node_color = _node_display_color(node_type, str(cell.get("zone", "outer")))
-		var emphasized := revealed and node_type in [
-			"start", "exit_candidate", "boss", "elite", "merchant", "safe_house",
-		]
-		var selected := coord == cursor_coord
-		var hovered := coord == _hovered_coord
-		var reachable := reachable_coord_keys.has(key)
-		var focus_reachable := focus_reachable_coord_keys.has(key)
+		var node_type := str(cell.get("node_type", "empty")) if revealed else "unknown"
 		var radius := _node_visual_radius(coord)
-		var unknown_alpha := _unknown_node_visual_alpha(coord) if not revealed else 1.0
-		var glow := _regular_polygon(position, radius + 7.0, 6, PI / 6.0)
-		draw_colored_polygon(
-			glow,
-			Color(node_color, 0.08 if revealed else 0.026 * unknown_alpha)
-		)
-		if reachable and coord != player_coord:
-			draw_colored_polygon(
-				_regular_polygon(position, radius + 7.0, 6, PI / 6.0),
-				Color(COLOR_OUTER, 0.1 if focus_reachable else 0.025)
-			)
-			_draw_closed_polyline(
-				_regular_polygon(position, radius + 6.0, 6, PI / 6.0),
-				Color(COLOR_OUTER, 0.9 if focus_reachable else 0.34),
-				2.2 if focus_reachable else 1.1
-			)
-		if revealed:
-			var frame := _regular_polygon(position, radius + 1.0, 6, PI / 6.0)
-			draw_colored_polygon(frame, Color("#07141d", 0.88))
-			_draw_closed_polyline(
-				frame,
-				Color(node_color, 0.98),
-				2.15 if emphasized else 1.7
-			)
-			_draw_closed_polyline(
-				_regular_polygon(position, radius - 3.0, 6, PI / 6.0),
-				Color(node_color, 0.38),
-				0.8
-			)
-		else:
-			var unknown_tier := _unknown_node_attention_tier(coord)
-			var fill_alpha := 0.82 if unknown_tier == "primary" else (
-				0.48 if unknown_tier == "context" else 0.22
-			)
-			draw_circle(position, radius, Color("#111426", fill_alpha))
-			draw_arc(
-				position,
-				radius,
-				0.0,
-				TAU,
-				24 if unknown_tier == "remote" else 32,
-				Color(COLOR_UNRESOLVED, unknown_alpha),
-				1.5 if unknown_tier == "primary" else (1.1 if unknown_tier == "context" else 0.8),
-				true
-			)
-			var unknown_glyph := _unknown_node_glyph(coord)
-			if unknown_tier == "remote" and unknown_glyph == "·":
-				draw_circle(position, 1.45, Color("#c2bdcf", 0.46))
-			else:
-				var glyph_size := 14 if unknown_tier == "primary" else (
-					11 if unknown_tier == "remote" else 12
-				)
-				var question_size := ThemeDB.fallback_font.get_string_size(
-					unknown_glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size
-				)
-				draw_string(
-					ThemeDB.fallback_font,
-					position + Vector2(-question_size.x * 0.5, question_size.y * 0.32),
-					unknown_glyph,
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1,
-					glyph_size,
-					Color("#c2bdcf", minf(0.94, unknown_alpha + 0.08))
-				)
+		var selected := coord == cursor_coord
+		var reachable := reachable_coord_keys.has(board.coord_key(coord))
+		var alpha := 1.0 if revealed else maxf(0.3, _unknown_node_visual_alpha(coord))
+		draw_circle(position, radius + 2.0, Color(PaperTheme.PAPER, 0.94))
+		var icon := _paper_node_texture(node_type)
+		if icon != null:
+			draw_texture_rect(icon, Rect2(position - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false, Color(1, 1, 1, alpha))
+		if selected or coord == _hovered_coord or reachable:
+			draw_arc(position, radius + 5.0, 0.1, TAU - 0.12, 28, Color(PaperTheme.ORANGE, 1.0 if selected else 0.55), 2.0 if selected else 1.0, true)
+		if selected or coord == _hovered_coord:
+			_draw_node_label(position, _paper_node_name(node_type), PaperTheme.INK)
 		if bool(cell.get("visited", false)):
-			_draw_closed_polyline(
-				_regular_polygon(position, radius + 4.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.35
-			)
-		if revealed:
-			_draw_node_pictogram(position, node_type, node_color.lightened(0.34), radius)
-		if selected:
-			_draw_target_brackets(position, radius + 8.0, COLOR_CURSOR)
-		elif hovered:
-			_draw_closed_polyline(
-				_regular_polygon(position, radius + 5.0, 6, PI / 6.0), COLOR_LINK_VISITED, 1.2
-			)
-		if coord == _selection_feedback_coord:
-			var pulse_alpha := 0.78 * (1.0 - _selection_feedback_progress)
-			if Settings.reduced_motion:
-				pulse_alpha = 0.58
-			draw_arc(
-				position,
-				radius + 7.0 + _selection_feedback_progress * 10.0,
-				0.0,
-				TAU,
-				32,
-				Color(COLOR_CURSOR, pulse_alpha),
-				2.2,
-				true
-			)
+			draw_line(position + Vector2(-5, radius + 5), position + Vector2(5, radius + 5), PaperTheme.MUTED, 1.0, true)
 	_draw_focus_candidate_badges(map_rect)
-	var focus_coord: Array = (
-		_hovered_coord.duplicate()
-		if not _hovered_coord.is_empty()
-		else cursor_coord.duplicate()
-	)
-	if (
-		focus_coord != player_coord
-		and focus_coord.size() == 2
-		and displayed_coord_keys.has(board.coord_key(focus_coord))
-	):
-		var focus_cell: Dictionary = board.get_cell(focus_coord)
-		var focus_revealed := bool(focus_cell.get("revealed", false))
-		var focus_node_type := str(focus_cell.get("node_type", "empty"))
-		var focus_text := _focus_label_text(focus_coord)
-		var focus_entity: Dictionary = board.get_entity_at(focus_coord)
-		var focus_entity_visible := (
-			not focus_entity.is_empty()
-			and (not bool(focus_entity.get("hidden", false)) or focus_revealed)
-		)
-		var focus_color := (
-			Color("#f0a83a")
-			if focus_entity_visible and str(focus_entity.get("enemy_id", "")) in ["mx_nest_master", "mx_red_executor"]
-			else (
-				Color("#ee5b67")
-				if focus_entity_visible
-				else (
-					_node_display_color(focus_node_type, str(focus_cell.get("zone", "outer")))
-					if focus_revealed
-					else COLOR_UNRESOLVED
-				)
-			)
-		)
-		_draw_node_label(
-			_coord_to_position(focus_coord),
-			focus_text,
-			focus_color
-		)
+
+
+var _paper_node_textures: Dictionary = {}
+
+
+func _paper_node_texture(node_type: String) -> Texture2D:
+	var icon_id := node_type
+	if node_type in ["boss", "elite"]:
+		icon_id = "battle"
+	elif node_type == "treasure":
+		icon_id = "loot"
+	elif node_type == "teleport":
+		icon_id = "exit_candidate"
+	elif node_type == "start":
+		icon_id = "player"
+	if not _paper_node_textures.has(icon_id):
+		_paper_node_textures[icon_id] = load("res://assets/sprites/paper/icons/%s.svg" % icon_id)
+	return _paper_node_textures[icon_id] as Texture2D
+
+
+func _paper_node_name(node_type: String) -> String:
+	return str({"battle": "战斗", "elite": "精英战斗", "boss": "首领", "loot": "补给", "treasure": "宝箱", "safe_house": "休息", "merchant": "商店", "event": "事件", "upgrade": "强化卡牌", "exit_candidate": "出口", "teleport": "传送", "start": "起点", "unknown": "未探索", "empty": "通路"}.get(node_type, "地点"))
 
 
 func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
@@ -1436,11 +1329,11 @@ func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
 		var alternative := has_selected_route and not selected
 		draw_colored_polygon(
 			badge,
-			Color(COLOR_OUTER, 0.98) if selected else Color("#07151c", 0.94 if alternative else 0.98)
+			Color(COLOR_OUTER, 0.98) if selected else Color("#eee8db", 0.94 if alternative else 0.98)
 		)
 		_draw_closed_polyline(
 			badge,
-			Color("#effffb", 1.0) if selected else Color("#b8fff4", 0.48 if alternative else 0.98),
+			Color("#302b29", 1.0) if selected else Color("#b95620", 0.48 if alternative else 0.98),
 			2.4 if selected else (1.2 if alternative else 1.8)
 		)
 		var label_size := font.get_string_size(
@@ -1456,7 +1349,7 @@ func _draw_focus_candidate_badges(map_rect: Rect2) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			FOCUS_CANDIDATE_BADGE_FONT_SIZE,
-			Color("#061417") if selected else Color("#e8fffb", 0.68 if alternative else 1.0)
+			Color("#302b29") if selected else Color("#302b29", 0.68 if alternative else 1.0)
 		)
 
 
@@ -1575,10 +1468,10 @@ func _cell_visual_radius(cell: Dictionary, selected: bool = false) -> float:
 
 func _node_display_color(node_type: String, zone: String) -> Color:
 	match node_type:
-		"battle", "elite", "boss": return Color("#f25550")
-		"treasure", "upgrade": return Color("#e4aa47")
-		"event", "teleport", "exit_candidate": return Color("#a77ad9")
-		"loot", "merchant", "safe_house", "start": return Color("#66d5c6")
+		"battle", "elite", "boss": return Color("#a33832")
+		"treasure", "upgrade": return Color("#98632e")
+		"event", "teleport", "exit_candidate": return Color("#776286")
+		"loot", "merchant", "safe_house", "start": return Color("#526859")
 	return _zone_color(zone)
 
 
@@ -1607,7 +1500,7 @@ func _draw_node_pictogram(
 			_draw_enemy_symbol(position, "elite" if node_type == "elite" else "chase", color, scale)
 		"loot":
 			var box := Rect2(position - Vector2(half, half * 0.42), Vector2(half * 2.0, half * 1.1))
-			draw_rect(box, Color("#07141d"), true)
+			draw_rect(box, Color("#eee8db"), true)
 			draw_rect(box, color, false, width)
 			draw_arc(position + Vector2(0, -half * 0.42), half * 0.75, PI, TAU, 12, color, width, true)
 			draw_rect(Rect2(position - Vector2(1.5, 1.0), Vector2(3.0, 4.0)), color, false, width)
@@ -1736,33 +1629,9 @@ func _draw_player() -> void:
 	if player_coord.size() != 2:
 		return
 	var position := player_visual_position()
-	var map_rect: Rect2 = _projection_metrics().get("rect", Rect2())
-	if not map_rect.grow(34.0).has_point(position):
-		return
-	var outer := _regular_polygon(position, 20.0, 4, 0.0)
-	var inner := _regular_polygon(position, 14.0, 4, 0.0)
-	draw_colored_polygon(outer, Color(COLOR_PLAYER, 0.12))
-	_draw_closed_polyline(outer, Color(COLOR_PLAYER, 0.94), 2.2)
-	draw_colored_polygon(inner, Color("#17333b", 0.92))
-	_draw_closed_polyline(inner, Color(COLOR_OUTER, 0.95), 1.8)
-	if _player_icon != null:
-		var texture_size := _player_icon.get_size()
-		var portrait_region := Rect2(
-			Vector2(texture_size.x * 0.29, 0),
-			Vector2(texture_size.x * 0.42, texture_size.y * 0.36)
-		)
-		draw_texture_rect_region(
-			_player_icon,
-			Rect2(position - Vector2(12, 12), Vector2(24, 24)),
-			portrait_region,
-			Color.WHITE,
-			false,
-			true
-		)
-	else:
-		draw_line(position + Vector2(-6, 0), position + Vector2(6, 0), COLOR_PLAYER, 1.6, true)
-		draw_line(position + Vector2(0, -6), position + Vector2(0, 6), COLOR_PLAYER, 1.6, true)
-	_draw_target_brackets(position, 26.0, Color(COLOR_OUTER, 0.92))
+	_draw_target_brackets(position, 25.0, PaperTheme.PURPLE)
+	if cursor_coord == player_coord:
+		_draw_node_label(position, "当前位置", PaperTheme.PURPLE)
 
 
 func _draw_entities() -> void:
@@ -1885,7 +1754,7 @@ func _draw_entities() -> void:
 					+ (counter_rect.size.y - counter_font.get_height(ENTITY_COUNTER_FONT_SIZE)) * 0.5
 					+ counter_font.get_ascent(ENTITY_COUNTER_FONT_SIZE)
 				)
-				draw_rect(counter_rect, Color("#07111c", 0.96), true)
+				draw_rect(counter_rect, Color("#eee8db", 0.96), true)
 				draw_rect(counter_rect, Color(color, 0.86), false, 1.0)
 				draw_string(
 					counter_font,
@@ -1913,7 +1782,7 @@ func _draw_entities() -> void:
 					badge_font.get_ascent(ENTITY_BADGE_FONT_SIZE)
 					- badge_font.get_descent(ENTITY_BADGE_FONT_SIZE)
 				) * 0.5
-				draw_circle(badge_position, ENTITY_BADGE_RADIUS, Color("#07111c", 0.98))
+				draw_circle(badge_position, ENTITY_BADGE_RADIUS, Color("#eee8db", 0.98))
 				draw_arc(
 					badge_position,
 					ENTITY_BADGE_RADIUS,
@@ -2572,7 +2441,7 @@ func _sort_entity_tokens(first: Dictionary, second: Dictionary) -> bool:
 
 func _draw_intent_icon(position: Vector2, behavior: String, color: Color) -> void:
 	var frame := _regular_polygon(position, 5.5, 4, 0.0)
-	draw_colored_polygon(frame, Color("#07111c", 0.96))
+	draw_colored_polygon(frame, Color("#eee8db", 0.96))
 	_draw_closed_polyline(frame, Color(color, 0.76), 1.2)
 	match behavior:
 		"guard":
@@ -2991,7 +2860,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 	# 只为当前悬停/焦点节点显示一枚临时标签，避免常驻名称重新淹没路线。
 	var font := ThemeDB.fallback_font
 	var rect := _node_label_rect(position, text)
-	draw_rect(rect, Color(0.01, 0.032, 0.047, 0.94), true)
+	draw_rect(rect, Color(PaperTheme.PAPER, 0.97), true)
 	draw_rect(rect, Color(color, 0.8), false, 1.0)
 	draw_string(
 		font,
@@ -3000,7 +2869,7 @@ func _draw_node_label(position: Vector2, text: String, color: Color) -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		12,
-		Color("#e7f0f4")
+		Color("#302b29")
 	)
 
 

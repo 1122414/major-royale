@@ -785,7 +785,7 @@ func _apply_interaction_state(screen: Node) -> void:
 			_visual_assert(screen.objective_title.text.contains("红棋正在行动"), "世界响应阶段必须说明只有敌方棋子在移动")
 			_visual_assert(
 				board.reachable_coord_keys.is_empty() and board.movement_preview.is_empty(),
-				"世界响应阶段必须暂隐下一回合青色候选路线"
+				"世界响应阶段必须暂隐下一回合橙色候选路线"
 			)
 			_visual_assert(
 				screen.objective_detail.text.contains("固定节点不动"),
@@ -1738,7 +1738,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		_visual_assert(screen.objective_step.text == "节点回执", "安全屋服务后必须显示节点回执")
 		_visual_assert("修复生命 18" in screen.objective_title.text, "节点回执必须显示实际回复量")
 		_visual_assert("地图 Tick 未推进" in screen.objective_detail.text, "节点回执必须公开 Tick 结果")
-		_visual_assert("选择一个青色发光节点" in screen.objective_detail.text, "节点回执必须衔接下一段选路")
+		_visual_assert("选择一个橙色发光节点" in screen.objective_detail.text, "节点回执必须衔接下一段选路")
 		_visual_assert(int(GameState.extraction_run_state.world_tick) == tick_before, "安全屋服务不得推进地图 Tick")
 		_visual_assert(not screen.node_action_button.visible, "已使用且无装备的安全屋不得继续抢占主任务")
 	elif interaction_state == "current_start" and screen_id == "map":
@@ -1779,7 +1779,7 @@ func _apply_interaction_state(screen: Node) -> void:
 		)
 		_visual_assert(
 			screen.dossier_enter_button.disabled
-			and screen.dossier_enter_button.text == "先选择青色节点",
+			and screen.dossier_enter_button.text == "先选择橙色节点",
 			"切换移动协议后主按钮必须回到选路第一步"
 		)
 		_visual_assert(
@@ -2392,7 +2392,7 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(screen.contract_state.get_line_count() >= 2, "可选合同必须与主线阶段分栏显示")
 		if not screen.dossier_known and screen.route_shortlist_panel.visible:
 			_visual_assert(screen.dossier_image.is_visible_in_tree(), "等待选路档案必须显示实时区域扫描影像")
-			_visual_assert(screen.dossier_image_title.text.contains("实时区域扫描"), "首帧档案影像必须说明自身是区域扫描")
+			_visual_assert(screen.dossier_image_title.text.contains("当前区域"), "首帧档案影像必须说明自身是区域扫描")
 			_visual_assert(
 				screen.dossier_image.texture.resource_path == ArtCatalog.declared_path(
 					PackedStringArray(["backgrounds", "map"])
@@ -2492,7 +2492,7 @@ func _validate_layout(screen: Node) -> void:
 		_visual_assert(
 			scrollbar_grabber != null
 			and scrollbar_grabber.bg_color.g > scrollbar_grabber.bg_color.r * 2.0,
-			"地图档案滚动条必须使用青色数据海主题，不能显示引擎默认灰条"
+			"地图档案滚动条必须使用橙色数据海主题，不能显示引擎默认灰条"
 		)
 		_visual_assert(help != null and "再次确认进入" in help.text, "键盘帮助必须说明第二次确认可直接进入节点")
 		var first_move_guided: bool = bool(screen._is_first_move_guided())
@@ -2527,14 +2527,14 @@ func _validate_layout(screen: Node) -> void:
 			_visual_assert(movement_button.size.y >= 40.0, "PC地图移动协议双行点击目标不得低于40px")
 			_visual_assert("\n" in movement_button.text, "移动协议必须用第二行持续展示关键规则")
 			_visual_assert("AP" in movement_button.tooltip_text and "Tick" in movement_button.tooltip_text and "噪声" in movement_button.tooltip_text, "移动协议悬浮说明必须展示完整行动成本")
-		_visual_assert("AP" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
+		_visual_assert("行动力" in screen.state_label.text and "追猎" in screen.state_label.text, "地图主HUD必须直接显示行动力与全局追猎")
 		_visual_assert(not screen.support_button.visible, "没有道具或元精时不得显示空支援按钮")
 		if interaction_state.is_empty():
 			_visual_assert(screen.current_preview.is_empty(), "地图首帧不得替玩家自动选择路线")
 			_visual_assert(not screen.dossier_known, "地图首帧档案必须等待玩家选择")
 			_visual_assert(screen.objective_step.text == "步骤 1/2", "地图首帧必须先教玩家选择节点")
 			_visual_assert(screen.dossier_enter_button.disabled, "选择节点前进入按钮必须禁用")
-			_visual_assert(screen.dossier_enter_button.text == "先选择青色节点", "等待态按钮必须说明第一步")
+			_visual_assert(screen.dossier_enter_button.text == "先选择橙色节点", "等待态按钮必须说明第一步")
 			var risk_summaries := {}
 			for shortlist_index in screen.route_shortlist_buttons.size():
 				if not screen.route_shortlist_buttons[shortlist_index].visible:

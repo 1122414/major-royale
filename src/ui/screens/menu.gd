@@ -20,6 +20,7 @@ extends Control
 
 
 func _ready() -> void:
+	PaperTheme.schedule(self)
 	start_button.pressed.connect(_on_start_pressed)
 	resume_button.pressed.connect(_on_resume_pressed)
 	major_button.pressed.connect(_on_new_run_pressed)

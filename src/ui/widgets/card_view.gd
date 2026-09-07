@@ -167,6 +167,8 @@ func _refresh() -> void:
 	_apply_frame(_frame_color(str(_card.type), rarity))
 	_apply_card_icon(str(_card.id), str(_card.type), major_id)
 	_apply_affordability()
+	if str(_card.id).begins_with("mx_"):
+		PaperTheme.schedule(self)
 
 
 func _apply_card_icon(card_id: String, card_type: String, major_id: String) -> void:
@@ -204,6 +206,10 @@ func _apply_frame(accent: Color) -> void:
 	style.content_margin_right = 6
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
+	if _card != null and str(_card.id).begins_with("mx_"):
+		style.bg_color = PaperTheme.PAPER
+		style.border_color = PaperTheme.ORANGE if _recommended else PaperTheme.MUTED
+		style.set_meta("paper_style", true)
 	add_theme_stylebox_override("panel", style)
 	type_label.add_theme_color_override("font_color", frame_color)
 	icon_label.add_theme_color_override("font_color", frame_color)

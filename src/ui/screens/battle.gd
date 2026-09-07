@@ -644,7 +644,7 @@ func _set_decision_state(mode: String, detail: String = "") -> void:
 					else "选择卡牌 · 单击 / 确认打出；攻击牌可拖向敌人\n%s" % turn_summary
 				)
 	decision_state_label.text = text
-	decision_state_label.add_theme_color_override("font_color", color)
+	decision_state_label.add_theme_color_override("font_color", PaperTheme.ink(color) if GameState.current_world_id == "meme_extraction" else color)
 	_refresh_decision_steps(mode)
 	_refresh_end_turn_emphasis()
 
@@ -656,6 +656,10 @@ func _refresh_decision_steps(mode: String) -> void:
 	var complete := Color("#70cfc7")
 	var active := Color("#ffd36a")
 	var danger := Color("#ff8b78")
+	if GameState.current_world_id == "meme_extraction":
+		complete = PaperTheme.ink(complete)
+		active = PaperTheme.ORANGE
+		danger = PaperTheme.ink(danger)
 	var cards_played := _battle.get_cards_played_this_turn()
 	var can_continue := _has_playable_card()
 	var active_step := 1
@@ -1286,6 +1290,11 @@ func _refresh_ai_actions(selected_id: String) -> void:
 func _setup_battle_art(enemy_id: String) -> void:
 	var bg := $PixelBackground as SceneBackground
 	bg.texture = _battle_background_texture(enemy_id)
+	if GameState.current_world_id == "meme_extraction":
+		bg.modulate = Color.WHITE
+		for overlay in bg.get_children():
+			if overlay is ColorRect:
+				overlay.color = Color.TRANSPARENT
 	var player_texture := ArtCatalog.player_battle_texture(GameState.player_major_id)
 	var enemy_fallback := (
 		"res://assets/sprites/chars/enemy_ai.png"
@@ -1320,7 +1329,7 @@ func _apply_mode_visuals() -> void:
 		panel.add_theme_stylebox_override("panel", glass_style)
 	$ActionPanel.add_theme_stylebox_override("panel", action_style)
 	$RelicToast.add_theme_stylebox_override("panel", glass_style)
-	$PixelBackground.modulate = Color(0.86, 0.9, 0.94, 1.0)
+	$PixelBackground.modulate = Color.WHITE
 	$BottomShade.color = Color(0.004, 0.014, 0.022, 0.72)
 	$BottomShade.offset_top = 496.0
 	$TopBar.offset_left = 0.0
@@ -1543,6 +1552,8 @@ func _flush_ui_update() -> void:
 
 
 func _update_ui() -> void:
+	if GameState.current_world_id == "meme_extraction":
+		PaperTheme.schedule(self)
 	if not _is_ai_battle:
 		enemy_name_label.text = _battle.enemy.display_name
 		var specialty := ""

@@ -89,6 +89,7 @@ var contract_ids: Array[String] = []
 
 
 func _ready() -> void:
+	PaperTheme.schedule(self)
 	resized.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
 	for index in protocol_buttons.size():
@@ -164,6 +165,7 @@ func _apply_responsive_layout() -> void:
 
 
 func _select_protocol(protocol_id: String) -> void:
+	PaperTheme.schedule(self)
 	selected_protocol_id = protocol_id if protocol_id in ["pity", "record", "trending"] else "pity"
 	for index in protocol_buttons.size():
 		var selected := str(PROTOCOLS[index].id) == selected_protocol_id

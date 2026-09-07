@@ -228,7 +228,9 @@ var _dossier_tutorial_mode := false
 
 
 func _ready() -> void:
+	PaperTheme.schedule(self)
 	world_texture.texture = ArtCatalog.background_texture("map")
+	world_texture.modulate = Color.WHITE
 	_configure_top_bar()
 	if GameState.extraction_run_state == null:
 		GameState.start_extraction_run()
@@ -268,7 +270,7 @@ func _ready() -> void:
 	tutorial_skip_button.pressed.connect(_skip_tutorial)
 	_refresh_all()
 	# 档案图谱本身就是第一层教学，不再用大弹窗遮住右侧档案；首次移动后仍会给出渐进提示。
-	action_feedback.text = "选择青色节点，确认后进入。六边形节点固定；红色五边形是会行动的敌方棋子。"
+	action_feedback.text = "选择橙色节点，确认后进入。地点图标固定；红色五边形是会行动的敌方棋子。"
 	if not state.encounter.is_empty():
 		action_feedback.text = "检测到未完成接战，正在恢复战斗……"
 		call_deferred("_resume_pending_encounter")
@@ -331,10 +333,10 @@ func _on_idle_hint_timeout() -> void:
 	var title_text := (
 		"优先查看%s" % focus_range
 		if not focus_route_coords.is_empty()
-		else "选择一个青色发光节点"
+		else "选择一个橙色发光节点"
 	)
 	var detail_text := (
-		"地图上的%s是优先候选，细青仍可选；确认键查看，再次确认进入" % focus_range
+		"地图上的%s是优先候选，细橙仍可选；确认键查看，再次确认进入" % focus_range
 		if reachable_route_count > focus_route_coords.size()
 		else "方向键或鼠标选择；确认键查看，再次确认进入"
 	)
@@ -479,7 +481,7 @@ func _build_archive_dossier() -> void:
 	archive_header.custom_minimum_size = Vector2(0, 19 if compact_layout else 24)
 	archive_header.add_theme_constant_override("separation", 8)
 	column.add_child(archive_header)
-	dossier_category = _dossier_label("节点档案 / 未解析", 12, Color("#5d7075"))
+	dossier_category = _dossier_label("地点详情 / 未解析", 12, Color("#5d7075"))
 	dossier_category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	archive_header.add_child(dossier_category)
 	dossier_version = _dossier_label("▥ ▥▥▥　VER 7.22", 10 if compact_layout else 11, Color("#66777b"))
@@ -1759,7 +1761,7 @@ func _select_movement(movement_id: String) -> void:
 	if _is_first_move_guided() and movement_id != "mx_walk":
 		_show_objective_feedback(
 			"首次行动",
-			"先完成一次八邻步行",
+			"先完成一次普通移动",
 			"完成后显示已携带的直线推进；其他协议获得道具后再出现",
 			Color("#f0bc55")
 		)
@@ -1892,6 +1894,7 @@ func _preview_target(coord: Array) -> void:
 
 
 func _refresh_archive_dossier() -> void:
+	PaperTheme.schedule(self)
 	if dossier_panel == null or state == null:
 		return
 	if not dossier_known:
@@ -1924,7 +1927,7 @@ func _refresh_archive_dossier() -> void:
 	dossier_category.text = (
 		"敌方棋子 / %s" % _behavior_name(str(entity.get("behavior", "")))
 		if entity_visible
-		else (_node_category(node_type) if is_revealed else "节点档案 / 未解析")
+		else (_node_category(node_type) if is_revealed else "地点详情 / 未解析")
 	)
 	dossier_title.text = entity_name if entity_visible else node_name
 	dossier_version.text = (
@@ -2253,21 +2256,22 @@ func _apply_dossier_content_mode() -> void:
 
 
 func _refresh_empty_dossier() -> void:
+	PaperTheme.schedule(self)
 	var focus_range := _focus_candidate_range_text()
-	dossier_category.text = "节点档案 / 等待选择"
-	dossier_title.text = "选择青色节点"
+	dossier_category.text = "地点详情 / 等待选择"
+	dossier_title.text = "选择橙色节点"
 	dossier_version.text = "ROUTE PREVIEW"
 	dossier_risk.visible = false
-	dossier_image_title.text = "实时区域扫描 / LIVE MAP SCAN"
+	dossier_image_title.text = "当前区域"
 	dossier_image.texture = ArtCatalog.background_texture("map")
 	dossier_meta.text = "距离 —　·　消耗 — AP\nTick +—　·　噪声 +—"
 	if not focus_range.is_empty():
 		dossier_section.text = (
-			"地图节点整局固定。先看%s；单击青色节点比较代价与敌方行动，再确认进入。"
+			"地图节点整局固定。先看%s；单击橙色节点比较代价与敌方行动，再确认进入。"
 			% focus_range
 		)
 	else:
-		dossier_section.text = "地图节点整局固定。单击青色节点比较代价与敌方行动，再确认进入。"
+		dossier_section.text = "地图节点整局固定。单击橙色节点比较代价与敌方行动，再确认进入。"
 	_refresh_dossier_rewards("empty", {}, false, {}, false)
 	dossier_route.text = (
 		"本步取舍 · %s优先 / 共%d条可执行" % [focus_range, reachable_route_count]
@@ -2293,7 +2297,7 @@ func _refresh_empty_dossier() -> void:
 		dossier_route_comparison.text = "%s均可选 · 选择后比较风险" % focus_range
 	else:
 		dossier_route_comparison.text = "选择节点后比较替代路线风险"
-	dossier_enter_button.text = "先选择青色节点"
+	dossier_enter_button.text = "先选择橙色节点"
 	dossier_enter_button.disabled = true
 	if route_reselect_button != null:
 		route_reselect_button.visible = false
@@ -2382,13 +2386,13 @@ func _refresh_objective_guide() -> void:
 			tradeoff_summary if not tradeoff_summary.is_empty() else focus_range
 		)
 		objective_detail.text = (
-			"鼠标/方向键选择%s · 细青仍可选 · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")
+			"鼠标/方向键选择%s · 细橙仍可选 · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")
 			if reachable_route_count > focus_route_coords.size()
 			else "鼠标/方向键选择%s · 红棋随 Tick 行动" % focus_range.trim_prefix("候选")
 		)
 	else:
-		objective_title.text = "选择一个青色发光节点"
-		objective_detail.text = "鼠标单击青色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"
+		objective_title.text = "选择一个橙色发光节点"
+		objective_detail.text = "鼠标单击橙色节点；方向键移动光标后按确认 · 节点固定，红棋会行动"
 
 
 func _select_target(coord: Array) -> void:
@@ -2542,7 +2546,7 @@ func _begin_action_feedback_sequence(receipt: Dictionary, has_visible_response: 
 		)),
 		str(receipt.get(
 			"action_detail",
-			"固定节点不动 · 白色玩家沿青线移动 · 红棋随后响应 Tick"
+			"固定节点不动 · 白色玩家沿橙线移动 · 红棋随后响应 Tick"
 		)) + " · 确认键快速结算",
 		receipt.get("action_accent", Color("#65d8cb"))
 	)
@@ -2696,6 +2700,7 @@ func _finish_objective_feedback() -> void:
 
 
 func _refresh_all() -> void:
+	PaperTheme.schedule(self)
 	if state == null:
 		return
 	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
@@ -2715,7 +2720,7 @@ func _refresh_all() -> void:
 	_refresh_protocol_badge(protocol_name)
 	var combo_expire := int(state.hunt.get("combo_expire_tick", -1))
 	var global_hunt := int(state.hunt.get("global", 0))
-	state_label.text = "TICK %02d　生命 %d/%d　AP %d/%d　%s" % [
+	state_label.text = "步数 %02d　生命 %d/%d　行动力 %d/%d　%s" % [
 		state.world_tick,
 		int(state.player.get("hp", 0)),
 		int(state.player.get("max_hp", 72)),
@@ -2737,7 +2742,7 @@ func _refresh_all() -> void:
 	)
 	pressure_state.text = (
 		"%s协议　XP %d/%d\n"
-		+ "AP %d/%d　不足时无法移动\n"
+		+ "行动力 %d/%d　不足时无法移动\n"
 		+ "全局追猎 %d/100 · %s\n"
 		+ "连猎 %d/5 · %s"
 	) % [
@@ -3052,7 +3057,7 @@ func _refresh_protocol_badge(protocol_name: String) -> void:
 
 
 func _refresh_movement_buttons() -> void:
-	var compact_names: Array[String] = ["八邻步行", "直线推进", "相位跳跃", "锚点传送"]
+	var compact_names: Array[String] = ["普通移动", "直线推进", "相位跳跃", "锚点传送"]
 	var first_move_guided := _is_first_move_guided()
 	if first_move_guided or (
 		selected_movement_id != "mx_walk"
@@ -3081,7 +3086,7 @@ func _refresh_movement_buttons() -> void:
 			suffix = " ×%d" % charges
 		movement_buttons[index].visible = index == 0 or (not first_move_guided and available)
 		movement_buttons[index].text = (
-			"当前协议：八邻步行\n1格 · 自动启用"
+			"移动方式：普通移动\n1格 · 自动启用"
 			if passive_status
 			else "%s%s\n%s" % [
 				compact_names[index],
@@ -4096,7 +4101,7 @@ func _next_step_after_reward() -> String:
 		var coord: Array = state.player.get("coord", [])
 		var cell: Dictionary = state.board.get_cell(coord)
 		return "下一步：%s" % _current_node_action_text(str(cell.get("node_type", "empty")), cell)
-	return "下一步：选择一个青色发光节点继续路线"
+	return "下一步：选择一个橙色发光节点继续路线"
 
 
 func _select_interaction(index: int) -> void:
@@ -4406,7 +4411,7 @@ func _node_category(node_type: String) -> String:
 		"teleport": return "中继点 / 跃迁"
 		"exit_candidate": return "撤离点 / 锚定"
 		"start": return "投放点 / 信标"
-	return "节点档案 / 漂移信号"
+	return "地点详情 / 漂移信号"
 
 
 func _node_archive_description(
@@ -4424,13 +4429,13 @@ func _node_archive_description(
 			description = "投放协议已完成。该信标记录本次远征的起始位置，并持续回传局内状态。"
 		"loot":
 			description = (
-				"这处缓存已经结算，可查看本次回收记录；下一步请选择其他青色节点。"
+				"这处缓存已经结算，可查看本次回收记录；下一步请选择其他橙色节点。"
 				if reward_state != "available"
 				else "旧式缓存节点。可搜索局内金币、道具与模因样本，货舱容量不足时需要现场取舍。"
 			)
 		"treasure":
 			description = (
-				"秘藏奖励已经领取，可查看记录；下一步请选择其他青色节点。"
+				"秘藏奖励已经领取，可查看记录；下一步请选择其他橙色节点。"
 				if reward_state != "available"
 				else "高价值秘藏信号。完成回收后可从卡牌、遗物或元精奖励中选择一项。"
 			)
@@ -4448,13 +4453,13 @@ func _node_archive_description(
 			)
 		"upgrade":
 			description = (
-				"协议升格已经完成，可查看记录；下一步请选择其他青色节点。"
+				"协议升格已经完成，可查看记录；下一步请选择其他橙色节点。"
 				if reward_state != "available"
 				else "确定性协议升格节点。抵达后可选择一张局内卡牌完成升级。"
 			)
 		"event":
 			description = (
-				"异常事件已经处理并归档，可查看结果；下一步请选择其他青色节点。"
+				"异常事件已经处理并归档，可查看结果；下一步请选择其他橙色节点。"
 				if reward_state != "available"
 				else "异常记录尚未归档。抵达后可在稳定处理与冒险处理之间做出选择。"
 			)
@@ -4463,7 +4468,7 @@ func _node_archive_description(
 		"exit_candidate":
 			description = "撤离候选锚点。抵达并不立即结束远征，仍需启动并完成对应撤离流程。"
 		_:
-			description = "一处已确认的漂移信号。节点档案已同步，可根据当前资源决定是否接近。"
+			description = "一处已确认的漂移信号。地点详情已同步，可根据当前资源决定是否接近。"
 	if valid_route:
 		description += " 当前移动协议可抵达。"
 	return description
@@ -4656,7 +4661,7 @@ func _select_upgrade(index: int) -> void:
 		_show_objective_feedback(
 			"升级回执",
 			"已获得：%s" % selected_name,
-			"立即生效 · 下一步：选择青色发光节点继续路线",
+			"立即生效 · 下一步：选择橙色发光节点继续路线",
 			Color("#c49ae8"),
 			2.4
 		)

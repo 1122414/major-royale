@@ -203,7 +203,7 @@ func _test_art_catalog_contract() -> void:
 	var card_art := ArtCatalog.card_texture("mx_emergency_ration", "heal", "mimo_extraction")
 	assert(card_art != null, "已接入的远征卡牌必须可通过美术目录加载")
 	assert(
-		card_art.resource_path == "res://assets/sprites/cards/mx_emergency_ration.png",
+		card_art.resource_path == "res://assets/sprites/paper/mx_emergency_ration.tres",
 		"美术目录必须优先返回 ID 对应卡图"
 	)
 	for item_id in Config.items:
@@ -665,7 +665,7 @@ func _test_extraction_map_scene() -> void:
 		"地图首帧等待选路时必须用区域扫描影像填充档案，不得留下大块空白纸面"
 	)
 	assert(
-		scene.dossier_image_title.text.contains("实时区域扫描")
+		scene.dossier_image_title.text.contains("当前区域")
 		and scene.dossier_image.texture.resource_path == ArtCatalog.declared_path(
 			PackedStringArray(["backgrounds", "map"])
 		),
@@ -707,7 +707,7 @@ func _test_extraction_map_scene() -> void:
 	assert(scene.current_preview.is_empty(), "地图首帧不得替玩家自动完成节点预览")
 	assert(not scene.dossier_known, "地图首帧档案必须等待玩家选择目标")
 	assert(scene.dossier_enter_button.disabled, "玩家选择目标前不得提前开放进入按钮")
-	assert(scene.dossier_enter_button.text == "先选择青色节点", "等待态主按钮必须说明第一步")
+	assert(scene.dossier_enter_button.text == "先选择橙色节点", "等待态主按钮必须说明第一步")
 	var loot_reward_preview: Dictionary = scene._dossier_reward_preview(
 		"loot",
 		{"node_type": "loot", "revealed": true, "reward_state": "available"},
@@ -890,7 +890,7 @@ func _test_extraction_map_scene() -> void:
 		assert(not scene.movement_buttons[index].visible, "新局首帧不得同时展示全部高级移动协议")
 	scene._select_movement("mx_line_dash")
 	assert(scene.selected_movement_id == "mx_walk", "首次移动完成前不得通过快捷键绕过基础教学")
-	assert("AP" in scene.state_label.text and "追猎" in scene.state_label.text, "地图核心风险资源必须常驻顶栏")
+	assert("行动力" in scene.state_label.text and "追猎" in scene.state_label.text, "地图核心风险资源必须常驻顶栏")
 	assert(not scene.support_button.visible, "空支援入口不得占用首帧底栏")
 	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")
 	assert(
@@ -1383,7 +1383,7 @@ func _test_extraction_map_scene() -> void:
 	assert(
 		is_zero_approx(float(board_view._world_response_alpha))
 		and is_zero_approx(float(board_view._world_response_progress)),
-		"敌方世界响应必须等玩家抵达后再开始，不得与青色路线同帧争抢视线"
+		"敌方世界响应必须等玩家抵达后再开始，不得与橙色路线同帧争抢视线"
 	)
 	assert(
 		board_view.world_response_entity_visual_position("scene-contact-hound").distance_to(
@@ -1498,7 +1498,7 @@ func _test_extraction_map_scene() -> void:
 	)
 	assert(
 		board_view.reachable_coord_keys.is_empty(),
-		"行动反馈期间必须暂隐下一回合候选，避免青线与红棋响应同时铺满地图"
+		"行动反馈期间必须暂隐下一回合候选，避免橙线与红棋响应同时铺满地图"
 	)
 	await get_tree().create_timer(0.3).timeout
 	assert(
@@ -1636,7 +1636,7 @@ func _test_extraction_map_scene() -> void:
 		scene.objective_step.text == "节点回执"
 		and "修复生命 18" in scene.objective_title.text
 		and "地图 Tick 未推进" in scene.objective_detail.text
-		and "选择一个青色发光节点" in scene.objective_detail.text,
+		and "选择一个橙色发光节点" in scene.objective_detail.text,
 		"安全屋服务完成后必须确认收益、Tick 规则与下一步"
 	)
 	assert(not scene.node_action_button.visible, "无装备可管理的已耗尽安全屋必须退出当前主任务")
@@ -1837,7 +1837,7 @@ func _test_extraction_map_scene() -> void:
 	assert(
 		scene.objective_step.text == "升级回执"
 		and scene.objective_title.text.contains("缓存扩容")
-		and scene.objective_detail.text.contains("选择青色发光节点"),
+		and scene.objective_detail.text.contains("选择橙色发光节点"),
 		"成长结算后必须明确已获得内容和下一步地图行动"
 	)
 	assert(get_viewport().gui_get_focus_owner() == board_view, "成长结算后键盘焦点必须返回固定地图节点")
@@ -2145,7 +2145,7 @@ func _test_main_menu_entry() -> void:
 		"PC界面必须扩展到16:10、4:3与超宽视口，不得继续缩成带黑边的16:9画布"
 	)
 	assert(background.use_linear_filter, "高清首页背景必须使用线性采样")
-	assert(mimo_figure.texture.resource_path.ends_with("mimo/key_art.png"), "首页必须使用高清完整角色立绘")
+	assert(mimo_figure.texture.resource_path.ends_with("paper/paper_mimo.png"), "首页必须使用高清完整角色立绘")
 	assert(mimo_figure.texture.get_height() >= 1500, "首页角色立绘高度必须达到高清源规格")
 	assert(mimo_figure.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "首页角色立绘不得使用最近邻放大")
 	assert(start_button.text.contains("开始模因远征"), "主入口必须始终开启新远征整备")

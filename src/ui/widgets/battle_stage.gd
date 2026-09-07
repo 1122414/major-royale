@@ -41,6 +41,8 @@ func setup_art(player_texture: Texture2D, enemy_texture: Texture2D) -> void:
 
 
 func apply_extraction_layout(enabled: bool) -> void:
+	$PlayerGround.visible = not enabled
+	$EnemyGround.visible = not enabled
 	if enabled:
 		player_figure.position = Vector2(178.0, 34.0)
 		player_figure.size = Vector2(284.0, 354.0)

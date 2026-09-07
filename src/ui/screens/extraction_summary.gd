@@ -29,6 +29,7 @@ var run_summary: Dictionary = {}
 
 
 func _ready() -> void:
+	PaperTheme.schedule(self)
 	resized.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
 	state = GameState.extraction_run_state
@@ -115,7 +116,7 @@ func _render(success: bool) -> void:
 	cargo_label.text = _format_list(
 		cargo_lines,
 		(
-			"◇ 货舱为空\n下局优先经过青色物资节点，再前往撤离点。"
+			"◇ 货舱为空\n下局优先经过补给地点，再前往撤离点。"
 			if success
 			else "○ 没有新货物丢失\n下局先取得货物，再根据追猎压力选择撤离时机。"
 		)
