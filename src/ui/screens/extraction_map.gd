@@ -2411,6 +2411,9 @@ func _select_target(coord: Array) -> void:
 			Color("#ef6b70")
 		)
 		return
+	if state.gameplay_version == 2 and state.board.get_cell(coord).get("v2_deep", false) and not state.journey.deep_entered:
+		_show_deep_choice(coord)
+		return
 	_preview_target(coord)
 	if not bool(current_preview.get("valid", false)):
 		action_feedback.text = "无法行动：%s" % current_preview.get("reason", "目标无效")
@@ -3632,6 +3635,8 @@ func _show_extraction_actions(site: Dictionary) -> void:
 		"awaiting_confirmation":
 			actions.append({"kind": "extraction", "action": "confirm", "site_id": str(site.id), "text": "确认带出货物\n不推进 Tick · 成功结束本局"})
 			actions.append({"kind": "extraction", "action": "cancel", "site_id": str(site.id), "text": "暂不撤离\n不推进 Tick · 继续深入"})
+	if state.gameplay_version == 2 and not state.journey.deep_entered:
+		detail += "\n还可选择深入：8处地点、精英与Boss，转译总线估值180；已有货物继续承担风险。"
 	_show_interaction(title, detail, actions, null, "extraction")
 	_set_interaction_header(
 		"撤离协议 / 三步流程",
@@ -4150,6 +4155,15 @@ func _select_interaction(index: int) -> void:
 				_show_cargo_resolution()
 			else:
 				_show_pending_upgrade()
+		"deep_confirm":
+			var entered := ExtractionSystemScript.enter_deep(state)
+			if not entered.get("entered",false):
+				action_feedback.text = entered.get("reason", "无法深入")
+				return
+			GameState.save_extraction_checkpoint()
+			_close_interaction()
+			_refresh_all()
+			_select_target(action.coord)
 		"deck_page":
 			_show_v2_deck_choice(str(action.mode), str(action.offer_id), int(action.page))
 		"remove_card":
@@ -4833,3 +4847,11 @@ func _show_v2_deck_choice(mode: String, offer_id: String, page: int = 0) -> void
 	if page > 0: actions.append({"kind": "deck_page", "mode": mode, "offer_id": offer_id, "page": page - 1, "text": "上一页"})
 	if entries.size() > page * 6 + 6: actions.append({"kind": "deck_page", "mode": mode, "offer_id": offer_id, "page": page + 1, "text": "下一页"})
 	_show_interaction("选择具体卡牌", "点击卡牌确认；返回不消耗服务。" if not entries.is_empty() else "没有符合条件的卡牌。", actions)
+
+func _show_deep_choice(coord: Array) -> void:
+	var preview := ExtractionSystemScript.deep_preview(state)
+	if not preview.allowed:
+		action_feedback.text = preview.reason
+		return
+	var warning: Dictionary = preview.warning
+	_show_interaction("继续深入？", "再探索8处地点，挑战精英与Boss。Boss携带转译总线（估值180），击败后可直接确认撤离。\n当前生命%d，携带估值%d：不回血、不换牌、不提前入库；可沿原路返回常规出口。\n确认后追猎+20；第%d步在%s部署追踪犬。" % [state.player.hp,preview.cargo_value,warning.arrives_at_tick,str(warning.coord)], [{"kind":"deep_confirm","coord":coord.duplicate(),"text":"确认深入 · 保留当前状态"}], null, "extraction")

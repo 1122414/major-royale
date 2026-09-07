@@ -100,6 +100,12 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 				Config.pets,
 				state.player.get("coord", [])
 			)
+		if state.gameplay_version == 2 and not recovered_loot.is_empty():
+			var cargo_result: Dictionary = load("res://src/logic/extraction/cargo_system.gd").add_reward(state, recovered_loot)
+			if not cargo_result.get("added", false):
+				state.inventory.pending_node_reward = {"coord":state.player.coord.duplicate(),"reward":recovered_loot}
+			if str(recovered_loot.get("source", "")) == "key_loot":
+				load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state, "key_loot")
 		var receipt_gold := SupportSystemScript.get_relic_effect(state, "kill_gold")
 		if receipt_gold > 0:
 			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + receipt_gold

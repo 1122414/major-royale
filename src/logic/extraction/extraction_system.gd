@@ -125,6 +125,11 @@ static func activate_core_site(state: Variant) -> Dictionary:
 	sites.append(site)
 	state.extraction["sites"] = sites
 	state.extraction["status"] = "revealed"
+	if state.gameplay_version == 2 and state.journey.deep_entered:
+		state.extraction.active_site_id = site.id
+		state.extraction.remaining_ticks = 0
+		state.extraction.status = "awaiting_confirmation"
+		site.status = "awaiting_confirmation"
 	_sync_site_cells(state)
 	return site.duplicate(true)
 
@@ -408,3 +413,25 @@ static func _sort_coords(first: Array, second: Array) -> bool:
 	if int(first[1]) == int(second[1]):
 		return int(first[0]) < int(second[0])
 	return int(first[1]) < int(second[1])
+
+static func deep_preview(state: Variant) -> Dictionary:
+	if state == null or state.gameplay_version != 2: return {"allowed":false,"reason":"当前版本没有深入区域"}
+	if state.journey.deep_entered: return {"allowed":false,"reason":"本局已开启深入区域，最多一段"}
+	if state.world_tick < 8: return {"allowed":false,"reason":"出口第8步开放后可选择深入"}
+	if not state.encounter.is_empty() or state.extraction.status in ["complete","failed","charging","contested","awaiting_confirmation"]: return {"allowed":false,"reason":"先完成当前遭遇或取消撤离"}
+	var near := false
+	for n in state.board.get_neighbor_coords(state.player.coord):
+		if state.board.get_cell(n).get("v2_deep", false): near = true
+	if not near: return {"allowed":false,"reason":"请先抵达深入区域入口旁"}
+	var simulated = load("res://src/logic/extraction/extraction_run_state.gd").from_dict(state.to_dict())
+	var warning: Dictionary = load("res://src/logic/extraction/deployment_director.gd").schedule_v2(simulated,"deep")
+	return {"allowed":not warning.is_empty(),"reason":"" if not warning.is_empty() else "增援落点暂时被占用，请稍后再试","warning":warning,"cargo_value":CargoSystemScript.total_value(state)}
+
+static func enter_deep(state: Variant) -> Dictionary:
+	var preview := deep_preview(state)
+	if not preview.allowed: return {"entered":false,"reason":preview.reason}
+	var warning: Dictionary = load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state,"deep")
+	state.journey.deep_entered = true
+	PressureSystemScript.add_global_hunt(state, 20)
+	load("res://src/logic/extraction/behavior_log.gd").record_play(state,"deepen",{"cargo_value":CargoSystemScript.total_value(state),"warning":warning})
+	return {"entered":true,"warning":warning}

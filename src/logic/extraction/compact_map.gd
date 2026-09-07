@@ -40,6 +40,9 @@ static func generate(state: Variant) -> Dictionary:
 		if i == 1: entity["v2_tutorial"] = true
 		if enemy_id == "mx_resource_scavenger":
 			entity.carried_loot = {"catalog":"samples","content_id":"mx_meme_sample","name":"回收货物","quantity":1,"slots":1,"stack_limit":1,"value":60,"source":"scavenger"}
+		if cell.node_type in ["elite", "boss"]:
+			entity.carried_loot = {"catalog":"equipment","content_id":"mx_translation_bus" if cell.node_type == "boss" else "mx_buffer_vest","name":"转译总线" if cell.node_type == "boss" else "缓冲背心","quantity":1,"slots":1,"stack_limit":1,"value":180 if cell.node_type == "boss" else 120,"source":"deep_boss" if cell.node_type == "boss" else "key_loot"}
+			cell["v2_reward_preview"] = entity.carried_loot.duplicate(true)
 		state.board.entities.append(entity)
 		cell.occupied_entity_id = entity.id
 	state.hunt.next_entity_serial = 100

@@ -69,6 +69,7 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
 			check(run.protocol.heat == 0, "释放消费全部")
 		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	check_extraction()
 	check_maps()
 	check_enemies()
 	check_rewards()
@@ -167,3 +168,57 @@ func check_maps() -> void:
 		check(director.schedule_v2(run, "key_loot").is_empty(), "增援不能重复触发")
 	var legacy = RunState.create(9272701)
 	check(generator.generate_into_state(legacy,Config.map_templates).valid and legacy.board.cells.size()==81, "旧版仍是81节点")
+
+func check_extraction() -> void:
+	var compact = load("res://src/logic/extraction/compact_map.gd")
+	var exits = load("res://src/logic/extraction/extraction_system.gd")
+	var bridge = load("res://src/logic/extraction/encounter_bridge.gd")
+	var context_class = load("res://src/logic/extraction/encounter_context.gd")
+	var result_class = load("res://src/logic/extraction/battle_result.gd")
+	var turn = load("res://src/logic/extraction/world_turn_resolver.gd")
+	var run = RunState.create(42,0,"record")
+	run.gameplay_version = 2
+	compact.generate(run)
+	var site: Dictionary = run.extraction.sites[0]
+	check(run.board.get_cell(site.coord).revealed, "出口位置开局公开")
+	run.player.coord = site.coord.duplicate()
+	check(not exits.begin(run,site.id).started, "8步之前不开放")
+	run.world_tick = 8
+	exits.refresh_sites(run)
+	var hp: int = run.player.hp
+	check(exits.enter_deep(run).entered, "主动深入可用")
+	check(run.player.hp == hp and run.journey.deep_entered, "深入不回血")
+	check(not exits.enter_deep(run).entered, "深入只开一段")
+	run = RunState.from_dict(run.to_dict())
+	check(run.journey.deep_entered and run.hunt.deployment_warnings.size()==1, "深入和预告持久化")
+	# 返回常规出口无需击败Boss；保留两步准备及最终确认。
+	check(turn.resolve_extraction_action(run,"start",site.id,{},{}).success, "深入后仍可启动常规撤离")
+	check(run.extraction.remaining_ticks==1, "启动推进第一步")
+	check(turn.resolve_extraction_action(run,"wait",site.id,{},{}).success, "第二步准备")
+	check(run.extraction.status == "awaiting_confirmation", "必须最后确认")
+	check(exits.confirm(run).completed and not exits.confirm(run).completed, "撤离幂等确认")
+	# 携货扫荡机逃走不能丢失玩家旧货物或生成奖励。
+	run = RunState.create(44)
+	run.gameplay_version = 2
+	compact.generate(run)
+	var scavenger: Dictionary = run.board.entities.filter(func(e):return e.enemy_id=="mx_resource_scavenger")[0]
+	var cargo = load("res://src/logic/extraction/cargo_system.gd")
+	cargo.add_reward(run,scavenger.carried_loot)
+	var before: int = cargo.total_value(run)
+	bridge.begin_encounter(run,scavenger.id,"active_engage")
+	var context = context_class.from_dict(run.encounter)
+	var result = result_class.create(context,Config.enemies[scavenger.enemy_id],false,50)
+	result.escaped = true
+	result.result_id = context.encounter_id + ":escaped"
+	check(bridge.apply_battle_result(run,result).applied, "扫荡机独立逃离结算")
+	check(run.extraction.status != "failed" and cargo.total_value(run)==before and run.inventory.pending_reward_choices.is_empty(), "逃跑不死亡不偷旧货不发奖")
+	check(not bridge.apply_battle_result(run,result).applied, "逃跑不可重复结算")
+	var boss: Dictionary = run.board.entities.filter(func(e):return e.enemy_id=="mx_zero_maintainer")[0]
+	run.player.coord = boss.coord
+	run.journey.deep_entered = true
+	bridge.begin_encounter(run,boss.id,"active_engage")
+	context = context_class.from_dict(run.encounter)
+	result = result_class.create(context,Config.enemies[boss.enemy_id],true,50)
+	check(bridge.apply_battle_result(run,result).applied, "深入Boss结算")
+	check(run.extraction.status=="awaiting_confirmation" and cargo.total_value(run)>before, "Boss货物与快速撤离")
+	check(not bridge.apply_battle_result(run,result).applied, "Boss收益不重复")

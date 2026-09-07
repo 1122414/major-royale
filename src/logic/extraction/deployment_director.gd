@@ -309,6 +309,7 @@ static func schedule_v2(state: Variant, milestone: String) -> Dictionary:
 	return {}
 
 static func _resolve_v2_tick(state: Variant, catalog: Dictionary) -> Dictionary:
+	if not catalog.has("mx_cache_hound"): return {"deployed":[],"warnings":state.hunt.deployment_warnings,"budget":0,"interval":0}
 	var deployed: Array = []
 	var remaining: Array = []
 	for warning in state.hunt.deployment_warnings:
