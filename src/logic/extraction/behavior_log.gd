@@ -11,6 +11,7 @@ static func create_metrics() -> Dictionary:
 	return {
 		"route": [],
 		"movement_counts": {},
+		"play_events": [],
 		"tester_id": "",
 		"started_at_unix": 0,
 		"battles_started": 0,
@@ -41,6 +42,7 @@ static func sanitize_metrics(value: Variant) -> Dictionary:
 				counts[movement_id] = clampi(int(raw_counts[raw_id]), 0, 100000)
 	return {
 		"route": route.slice(0, 10000),
+		"play_events": (source.get("play_events", []) as Array).slice(0, 500) if source.get("play_events", []) is Array else [],
 		"movement_counts": counts,
 		"tester_id": _sanitize_tester_id(str(source.get("tester_id", ""))),
 		"started_at_unix": maxi(0, int(source.get("started_at_unix", 0))),
@@ -239,6 +241,8 @@ static func build_summary(
 		"final_combo": int(state.hunt.get("combo", 0)),
 		"overload_stacks": int(state.player.get("overload_stacks", 0)),
 		"deck_ids": deck.duplicate(),
+		"play_events": metrics.play_events.duplicate(true),
+		"gameplay_version": state.gameplay_version,
 		"upgraded_card_ids": upgraded_cards,
 		"relic_ids": (state.inventory.get("relic_ids", []) as Array).duplicate(),
 		"equipped_run_gear": (state.inventory.get("equipped_run_gear", {}) as Dictionary).duplicate(true),
@@ -340,3 +344,14 @@ static func _is_safe_ascii(character: String) -> bool:
 		or (code >= 65 and code <= 90)
 		or (code >= 97 and code <= 122)
 	)
+
+
+static func record_play(state: Variant, kind: String, detail: Dictionary = {}) -> void:
+	if state == null:
+		return
+	var metrics := sanitize_metrics(state.inventory.get("run_metrics", {}))
+	var events: Array = metrics.play_events
+	events.append({"kind": kind.left(40), "tick": int(state.world_tick), "detail": detail.duplicate(true)})
+	metrics["play_events"] = events.slice(maxi(0, events.size() - 500))
+	state.inventory["run_metrics"] = metrics
+	write_event(state, kind, detail)

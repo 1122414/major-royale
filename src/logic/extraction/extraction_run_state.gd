@@ -16,6 +16,8 @@ const TutorialSystemScript := preload("res://src/logic/extraction/tutorial_syste
 const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 var schema_version: int = SCHEMA_VERSION
+var gameplay_version: int = 1
+var journey: Dictionary = {"deep_entered": false, "reward_count": 0, "tutorial_battle_done": false, "deployments": []}
 var run_id: String = ""
 var seed: int = 1
 var difficulty: int = 0
@@ -135,6 +137,9 @@ static func from_dict(value: Variant) -> Variant:
 		str(contract_source.get("id", "")),
 		str(source.get("run_id", ""))
 	)
+	state.gameplay_version = clampi(int(source.get("gameplay_version", 1)), 1, 2)
+	var raw_journey: Dictionary = source.get("journey", {}) if source.get("journey", {}) is Dictionary else {}
+	state.journey = {"deep_entered": bool(raw_journey.get("deep_entered", false)), "reward_count": clampi(int(raw_journey.get("reward_count", 0)), 0, 999), "tutorial_battle_done": bool(raw_journey.get("tutorial_battle_done", false)), "deployments": _sanitize_id_array(raw_journey.get("deployments", []))}
 	state.world_tick = clampi(int(source.get("world_tick", 0)), 0, 1000000)
 	state.board = BoardStateScript.from_dict(source.get("board", {}))
 	state.player = _sanitize_player(source.get("player", {}))
@@ -154,6 +159,8 @@ static func from_dict(value: Variant) -> Variant:
 func to_dict() -> Dictionary:
 	return {
 		"schema_version": schema_version,
+		"gameplay_version": gameplay_version,
+		"journey": journey.duplicate(true),
 		"run_id": run_id,
 		"seed": seed,
 		"difficulty": difficulty,
