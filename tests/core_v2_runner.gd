@@ -69,6 +69,7 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
 			check(run.protocol.heat == 0, "释放消费全部")
 		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	check_maps()
 	check_enemies()
 	check_rewards()
 	GameState.extraction_run_state = null
@@ -139,3 +140,30 @@ func check_enemies() -> void:
 			battle._decide_enemy_intent()
 			battle._world_rules.execute_enemy_action(battle)
 			check(battle.enemy_escaped and player.hp == 72, "扫荡机逃走不是玩家死亡")
+
+func check_maps() -> void:
+	var compact = load("res://src/logic/extraction/compact_map.gd")
+	var generator = load("res://src/logic/extraction/board_generator.gd")
+	var director = load("res://src/logic/extraction/deployment_director.gd")
+	for seed_value in range(100):
+		var run = RunState.create(seed_value)
+		run.gameplay_version = 2
+		check(compact.generate(run).valid, "24点拓扑连通、教学入口、绕行及出口")
+		check(run.board.entities.size()==7, "四普通两精英一Boss")
+		var restored = RunState.from_dict(run.to_dict())
+		check(generator.ensure_full_topology(restored).valid and restored.board.cells.size()==24, "新版恢复不得扩为81")
+		check(restored.board.to_dict()==run.board.to_dict(), "地图与迷雾完整恢复")
+		var hidden_count := 0
+		for cell in run.board.cells:
+			if not cell.revealed: hidden_count += 1
+		check(hidden_count > 10, "未探索奖励仍保留迷雾")
+		for entity in run.board.entities: check(run.board.has_active_coord(entity.coord), "部署合法坐标")
+		run.world_tick = 20
+		check(director.resolve_tick(run, Config.enemies).deployed.is_empty(), "无周期刷怪")
+		var warning = director.schedule_v2(run, "key_loot")
+		check(not warning.is_empty() and warning.arrives_at_tick == 22, "增援提前两步公开位置")
+		run.world_tick = 22
+		check(director.resolve_tick(run, Config.enemies).deployed.size()==1, "阶段节点只部署一次")
+		check(director.schedule_v2(run, "key_loot").is_empty(), "增援不能重复触发")
+	var legacy = RunState.create(9272701)
+	check(generator.generate_into_state(legacy,Config.map_templates).valid and legacy.board.cells.size()==81, "旧版仍是81节点")

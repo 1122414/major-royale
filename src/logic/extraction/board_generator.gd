@@ -48,6 +48,7 @@ static func generate_into_state(
 ) -> Dictionary:
 	if state == null or template_catalog.is_empty():
 		return {"valid": false, "reason": "缺少一局状态或地图模板"}
+	if state.gameplay_version == 2: return load("res://src/logic/extraction/compact_map.gd").generate(state)
 	var chosen_template := _choose_template(state, template_catalog, template_id)
 	if chosen_template.is_empty():
 		return {"valid": false, "reason": "未找到可用地图模板"}
@@ -134,6 +135,7 @@ static func generate_into_state(
 static func ensure_runtime_content(state: Variant) -> Dictionary:
 	if state == null or state.board == null or state.board.cells.is_empty():
 		return {"valid": false}
+	if state.gameplay_version == 2: return load("res://src/logic/extraction/compact_map.gd").validate(state.board)
 	var topology_result := ensure_full_topology(state)
 	if not bool(topology_result.get("valid", false)):
 		return topology_result
@@ -162,6 +164,7 @@ static func ensure_full_topology(state: Variant) -> Dictionary:
 	"""将旧版24—32点存档扩展到正式81点，并保留已有节点、实体和撤离进度。"""
 	if state == null or state.board == null:
 		return {"valid": false, "reason": "缺少棋盘状态"}
+	if state.gameplay_version == 2: return load("res://src/logic/extraction/compact_map.gd").validate(state.board)
 	var topology_coords := _topology_coords()
 	var active_coords: Array[Array] = state.board.get_active_coords()
 	if _is_full_topology(active_coords):
@@ -275,6 +278,7 @@ static func ensure_full_topology(state: Variant) -> Dictionary:
 
 
 static func validate_board(board: Variant) -> Dictionary:
+	if board != null and board.template_id == "compact_v2": return load("res://src/logic/extraction/compact_map.gd").validate(board)
 	if board == null or not board.validate():
 		return {"valid": false, "reason": "棋盘状态校验失败"}
 	if board.width != BOARD_SIZE or board.height != BOARD_SIZE:

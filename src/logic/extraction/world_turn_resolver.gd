@@ -150,6 +150,10 @@ static func resolve_action(
 ) -> Dictionary:
 	if state == null:
 		return {"success": false, "reason": "缺少一局状态", "tick_advanced": 0}
+	if state.gameplay_version == 2:
+		if not state.encounter.is_empty(): return {"success":false,"reason":"先完成当前战斗"}
+		if state.board.get_cell(target_coord).get("v2_deep", false) and not state.journey.deep_entered: return {"success":false,"reason":"请先主动确认深入"}
+		if state.world_tick == 0 and str(pattern.get("id", "")) != "mx_walk": return {"success":false,"reason":"先抵达教学遭遇，再使用位移"}
 	var start_coord: Array = state.player.get("coord", [])
 	var movement_preview: Dictionary = MovementResolverScript.preview(
 		state.board,
@@ -161,7 +165,7 @@ static func resolve_action(
 		return _failure_from_preview(movement_preview)
 	var ap_cost := int(movement_preview.get("ap_cost", 0))
 	var available_ap := int(state.player.get("action_points", 0))
-	if ap_cost > available_ap:
+	if ap_cost > available_ap and state.gameplay_version != 2:
 		return _failure_from_preview(
 			movement_preview,
 			"行动力不足：需要%d AP，当前仅%d AP" % [ap_cost, available_ap]

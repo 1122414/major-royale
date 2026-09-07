@@ -412,7 +412,7 @@ func _initial_dossier_coord() -> Array:
 		)
 		if (
 			bool(preview.get("valid", false))
-			and int(preview.get("ap_cost", 0)) <= int(state.player.get("action_points", 0))
+			and (state.gameplay_version == 2 or int(preview.get("ap_cost", 0)) <= int(state.player.get("action_points", 0)))
 		):
 			return coord.duplicate()
 	return board_view.cursor_coord
@@ -981,7 +981,7 @@ func _route_choice_previews() -> Array[Dictionary]:
 		)
 		if (
 			not bool(preview.get("valid", false))
-			or int(preview.get("ap_cost", 0)) > available_ap
+			or (state.gameplay_version != 2 and int(preview.get("ap_cost", 0)) > available_ap)
 		):
 			continue
 		preview["coord"] = (coord as Array).duplicate()
@@ -1849,7 +1849,7 @@ func _preview_target(coord: Array) -> void:
 	)
 	var ap_cost := int(current_preview.get("ap_cost", 0))
 	var available_ap := int(state.player.get("action_points", 0))
-	if bool(current_preview.get("valid", false)) and ap_cost > available_ap:
+	if bool(current_preview.get("valid", false)) and ap_cost > available_ap and state.gameplay_version != 2:
 		current_preview["valid"] = false
 		current_preview["reason"] = "行动力不足：需要%d AP，当前仅%d AP" % [ap_cost, available_ap]
 	if bool(current_preview.get("valid", false)):
@@ -2064,6 +2064,8 @@ func _refresh_archive_dossier() -> void:
 		dossier_enter_button.text = "确认接战（消耗 %d AP）" % ap_cost
 	else:
 		dossier_enter_button.text = "确认进入（消耗 %d AP）" % ap_cost
+	if state.gameplay_version == 2 and ap_cost > int(state.player.action_points):
+		dossier_enter_button.text = "透支前往 · 失去%d生命" % int(PressureSystemScript.preview_action_cost(state, ap_cost).damage)
 	var secondary_action := record_only or route_recovery
 	dossier_enter_button.add_theme_stylebox_override(
 		"normal", _record_button_style(false) if secondary_action else _enter_button_style(false)
@@ -2760,6 +2762,8 @@ func _refresh_all() -> void:
 			else "未激活"
 		),
 	]
+	if state.gameplay_version == 2:
+		pressure_state.text = "每步消耗1行动力 · 不足时可透支生命\n回收关键宝物或主动深入后，预告并部署追兵"
 	var used_slots := CargoSystemScript.used_slots(state)
 	var cargo_capacity := int(state.inventory.get("cargo_capacity", 6))
 	var cargo_value := CargoSystemScript.total_value(state)

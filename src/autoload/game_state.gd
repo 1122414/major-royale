@@ -310,6 +310,9 @@ func start_extraction_run(
 func ensure_extraction_board(template_id: String = "") -> Dictionary:
 	if extraction_run_state == null:
 		return {"valid": false, "reason": "缺少模因远征一局状态"}
+	if extraction_run_state.gameplay_version == 2:
+		var compact = load("res://src/logic/extraction/compact_map.gd")
+		return compact.generate(extraction_run_state) if extraction_run_state.board.cells.is_empty() else compact.validate(extraction_run_state.board)
 	var generation: Dictionary
 	if not extraction_run_state.board.cells.is_empty():
 		var topology := ExtractionBoardGeneratorScript.ensure_full_topology(extraction_run_state)
