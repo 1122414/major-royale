@@ -88,6 +88,7 @@ var enemy_resource: Resource
 
 var energy: int = BASE_ENERGY
 var max_energy: int = BASE_ENERGY
+var enemy_escaped: bool = false
 var turn_count: int = 1
 var state: BattleState = BattleState.PLAYER_TURN
 
@@ -487,6 +488,11 @@ func _execute_enemy_turn() -> void:
 		_end_enemy_turn()
 		return
 
+	if _world_rules.execute_enemy_action(self):
+		_check_end_conditions()
+		if state == BattleState.ENEMY_TURN: _end_enemy_turn()
+		return
+
 	# 执行意图
 	var action := _enemy_intent
 	match action.get("id", ""):
@@ -673,6 +679,10 @@ func _start_player_turn() -> void:
 
 
 func _decide_enemy_intent() -> void:
+	var scripted: Dictionary = _world_rules.enemy_intent(self)
+	if not scripted.is_empty():
+		_enemy_intent = scripted
+		return
 	if enemy_resource.is_ai_native and Settings.ai_enabled:
 		# 使用本地兜底作为默认意图，并触发 AI 请求
 		_ai_request_serial += 1
@@ -992,7 +1002,9 @@ func roll_int(minimum: int, maximum: int) -> int:
 func deal_direct_damage_to_enemy(amount: int) -> int:
 	if enemy == null or amount <= 0:
 		return 0
+	var before := enemy.hp + enemy.shield
 	var actual_damage := enemy.take_damage(amount)
+	_world_rules.on_attack_damage(self, before - enemy.hp - enemy.shield)
 	GameState.run_damage_dealt += actual_damage
 	return actual_damage
 
@@ -1137,3 +1149,10 @@ func _notify_battle_finished(victory: bool) -> void:
 func get_reward_card_ids() -> Array[String]:
 	var candidates := ["strike", "defend", "draw_card"]
 	return candidates
+
+func finish_enemy_escape() -> void:
+	if state != BattleState.ENEMY_TURN: return
+	enemy_escaped = true
+	state = BattleState.PLAYER_WON
+	_notify_battle_finished(false)
+	battle_ended.emit(false)

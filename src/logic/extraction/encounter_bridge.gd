@@ -52,7 +52,12 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 	var extraction_result: Dictionary = {}
 	var node_result: Dictionary = {}
 	var drop_result: Dictionary = {}
-	if result.victory:
+	if result.escaped and state.gameplay_version == 2:
+		_clear_occupied_cell(state.board, removed_entity)
+		_remove_entity(state.board.entities, result.entity_id)
+		if str(pending.contact_type) == "extraction_contest":
+			extraction_result = ExtractionSystemScript.resume_after_contest(state)
+	elif result.victory:
 		if not removed_entity.is_empty():
 			var raw_carried = removed_entity.get("carried_loot", {})
 			if raw_carried is Dictionary:

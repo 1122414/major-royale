@@ -7,6 +7,8 @@ const SUPPORTED := ["damage", "shield", "heal", "buff", "debuff", "status", "dra
 var slots: Array[Dictionary] = []
 var _replaying := false
 var _first_replay := true
+var _guard_damage := 0
+var _marked := false
 
 func on_battle_started(battle) -> void:
 	super.on_battle_started(battle)
@@ -49,6 +51,7 @@ func on_player_hand_drawn(battle) -> void:
 	LOG.record_play(run, "battle_round", {"round": battle.turn_count, "enemy": str(battle.enemy_resource.id)})
 
 func on_player_turn_started(_battle) -> void:
+	_guard_damage = 0
 	_trending.on_turn_started()
 	_protocol_state["replays_this_turn"] = 0
 
@@ -178,3 +181,47 @@ func preview_effects(_battle, card: Resource) -> Array:
 		else:
 			effects.append(effect)
 	return effects
+
+func modify_enemy_max_hp(_battle, resource: Resource, base_hp: int) -> int:
+	return int({"mx_vault_guardian": 40, "mx_cache_hound": 32, "mx_resource_scavenger": 36}.get(str(resource.id), base_hp))
+
+func enemy_intent(battle) -> Dictionary:
+	match str(battle.enemy_resource.id):
+		"mx_vault_guardian":
+			if battle.turn_count % 3 == 0:
+				return {"id": "heavy_attack" if _guard_damage < 12 else "interrupted", "value": 14 if _guard_damage < 12 else 0, "description": "重击14 · 本回合攻击打断 %d/12%s" % [mini(_guard_damage, 12), "（已打断）" if _guard_damage >= 12 else ""]}
+			return {"id": "attack", "value": 6, "description": "攻击6 · 每第三次行动重击14，可用12攻击伤害打断"}
+		"mx_cache_hound":
+			if battle.turn_count % 2 == 1:
+				return {"id": "attack", "value": 5, "description": "攻击5并标记 · 下次扑击额外4伤害"}
+			return {"id": "heavy_attack", "value": 14 if _marked else 10, "description": "扑击%d · 结算后移除标记" % (14 if _marked else 10)}
+		"mx_resource_scavenger":
+			match mini(battle.turn_count, 4):
+				1: return {"id": "shield", "value": 6, "description": "护盾6 · 携带货物 · 还有3次行动后逃离"}
+				2: return {"id": "attack", "value": 6, "description": "攻击6 · 还有2次行动后逃离"}
+				3: return {"id": "prepare_escape", "value": 0, "description": "准备逃跑 · 下次行动带走货物"}
+				4: return {"id": "escape", "value": 0, "description": "本回合末逃离 · 击败它才能获得货物"}
+	return {}
+
+func on_attack_damage(battle, amount: int) -> void:
+	if str(battle.enemy_resource.id) == "mx_vault_guardian" and battle.turn_count % 3 == 0:
+		_guard_damage += maxi(0, amount)
+		battle._enemy_intent = enemy_intent(battle)
+
+func execute_enemy_action(battle) -> bool:
+	match str(battle.enemy_resource.id):
+		"mx_cache_hound":
+			battle._apply_damage_to_player(int(battle._enemy_intent.value))
+			_marked = battle.turn_count % 2 == 1
+			return true
+		"mx_vault_guardian":
+			if _guard_damage < 12 or battle.turn_count % 3 != 0:
+				battle._apply_damage_to_player(int(battle._enemy_intent.value))
+			return true
+		"mx_resource_scavenger":
+			match str(battle._enemy_intent.id):
+				"shield": battle.enemy.gain_shield(6)
+				"attack": battle._apply_damage_to_player(6)
+				"escape": battle.finish_enemy_escape()
+			return true
+	return false

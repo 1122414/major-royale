@@ -2402,7 +2402,10 @@ func _on_battle_ended(victory: bool) -> void:
 	var is_extraction_battle := GameState.current_world_id == "meme_extraction"
 	if is_extraction_battle:
 		var remaining_hp := _battle.player.hp if _battle != null and _battle.player != null else 0
-		GameState.complete_extraction_battle(victory, remaining_hp)
+		GameState.complete_extraction_battle(victory, remaining_hp, _battle.enemy_escaped)
+		if _battle.enemy_escaped:
+			GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+			return
 	if outcome_impact_delay > 0.0:
 		await get_tree().create_timer(outcome_impact_delay).timeout
 	AudioManager.play_sfx("win" if victory else "lose")

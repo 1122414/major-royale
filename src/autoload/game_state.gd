@@ -420,7 +420,7 @@ func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
 	return true
 
 
-func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
+func complete_extraction_battle(victory: bool, remaining_hp: int, escaped: bool = false) -> Dictionary:
 	if extraction_run_state == null:
 		return {"applied": false, "reason": "缺少模因远征一局状态"}
 	var context: Variant = EncounterContextScript.from_dict(extraction_run_state.encounter)
@@ -433,6 +433,8 @@ func complete_extraction_battle(victory: bool, remaining_hp: int) -> Dictionary:
 		victory,
 		remaining_hp
 	)
+	battle_result.escaped = escaped and extraction_run_state.gameplay_version == 2 and context.enemy_id == "mx_resource_scavenger"
+	if battle_result.escaped: battle_result.result_id = context.encounter_id + ":escaped"
 	var applied := ExtractionEncounterBridgeScript.apply_battle_result(
 		extraction_run_state,
 		battle_result

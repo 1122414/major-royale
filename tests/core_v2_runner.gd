@@ -69,6 +69,7 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
 			check(run.protocol.heat == 0, "释放消费全部")
 		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	check_enemies()
 	check_rewards()
 	GameState.extraction_run_state = null
 
@@ -105,3 +106,36 @@ func check_rewards() -> void:
 		check(rewards.remove_card(state, coord, "offer:5", 0).purchased, "商店自选删牌")
 		check(state.inventory.deck.size() == 7 and state.inventory.local_gold == 20, "删牌30金币")
 		check(not rewards.remove_card(state, coord, "offer:5", 0).purchased, "删牌不可重复扣款")
+
+func check_enemies() -> void:
+	var core = load("res://src/logic/extraction/core_v2.gd")
+	for enemy_id in ["mx_vault_guardian", "mx_cache_hound", "mx_resource_scavenger"]:
+		var run = RunState.create(43, 0, "record")
+		run.gameplay_version = 2
+		GameState.extraction_run_state = run
+		var player := Character.new("player", "测试", 72, true)
+		for id in core.STARTERS.record: player.deck.append(core.card(Config.cards[id]))
+		player.draw_pile = player.deck.duplicate()
+		var battle := Battle.new(player, Config.enemies[enemy_id])
+		check(battle.enemy.max_hp == {"mx_vault_guardian":40, "mx_cache_hound":32, "mx_resource_scavenger":36}[enemy_id], "敌人基线生命")
+		if enemy_id == "mx_vault_guardian":
+			battle.turn_count = 3
+			battle._decide_enemy_intent()
+			check(battle.get_enemy_intent_preview().incoming_damage == 14, "守卫重击预告")
+			battle.deal_direct_damage_to_enemy(12)
+			check(battle.get_enemy_intent_preview().incoming_damage == 0, "打断立即更新预告")
+			battle._world_rules.execute_enemy_action(battle)
+			check(player.hp == 72, "打断后无伤害")
+		elif enemy_id == "mx_cache_hound":
+			battle._world_rules.execute_enemy_action(battle)
+			battle.turn_count = 2
+			battle._decide_enemy_intent()
+			check(battle.get_enemy_intent_preview().incoming_damage == 14, "标记扑击14")
+			battle._world_rules.execute_enemy_action(battle)
+			check(player.hp == 53 and not battle._world_rules._marked, "攻击与扑击一致且清标记")
+		else:
+			battle.turn_count = 4
+			battle.state = Battle.BattleState.ENEMY_TURN
+			battle._decide_enemy_intent()
+			battle._world_rules.execute_enemy_action(battle)
+			check(battle.enemy_escaped and player.hp == 72, "扫荡机逃走不是玩家死亡")

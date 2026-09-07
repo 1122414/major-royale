@@ -113,3 +113,12 @@ func uses_character_stats() -> bool:
 
 func preview_effects(_battle, card: Resource) -> Array:
 	return card.effects
+
+func enemy_intent(_battle) -> Dictionary:
+	return {}
+
+func execute_enemy_action(_battle) -> bool:
+	return false
+
+func on_attack_damage(_battle, _amount: int) -> void:
+	pass
