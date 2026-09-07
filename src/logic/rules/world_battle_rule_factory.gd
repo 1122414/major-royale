@@ -15,6 +15,8 @@ static func create(rule_set_id: String) -> RefCounted:
 		"version_loop":
 			return VersionLoopBattleRuleSet.new()
 		"meme_extraction":
+			if GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2:
+				return load("res://src/logic/rules/extraction_v2_battle_rule_set.gd").new()
 			return ExtractionBattleRuleSet.new()
 		_:
 			return DefaultBattleRuleSet.new()

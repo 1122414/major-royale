@@ -100,3 +100,16 @@ func on_player_damaged(_battle) -> void:
 
 func get_resource_snapshot(_battle) -> Dictionary:
 	return {}
+
+
+func card_problem(_battle, _card: Resource) -> String:
+	return ""
+
+func card_detail(_battle, _card: Resource) -> String:
+	return ""
+
+func uses_character_stats() -> bool:
+	return true
+
+func preview_effects(_battle, card: Resource) -> Array:
+	return card.effects

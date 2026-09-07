@@ -195,7 +195,7 @@ func can_play_card(card_index: int) -> bool:
 		return false
 	if card_index < 0 or card_index >= player.hand.size():
 		return false
-	return get_card_cost(card_index) <= energy
+	return get_card_cost(card_index) <= energy and _world_rules.card_problem(self, player.hand[card_index]).is_empty()
 
 
 func get_card_cost(card_index: int) -> int:
@@ -212,6 +212,8 @@ func get_card_immediate_preview(card_index: int) -> Dictionary:
 	var cost := get_card_cost(card_index)
 	var preview := {
 		"card_name": str(card.name),
+		"rule_detail": _world_rules.card_detail(self, card),
+		"reason": _world_rules.card_problem(self, card),
 		"can_play": can_play_card(card_index),
 		"cost": cost,
 		"energy_before": energy,
@@ -227,7 +229,7 @@ func get_card_immediate_preview(card_index: int) -> Dictionary:
 		"draw_count": 0,
 		"has_unlisted_effects": false,
 	}
-	for effect in card.effects:
+	for effect in _world_rules.preview_effects(self, card):
 		var effect_type := str(effect.type)
 		match effect_type:
 			"damage":
@@ -251,7 +253,8 @@ func _preview_card_damage(card: Resource, effect: Resource, preview: Dictionary)
 	var amount := int(effect.value)
 	if str(card.type) == "attack" and player.has_status("adrenaline"):
 		amount += player.get_status_stacks("adrenaline")
-	amount += int(GameState.get_effective_stat("学识") / 3)
+	if _world_rules.uses_character_stats():
+		amount += int(GameState.get_effective_stat("学识") / 3)
 	if not targets_player:
 		var enemy_id := str(GameState.player_stats.get("current_enemy_id", ""))
 		var configured_enemy = Config.enemies.get(enemy_id)
@@ -655,7 +658,7 @@ func _start_player_turn() -> void:
 
 	# 创造：额外抽牌概率
 	var create_stat := GameState.get_effective_stat("创造")
-	if not has_draw_override and _rng.randf() < float(create_stat) * 0.03:
+	if not (GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2) and not has_draw_override and _rng.randf() < float(create_stat) * 0.03:
 		draw_amount += 1
 
 	var hand_limit := _next_hand_limit

@@ -282,6 +282,11 @@ func start_extraction_run(
 			extraction_run_state.inventory.deck[barrage_index] = str(
 				module_cards.get(extraction_run_state.protocol_id, "mx_missed")
 			)
+	extraction_run_state.gameplay_version = 2
+	if extraction_run_state.protocol_id not in ["record", "trending"]:
+		extraction_run_state.protocol_id = "record"
+	extraction_run_state.hunt["combo"] = 0
+	extraction_run_state.inventory["deck"] = load("res://src/logic/extraction/core_v2.gd").STARTERS[extraction_run_state.protocol_id].duplicate()
 	# 首局只教一种高级位移；其余协议在实际获得对应道具后再出现。
 	extraction_run_state.inventory["movement_items"] = ["mx_acceleration_ticket"]
 	extraction_run_state.inventory["battle_potion_ids"] = ["emergency_bandage"]
@@ -1241,6 +1246,8 @@ func create_battle_player() -> Character:
 	for deck_index in card_ids.size():
 		var card_id = card_ids[deck_index]
 		var card = Config.cards.get(str(card_id))
+		if current_world_id == "meme_extraction" and extraction_run_state != null and extraction_run_state.gameplay_version == 2:
+			card = load("res://src/logic/extraction/core_v2.gd").card(card)
 		if card != null:
 			player.deck.append(
 				CardUpgradeScript.create_upgraded(card)

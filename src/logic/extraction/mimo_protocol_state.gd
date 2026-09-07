@@ -19,6 +19,7 @@ static func create(protocol_id: String) -> Dictionary:
 		"fate_preview": "",
 		"fate_power": 0,
 		"script_payload": {},
+		"script_slots": [],
 		"last_replayable_payload": {},
 		"record_armed": false,
 		"preserve_script": false,
@@ -82,6 +83,15 @@ static func sanitize(value: Variant, protocol_id: String) -> Dictionary:
 	output["map_free_item_zones"] = _sanitize_string_array(source.get("map_free_item_zones", []))
 	output["map_reward_reroll_zones"] = _sanitize_string_array(source.get("map_reward_reroll_zones", []))
 	output["first_reward_bias_pending"] = bool(source.get("first_reward_bias_pending", true))
+	var slots = source.get("script_slots", [])
+	if slots is Array:
+		for slot in slots.slice(0, 2):
+			if slot is Dictionary and slot.get("effects", []) is Array:
+				var effects: Array = []
+				for effect in slot.effects.slice(0, 16):
+					if effect is Dictionary and str(effect.get("type", "")) in ["damage", "shield", "heal", "buff", "debuff", "status", "draw"]:
+						effects.append({"type": str(effect.type), "value": clampi(int(effect.get("value", 0)), 0, 999), "target": "self" if str(effect.get("target", "enemy")) == "self" else "enemy", "status_id": str(effect.get("status_id", "")).left(64), "status_stacks": clampi(int(effect.get("status_stacks", 0)), 0, 99)})
+				if not effects.is_empty(): output.script_slots.append({"id": str(slot.get("id", "")).left(96), "name": str(slot.get("name", "")).left(96), "type": str(slot.get("type", "skill")), "effects": effects})
 	return output
 
 

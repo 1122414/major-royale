@@ -33,7 +33,7 @@ func _process_effect(effect: Resource, caster: Character, target: Character, car
 			var damage := value
 			if card_type == "attack" and caster.has_status("adrenaline"):
 				damage += caster.get_status_stacks("adrenaline")
-			if caster.is_player:
+			if caster.is_player and (world_battle == null or world_battle._world_rules.uses_character_stats()):
 				damage += int(GameState.get_effective_stat("学识") / 3)
 			if actual_target != null and not actual_target.is_player:
 				var eid := str(GameState.player_stats.get("current_enemy_id", ""))

@@ -145,6 +145,13 @@ static func from_dict(value: Variant) -> Variant:
 	state.player = _sanitize_player(source.get("player", {}))
 	state.hunt = _sanitize_hunt(source.get("hunt", {}))
 	state.inventory = _sanitize_inventory(source.get("inventory", {}))
+	if state.gameplay_version == 2:
+		var saved_deck = source.get("inventory", {}).get("deck", [])
+		state.inventory["deck"] = []
+		if saved_deck is Array:
+			for id in saved_deck.slice(0, 200):
+				var normalized := _sanitize_id(id, 96)
+				if not normalized.is_empty(): state.inventory.deck.append(normalized)
 	state.extraction = _sanitize_extraction(source.get("extraction", {}))
 	state.contract = _sanitize_contract(source.get("contract", {}))
 	state.encounter = _sanitize_encounter(source.get("encounter", {}))

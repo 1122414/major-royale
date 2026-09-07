@@ -1552,6 +1552,8 @@ func _flush_ui_update() -> void:
 
 
 func _update_ui() -> void:
+	if GameState.extraction_run_state != null and GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state.gameplay_version == 2:
+		skill_button.hide()
 	if GameState.current_world_id == "meme_extraction":
 		PaperTheme.schedule(self)
 	if not _is_ai_battle:

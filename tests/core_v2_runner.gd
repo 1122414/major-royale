@@ -25,4 +25,48 @@ func _ready() -> void:
 	get_tree().quit(1 if failures else 0)
 
 func run_checks() -> void:
-	pass
+	var core = load("res://src/logic/extraction/core_v2.gd")
+	for mode in ["record", "trending"]:
+		var run = RunState.create(9272701, 0, mode)
+		run.gameplay_version = 2
+		run.inventory.deck = core.STARTERS[mode].duplicate()
+		check(RunState.from_dict(run.to_dict()).inventory.deck.size() == 8, "重复卡不可在存档中去重")
+		GameState.extraction_run_state = run
+		GameState.current_world_id = "meme_extraction"
+		GameState.player_major_id = "mimo_extraction"
+		var player := Character.new("player", "测试", 72, true)
+		for id in run.inventory.deck: player.deck.append(core.card(Config.cards[id]))
+		player.draw_pile = player.deck.duplicate()
+		var battle := Battle.new(player, Config.enemies["mx_cache_hound"])
+		check(battle.max_energy == 3 and player.hand.size() == 5, "新版能量3且抽牌5")
+		check(not battle._world_rules.can_use_active_skill(battle), "新版不提供主动技能")
+		battle.enemy.hp = 999
+		battle.enemy.max_hp = 999
+		if mode == "record":
+			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_record")), "录制可用")
+			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_barrage")), "记录攻击")
+			check(battle._world_rules.slots.size() == 1, "完整效果进入槽")
+			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_repeat")), "首回合复演可用")
+			battle._world_rules._record(battle._world_rules.payload(core.card(Config.cards.mx_defense)))
+			battle._world_rules._record(battle._world_rules.payload(core.card(Config.cards.mx_memo)))
+			check(battle._world_rules.slots.size() == 2 and battle._world_rules.slots[0].id == "mx_defense", "双槽FIFO替换")
+			check(battle._world_rules.slots[1].effects.size() == 2, "复合牌保留抽牌和护盾")
+			check(battle._world_rules.payload(core.card(Config.cards.mx_compensation_mail)).is_empty(), "含回能牌整张禁止记录")
+			battle._world_rules._protocol_state.preserve_script = true
+			battle._world_rules.on_player_turn_ended(battle)
+			check(battle._world_rules.slots.size() == 2, "保存跨一次回合")
+			battle._world_rules.on_player_turn_ended(battle)
+			check(battle._world_rules.slots.is_empty(), "未保存回合末清空")
+			player.hand = [core.card(Config.cards.mx_repeat)]
+			battle.energy = 3
+			check(not battle.play_card(0) and battle.energy == 3, "空槽不能扣费")
+		else:
+			check(run.protocol.heat == 2, "开场2蓄势")
+			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_launch")), "启动可用")
+			check(run.protocol.heat == 5, "启动加3")
+			battle._world_rules.on_player_turn_ended(battle)
+			check(run.protocol.heat == 5, "跨回合不衰减")
+			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
+			check(run.protocol.heat == 0, "释放消费全部")
+		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	GameState.extraction_run_state = null
