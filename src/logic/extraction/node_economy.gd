@@ -1,5 +1,8 @@
 class_name ExtractionNodeEconomy
 extends RefCounted
+
+const CORE_V2 := preload("res://src/logic/extraction/core_v2.gd")
+const V2_REWARDS := preload("res://src/logic/extraction/v2_rewards.gd")
 ## 节点奖励与商店。进入节点的世界 Tick 已由 WorldTurnResolver 支付，本模块不推进时间。
 
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
@@ -105,6 +108,11 @@ static func interact_node(
 	if str(cell.get("reward_state", "available")) != "available":
 		return {"applied": false, "reason": "节点已经使用"}
 	var node_type := str(cell.get("node_type", ""))
+	if CORE_V2.enabled(state) and node_type == "safe_house":
+		if action_id.begins_with("upgrade:"):
+			node_type = "upgrade"
+		elif action_id != "heal":
+			return {"applied": false, "reason": "请选择回血或升级"}
 	var result := {"applied": false, "kind": node_type}
 	match node_type:
 		"safe_house":
@@ -128,6 +136,7 @@ static func interact_node(
 				var upgraded: Array = state.inventory.get("upgraded_indices", [])
 				var deck: Array = state.inventory.get("deck", [])
 				var card: Resource = card_catalog.get(str(deck[deck_index])) as Resource if deck_index >= 0 and deck_index < deck.size() else null
+				if card != null and CORE_V2.enabled(state): card = CORE_V2.card(card)
 				if card != null and not card.upgrade_data.is_empty() and deck_index not in upgraded:
 					upgraded.append(deck_index)
 					upgraded.sort()
@@ -155,6 +164,11 @@ static func ensure_shop(
 	var inventories: Dictionary = state.inventory.get("shop_inventories", {})
 	if inventories.has(shop_key):
 		return (inventories[shop_key] as Dictionary).duplicate(true)
+	if CORE_V2.enabled(state):
+		var v2_shop := V2_REWARDS.shop(state, coord, card_catalog)
+		inventories[shop_key] = v2_shop
+		state.inventory.shop_inventories = inventories
+		return v2_shop.duplicate(true)
 	var rng: RandomNumberGenerator = state.make_rng("merchant:%s" % shop_key, 0)
 	var offers: Array[Dictionary] = []
 	var card_pool: Array[Resource] = []
@@ -330,6 +344,8 @@ static func queue_reward_choices(
 	var existing: Dictionary = state.inventory.get("pending_reward_choices", {})
 	if not existing.is_empty():
 		return existing.duplicate(true)
+	if CORE_V2.enabled(state):
+		return V2_REWARDS.queue(state, source_id, source_kind, card_catalog, source_coord)
 	var rng: RandomNumberGenerator = state.make_rng(
 		"reward_choices:%s:%s" % [source_kind, source_id],
 		0
@@ -393,7 +409,7 @@ static func claim_reward_choice(
 	var pending: Dictionary = state.inventory.get("pending_reward_choices", {})
 	if pending.is_empty():
 		return {"claimed": false, "reason": "没有待选择奖励"}
-	var choice: Dictionary = {}
+	var choice: Dictionary = {"id": "skip", "kind": "gold", "name": "跳过选牌", "value": 8} if CORE_V2.enabled(state) and choice_id == "skip" else {}
 	for raw_choice in pending.get("choices", []):
 		if raw_choice is Dictionary and str(raw_choice.get("id", "")) == choice_id:
 			choice = (raw_choice as Dictionary).duplicate(true)
@@ -462,6 +478,8 @@ static func claim_reward_choice(
 			state.board.cells[index]["reward_state"] = "claimed"
 		if source_kind == "treasure":
 			ContractSystemScript.add_progress(state, "open_treasure", 1)
+	if CORE_V2.enabled(state):
+		V2_REWARDS.finish(state, pending, choice)
 	state.inventory["pending_reward_choices"] = {}
 	return {"claimed": true, "choice": choice, "result": result}
 

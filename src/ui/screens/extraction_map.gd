@@ -265,7 +265,7 @@ func _ready() -> void:
 		interaction_buttons[index].pressed.connect(_select_interaction.bind(index))
 	support_button.pressed.connect(_show_support_actions)
 	node_action_button.pressed.connect(_open_current_node)
-	interaction_close_button.pressed.connect(_close_interaction)
+	interaction_close_button.pressed.connect(_on_interaction_close_requested)
 	tutorial_ack_button.pressed.connect(_close_tutorial)
 	tutorial_skip_button.pressed.connect(_skip_tutorial)
 	_refresh_all()
@@ -3383,6 +3383,10 @@ func _open_current_node() -> void:
 
 
 func _show_safe_house_actions(cell: Dictionary) -> void:
+	if state.gameplay_version == 2:
+		var usable := str(cell.get("reward_state", "")) == "available"
+		_show_interaction("修整", "恢复18生命，或升级一张自选卡牌；本地点只能使用一次。", [{"kind": "node", "action": "heal", "text": "恢复生命 +18", "disabled": not usable or int(state.player.hp) >= int(state.player.max_hp)}, {"kind": "deck_page", "mode": "upgrade", "offer_id": "", "page": 0, "text": "选择一张牌升级", "disabled": not usable}], null, "service")
+		return
 	var actions: Array[Dictionary] = []
 	var service_available := str(cell.get("reward_state", "")) == "available"
 	if service_available:
@@ -3813,6 +3817,13 @@ func _show_reward_choices() -> void:
 	_set_interaction_journey("战斗完成", "选择 1 项（必选）", "自动回图")
 	interaction_close_button.disabled = true
 	interaction_close_button.text = "请选择一项奖励"
+	if state.gameplay_version == 2:
+		interaction_detail.text = "基础战利品：16金币；选一张牌，或跳过再得8金币。"
+		_set_interaction_header("构筑奖励", "不消耗行动力")
+		_set_interaction_journey("战斗完成", "选择或跳过", "继续探索")
+		interaction_close_button.show()
+		interaction_close_button.disabled = false
+		interaction_close_button.text = "跳过选牌 · 共获得24金币"
 
 
 func _show_interaction(
@@ -4135,7 +4146,21 @@ func _select_interaction(index: int) -> void:
 				_show_cargo_resolution()
 			else:
 				_show_pending_upgrade()
+		"deck_page":
+			_show_v2_deck_choice(str(action.mode), str(action.offer_id), int(action.page))
+		"remove_card":
+			var removed: Dictionary = load("res://src/logic/extraction/v2_rewards.gd").remove_card(state, state.player.coord, str(action.offer_id), int(action.deck_index))
+			action_feedback.text = "已删牌" if removed.get("purchased", false) else str(removed.get("reason", "删牌失败"))
+			GameState.save_extraction_checkpoint()
+			_refresh_all()
+			_show_shop()
 		"shop":
+			if state.gameplay_version == 2:
+				var shop: Dictionary = state.inventory.shop_inventories.get(state.board.coord_key(state.player.coord), {})
+				for offer in shop.get("offers", []):
+					if str(offer.offer_id) == str(action.offer_id) and str(offer.content_id) == "remove_card":
+						_show_v2_deck_choice("remove", str(action.offer_id))
+						return
 			var tick_before := int(state.world_tick)
 			var purchase := GameState.purchase_extraction_offer(str(action.get("offer_id", "")))
 			action_feedback.text = (
@@ -4783,3 +4808,24 @@ func _path_mode_name(path_mode: String) -> String:
 		"jump": return "跳跃（只处理落点）"
 		"teleport": return "传送（忽略路径）"
 	return "经过（检查并揭示沿途）"
+
+
+func _on_interaction_close_requested() -> void:
+	if state != null and state.gameplay_version == 2 and not state.inventory.pending_reward_choices.is_empty():
+		interaction_actions.append({"kind": "reward_choice", "choice_id": "skip"})
+		_select_interaction(interaction_actions.size() - 1)
+		return
+	_close_interaction()
+
+func _show_v2_deck_choice(mode: String, offer_id: String, page: int = 0) -> void:
+	var entries: Array[Dictionary] = []
+	var core = load("res://src/logic/extraction/core_v2.gd")
+	for index in state.inventory.deck.size():
+		var card: Resource = core.card(Config.cards.get(str(state.inventory.deck[index])))
+		if card == null: continue
+		if mode == "upgrade" and (index in state.inventory.upgraded_indices or card.upgrade_data.is_empty()): continue
+		entries.append({"kind": "node" if mode == "upgrade" else "remove_card", "action": "upgrade:%d" % index, "deck_index": index, "offer_id": offer_id, "text": "%s「%s」\n%s" % ["升级" if mode == "upgrade" else "删除", str(card.name), str(card.upgrade_data.get("description", "")) if mode == "upgrade" else "确认后支付30金币"]})
+	var actions: Array = entries.slice(page * 6, page * 6 + 6)
+	if page > 0: actions.append({"kind": "deck_page", "mode": mode, "offer_id": offer_id, "page": page - 1, "text": "上一页"})
+	if entries.size() > page * 6 + 6: actions.append({"kind": "deck_page", "mode": mode, "offer_id": offer_id, "page": page + 1, "text": "下一页"})
+	_show_interaction("选择具体卡牌", "点击卡牌确认；返回不消耗服务。" if not entries.is_empty() else "没有符合条件的卡牌。", actions)

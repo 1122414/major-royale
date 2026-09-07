@@ -69,4 +69,39 @@ func run_checks() -> void:
 			check(battle.play_card(player.hand.find_custom(func(c): return c.id == "mx_fan_discharge")), "首回合可释放")
 			check(run.protocol.heat == 0, "释放消费全部")
 		check(run.journey.tutorial_battle_done, "组合完成记录教学")
+	check_rewards()
 	GameState.extraction_run_state = null
+
+func check_rewards() -> void:
+	var rewards = load("res://src/logic/extraction/v2_rewards.gd")
+	var economy = load("res://src/logic/extraction/node_economy.gd")
+	var core = load("res://src/logic/extraction/core_v2.gd")
+	for mode in ["record", "trending"]:
+		for seed_value in range(100):
+			var run = RunState.create(seed_value, 0, mode)
+			run.gameplay_version = 2
+			run.inventory.deck = core.STARTERS[mode].duplicate()
+			var options = rewards.choices(run, Config.cards, "test")
+			check(options.size() == 3 and options == rewards.choices(run, Config.cards, "test"), "奖励三选一且种子可复现")
+			check(Config.cards[options[0].content_id].archetype == ("script" if mode == "record" else "trending"), "首次必有本流派强化")
+			var ids: Array = []
+			for option in options:
+				check(option.content_id not in ids, "候选不能重复")
+				ids.append(option.content_id)
+		var state = RunState.create(42, 0, mode)
+		state.gameplay_version = 2
+		state.inventory.deck = core.STARTERS[mode].duplicate()
+		rewards.queue(state, "battle1", "battle", Config.cards, [])
+		state = RunState.from_dict(state.to_dict())
+		var before: int = state.inventory.local_gold
+		check(economy.claim_reward_choice(state, "skip", Config.cards, {}, {}).claimed, "恢复后可跳过奖励")
+		check(state.inventory.local_gold == before + 24, "基础金币与跳过分开结算")
+		check(not economy.claim_reward_choice(state, "skip", Config.cards, {}, {}).claimed, "重复点击不能重复发奖")
+		check(not rewards.queue(state, "battle1", "battle", Config.cards, []).get("queued", true), "已结算来源不能重开奖励")
+		state.inventory.local_gold = 50
+		var coord: Array = state.player.coord
+		var shop = rewards.shop(state, coord, Config.cards)
+		state.inventory.shop_inventories[state.board.coord_key(coord)] = shop
+		check(rewards.remove_card(state, coord, "offer:5", 0).purchased, "商店自选删牌")
+		check(state.inventory.deck.size() == 7 and state.inventory.local_gold == 20, "删牌30金币")
+		check(not rewards.remove_card(state, coord, "offer:5", 0).purchased, "删牌不可重复扣款")

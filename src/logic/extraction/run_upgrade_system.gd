@@ -47,6 +47,9 @@ static func grant_xp(state: Variant, amount: int, card_catalog: Dictionary) -> D
 	if state == null or amount <= 0:
 		return {"level_ups": 0, "choices": []}
 	state.player["run_xp"] = int(state.player.get("run_xp", 0)) + amount
+	if state.gameplay_version == 2:
+		# v2通过战后选牌与修整升级成长，不再串联另一层升级弹窗。
+		return {"level_ups": 0, "choices": []}
 	var level_ups := 0
 	while int(state.player.run_xp) >= int(state.player.get("next_xp", 30)):
 		state.player["run_level"] = int(state.player.get("run_level", 1)) + 1
