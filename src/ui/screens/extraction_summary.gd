@@ -172,6 +172,15 @@ func _render(success: bool) -> void:
 		(run_summary.get("upgraded_card_ids", []) as Array).size(),
 		(run_summary.get("relic_ids", []) as Array).size(),
 	]
+	if state.gameplay_version == 2:
+		var combos := 0
+		var choices: Array[String] = []
+		for event in run_summary.get("play_events",[]):
+			if event.get("kind","") == "combo": combos += 1
+			if event.get("kind","") == "reward_choice":
+				var card_id := str(event.get("detail",{}).get("choice","skip"))
+				choices.append(str(Config.cards[card_id].name) if Config.cards.has(card_id) else "跳过")
+		run_summary_label.text = "组合完成%d次 · 选牌：%s\n%s · %s" % [combos,"、".join(choices) if not choices.is_empty() else "尚未选牌","主动深入" if state.journey.deep_entered else "常规探索","成功带出" if success else "生命耗尽：" + _enemy_name(str(run_summary.get("death_enemy_id","")))]
 	var settlement_notice := (
 		"该档案已经结算；重复打开不会再次发放收益。"
 		if bool(settlement.get("already_settled", false))

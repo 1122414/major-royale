@@ -241,6 +241,7 @@ func _effective_description(card: Resource) -> String:
 			total_base_damage += int(effect.value)
 	if total_base_damage <= 0 or GameState.player_major_id.is_empty():
 		return description
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2: return description
 	var knowledge_bonus := int(GameState.get_effective_stat("学识") / 3)
 	var hit_count := 0
 	for effect in card.effects:

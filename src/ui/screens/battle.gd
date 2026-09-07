@@ -76,6 +76,7 @@ const BATTLE_REFERENCE_SIZE := Vector2(1280.0, 720.0)
 @onready var encounter_context_title: Label = $EncounterContext/Margin/VBox/Title
 @onready var encounter_context_body: Label = $EncounterContext/Margin/VBox/Body
 
+var _v2_slots_label: Label
 var _battle: Battle
 var _is_ai_battle: bool = false
 var _enemy_res: EnemyResource = null
@@ -255,6 +256,9 @@ func _show_encounter_context(tutorial_step: Dictionary) -> void:
 		str(tutorial_step.get("title", "接战规则")),
 		str(tutorial_step.get("body", "")),
 	]
+	if GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2:
+		encounter_context_title.text = tutorial_step.get("title", "组合")
+		encounter_context_body.text = tutorial_step.get("body", "")
 	encounter_context.visible = true
 
 
@@ -460,15 +464,17 @@ func _refresh_compact_combat_hud() -> void:
 	))
 	var run_state = GameState.extraction_run_state
 	var resource := _battle.get_world_resource_snapshot()
+	if run_state.gameplay_version == 2:
+		_refresh_v2_slots(resource)
 	match str(run_state.protocol_id):
 		"record":
 			_player_vitals_row.add_child(_make_compact_chip(
-				"复演 ", "%d%%" % int(resource.get("script_strength", 60)), UIColors.AI_PURPLE,
+				"脚本 ", "%d/2" % resource.get("script_slots", []).size() if run_state.gameplay_version == 2 else "%d%%" % int(resource.get("script_strength", 60)), UIColors.AI_PURPLE,
 				"脚本：%s\n复演强度 %d%%" % [resource.get("script_label", "空槽"), resource.get("script_strength", 60)], 88.0
 			))
 		"trending":
 			_player_vitals_row.add_child(_make_compact_chip(
-				"热度 ", "%d/%d" % [resource.get("heat", 0), resource.get("heat_cap", 10)], UIColors.DANGER_RED,
+				"蓄势 " if run_state.gameplay_version == 2 else "热度 ", "%d/%d" % [resource.get("heat", 0), resource.get("heat_cap", 10)], UIColors.DANGER_RED,
 				"热度 %d/%d\n达到阈值后可执行话题引爆。" % [resource.get("heat", 0), resource.get("heat_cap", 10)], 88.0
 			))
 		_:
@@ -570,6 +576,9 @@ func _refresh_compact_combat_hud() -> void:
 			specialty,
 		]
 
+	if GameState.extraction_run_state.gameplay_version == 2:
+		_enemy_intent_value.text = "攻击 %d" % int(preview.get("incoming_damage",0)) if is_attack else "敌人准备行动"
+		_enemy_intent_detail.text = intent_text + ("\n预计失去%d生命" % int(preview.get("hp_loss",0)) if is_attack else "")
 
 func _set_decision_state(mode: String, detail: String = "") -> void:
 	_decision_mode = mode
@@ -920,6 +929,7 @@ func _card_immediate_preview_text() -> String:
 	if preview.is_empty():
 		return "查看立即结果"
 	if not bool(preview.can_play):
+		if not str(preview.get("reason", "")).is_empty(): return str(preview.reason)
 		return "能量 %d / 费用 %d · 当前不可打出" % [
 			int(preview.energy_before),
 			int(preview.cost),
@@ -947,6 +957,7 @@ func _card_immediate_preview_text() -> String:
 			int(preview.player_hp_before),
 			int(preview.player_hp_after),
 		])
+	if not str(preview.get("rule_detail", "")).is_empty(): segments.append(str(preview.rule_detail))
 	if int(preview.draw_count) > 0:
 		segments.append("抽 %d 张" % int(preview.draw_count))
 	if bool(preview.has_unlisted_effects):
@@ -1595,6 +1606,7 @@ func _update_ui() -> void:
 			"record": "复演脚本",
 			"trending": "话题热榜",
 		}.get(run_state.protocol_id, "概率校准")
+		if run_state.gameplay_version == 2: battle_title.text = "复制" if run_state.protocol_id == "record" else "蓄势"
 		player_title.text = "弥默"
 		player_title.tooltip_text = "弥默 · 模因回收员"
 		turn_label.text = "回合 %d" % _battle.turn_count
@@ -1635,6 +1647,8 @@ func _update_ui() -> void:
 			int(resource.get("comments", 0)),
 			int(resource.get("translation", 0)),
 		]
+		if run_state.gameplay_version == 2:
+			character_resource_label.text = "复制双槽" if run_state.protocol_id == "record" else "蓄势 %d/10" % int(resource.get("heat",0))
 		character_resource_label.add_theme_color_override("font_color", UIColors.BORDER_CYAN_BRIGHT)
 	elif GameState.current_world_id == "version_loop":
 		var act_index := int(GameState.get_world_run_state_value("act_index", 1))
@@ -1820,13 +1834,13 @@ func _configure_hand_focus_navigation(card_views: Array[Control]) -> void:
 			if index == card_views.size() - 1
 			else card_views[index + 1].get_path()
 		)
-		card.focus_neighbor_top = skill_button.get_path()
+		card.focus_neighbor_top = end_turn_button.get_path() if not skill_button.visible else skill_button.get_path()
 		card.focus_neighbor_bottom = end_turn_button.get_path()
 	var last_card: Control = card_views.back() as Control
 	skill_button.focus_neighbor_left = last_card.get_path()
 	skill_button.focus_neighbor_bottom = end_turn_button.get_path()
 	end_turn_button.focus_neighbor_left = last_card.get_path()
-	end_turn_button.focus_neighbor_top = skill_button.get_path()
+	end_turn_button.focus_neighbor_top = last_card.get_path() if not skill_button.visible else skill_button.get_path()
 
 
 func _apply_hand_fan() -> void:
@@ -2479,3 +2493,47 @@ func _intent_short_name(intent_id: String) -> String:
 		"bleed_attack": "灵魂拷问",
 	}
 	return str(names.get(intent_id, intent_id))
+
+func _refresh_v2_slots(resource: Dictionary) -> void:
+	if _v2_slots_label == null:
+		_v2_slots_label = Label.new()
+		_v2_slots_label.name = "ScriptSlots"
+		_v2_slots_label.position = Vector2(18, 116)
+		_v2_slots_label.size = Vector2(265, 120)
+		_v2_slots_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_v2_slots_label.add_theme_font_size_override("font_size", 14)
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Color("#eee8da")
+		paper.content_margin_left = 8
+		paper.content_margin_top = 6
+		paper.content_margin_right = 8
+		paper.content_margin_bottom = 6
+		_v2_slots_label.add_theme_stylebox_override("normal", paper)
+		_v2_slots_label.add_theme_color_override("font_color", Color("#322c24"))
+		_compact_combat_hud.add_child(_v2_slots_label)
+	var run = GameState.extraction_run_state
+	if run.protocol_id == "record":
+		var lines: Array[String] = []
+		for i in 2:
+			var entries: Array = resource.get("script_slots", [])
+			if i >= entries.size():
+				lines.append("%d  空槽" % (i+1))
+				continue
+			var entry: Dictionary = entries[i]
+			var effects: Array[String] = []
+			for effect in entry.effects:
+				var kind := str(effect.type)
+				var names := {"damage":"伤害","shield":"护盾","heal":"治疗","draw":"抽牌"}
+				effects.append("%s%d" % [str(names.get(kind,effect.get("status_id",kind))), int(effect.get("value",0)) if names.has(kind) else int(effect.get("status_stacks",0))])
+			lines.append("%d  %s · %s" % [i+1,entry.name," → ".join(effects)])
+		lines.append("已存档：跨过本次回合结束" if resource.get("preserve_script",false) else "回合结束清空 · 存档可保留")
+		if resource.get("record_armed",false): lines.append("正在录制：下一张可记录牌进入槽")
+		_v2_slots_label.text = "\n".join(lines)
+	else:
+		_v2_slots_label.text = "蓄势 %d/10\n跨回合保留 · 释放每点造成2伤害" % int(resource.get("heat",0))
+	combo_hunt_bar.hide()
+	combo_hunt_value.hide()
+	_enemy_intent_detail.text = _battle.get_enemy_intent_text()
+	_enemy_intent_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_enemy_intent_detail.custom_minimum_size.x = 250
+	_enemy_intent_detail.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING

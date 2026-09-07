@@ -1362,6 +1362,9 @@ func _dossier_reward_preview(
 			"title": "节点产出 · 未解析",
 			"entries": [_reward_preview_entry("未知", "?", purple)],
 		}
+	if state.gameplay_version == 2 and (revealed or entity_visible) and not entity.is_empty():
+		var cargo: Dictionary = entity.get("carried_loot",{})
+		return {"title":"卡牌三选一 + 16金币" + (" · %s估值%d" % [cargo.name,cargo.value] if not cargo.is_empty() else ""),"entries":[_reward_preview_entry("选牌或跳过+8", "卡", amber)]}
 	if entity_visible:
 		var enemy: Resource = Config.enemies.get(str(entity.get("enemy_id", ""))) as Resource
 		var enemy_type := str(enemy.enemy_type) if enemy != null else "normal"
@@ -2733,6 +2736,11 @@ func _refresh_all() -> void:
 		int(state.player.get("max_action_points", 18)),
 		_hunt_escalation_summary(global_hunt),
 	]
+	if state.gameplay_version == 2:
+		state_label.text = "步数%d　生命%d/%d　行动力%d/%d　携带估值%d" % [state.world_tick,state.player.hp,state.player.max_hp,state.player.action_points,state.player.max_action_points,CargoSystemScript.total_value(state)]
+		if not state.hunt.deployment_warnings.is_empty():
+			var warning: Dictionary = state.hunt.deployment_warnings[0]
+			state_label.text += "　追兵第%d步到达%s" % [warning.arrives_at_tick,str(warning.coord)]
 	state_label.tooltip_text = "%s\n协议等级 %d · 敌方棋子 %d · 本局种子 %d" % [
 		_hunt_escalation_tooltip(global_hunt),
 		int(state.player.get("run_level", 1)),
@@ -3660,6 +3668,7 @@ func _extraction_enemy_tick_forecast() -> String:
 	var known_due := 0
 	var next_tick := int(state.world_tick) + 1
 	for entity in state.board.entities:
+		if state.gameplay_version == 2 and entity.get("v2_fixed",false): continue
 		var coord: Array = entity.get("coord", [])
 		var cell: Dictionary = state.board.get_cell(coord)
 		if bool(entity.get("hidden", false)) and not bool(cell.get("revealed", false)):

@@ -35,6 +35,7 @@ static func generate(state: Variant) -> Dictionary:
 		elif cell.node_type == "boss": enemy_id = "mx_zero_maintainer"
 		if enemy_id.is_empty(): continue
 		var entity := DIRECTOR._create_entity(state, Config.enemies[enemy_id], cell.coord, i)
+		entity.hidden = not cell.revealed
 		entity["v2_fixed"] = true
 		entity["v2_deep"] = cell.v2_deep
 		if i == 1: entity["v2_tutorial"] = true

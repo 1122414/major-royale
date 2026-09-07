@@ -84,7 +84,8 @@ const PREP_VIEWPORT_MARGIN := Vector2(32.0, 32.0)
 @onready var back_button: Button = $Center/Margin/VBox/Actions/BackButton
 @onready var armory_button: Button = $Center/Margin/VBox/Actions/ArmoryButton
 
-var selected_protocol_id := "pity"
+var selected_protocol_id := "record"
+var gameplay_version := 2
 var contract_ids: Array[String] = []
 
 
@@ -142,7 +143,17 @@ func _ready() -> void:
 		func(): GameState.change_screen(GameState.Screen.EXTRACTION_ARMORY)
 	)
 	back_button.pressed.connect(func(): GameState.change_screen(GameState.Screen.WORLD_SELECT))
-	_select_protocol("pity")
+	if gameplay_version == 2:
+		$Center/Margin/VBox/Subtitle.text = "选择一种卡牌组合，找到物资，再决定撤离还是深入。"
+		$Center/Margin/VBox/ConfigStep.text = "开始前 · 确认难度"
+		protocol_buttons[0].hide()
+		protocol_names[1].text = "复制"
+		protocol_names[2].text = "蓄势"
+		protocol_kickers[1].text = "记录两张牌，按顺序复演"
+		protocol_kickers[2].text = "积攒力量，再一次释放"
+		protocol_buttons[1].tooltip_text = "录制 → 攻击或防御 → 复演；存档可保留脚本"
+		protocol_buttons[2].tooltip_text = "启动或转发攒蓄势 → 释放造成伤害"
+	_select_protocol("record" if gameplay_version == 2 else "pity")
 	_configure_focus_navigation()
 	start_button.tooltip_text = "使用当前玩法、难度与合同创建一局新远征。"
 
@@ -166,6 +177,7 @@ func _apply_responsive_layout() -> void:
 
 func _select_protocol(protocol_id: String) -> void:
 	PaperTheme.schedule(self)
+	if gameplay_version == 2 and protocol_id == "pity": protocol_id = "record"
 	selected_protocol_id = protocol_id if protocol_id in ["pity", "record", "trending"] else "pity"
 	for index in protocol_buttons.size():
 		var selected := str(PROTOCOLS[index].id) == selected_protocol_id
@@ -182,6 +194,9 @@ func _select_protocol(protocol_id: String) -> void:
 		str(info.skill).trim_prefix("主动："),
 	]
 	protocol_detail.tooltip_text = "%s\n%s\n战斗主动：%s" % [str(info.name), str(info.summary), str(info.skill)]
+	if gameplay_version == 2:
+		protocol_detail.text = "先录制，再打攻防牌，最后复演；存档可把双槽留到下一回合。" if selected_protocol_id == "record" else "先用启动、转发积攒蓄势，再用释放打出高伤害；蓄势跨回合保留。"
+		protocol_detail.tooltip_text = protocol_detail.text
 	protocol_buttons[["pity", "record", "trending"].find(selected_protocol_id)].grab_focus()
 
 
@@ -241,6 +256,9 @@ func _configure_focus_navigation() -> void:
 		button.focus_neighbor_left = action_buttons[maxi(0, index - 1)].get_path()
 		button.focus_neighbor_right = action_buttons[mini(action_buttons.size() - 1, index + 1)].get_path()
 		button.focus_neighbor_top = contract_option.get_path()
+	if gameplay_version == 2:
+		protocol_buttons[1].focus_neighbor_left = protocol_buttons[1].get_path()
+		difficulty_option.focus_neighbor_top = protocol_buttons[1].get_path()
 
 
 func _toggle_advanced_config(enabled: bool) -> void:
@@ -249,6 +267,10 @@ func _toggle_advanced_config(enabled: bool) -> void:
 	$Center/Margin/VBox/RunConfig/TesterLabel.visible = enabled
 	tester_edit.visible = enabled
 	advanced_button.text = "收起高级设置" if enabled else "高级设置"
+	if gameplay_version == 2:
+		$Center/Margin/VBox/ContractConfig.visible = enabled
+		difficulty_option.focus_neighbor_bottom = contract_option.get_path() if enabled else start_button.get_path()
+		start_button.focus_neighbor_top = contract_option.get_path() if enabled else difficulty_option.get_path()
 
 
 func _refresh_contract_art(index: int) -> void:
@@ -269,7 +291,8 @@ func _start_run() -> void:
 			if contract_option.selected >= 0 and contract_option.selected < contract_ids.size()
 			else "mx_contract_samples"
 		),
-		tester_edit.text
+		tester_edit.text,
+		gameplay_version
 	)
 	GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 

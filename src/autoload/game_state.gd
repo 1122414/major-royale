@@ -252,7 +252,8 @@ func start_extraction_run(
 	difficulty: int = 0,
 	protocol_id: String = "pity",
 	contract_id: String = "",
-	tester_id: String = ""
+	tester_id: String = "",
+	gameplay_version: int = 2
 ) -> Variant:
 	current_world_id = "meme_extraction"
 	player_character_id = "mimo_extraction"
@@ -282,11 +283,12 @@ func start_extraction_run(
 			extraction_run_state.inventory.deck[barrage_index] = str(
 				module_cards.get(extraction_run_state.protocol_id, "mx_missed")
 			)
-	extraction_run_state.gameplay_version = 2
-	if extraction_run_state.protocol_id not in ["record", "trending"]:
-		extraction_run_state.protocol_id = "record"
-	extraction_run_state.hunt["combo"] = 0
-	extraction_run_state.inventory["deck"] = load("res://src/logic/extraction/core_v2.gd").STARTERS[extraction_run_state.protocol_id].duplicate()
+	if gameplay_version == 2:
+		extraction_run_state.gameplay_version = 2
+		if extraction_run_state.protocol_id not in ["record", "trending"]:
+			extraction_run_state.protocol_id = "record"
+		extraction_run_state.hunt["combo"] = 0
+		extraction_run_state.inventory["deck"] = load("res://src/logic/extraction/core_v2.gd").STARTERS[extraction_run_state.protocol_id].duplicate()
 	# 首局只教一种高级位移；其余协议在实际获得对应道具后再出现。
 	extraction_run_state.inventory["movement_items"] = ["mx_acceleration_ticket"]
 	extraction_run_state.inventory["battle_potion_ids"] = ["emergency_bandage"]
