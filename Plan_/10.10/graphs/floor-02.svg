@@ -1,120 +1,115 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="group" aria-label="流云遗城四层结构预览">
 <image href="../assets/bg-floor-02.png" width="1000" height="600" preserveAspectRatio="xMidYMid slice"/>
-<rect width="1000" height="600" fill="#eaf2f5" opacity=".22"/>
-<g><path d="M 100 360 L 245 350" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 100 360 L 245 350" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 245 350 L 390 350" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 245 350 L 390 350" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 390 350 L 540 350" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 390 350 L 540 350" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 540 350 L 665 350" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 540 350 L 665 350" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 665 350 L 800 320" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 665 350 L 800 320" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 800 320 L 915 245" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 800 320 L 915 245" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 245 350 L 265 180" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 245 350 L 265 180" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 265 180 L 410 180" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 265 180 L 410 180" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 410 180 L 540 350" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 410 180 L 540 350" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 540 350 L 545 500" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 540 350 L 545 500" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 545 500 L 690 500" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 545 500 L 690 500" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 690 500 L 825 465" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 690 500 L 825 465" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<g><path d="M 825 465 L 800 320" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
-<path d="M 825 465 L 800 320" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
-<svg x="51" y="344" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect width="1000" height="600" fill="#eaf2f5" opacity=".12"/>
+<style>.node .selection{opacity:0}.node:hover .selection,.node:focus .selection,.node.selected .selection{opacity:1}.node .place-name{opacity:0}.node:hover .place-name,.node:focus .place-name,.node.selected .place-name,.node .always{opacity:1}.node{outline:none}</style>
+<g><path d="M 100 360 L 245 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 100 360 L 245 350" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 245 350 L 390 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 245 350 L 390 350" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 390 350 L 540 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 390 350 L 540 350" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 540 350 L 665 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 540 350 L 665 350" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 665 350 L 800 320" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 665 350 L 800 320" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 800 320 L 915 245" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 800 320 L 915 245" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 245 350 L 265 180" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 245 350 L 265 180" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 265 180 L 410 180" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 265 180 L 410 180" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 410 180 L 540 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 410 180 L 540 350" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 540 350 L 545 500" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 540 350 L 545 500" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 545 500 L 690 500" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 545 500 L 690 500" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 690 500 L 825 465" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 690 500 L 825 465" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 825 465 L 800 320" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 825 465 L 800 320" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
 <g class="node" data-id="S" tabindex="0" role="button" aria-label="落脚点" style="cursor:pointer">
 <title>S · 落脚点 · 首次保证发放1张风行券</title>
-<circle cx="100" cy="360" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<path d="M100 348l12 12-12 12-12-12z" fill="#294a60"/>
-<rect x="58.0" y="385" width="84" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="100" y="399" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">S · 落脚点</text></g>
-<svg x="196" y="334" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="58" y="307" width="84" height="94" fill="transparent"/>
+<svg x="56" y="321" width="88" height="59" viewBox="768.0 512.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M65 337v-9h9 M126 328h9v9 M65 380v9h9 M126 389h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name always" x="100" y="403" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">当前位置</text></g>
 <g class="node" data-id="A" tabindex="0" role="button" aria-label="第一岔口" style="cursor:pointer">
 <title>A · 第一岔口 · 连接点；可原路返回</title>
-<circle cx="245" cy="350" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<circle cx="245" cy="350" r="5" fill="#294a60"/>
-<rect x="197.0" y="375" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="245" y="389" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">A · 第一岔口</text></g>
-<svg x="341" y="334" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="203" y="297" width="84" height="94" fill="transparent"/>
+<svg x="201" y="311" width="88" height="59" viewBox="768.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M210 327v-9h9 M271 318h9v9 M210 370v9h9 M271 379h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="245" y="393" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">第一岔口</text></g>
 <g class="node" data-id="B" tabindex="0" role="button" aria-label="庭院守卫" style="cursor:pointer">
 <title>B · 庭院守卫 · 战斗奖励一次</title>
-<circle cx="390" cy="350" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="374" y="334" width="32" height="32" viewBox="384.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="342.0" y="375" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="390" y="389" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">B · 庭院守卫</text></g>
-<svg x="491" y="334" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="348" y="297" width="84" height="94" fill="transparent"/>
+<svg x="347" y="345" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="366.0" y="298" width="48" height="64" viewBox="384.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M355 327v-9h9 M416 318h9v9 M355 370v9h9 M416 379h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="390" y="393" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">庭院守卫</text></g>
 <g class="node" data-id="C" tabindex="0" role="button" aria-label="风庭中枢" style="cursor:pointer">
 <title>C · 风庭中枢 · 连接点；可原路返回</title>
-<circle cx="540" cy="350" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<circle cx="540" cy="350" r="5" fill="#294a60"/>
-<rect x="492.0" y="375" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="540" y="389" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">C · 风庭中枢</text></g>
-<svg x="616" y="334" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="498" y="297" width="84" height="94" fill="transparent"/>
+<svg x="496" y="311" width="88" height="59" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M505 327v-9h9 M566 318h9v9 M505 370v9h9 M566 379h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="540" y="393" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">风庭中枢</text></g>
 <g class="node" data-id="D" tabindex="0" role="button" aria-label="短桥" style="cursor:pointer">
 <title>D · 短桥 · 连接点；可原路返回</title>
-<circle cx="665" cy="350" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<circle cx="665" cy="350" r="5" fill="#294a60"/>
-<rect x="629.0" y="375" width="72" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="665" y="389" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">D · 短桥</text></g>
-<svg x="751" y="304" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="623" y="297" width="84" height="94" fill="transparent"/>
+<svg x="621" y="311" width="88" height="59" viewBox="768.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M630 327v-9h9 M691 318h9v9 M630 370v9h9 M691 379h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="665" y="393" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">短桥</text></g>
 <g class="node" data-id="R" tabindex="0" role="button" aria-label="出口补给" style="cursor:pointer">
 <title>R · 出口补给 · 首次恢复最大生命的15%</title>
-<circle cx="800" cy="320" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="784" y="304" width="32" height="32" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="752.0" y="345" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="800" y="359" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">R · 出口补给</text></g>
-<svg x="866" y="229" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="758" y="267" width="84" height="94" fill="transparent"/>
+<svg x="757" y="315" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="776.0" y="268" width="48" height="64" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M765 297v-9h9 M826 288h9v9 M765 340v9h9 M826 349h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="800" y="363" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">出口补给</text></g>
 <g class="node" data-id="X" tabindex="0" role="button" aria-label="上行升降台" style="cursor:pointer">
 <title>X · 上行升降台 · 连接点；可原路返回</title>
-<circle cx="915" cy="245" r="25" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="893" y="223" width="44" height="44" viewBox="1152.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="861.0" y="276" width="108" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="915" y="290" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">X · 上行升降台</text></g>
-<svg x="216" y="164" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="873" y="192" width="84" height="94" fill="transparent"/>
+<svg x="872" y="240" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="882.0" y="169" width="66" height="88" viewBox="1152.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M880 222v-9h9 M941 213h9v9 M880 265v9h9 M941 274h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name always" x="915" y="288" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">上行升降台</text></g>
 <g class="node" data-id="P" tabindex="0" role="button" aria-label="上层连廊" style="cursor:pointer">
 <title>P · 上层连廊 · 连接点；可原路返回</title>
-<circle cx="265" cy="180" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<circle cx="265" cy="180" r="5" fill="#294a60"/>
-<rect x="217.0" y="205" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="265" y="219" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">P · 上层连廊</text></g>
-<svg x="361" y="164" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="223" y="127" width="84" height="94" fill="transparent"/>
+<svg x="221" y="141" width="88" height="59" viewBox="768.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M230 157v-9h9 M291 148h9v9 M230 200v9h9 M291 209h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="265" y="223" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">上层连廊</text></g>
 <g class="node" data-id="Q" tabindex="0" role="button" aria-label="长路补给" style="cursor:pointer">
 <title>Q · 长路补给 · 20局内金币；仅首次</title>
-<circle cx="410" cy="180" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="394" y="164" width="32" height="32" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="362.0" y="205" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="410" y="219" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">Q · 长路补给</text></g>
-<svg x="496" y="484" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="368" y="127" width="84" height="94" fill="transparent"/>
+<svg x="367" y="175" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="386.0" y="128" width="48" height="64" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M375 157v-9h9 M436 148h9v9 M375 200v9h9 M436 209h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="410" y="223" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">长路补给</text></g>
 <g class="node" data-id="T" tabindex="0" role="button" aria-label="下层连廊" style="cursor:pointer">
 <title>T · 下层连廊 · 连接点；可原路返回</title>
-<circle cx="545" cy="500" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<circle cx="545" cy="500" r="5" fill="#294a60"/>
-<rect x="497.0" y="525" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="545" y="539" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">T · 下层连廊</text></g>
-<svg x="641" y="484" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="503" y="447" width="84" height="94" fill="transparent"/>
+<svg x="501" y="461" width="88" height="59" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M510 477v-9h9 M571 468h9v9 M510 520v9h9 M571 529h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="545" y="543" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">下层连廊</text></g>
 <g class="node" data-id="U" tabindex="0" role="button" aria-label="顺风记录" style="cursor:pointer">
 <title>U · 顺风记录 · 得到1张风行券；仅首次</title>
-<circle cx="690" cy="500" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="674" y="484" width="32" height="32" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="642.0" y="525" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="690" y="539" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">U · 顺风记录</text></g>
-<svg x="776" y="449" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<rect x="648" y="447" width="84" height="94" fill="transparent"/>
+<svg x="647" y="495" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="666.0" y="448" width="48" height="64" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M655 477v-9h9 M716 468h9v9 M655 520v9h9 M716 529h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="690" y="543" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">顺风记录</text></g>
 <g class="node" data-id="V" tabindex="0" role="button" aria-label="遗落包裹" style="cursor:pointer">
 <title>V · 遗落包裹 · 普通补给一次</title>
-<circle cx="825" cy="465" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
-<svg x="809" y="449" width="32" height="32" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
-<rect x="777.0" y="490" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
-<text x="825" y="504" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">V · 遗落包裹</text></g>
+<rect x="783" y="412" width="84" height="94" fill="transparent"/>
+<svg x="782" y="460" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="801.0" y="413" width="48" height="64" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M790 442v-9h9 M851 433h9v9 M790 485v9h9 M851 494h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="825" y="508" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">遗落包裹</text></g>
 <g id="route-preview" pointer-events="none"></g>
 <rect width="1000" height="53" fill="#1c3445" opacity=".94"/>
 <text x="26" y="33" fill="#f4e8cd" font-family="serif" font-size="23">流云遗城 / 02 · 回风庭院</text>
-<text x="976" y="32" text-anchor="end" fill="#d6e5ec" font-size="14">比较两条路线，体验风行券</text>
+<text x="976" y="32" text-anchor="end" fill="#f4e8cd" font-size="18">入层行动点 16 / 16</text>
 <rect y="567" width="1000" height="33" fill="#1c3445" opacity=".94"/>
-<text x="22" y="589" fill="#e0e8e9" font-size="12">结构与素材装配预览 · 非实机 · 连线=桥梁连接 · 每条边1步 · 普通战斗不等于无伤</text>
+<text x="22" y="589" fill="#e0e8e9" font-size="12">比较两条路线，体验风行券 · 步行每条边消耗1行动点 · 设计预览，尚未开始移动</text>
 </svg>

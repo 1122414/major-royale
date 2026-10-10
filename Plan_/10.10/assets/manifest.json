@@ -196,6 +196,62 @@
           "status": "coarse_cell_not_tight_crop"
         }
       ]
+    },
+    {
+      "file": "junction-props-source.png",
+      "width": 1536,
+      "height": 1024,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        254
+      ],
+      "bytes": 2249161,
+      "sha256": "565d1e4b9e8768042d67e832aa628a50d31a716fcfd1c81dd06396783a012b8d",
+      "origin": "builtin imagegen; existing props as style reference",
+      "status": "source_sheet_requires_cleanup",
+      "regions": [
+        {
+          "id": "bridgehead_banner",
+          "rect": [
+            0,
+            0,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "direction_post",
+          "rect": [
+            768,
+            0,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "milepost",
+          "rect": [
+            0,
+            512,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "arrival_steps",
+          "rect": [
+            768,
+            512,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        }
+      ]
     }
   ]
 }

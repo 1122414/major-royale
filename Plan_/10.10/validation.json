@@ -10,6 +10,25 @@
       "shortest_exit_steps_closed": 6,
       "shortest_exit_steps_open": 6,
       "max_choices": 3,
+      "action_points": {
+        "initial": 12,
+        "complete_exploration_steps": 10,
+        "spare_after_complete_exploration": 2,
+        "route": [
+          "S",
+          "A",
+          "B",
+          "P",
+          "B",
+          "C",
+          "D",
+          "Q",
+          "D",
+          "R",
+          "X"
+        ],
+        "assumption": "walk only; free opener on arrival; win every encounter"
+      },
       "checks": [
         "ids/edges valid",
         "all nodes reachable without gate",
@@ -27,6 +46,28 @@
       "shortest_exit_steps_closed": 6,
       "shortest_exit_steps_open": 6,
       "max_choices": 4,
+      "action_points": {
+        "initial": 16,
+        "complete_exploration_steps": 13,
+        "spare_after_complete_exploration": 3,
+        "route": [
+          "S",
+          "A",
+          "B",
+          "A",
+          "P",
+          "Q",
+          "C",
+          "D",
+          "C",
+          "T",
+          "U",
+          "V",
+          "R",
+          "X"
+        ],
+        "assumption": "walk only; free opener on arrival; win every encounter"
+      },
       "checks": [
         "ids/edges valid",
         "all nodes reachable without gate",
@@ -44,6 +85,30 @@
       "shortest_exit_steps_closed": 7,
       "shortest_exit_steps_open": 7,
       "max_choices": 3,
+      "action_points": {
+        "initial": 18,
+        "complete_exploration_steps": 15,
+        "spare_after_complete_exploration": 3,
+        "route": [
+          "S",
+          "A",
+          "B",
+          "A",
+          "P",
+          "Q",
+          "K",
+          "D",
+          "C",
+          "U",
+          "V",
+          "W",
+          "R",
+          "E",
+          "R",
+          "X"
+        ],
+        "assumption": "walk only; free opener on arrival; win every encounter"
+      },
       "checks": [
         "ids/edges valid",
         "all nodes reachable without gate",
@@ -68,6 +133,30 @@
       "shortest_exit_steps_closed": 8,
       "shortest_exit_steps_open": 8,
       "max_choices": 4,
+      "action_points": {
+        "initial": 20,
+        "complete_exploration_steps": 15,
+        "spare_after_complete_exploration": 5,
+        "route": [
+          "S",
+          "A",
+          "B",
+          "P",
+          "Q",
+          "T",
+          "E",
+          "D",
+          "C",
+          "U",
+          "V",
+          "W",
+          "E",
+          "R",
+          "K",
+          "X"
+        ],
+        "assumption": "walk only; free opener on arrival; win every encounter"
+      },
       "checks": [
         "ids/edges valid",
         "all nodes reachable without gate",

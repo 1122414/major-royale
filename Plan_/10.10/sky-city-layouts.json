@@ -30,7 +30,8 @@
         "nodes": 9,
         "edges_closed": 8,
         "cycles_closed": 0,
-        "cycles_open": 0
+        "cycles_open": 0,
+        "cover_all_steps": 10
       },
       "nodes": [
         {
@@ -162,8 +163,26 @@
             "B",
             "C"
           ]
+        },
+        {
+          "name": "完整探索步行预算",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "P",
+            "B",
+            "C",
+            "D",
+            "Q",
+            "D",
+            "R",
+            "X"
+          ],
+          "opens_during_route": false
         }
-      ]
+      ],
+      "ap_budget": 12
     },
     {
       "id": 2,
@@ -185,7 +204,8 @@
         "nodes": 12,
         "edges_closed": 13,
         "cycles_closed": 2,
-        "cycles_open": 2
+        "cycles_open": 2,
+        "cover_all_steps": 13
       },
       "nodes": [
         {
@@ -367,8 +387,29 @@
             "V",
             "R"
           ]
+        },
+        {
+          "name": "完整探索步行预算",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "A",
+            "P",
+            "Q",
+            "C",
+            "D",
+            "C",
+            "T",
+            "U",
+            "V",
+            "R",
+            "X"
+          ],
+          "opens_during_route": false
         }
-      ]
+      ],
+      "ap_budget": 16
     },
     {
       "id": 3,
@@ -391,7 +432,8 @@
         "nodes": 14,
         "edges_closed": 14,
         "cycles_closed": 1,
-        "cycles_open": 2
+        "cycles_open": 2,
+        "cover_all_steps": 15
       },
       "nodes": [
         {
@@ -616,8 +658,31 @@
             "C",
             "D"
           ]
+        },
+        {
+          "name": "完整探索步行预算",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "A",
+            "P",
+            "Q",
+            "K",
+            "D",
+            "C",
+            "U",
+            "V",
+            "W",
+            "R",
+            "E",
+            "R",
+            "X"
+          ],
+          "opens_during_route": true
         }
-      ]
+      ],
+      "ap_budget": 18
     },
     {
       "id": 4,
@@ -641,7 +706,8 @@
         "nodes": 15,
         "edges_closed": 16,
         "cycles_closed": 2,
-        "cycles_open": 2
+        "cycles_open": 2,
+        "cover_all_steps": 15
       },
       "nodes": [
         {
@@ -684,23 +750,23 @@
           "id": "E",
           "label": "整备入口",
           "kind": "empty",
-          "x": 710,
-          "y": 365
+          "x": 650,
+          "y": 390
         },
         {
           "id": "R",
           "label": "最后休息",
           "kind": "rest",
-          "x": 815,
-          "y": 295,
+          "x": 740,
+          "y": 340,
           "reward": "首次免费恢复最大生命的25%；不超上限"
         },
         {
           "id": "K",
           "label": "穹顶守门者",
           "kind": "boss",
-          "x": 885,
-          "y": 195,
+          "x": 820,
+          "y": 250,
           "reward": "副本通关奖励凭证；结算时幂等兑换"
         },
         {
@@ -708,7 +774,7 @@
           "label": "归航出口",
           "kind": "exit",
           "x": 930,
-          "y": 90
+          "y": 145
         },
         {
           "id": "P",
@@ -855,8 +921,45 @@
             "K",
             "X"
           ]
+        },
+        {
+          "name": "完整探索步行预算",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "P",
+            "Q",
+            "T",
+            "E",
+            "D",
+            "C",
+            "U",
+            "V",
+            "W",
+            "E",
+            "R",
+            "K",
+            "X"
+          ],
+          "opens_during_route": false
         }
-      ]
+      ],
+      "ap_budget": 20
     }
-  ]
+  ],
+  "action_points": {
+    "scope": "per_floor",
+    "walk_cost": 1,
+    "wind_ticket_cost": 1,
+    "wind_ticket_edges": [
+      2,
+      3
+    ],
+    "floor_entry": "reset_to_floor_budget_no_carry",
+    "zero_ap": "resolve_arrival_first_then_free_emergency_extract",
+    "map_interaction_cost": 0,
+    "combat_uses_separate_resource": true,
+    "refills_in_floor": false
+  }
 }

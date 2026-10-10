@@ -29,6 +29,32 @@ def distances(graph, start):
                 pending.append(neighbor)
     return found
 
+def shortest_cover_route(floor):
+    """Exact small-graph BFS: visit all nodes, then exit; gates open at their opener."""
+    ids = [n["id"] for n in floor["nodes"]]
+    bits = {n: 1 << i for i, n in enumerate(ids)}
+    gates = {g["id"]: g["opener"] for g in floor.get("gates", [])}
+    edges = {n: [] for n in ids}
+    for e in floor["edges"]:
+        edges[e["a"]].append((e["b"], e.get("gate")))
+        edges[e["b"]].append((e["a"], e.get("gate")))
+    initial = (floor["start"], bits[floor["start"]])
+    pending, seen = deque([(initial, [floor["start"]])]), {initial}
+    while pending:
+        (node, mask), path = pending.popleft()
+        if node == floor["exit"]:
+            if mask == (1 << len(ids)) - 1:
+                return path
+            continue
+        for other, gate in edges[node]:
+            if gate and not mask & bits[gates[gate]]:
+                continue
+            state = (other, mask | bits[other])
+            if state not in seen:
+                seen.add(state)
+                pending.append((state, path + [other]))
+    raise AssertionError("No complete exploration route")
+
 def check_floor(floor):
     ids = [n["id"] for n in floor["nodes"]]
     assert len(ids) == len(set(ids)), "Duplicate node"
@@ -40,6 +66,8 @@ def check_floor(floor):
         edges.add(key)
     for n in floor["nodes"]:
         assert 50 <= n["x"] <= 950 and 70 <= n["y"] <= 540
+        if n["kind"] in ("exit", "winch", "rest", "boss"):
+            assert n["y"] - 76 >= 53, "Key badge overlaps map header"
     closed, opened = adjacency(floor), adjacency(floor, True)
     assert len(distances(closed, floor["start"])) == len(ids), "Disconnected without shortcut"
     expected = floor["expected"]
@@ -55,8 +83,12 @@ def check_floor(floor):
         assert next(n for n in floor["nodes"] if n["id"] == leaf).get("reward")
     for example in floor["examples"]:
         graph = opened if example.get("requires") else closed
+        visited = {example["path"][0]}
         for a, b in zip(example["path"], example["path"][1:]):
+            if example.get("opens_during_route"):
+                graph = adjacency(floor, all(g["opener"] in visited for g in floor.get("gates", [])))
             assert b in graph[a], (floor["id"], example["name"], a, b)
+            visited.add(b)
     if floor.get("wind_example"):
         path = floor["wind_example"]
         assert 2 <= len(path) - 1 <= 3
@@ -64,6 +96,10 @@ def check_floor(floor):
             assert b in closed[a], "Wind example crosses a missing or locked edge"
         by_id = {n["id"]: n for n in floor["nodes"]}
         assert all(by_id[n]["kind"] == "empty" for n in path[1:-1])
+    cover_path = shortest_cover_route(floor)
+    cover_steps = len(cover_path) - 1
+    assert cover_steps == expected["cover_all_steps"]
+    assert isinstance(floor["ap_budget"], int) and floor["ap_budget"] >= cover_steps + 2
     report = {
         "floor": floor["id"], "nodes": len(ids), "edges_closed": count,
         "cycles_closed": count - len(ids) + 1,
@@ -71,6 +107,9 @@ def check_floor(floor):
         "shortest_exit_steps_closed": distances(closed, floor["start"])[floor["exit"]],
         "shortest_exit_steps_open": distances(opened, floor["start"])[floor["exit"]],
         "max_choices": max(map(len, opened.values())),
+        "action_points": {"initial": floor["ap_budget"], "complete_exploration_steps": cover_steps,
+                          "spare_after_complete_exploration": floor["ap_budget"] - cover_steps,
+                          "route": cover_path, "assumption": "walk only; free opener on arrival; win every encounter"},
         "checks": ["ids/edges valid", "all nodes reachable without gate",
                    "loop counts", "optional risk avoidable", "sample paths legal"],
     }
@@ -103,7 +142,8 @@ def render(floor):
     pieces = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" '
               'role="group" aria-label="流云遗城四层结构预览">',
               f'<image href="../assets/{floor["background"]}" width="1000" height="600" preserveAspectRatio="xMidYMid slice"/>',
-              '<rect width="1000" height="600" fill="#eaf2f5" opacity=".22"/>']
+              '<rect width="1000" height="600" fill="#eaf2f5" opacity=".12"/>',
+              '<style>.node .selection{opacity:0}.node:hover .selection,.node:focus .selection,.node.selected .selection{opacity:1}.node .place-name{opacity:0}.node:hover .place-name,.node:focus .place-name,.node.selected .place-name,.node .always{opacity:1}.node{outline:none}</style>']
     for e in floor["edges"]:
         a, b = nodes[e["a"]], nodes[e["b"]]
         gate = bool(e.get("gate"))
@@ -111,37 +151,36 @@ def render(floor):
         d = f'M {a["x"]} {a["y"]} L {b["x"]} {b["y"]}'
         color = "#ab8552" if gate else "#f4ebd7"
         dash = 'stroke-dasharray="8 8"' if gate else ""
-        pieces += [f'<g{attr}><path d="{d}" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>',
-                   f'<path d="{d}" fill="none" stroke="{color}" stroke-width="5" {dash}/></g>']
+        pieces += [f'<g{attr}><path d="{d}" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>',
+                   f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2.4" {dash}/></g>']
         if gate:
             x, y = (a["x"]+b["x"])/2, (a["y"]+b["y"])/2
             pieces.append(f'<text class="gate-label" x="{x+10}" y="{y}" font-size="12" fill="#263b4a">断桥 · 绞盘开启</text>')
     for n in floor["nodes"]:
         x, y, kind = n["x"], n["y"], n["kind"]
-        pieces.append(asset_cell("sky-props-source.png", 0, 0, 2, 2, x-49, y-16, 98, 65))
-        radius = 22 if kind in ("exit","winch","rest","boss") else 16
-        color = "#924d40" if kind in ("elite","boss") else "#294a60"
+        important = kind in ("exit","winch","rest","boss")
         pieces.append(f'<g class="node" data-id="{n["id"]}" tabindex="0" role="button" aria-label="{escape(n["label"])}" style="cursor:pointer">')
         title = n["id"]+" · "+n["label"]+" · "+n.get("reward","连接点；可原路返回")
         pieces.append(f'<title>{escape(title)}</title>')
-        pieces.append(f'<circle cx="{x}" cy="{y}" r="{radius+3}" fill="#f1e8d3" stroke="{color}" stroke-width="1.6"/>')
+        pieces.append(f'<rect x="{x-42}" y="{y-53}" width="84" height="94" fill="transparent"/>')
         index = {"event":0,"battle":1,"supply":2,"exit":3,"winch":5,"rest":6,"elite":7,"boss":7,"merchant":2}.get(kind)
         if index is not None:
-            pieces.append(asset_cell("node-item-source.png", index%4, index//4, 4, 2, x-radius, y-radius, radius*2, radius*2))
-        elif kind == "start":
-            pieces.append(f'<path d="M{x} {y-12}l12 12-12 12-12-12z" fill="#294a60"/>')
+            pieces.append(asset_cell("sky-props-source.png", 0, 0, 2, 2, x-43, y-5, 86, 57))
+            w, h = (66,88) if important else (48,64)
+            pieces.append(asset_cell("node-item-source.png", index%4, index//4, 4, 2, x-w/2, y-h+12, w, h))
         else:
-            pieces.append(f'<circle cx="{x}" cy="{y}" r="5" fill="#294a60"/>')
-        label = n["id"]+" · "+n["label"]
-        width = max(72, len(label)*12)
-        pieces += [f'<rect x="{x-width/2}" y="{y+radius+9}" width="{width}" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>',
-                   f'<text x="{x}" y="{y+radius+23}" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">{escape(label)}</text></g>']
+            variant = 3 if kind == "start" else (0 if "桥头" in n["label"] else list(nodes).index(n["id"]) % 3)
+            pieces.append(asset_cell("junction-props-source.png", variant%2, variant//2, 2, 2, x-44, y-39, 88, 59))
+        pieces.append(f'<path class="selection" d="M{x-35} {y-23}v-9h9 M{x+26} {y-32}h9v9 M{x-35} {y+20}v9h9 M{x+26} {y+29}h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>')
+        show = " always" if kind in ("start","exit","boss") else ""
+        label = "当前位置" if kind == "start" else n["label"]
+        pieces.append(f'<text class="place-name{show}" x="{x}" y="{y+43}" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">{escape(label)}</text></g>')
     pieces += ['<g id="route-preview" pointer-events="none"></g>',
                '<rect width="1000" height="53" fill="#1c3445" opacity=".94"/>',
                f'<text x="26" y="33" fill="#f4e8cd" font-family="serif" font-size="23">流云遗城 / {floor["id"]:02d} · {floor["name"]}</text>',
-               f'<text x="976" y="32" text-anchor="end" fill="#d6e5ec" font-size="14">{floor["lesson"]}</text>',
+               f'<text x="976" y="32" text-anchor="end" fill="#f4e8cd" font-size="18">入层行动点 {floor["ap_budget"]} / {floor["ap_budget"]}</text>',
                '<rect y="567" width="1000" height="33" fill="#1c3445" opacity=".94"/>',
-               '<text x="22" y="589" fill="#e0e8e9" font-size="12">结构与素材装配预览 · 非实机 · 连线=桥梁连接 · 每条边1步 · 普通战斗不等于无伤</text>',
+               f'<text x="22" y="589" fill="#e0e8e9" font-size="12">{floor["lesson"]} · 步行每条边消耗1行动点 · 设计预览，尚未开始移动</text>',
                "</svg>"]
     return "\n".join(pieces)
 
