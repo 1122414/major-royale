@@ -1,0 +1,83 @@
+{
+  "scope": "proposal graph validation only; no Godot runtime or player tests",
+  "floors": [
+    {
+      "floor": 1,
+      "nodes": 9,
+      "edges_closed": 8,
+      "cycles_closed": 0,
+      "cycles_open": 0,
+      "shortest_exit_steps_closed": 6,
+      "shortest_exit_steps_open": 6,
+      "max_choices": 3,
+      "checks": [
+        "ids/edges valid",
+        "all nodes reachable without gate",
+        "loop counts",
+        "optional risk avoidable",
+        "sample paths legal"
+      ]
+    },
+    {
+      "floor": 2,
+      "nodes": 12,
+      "edges_closed": 13,
+      "cycles_closed": 2,
+      "cycles_open": 2,
+      "shortest_exit_steps_closed": 6,
+      "shortest_exit_steps_open": 6,
+      "max_choices": 4,
+      "checks": [
+        "ids/edges valid",
+        "all nodes reachable without gate",
+        "loop counts",
+        "optional risk avoidable",
+        "sample paths legal"
+      ]
+    },
+    {
+      "floor": 3,
+      "nodes": 14,
+      "edges_closed": 14,
+      "cycles_closed": 1,
+      "cycles_open": 2,
+      "shortest_exit_steps_closed": 7,
+      "shortest_exit_steps_open": 7,
+      "max_choices": 3,
+      "checks": [
+        "ids/edges valid",
+        "all nodes reachable without gate",
+        "loop counts",
+        "optional risk avoidable",
+        "sample paths legal"
+      ],
+      "shortcut": {
+        "from": "K",
+        "to": "D",
+        "before": 6,
+        "after": 1,
+        "opener_reachable_without_gate": true
+      }
+    },
+    {
+      "floor": 4,
+      "nodes": 15,
+      "edges_closed": 16,
+      "cycles_closed": 2,
+      "cycles_open": 2,
+      "shortest_exit_steps_closed": 8,
+      "shortest_exit_steps_open": 8,
+      "max_choices": 4,
+      "checks": [
+        "ids/edges valid",
+        "all nodes reachable without gate",
+        "loop counts",
+        "optional risk avoidable",
+        "sample paths legal",
+        "rest precedes every boss route",
+        "boss cannot be bypassed",
+        "optional reward declares clearance condition"
+      ]
+    }
+  ]
+}

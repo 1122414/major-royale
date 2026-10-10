@@ -1,0 +1,201 @@
+{
+  "date": "2026-10-10",
+  "assets": [
+    {
+      "file": "bg-floor-01.png",
+      "width": 1672,
+      "height": 941,
+      "mode": "RGB",
+      "alpha_range": null,
+      "bytes": 2275229,
+      "sha256": "2b579561a5436d22d5bb3aad61184e4c0138baab3be1a4207ebd566826e8640f",
+      "origin": "imagegen; user-provided art direction",
+      "status": "background_candidate"
+    },
+    {
+      "file": "bg-floor-02.png",
+      "width": 1672,
+      "height": 941,
+      "mode": "RGB",
+      "alpha_range": null,
+      "bytes": 2472258,
+      "sha256": "7131c04979e500d06074f69e1caad983aaa6e43a867824286c6c49087bd43da3",
+      "origin": "imagegen; user-provided art direction",
+      "status": "background_candidate"
+    },
+    {
+      "file": "bg-floor-03.png",
+      "width": 1672,
+      "height": 941,
+      "mode": "RGB",
+      "alpha_range": null,
+      "bytes": 2498294,
+      "sha256": "8fb5736ffc63ceb972c3c3b470e035a981360fcf4d7cf0513b31a1d36ee7eef8",
+      "origin": "imagegen; user-provided art direction",
+      "status": "background_candidate"
+    },
+    {
+      "file": "bg-floor-04.png",
+      "width": 1672,
+      "height": 941,
+      "mode": "RGB",
+      "alpha_range": null,
+      "bytes": 2383541,
+      "sha256": "bfe14b0ea735b87fcd71d93cec725d673cd0d2ef91215ae297fa3d4a77781152",
+      "origin": "imagegen; user-provided art direction",
+      "status": "background_candidate"
+    },
+    {
+      "file": "node-item-source.png",
+      "width": 1536,
+      "height": 1024,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        254
+      ],
+      "bytes": 2138810,
+      "sha256": "64c641611fbbd5bcfbc62398634ae38eb8479366ea78f39d0259e9b28e374acb",
+      "origin": "imagegen; user-provided art direction",
+      "status": "source_sheet_requires_cleanup",
+      "regions": [
+        {
+          "id": "event",
+          "rect": [
+            0,
+            0,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "battle",
+          "rect": [
+            384,
+            0,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "supply",
+          "rect": [
+            768,
+            0,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "exit",
+          "rect": [
+            1152,
+            0,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "wind_ticket",
+          "rect": [
+            0,
+            512,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "mechanism",
+          "rect": [
+            384,
+            512,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "rest",
+          "rect": [
+            768,
+            512,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "elite_boss",
+          "rect": [
+            1152,
+            512,
+            384,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        }
+      ]
+    },
+    {
+      "file": "sky-props-source.png",
+      "width": 1536,
+      "height": 1024,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        254
+      ],
+      "bytes": 2333409,
+      "sha256": "397c8f573e3a3673663cdee8bd63a3a19cf83eb045c1f477af5b5106ea1c9f59",
+      "origin": "imagegen; user-provided art direction",
+      "status": "source_sheet_requires_cleanup",
+      "regions": [
+        {
+          "id": "plain_platform",
+          "rect": [
+            0,
+            0,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "rest_shelter",
+          "rect": [
+            768,
+            0,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "bridge_winch",
+          "rect": [
+            0,
+            512,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        },
+        {
+          "id": "sky_lift",
+          "rect": [
+            768,
+            512,
+            768,
+            512
+          ],
+          "status": "coarse_cell_not_tight_crop"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="group" aria-label="流云遗城四层结构预览">
+<image href="../assets/bg-floor-01.png" width="1000" height="600" preserveAspectRatio="xMidYMid slice"/>
+<rect width="1000" height="600" fill="#eaf2f5" opacity=".22"/>
+<g><path d="M 110 380 L 240 340" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 110 380 L 240 340" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 240 340 L 370 320" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 240 340 L 370 320" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 370 320 L 490 320" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 370 320 L 490 320" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 490 320 L 620 300" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 490 320 L 620 300" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 620 300 L 755 300" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 620 300 L 755 300" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 755 300 L 880 225" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 755 300 L 880 225" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 370 320 L 370 175" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 370 320 L 370 175" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<g><path d="M 620 300 L 620 475" fill="none" stroke="#334e63" stroke-width="9" opacity=".65"/>
+<path d="M 620 300 L 620 475" fill="none" stroke="#f4ebd7" stroke-width="5" /></g>
+<svg x="61" y="364" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="S" tabindex="0" role="button" aria-label="落脚点" style="cursor:pointer">
+<title>S · 落脚点 · 连接点；可原路返回</title>
+<circle cx="110" cy="380" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<path d="M110 368l12 12-12 12-12-12z" fill="#294a60"/>
+<rect x="68.0" y="405" width="84" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="110" y="419" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">S · 落脚点</text></g>
+<svg x="191" y="324" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="A" tabindex="0" role="button" aria-label="引路记录" style="cursor:pointer">
+<title>A · 引路记录 · 学习预览，不扣资源</title>
+<circle cx="240" cy="340" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="224" y="324" width="32" height="32" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="192.0" y="365" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="240" y="379" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">A · 引路记录</text></g>
+<svg x="321" y="304" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="B" tabindex="0" role="button" aria-label="桥头" style="cursor:pointer">
+<title>B · 桥头 · 连接点；可原路返回</title>
+<circle cx="370" cy="320" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<circle cx="370" cy="320" r="5" fill="#294a60"/>
+<rect x="334.0" y="345" width="72" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="370" y="359" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">B · 桥头</text></g>
+<svg x="441" y="304" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="C" tabindex="0" role="button" aria-label="旧桥守卫" style="cursor:pointer">
+<title>C · 旧桥守卫 · 固定基础卡三选一；仅首次</title>
+<circle cx="490" cy="320" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="474" y="304" width="32" height="32" viewBox="384.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="442.0" y="345" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="490" y="359" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">C · 旧桥守卫</text></g>
+<svg x="571" y="284" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="D" tabindex="0" role="button" aria-label="桥尾" style="cursor:pointer">
+<title>D · 桥尾 · 连接点；可原路返回</title>
+<circle cx="620" cy="300" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<circle cx="620" cy="300" r="5" fill="#294a60"/>
+<rect x="584.0" y="325" width="72" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="620" y="339" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">D · 桥尾</text></g>
+<svg x="706" y="284" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="R" tabindex="0" role="button" aria-label="整备箱" style="cursor:pointer">
+<title>R · 整备箱 · 首次恢复最大生命的15%，不超上限</title>
+<circle cx="755" cy="300" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="739" y="284" width="32" height="32" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="713.0" y="325" width="84" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="755" y="339" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">R · 整备箱</text></g>
+<svg x="831" y="209" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="X" tabindex="0" role="button" aria-label="上行升降台" style="cursor:pointer">
+<title>X · 上行升降台 · 连接点；可原路返回</title>
+<circle cx="880" cy="225" r="25" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="858" y="203" width="44" height="44" viewBox="1152.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="826.0" y="256" width="108" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="880" y="270" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">X · 上行升降台</text></g>
+<svg x="321" y="159" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="P" tabindex="0" role="button" aria-label="补给支路" style="cursor:pointer">
+<title>P · 补给支路 · 20局内金币；仅首次</title>
+<circle cx="370" cy="175" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="354" y="159" width="32" height="32" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="322.0" y="200" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="370" y="214" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">P · 补给支路</text></g>
+<svg x="571" y="459" width="98" height="65" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<g class="node" data-id="Q" tabindex="0" role="button" aria-label="旅人遗物" style="cursor:pointer">
+<title>Q · 旅人遗物 · 无伤获得一份普通补给；仅首次</title>
+<circle cx="620" cy="475" r="19" fill="#f1e8d3" stroke="#294a60" stroke-width="1.6"/>
+<svg x="604" y="459" width="32" height="32" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<rect x="572.0" y="500" width="96" height="20" rx="3" fill="#f4f1e8" opacity=".92"/>
+<text x="620" y="514" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#233b4c">Q · 旅人遗物</text></g>
+<g id="route-preview" pointer-events="none"></g>
+<rect width="1000" height="53" fill="#1c3445" opacity=".94"/>
+<text x="26" y="33" fill="#f4e8cd" font-family="serif" font-size="23">流云遗城 / 01 · 云港入口</text>
+<text x="976" y="32" text-anchor="end" fill="#d6e5ec" font-size="14">看懂节点，敢走奖励支路</text>
+<rect y="567" width="1000" height="33" fill="#1c3445" opacity=".94"/>
+<text x="22" y="589" fill="#e0e8e9" font-size="12">结构与素材装配预览 · 非实机 · 连线=桥梁连接 · 每条边1步 · 普通战斗不等于无伤</text>
+</svg>
