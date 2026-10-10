@@ -99,7 +99,19 @@ def check_floor(floor):
     cover_path = shortest_cover_route(floor)
     cover_steps = len(cover_path) - 1
     assert cover_steps == expected["cover_all_steps"]
-    assert isinstance(floor["ap_budget"], int) and floor["ap_budget"] >= cover_steps + 2
+    main_steps = distances(closed, floor["start"])[floor["exit"]]
+    assert main_steps == expected["shortest_exit_steps"]
+    assert isinstance(floor["ap_budget"], int) and floor["ap_budget"] >= main_steps + 2
+    assert floor["ap_budget"] < cover_steps, "Limited exploration must require choices"
+    recommended = floor["recommended_path"]
+    assert recommended[0] == floor["start"] and recommended[-1] == floor["exit"]
+    assert len(recommended) - 1 <= floor["ap_budget"]
+    visited = {recommended[0]}
+    for a, b in zip(recommended, recommended[1:]):
+        graph = adjacency(floor, all(g["opener"] in visited for g in floor.get("gates", [])))
+        assert b in graph[a], "Recommended route requires an unopened gate"
+        visited.add(b)
+    assert any(n.get("reward") and n["id"] in visited and n["id"] not in floor["main"] for n in floor["nodes"])
     report = {
         "floor": floor["id"], "nodes": len(ids), "edges_closed": count,
         "cycles_closed": count - len(ids) + 1,
@@ -108,7 +120,9 @@ def check_floor(floor):
         "shortest_exit_steps_open": distances(opened, floor["start"])[floor["exit"]],
         "max_choices": max(map(len, opened.values())),
         "action_points": {"initial": floor["ap_budget"], "complete_exploration_steps": cover_steps,
-                          "spare_after_complete_exploration": floor["ap_budget"] - cover_steps,
+                          "spare_after_shortest_exit": floor["ap_budget"] - main_steps,
+                          "complete_exploration_deficit": cover_steps - floor["ap_budget"],
+                          "recommended_steps": len(recommended) - 1,
                           "route": cover_path, "assumption": "walk only; free opener on arrival; win every encounter"},
         "checks": ["ids/edges valid", "all nodes reachable without gate",
                    "loop counts", "optional risk avoidable", "sample paths legal"],

@@ -37,7 +37,7 @@ function preview(example){
     group.append(dot,text);
   });
   const steps=example.path.length-1, cost=example.wind?data.action_points.wind_ticket_cost:steps*data.action_points.walk_cost;
-  $('route-status').textContent=example.name+'：'+example.path.join(' → ')+'；'+steps+' 条边，本段消耗 '+cost+' 行动点'+(example.wind?' + 1 张风行券；在补给处停下。':'。')+' 此处仅计算费用，不实际扣除。';
+  $('route-status').textContent=example.name+'：'+example.path.join(' → ')+'；'+steps+' 条边，本段消耗 '+cost+' 行动点'+(example.wind?' + 1 张风行券；在补给处停下。':'。')+(cost>floor.ap_budget?' 超出本层初始预算 '+(cost-floor.ap_budget)+' 点，不能按此路线一次全清。':'')+' 此处仅计算费用，不实际扣除。';
 }
 async function selectFloor(id){
   const request=++renderId;
@@ -50,7 +50,7 @@ async function selectFloor(id){
   $('gate-control').hidden=!floor.gates;
   $('title').textContent='第 '+id+' 层 · '+floor.name;$('lesson').textContent=floor.lesson;
   const junctions=floor.nodes.filter(n=>n.kind==='empty').length;
-  $('stats').textContent=floor.nodes.length+' 个节点（含 '+junctions+' 个路口） / 入层 '+floor.ap_budget+' 行动点 / 完整探索最少 '+floor.expected.cover_all_steps+' 步 / 余量 '+(floor.ap_budget-floor.expected.cover_all_steps)+' 点。每层重新补满，不跨层累计。';
+  $('stats').textContent=floor.nodes.length+' 个节点'+(junctions?'（含 '+junctions+' 个纯连接点）':'')+' / 入层 '+floor.ap_budget+' 行动点 / 最短上行 '+floor.expected.shortest_exit_steps+' 步 / 可另花 '+(floor.ap_budget-floor.expected.shortest_exit_steps)+' 点探索。全清需 '+floor.expected.cover_all_steps+' 步，应选择部分地点；每层重新补满，不跨层累计。';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',Number(b.dataset.floor)===id));
   $('samples').replaceChildren();
   const examples=[...floor.examples];

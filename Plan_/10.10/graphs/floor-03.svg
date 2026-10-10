@@ -33,6 +33,14 @@
 <g class="gate"><path d="M 580 185 L 590 350" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
 <path d="M 580 185 L 590 350" fill="none" stroke="#ab8552" stroke-width="2.4" stroke-dasharray="8 8"/></g>
 <text class="gate-label" x="595.0" y="267.5" font-size="12" fill="#263b4a">断桥 · 绞盘开启</text>
+<g><path d="M 85 360 L 85 495" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 85 360 L 85 495" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 240 180 L 100 175" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 240 180 L 100 175" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 720 350 L 760 175" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 720 350 L 760 175" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
+<g><path d="M 445 510 L 280 510" fill="none" stroke="#334e63" stroke-width="5" opacity=".65"/>
+<path d="M 445 510 L 280 510" fill="none" stroke="#f4ebd7" stroke-width="2.4" /></g>
 <g class="node" data-id="S" tabindex="0" role="button" aria-label="落脚点" style="cursor:pointer">
 <title>S · 落脚点 · 连接点；可原路返回</title>
 <rect x="43" y="307" width="84" height="94" fill="transparent"/>
@@ -124,10 +132,38 @@
 <svg x="761" y="456" width="88" height="59" viewBox="768.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/junction-props-source.png" width="1536" height="1024"/></svg>
 <path class="selection" d="M770 472v-9h9 M831 463h9v9 M770 515v9h9 M831 524h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
 <text class="place-name" x="805" y="538" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">归路平台</text></g>
+<g class="node" data-id="H" tabindex="0" role="button" aria-label="旧港物资" style="cursor:pointer">
+<title>H · 旧港物资 · 普通补给一次；不恢复地图行动点</title>
+<rect x="43" y="442" width="84" height="94" fill="transparent"/>
+<svg x="42" y="490" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="61.0" y="443" width="48" height="64" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M50 472v-9h9 M111 463h9v9 M50 515v9h9 M111 524h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="85" y="538" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">旧港物资</text></g>
+<g class="node" data-id="J" tabindex="0" role="button" aria-label="工匠遗录" style="cursor:pointer">
+<title>J · 工匠遗录 · 资源记录一次；不恢复地图行动点</title>
+<rect x="58" y="122" width="84" height="94" fill="transparent"/>
+<svg x="57" y="170" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="76.0" y="123" width="48" height="64" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M65 152v-9h9 M126 143h9v9 M65 195v9h9 M126 204h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="100" y="218" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">工匠遗录</text></g>
+<g class="node" data-id="M" tabindex="0" role="button" aria-label="机庭备件" style="cursor:pointer">
+<title>M · 机庭备件 · 普通补给一次；不恢复地图行动点</title>
+<rect x="718" y="122" width="84" height="94" fill="transparent"/>
+<svg x="717" y="170" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="736.0" y="123" width="48" height="64" viewBox="768.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M725 152v-9h9 M786 143h9v9 M725 195v9h9 M786 204h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="760" y="218" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">机庭备件</text></g>
+<g class="node" data-id="N" tabindex="0" role="button" aria-label="外环巡记" style="cursor:pointer">
+<title>N · 外环巡记 · 资源记录一次；不恢复地图行动点</title>
+<rect x="238" y="457" width="84" height="94" fill="transparent"/>
+<svg x="237" y="505" width="86" height="57" viewBox="0.0 0.0 768.0 512.0" overflow="hidden"><image href="../assets/sky-props-source.png" width="1536" height="1024"/></svg>
+<svg x="256.0" y="458" width="48" height="64" viewBox="0.0 0.0 384.0 512.0" overflow="hidden"><image href="../assets/node-item-source.png" width="1536" height="1024"/></svg>
+<path class="selection" d="M245 487v-9h9 M306 478h9v9 M245 530v9h9 M306 539h9v-9" fill="none" stroke="#ae782d" stroke-width="2"/>
+<text class="place-name" x="280" y="553" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#203c4e" stroke="#f0f4ee" stroke-width="4" paint-order="stroke">外环巡记</text></g>
 <g id="route-preview" pointer-events="none"></g>
 <rect width="1000" height="53" fill="#1c3445" opacity=".94"/>
 <text x="26" y="33" fill="#f4e8cd" font-family="serif" font-size="23">流云遗城 / 03 · 断桥机庭</text>
-<text x="976" y="32" text-anchor="end" fill="#f4e8cd" font-size="18">入层行动点 18 / 18</text>
+<text x="976" y="32" text-anchor="end" fill="#f4e8cd" font-size="18">入层行动点 10 / 10</text>
 <rect y="567" width="1000" height="33" fill="#1c3445" opacity=".94"/>
 <text x="22" y="589" fill="#e0e8e9" font-size="12">先取得开路能力，再利用永久捷径 · 步行每条边消耗1行动点 · 设计预览，尚未开始移动</text>
 </svg>
