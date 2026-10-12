@@ -3,6 +3,7 @@ extends Node
 
 const PotionCatalogScript := preload("res://src/logic/potion.gd")
 const CardUpgradeScript := preload("res://src/logic/card_upgrade.gd")
+const SkyCityScript := preload("res://src/logic/extraction/sky_city.gd")
 const ExtractionRunStateScript := preload("res://src/logic/extraction/extraction_run_state.gd")
 const ExtractionSaveStoreScript := preload("res://src/logic/extraction/extraction_save_store.gd")
 const ExtractionBoardGeneratorScript := preload("res://src/logic/extraction/board_generator.gd")
@@ -242,6 +243,9 @@ func has_extraction_run_save() -> bool:
 func is_extraction_run_resumable(state: Variant) -> bool:
 	if state == null:
 		return false
+	if SkyCityScript.enabled(state):
+		if state.dungeon.status == "defeated": return true
+		if state.dungeon.status == "complete": return not bool(state.dungeon.get("settled", false))
 	if int(state.player.get("hp", 0)) <= 0:
 		return false
 	return str(state.extraction.get("status", "inactive")) not in ["complete", "failed"]
@@ -253,7 +257,8 @@ func start_extraction_run(
 	protocol_id: String = "pity",
 	contract_id: String = "",
 	tester_id: String = "",
-	gameplay_version: int = 2
+	gameplay_version: int = 2,
+	dungeon_id: String = ""
 ) -> Variant:
 	current_world_id = "meme_extraction"
 	player_character_id = "mimo_extraction"
@@ -296,13 +301,16 @@ func start_extraction_run(
 		extraction_run_state,
 		MetaProgression.get_extraction_run_loadout()
 	)
+	if dungeon_id == "sky_city_01":
+		SkyCityScript.initialize(extraction_run_state)
 	var generation := ensure_extraction_board()
 	if not bool(generation.get("valid", false)):
 		push_error("模因远征棋盘生成失败: %s" % generation.get("reason", "未知错误"))
 	else:
-		generation["loadout_map_effects"] = (
-			ExtractionSupportSystemScript.apply_starting_map_effects(extraction_run_state)
-		)
+		if not SkyCityScript.enabled(extraction_run_state):
+			generation["loadout_map_effects"] = (
+				ExtractionSupportSystemScript.apply_starting_map_effects(extraction_run_state)
+			)
 	current_screen = Screen.EXTRACTION_MAP
 	ExtractionBehaviorLogScript.start_run(extraction_run_state)
 	save_extraction_checkpoint()
@@ -312,6 +320,8 @@ func start_extraction_run(
 func ensure_extraction_board(template_id: String = "") -> Dictionary:
 	if extraction_run_state == null:
 		return {"valid": false, "reason": "缺少模因远征一局状态"}
+	if SkyCityScript.enabled(extraction_run_state):
+		return {"valid": SkyCityScript.validate(extraction_run_state)}
 	if extraction_run_state.gameplay_version == 2:
 		var compact = load("res://src/logic/extraction/compact_map.gd")
 		return compact.generate(extraction_run_state) if extraction_run_state.board.cells.is_empty() else compact.validate(extraction_run_state.board)
@@ -401,6 +411,8 @@ func begin_extraction_encounter(context_data: Dictionary = {}) -> bool:
 			extraction_run_state,
 			extraction_run_state.encounter
 		)
+	if SkyCityScript.enabled(extraction_run_state):
+		run_battles_won = extraction_run_state.defeated_entity_ids.size()
 	run_hp = int(extraction_run_state.player.get("hp", 1))
 	run_max_hp = int(extraction_run_state.player.get("max_hp", 1))
 	run_spirit = 100
@@ -440,10 +452,9 @@ func complete_extraction_battle(victory: bool, remaining_hp: int, escaped: bool 
 	)
 	battle_result.escaped = escaped and extraction_run_state.gameplay_version == 2 and context.enemy_id == "mx_resource_scavenger"
 	if battle_result.escaped: battle_result.result_id = context.encounter_id + ":escaped"
-	var applied := ExtractionEncounterBridgeScript.apply_battle_result(
-		extraction_run_state,
-		battle_result
-	)
+	var applied: Dictionary = (SkyCityScript.apply_battle(extraction_run_state, battle_result)
+		if SkyCityScript.enabled(extraction_run_state)
+		else ExtractionEncounterBridgeScript.apply_battle_result(extraction_run_state, battle_result))
 	extraction_run_state.inventory["battle_potion_ids"] = run_potion_ids.duplicate()
 	player_stats["last_extraction_battle_result"] = battle_result.to_dict()
 	player_stats["last_extraction_apply"] = applied.duplicate(true)
@@ -637,7 +648,7 @@ func resume_extraction_run() -> bool:
 	if not is_extraction_run_resumable(restored):
 		return false
 	extraction_run_state = restored
-	if str(restored.contract.get("type", "")).is_empty():
+	if not SkyCityScript.enabled(restored) and str(restored.contract.get("type", "")).is_empty():
 		ExtractionContractSystemScript.initialize(restored, Config.contracts)
 	current_world_id = "meme_extraction"
 	player_character_id = "mimo_extraction"
@@ -1411,7 +1422,10 @@ func _screen_to_path(screen: Screen) -> String:
 		Screen.VERSION_LOOP_EXPLORE: return "res://src/ui/screens/version_loop_explore.tscn"
 		Screen.EXTRACTION_PREP: return "res://src/ui/screens/extraction_prep.tscn"
 		Screen.EXTRACTION_ARMORY: return "res://src/ui/screens/extraction_armory.tscn"
-		Screen.EXTRACTION_MAP: return "res://src/ui/screens/extraction_map.tscn"
+		Screen.EXTRACTION_MAP:
+			if SkyCityScript.enabled(extraction_run_state):
+				return "res://src/ui/screens/extraction_summary.tscn" if extraction_run_state.dungeon.status == "complete" else "res://src/ui/screens/sky_city_map.tscn"
+			return "res://src/ui/screens/extraction_map.tscn"
 		Screen.EXTRACTION_SUMMARY: return "res://src/ui/screens/extraction_summary.tscn"
 		Screen.BATTLE: return "res://src/ui/screens/battle.tscn"
 		Screen.REWARD: return "res://src/ui/screens/reward.tscn"

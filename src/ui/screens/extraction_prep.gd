@@ -86,6 +86,8 @@ const PREP_VIEWPORT_MARGIN := Vector2(32.0, 32.0)
 
 var selected_protocol_id := "record"
 var gameplay_version := 2
+var use_sky_city := true
+var dungeon_option: OptionButton
 var contract_ids: Array[String] = []
 
 
@@ -154,6 +156,14 @@ func _ready() -> void:
 		protocol_buttons[1].tooltip_text = "录制 → 攻击或防御 → 复演；存档可保留脚本"
 		protocol_buttons[2].tooltip_text = "启动或转发攒蓄势 → 释放造成伤害"
 	_select_protocol("record" if gameplay_version == 2 else "pity")
+	dungeon_option = difficulty_option
+	dungeon_option.clear()
+	dungeon_option.add_item("流云遗城 · 四层入门副本")
+	for difficulty_name in DIFFICULTY_NAMES:
+		dungeon_option.add_item("原版 · " + difficulty_name)
+	dungeon_option.item_selected.connect(_select_dungeon)
+	$Center/Margin/VBox/RunConfig/DifficultyLabel.text = "副本"
+	_select_dungeon(0)
 	_configure_focus_navigation()
 	start_button.tooltip_text = "使用当前玩法、难度与合同创建一局新远征。"
 
@@ -259,6 +269,7 @@ func _configure_focus_navigation() -> void:
 	if gameplay_version == 2:
 		protocol_buttons[1].focus_neighbor_left = protocol_buttons[1].get_path()
 		difficulty_option.focus_neighbor_top = protocol_buttons[1].get_path()
+	_toggle_advanced_config(advanced_button.button_pressed)
 
 
 func _toggle_advanced_config(enabled: bool) -> void:
@@ -268,9 +279,12 @@ func _toggle_advanced_config(enabled: bool) -> void:
 	tester_edit.visible = enabled
 	advanced_button.text = "收起高级设置" if enabled else "高级设置"
 	if gameplay_version == 2:
-		$Center/Margin/VBox/ContractConfig.visible = enabled
-		difficulty_option.focus_neighbor_bottom = contract_option.get_path() if enabled else start_button.get_path()
-		start_button.focus_neighbor_top = contract_option.get_path() if enabled else difficulty_option.get_path()
+		var show_contract := enabled and not use_sky_city
+		$Center/Margin/VBox/ContractConfig.visible = show_contract
+		difficulty_option.focus_neighbor_bottom = contract_option.get_path() if show_contract else start_button.get_path()
+		advanced_button.focus_neighbor_bottom = difficulty_option.focus_neighbor_bottom
+		for button in [back_button, armory_button, resume_button, start_button]:
+			button.focus_neighbor_top = contract_option.get_path() if show_contract else difficulty_option.get_path()
 
 
 func _refresh_contract_art(index: int) -> void:
@@ -284,7 +298,7 @@ func _start_run() -> void:
 	var seed := int(seed_edit.text) if seed_edit.text.is_valid_int() else 0
 	GameState.start_extraction_run(
 		seed,
-		clampi(difficulty_option.selected, 0, 2),
+		clampi(difficulty_option.selected - 1, 0, 2),
 		selected_protocol_id,
 		(
 			contract_ids[contract_option.selected]
@@ -292,7 +306,8 @@ func _start_run() -> void:
 			else "mx_contract_samples"
 		),
 		tester_edit.text,
-		gameplay_version
+		gameplay_version,
+		"sky_city_01" if use_sky_city else ""
 	)
 	GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
 
@@ -300,3 +315,14 @@ func _start_run() -> void:
 func _resume_run() -> void:
 	if GameState.resume_extraction_run():
 		GameState.change_screen(GameState.Screen.EXTRACTION_MAP)
+
+
+func _select_dungeon(index: int) -> void:
+	use_sky_city = index == 0
+	$Center/Margin/VBox/Subtitle.text = (
+		"选择卡牌组合，探索流云遗城的四层桥网。行动点6 / 8 / 10 / 12。"
+		if use_sky_city else "选择卡牌组合，找到物资，再决定撤离还是深入。"
+	)
+	difficulty_option.tooltip_text = "流云遗城为固定入门难度；原版棋盘保留三档挑战难度。"
+	start_button.text = "进入流云遗城" if use_sky_city else "开始远征"
+	_toggle_advanced_config(advanced_button.button_pressed)

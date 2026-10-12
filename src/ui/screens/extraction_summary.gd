@@ -52,6 +52,8 @@ func _ready() -> void:
 	var success := str(state.extraction.get("status", "")) == "complete"
 	settlement = MetaProgression.settle_extraction_run(state, success)
 	Achievements.sync_extraction_profile(MetaProgression.get_extraction_profile_snapshot())
+	if GameState.SkyCityScript.enabled(state) and settlement.get("settled", false):
+		state.dungeon["settled"] = true
 	run_summary = BehaviorLogScript.finalize(state, success, settlement)
 	GameState.save_extraction_checkpoint()
 	_render(success)
@@ -198,6 +200,10 @@ func _render(success: bool) -> void:
 			else "下一步：返回行前整备调整协议或装备，然后立即再试一次。"
 		),
 	]
+	if GameState.SkyCityScript.enabled(state):
+		outcome_label.text = "流云遗城 · 通关归航" if state.dungeon.completed else "流云遗城 · 提前归航"
+		contract_label.text = "初级副本 · 无额外合同；物资已按归航规则结算。"
+		run_summary_label.text = "抵达第%d层 · 行动%d次 · 击败%d名守卫\n卡组%d张 · 本次%s" % [int(state.dungeon.floor_index)+1,state.world_tick,state.defeated_entity_ids.size(),state.inventory.deck.size(),"完成四层" if state.dungeon.completed else "保留已获得物资"]
 	armory_button.text = "查看新入库装备" if success else "检查装备耐久"
 	continue_button.text = "调整配置 · 再次远征" if success else "再试一次 · 返回整备"
 
@@ -240,6 +246,9 @@ func _format_list(value: Variant, empty_text: String) -> String:
 
 func _method_name(method: String) -> String:
 	match method:
+		"sky_clear": return "四层通关"
+		"sky_return": return "提前归航"
+		"sky_emergency": return "应急归航（无抛载）"
 		"fast":
 			return "快速撤离"
 		"core":

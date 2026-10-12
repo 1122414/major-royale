@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/sky_city_ui_runner.gd" id="1"]
+[node name="SkyCityUIRunner" type="Node"]
+script = ExtResource("1")

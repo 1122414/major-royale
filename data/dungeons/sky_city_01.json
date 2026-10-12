@@ -1,0 +1,1510 @@
+{
+  "schema": "sky-city-design-v1",
+  "status": "runtime_implemented_automated_checks_passed",
+  "dungeon_id": "sky_city_01",
+  "difficulty_rank": 1,
+  "total_floors": 4,
+  "coordinate_space": [
+    1000,
+    600
+  ],
+  "edge_semantics": "undirected; one edge equals one walking step; pixel distance does not set cost",
+  "floors": [
+    {
+      "id": 1,
+      "name": "云港入口",
+      "lesson": "看懂节点，敢走奖励支路",
+      "background": "bg-floor-01.png",
+      "start": "S",
+      "exit": "X",
+      "main": [
+        "S",
+        "A",
+        "C",
+        "R",
+        "X"
+      ],
+      "expected": {
+        "nodes": 10,
+        "edges_closed": 9,
+        "cycles_closed": 0,
+        "cycles_open": 0,
+        "cover_all_steps": 14,
+        "shortest_exit_steps": 4
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "label": "落脚点",
+          "kind": "start",
+          "x": 85,
+          "y": 330,
+          "effect": {}
+        },
+        {
+          "id": "A",
+          "label": "引路记录",
+          "kind": "event",
+          "x": 285,
+          "y": 330,
+          "reward": "学习预览，不扣资源",
+          "effect": {
+            "text": "点选相邻地点预览，再确认移动。去一处支路再回来需要2点。"
+          }
+        },
+        {
+          "id": "B",
+          "label": "桥头遗录",
+          "kind": "event",
+          "x": 205,
+          "y": 165,
+          "reward": "普通资源一次；仅首次",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "C",
+          "label": "旧桥守卫",
+          "kind": "battle",
+          "x": 510,
+          "y": 330,
+          "reward": "固定基础卡三选一；仅首次",
+          "effect": {},
+          "enemy_id": "mx_vault_guardian"
+        },
+        {
+          "id": "D",
+          "label": "桥尾补给",
+          "kind": "supply",
+          "x": 430,
+          "y": 500,
+          "reward": "普通补给一次；仅首次",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "R",
+          "label": "整备箱",
+          "kind": "supply",
+          "x": 750,
+          "y": 330,
+          "reward": "首次恢复最大生命的15%，不超上限",
+          "effect": {
+            "heal_percent": 15,
+            "text": "免费恢复生命；不恢复地图行动点。"
+          }
+        },
+        {
+          "id": "X",
+          "label": "上行升降台",
+          "kind": "exit",
+          "x": 925,
+          "y": 225,
+          "effect": {}
+        },
+        {
+          "id": "P",
+          "label": "补给支路",
+          "kind": "supply",
+          "x": 365,
+          "y": 165,
+          "reward": "20局内金币；仅首次",
+          "effect": {
+            "gold": 20,
+            "text": "获得20局内金币。"
+          }
+        },
+        {
+          "id": "Q",
+          "label": "旅人遗物",
+          "kind": "event",
+          "x": 600,
+          "y": 500,
+          "reward": "无伤获得一份普通补给；仅首次",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "T",
+          "label": "归航信笺",
+          "kind": "event",
+          "x": 790,
+          "y": 500,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "a": "S",
+          "b": "A"
+        },
+        {
+          "a": "A",
+          "b": "C"
+        },
+        {
+          "a": "C",
+          "b": "R"
+        },
+        {
+          "a": "R",
+          "b": "X"
+        },
+        {
+          "a": "A",
+          "b": "B"
+        },
+        {
+          "a": "A",
+          "b": "P"
+        },
+        {
+          "a": "C",
+          "b": "D"
+        },
+        {
+          "a": "C",
+          "b": "Q"
+        },
+        {
+          "a": "R",
+          "b": "T"
+        }
+      ],
+      "risk_nodes": [],
+      "reward_leaves": [
+        "B",
+        "P",
+        "D",
+        "Q",
+        "T"
+      ],
+      "examples": [
+        {
+          "name": "直接上行：4点",
+          "path": [
+            "S",
+            "A",
+            "C",
+            "R",
+            "X"
+          ]
+        },
+        {
+          "name": "取一处支路奖励再上行：6点",
+          "path": [
+            "S",
+            "A",
+            "P",
+            "A",
+            "C",
+            "R",
+            "X"
+          ]
+        },
+        {
+          "name": "全清成本对照（超预算）",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "A",
+            "P",
+            "A",
+            "C",
+            "D",
+            "C",
+            "Q",
+            "C",
+            "R",
+            "T",
+            "R",
+            "X"
+          ],
+          "opens_during_route": false,
+          "over_budget_reference": true
+        }
+      ],
+      "ap_budget": 6,
+      "recommended_path": [
+        "S",
+        "A",
+        "P",
+        "A",
+        "C",
+        "R",
+        "X"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "回风庭院",
+      "lesson": "比较两条路线，体验风行券",
+      "background": "bg-floor-02.png",
+      "start": "S",
+      "exit": "X",
+      "main": [
+        "S",
+        "A",
+        "B",
+        "C",
+        "D",
+        "R",
+        "X"
+      ],
+      "expected": {
+        "nodes": 15,
+        "edges_closed": 16,
+        "cycles_closed": 2,
+        "cycles_open": 2,
+        "cover_all_steps": 19,
+        "shortest_exit_steps": 6
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "label": "落脚点",
+          "kind": "start",
+          "x": 100,
+          "y": 360,
+          "reward": "首次保证发放1张风行券",
+          "effect": {}
+        },
+        {
+          "id": "A",
+          "label": "第一岔口",
+          "kind": "empty",
+          "x": 245,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "B",
+          "label": "庭院守卫",
+          "kind": "battle",
+          "x": 390,
+          "y": 350,
+          "reward": "战斗奖励一次",
+          "effect": {},
+          "enemy_id": "mx_vault_guardian"
+        },
+        {
+          "id": "C",
+          "label": "风庭中枢",
+          "kind": "empty",
+          "x": 540,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "D",
+          "label": "短桥",
+          "kind": "empty",
+          "x": 665,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "R",
+          "label": "出口补给",
+          "kind": "supply",
+          "x": 800,
+          "y": 320,
+          "reward": "首次恢复最大生命的15%",
+          "effect": {
+            "heal_percent": 15,
+            "text": "免费恢复生命；不恢复地图行动点。"
+          }
+        },
+        {
+          "id": "X",
+          "label": "上行升降台",
+          "kind": "exit",
+          "x": 915,
+          "y": 245,
+          "effect": {}
+        },
+        {
+          "id": "P",
+          "label": "上层连廊",
+          "kind": "empty",
+          "x": 265,
+          "y": 180,
+          "effect": {}
+        },
+        {
+          "id": "Q",
+          "label": "长路补给",
+          "kind": "supply",
+          "x": 410,
+          "y": 180,
+          "reward": "20局内金币；仅首次",
+          "effect": {
+            "gold": 20,
+            "text": "获得20局内金币。"
+          }
+        },
+        {
+          "id": "T",
+          "label": "下层连廊",
+          "kind": "empty",
+          "x": 545,
+          "y": 500,
+          "effect": {}
+        },
+        {
+          "id": "U",
+          "label": "顺风记录",
+          "kind": "event",
+          "x": 690,
+          "y": 500,
+          "reward": "得到1张风行券；仅首次",
+          "effect": {
+            "tickets": 1,
+            "text": "获得1张风行券：沿2—3条开放路线行进，只消耗1点。"
+          }
+        },
+        {
+          "id": "V",
+          "label": "遗落包裹",
+          "kind": "supply",
+          "x": 825,
+          "y": 465,
+          "reward": "普通补给一次",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "H",
+          "label": "侧庭物资",
+          "kind": "supply",
+          "x": 105,
+          "y": 170,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "J",
+          "label": "风向手记",
+          "kind": "event",
+          "x": 665,
+          "y": 175,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "L",
+          "label": "港边包裹",
+          "kind": "supply",
+          "x": 150,
+          "y": 500,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "a": "S",
+          "b": "A"
+        },
+        {
+          "a": "A",
+          "b": "B"
+        },
+        {
+          "a": "B",
+          "b": "C"
+        },
+        {
+          "a": "C",
+          "b": "D"
+        },
+        {
+          "a": "D",
+          "b": "R"
+        },
+        {
+          "a": "R",
+          "b": "X"
+        },
+        {
+          "a": "A",
+          "b": "P"
+        },
+        {
+          "a": "P",
+          "b": "Q"
+        },
+        {
+          "a": "Q",
+          "b": "C"
+        },
+        {
+          "a": "C",
+          "b": "T"
+        },
+        {
+          "a": "T",
+          "b": "U"
+        },
+        {
+          "a": "U",
+          "b": "V"
+        },
+        {
+          "a": "V",
+          "b": "R"
+        },
+        {
+          "a": "P",
+          "b": "H"
+        },
+        {
+          "a": "D",
+          "b": "J"
+        },
+        {
+          "a": "S",
+          "b": "L"
+        }
+      ],
+      "risk_nodes": [],
+      "reward_leaves": [
+        "H",
+        "J",
+        "L"
+      ],
+      "wind_example": [
+        "A",
+        "P",
+        "Q"
+      ],
+      "examples": [
+        {
+          "name": "短路接战：A→C，2步",
+          "path": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        {
+          "name": "长路得补给：A→C，3步",
+          "path": [
+            "A",
+            "P",
+            "Q",
+            "C"
+          ]
+        },
+        {
+          "name": "下环探索：C→R，4步",
+          "path": [
+            "C",
+            "T",
+            "U",
+            "V",
+            "R"
+          ]
+        },
+        {
+          "name": "预算内探索后上行",
+          "path": [
+            "S",
+            "A",
+            "P",
+            "Q",
+            "C",
+            "D",
+            "R",
+            "X"
+          ],
+          "opens_during_route": false
+        },
+        {
+          "name": "全清成本对照（超预算）",
+          "path": [
+            "S",
+            "L",
+            "S",
+            "A",
+            "B",
+            "A",
+            "P",
+            "H",
+            "P",
+            "Q",
+            "C",
+            "D",
+            "J",
+            "D",
+            "C",
+            "T",
+            "U",
+            "V",
+            "R",
+            "X"
+          ],
+          "opens_during_route": false,
+          "over_budget_reference": true
+        }
+      ],
+      "ap_budget": 8,
+      "recommended_path": [
+        "S",
+        "A",
+        "P",
+        "Q",
+        "C",
+        "D",
+        "R",
+        "X"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "断桥机庭",
+      "lesson": "先取得开路能力，再利用永久捷径",
+      "background": "bg-floor-03.png",
+      "start": "S",
+      "exit": "X",
+      "main": [
+        "S",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "R",
+        "X"
+      ],
+      "expected": {
+        "nodes": 18,
+        "edges_closed": 18,
+        "cycles_closed": 1,
+        "cycles_open": 2,
+        "cover_all_steps": 23,
+        "shortest_exit_steps": 7
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "label": "落脚点",
+          "kind": "start",
+          "x": 85,
+          "y": 360,
+          "effect": {}
+        },
+        {
+          "id": "A",
+          "label": "西侧桥头",
+          "kind": "empty",
+          "x": 205,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "B",
+          "label": "机庭守卫",
+          "kind": "battle",
+          "x": 330,
+          "y": 350,
+          "reward": "战斗奖励一次",
+          "effect": {},
+          "enemy_id": "mx_vault_guardian"
+        },
+        {
+          "id": "C",
+          "label": "中部桥头",
+          "kind": "empty",
+          "x": 445,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "D",
+          "label": "东侧桥头",
+          "kind": "empty",
+          "x": 590,
+          "y": 350,
+          "effect": {}
+        },
+        {
+          "id": "E",
+          "label": "修复日志",
+          "kind": "event",
+          "x": 720,
+          "y": 350,
+          "reward": "普通资源一次",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "R",
+          "label": "出口补给",
+          "kind": "supply",
+          "x": 835,
+          "y": 350,
+          "reward": "首次恢复最大生命的15%",
+          "effect": {
+            "heal_percent": 15,
+            "text": "免费恢复生命；不恢复地图行动点。"
+          }
+        },
+        {
+          "id": "X",
+          "label": "上行升降台",
+          "kind": "exit",
+          "x": 930,
+          "y": 245,
+          "effect": {}
+        },
+        {
+          "id": "P",
+          "label": "机关说明",
+          "kind": "event",
+          "x": 240,
+          "y": 180,
+          "reward": "展示断桥与绞盘对应关系，不扣资源",
+          "effect": {
+            "text": "前方绞盘可以修好东侧断桥。操作免费，修复会一直保留到离开本层。"
+          }
+        },
+        {
+          "id": "Q",
+          "label": "修复绞盘",
+          "kind": "winch",
+          "x": 415,
+          "y": 155,
+          "reward": "免费永久开启K—D桥；仅当前层",
+          "opens": "bridge_kd",
+          "effect": {}
+        },
+        {
+          "id": "K",
+          "label": "断桥平台",
+          "kind": "empty",
+          "x": 580,
+          "y": 185,
+          "effect": {}
+        },
+        {
+          "id": "U",
+          "label": "外环桥",
+          "kind": "empty",
+          "x": 445,
+          "y": 510,
+          "effect": {}
+        },
+        {
+          "id": "V",
+          "label": "旧物补给",
+          "kind": "supply",
+          "x": 640,
+          "y": 510,
+          "reward": "普通资源一次",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "W",
+          "label": "归路平台",
+          "kind": "empty",
+          "x": 805,
+          "y": 495,
+          "effect": {}
+        },
+        {
+          "id": "H",
+          "label": "旧港物资",
+          "kind": "supply",
+          "x": 85,
+          "y": 495,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "J",
+          "label": "工匠遗录",
+          "kind": "event",
+          "x": 100,
+          "y": 175,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "M",
+          "label": "机庭备件",
+          "kind": "supply",
+          "x": 760,
+          "y": 175,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "N",
+          "label": "外环巡记",
+          "kind": "event",
+          "x": 280,
+          "y": 510,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "a": "S",
+          "b": "A"
+        },
+        {
+          "a": "A",
+          "b": "B"
+        },
+        {
+          "a": "B",
+          "b": "C"
+        },
+        {
+          "a": "C",
+          "b": "D"
+        },
+        {
+          "a": "D",
+          "b": "E"
+        },
+        {
+          "a": "E",
+          "b": "R"
+        },
+        {
+          "a": "R",
+          "b": "X"
+        },
+        {
+          "a": "A",
+          "b": "P"
+        },
+        {
+          "a": "P",
+          "b": "Q"
+        },
+        {
+          "a": "Q",
+          "b": "K"
+        },
+        {
+          "a": "C",
+          "b": "U"
+        },
+        {
+          "a": "U",
+          "b": "V"
+        },
+        {
+          "a": "V",
+          "b": "W"
+        },
+        {
+          "a": "W",
+          "b": "R"
+        },
+        {
+          "a": "K",
+          "b": "D",
+          "gate": "bridge_kd"
+        },
+        {
+          "a": "S",
+          "b": "H"
+        },
+        {
+          "a": "P",
+          "b": "J"
+        },
+        {
+          "a": "E",
+          "b": "M"
+        },
+        {
+          "a": "U",
+          "b": "N"
+        }
+      ],
+      "gates": [
+        {
+          "id": "bridge_kd",
+          "opener": "Q",
+          "edge": [
+            "K",
+            "D"
+          ],
+          "initially_open": false,
+          "consumable": false
+        }
+      ],
+      "risk_nodes": [],
+      "reward_leaves": [
+        "H",
+        "J",
+        "M",
+        "N"
+      ],
+      "examples": [
+        {
+          "name": "不开桥也能通关",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "R",
+            "X"
+          ]
+        },
+        {
+          "name": "操作绞盘后走捷径",
+          "path": [
+            "A",
+            "P",
+            "Q",
+            "K",
+            "D",
+            "E",
+            "R",
+            "X"
+          ],
+          "requires": "bridge_kd"
+        },
+        {
+          "name": "关闭时K→D要走6步",
+          "path": [
+            "K",
+            "Q",
+            "P",
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        {
+          "name": "预算内探索后上行",
+          "path": [
+            "S",
+            "A",
+            "P",
+            "Q",
+            "K",
+            "D",
+            "E",
+            "R",
+            "X"
+          ],
+          "opens_during_route": true
+        },
+        {
+          "name": "全清成本对照（超预算）",
+          "path": [
+            "S",
+            "H",
+            "S",
+            "A",
+            "B",
+            "A",
+            "P",
+            "J",
+            "P",
+            "Q",
+            "K",
+            "D",
+            "C",
+            "U",
+            "N",
+            "U",
+            "V",
+            "W",
+            "R",
+            "E",
+            "M",
+            "E",
+            "R",
+            "X"
+          ],
+          "opens_during_route": true,
+          "over_budget_reference": true
+        }
+      ],
+      "ap_budget": 10,
+      "recommended_path": [
+        "S",
+        "A",
+        "P",
+        "Q",
+        "K",
+        "D",
+        "E",
+        "R",
+        "X"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "穹顶前庭",
+      "lesson": "可选冒险、最后整备、挑战守门者",
+      "background": "bg-floor-04.png",
+      "start": "S",
+      "exit": "X",
+      "main": [
+        "S",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "R",
+        "K",
+        "X"
+      ],
+      "expected": {
+        "nodes": 20,
+        "edges_closed": 21,
+        "cycles_closed": 2,
+        "cycles_open": 2,
+        "cover_all_steps": 25,
+        "shortest_exit_steps": 8
+      },
+      "nodes": [
+        {
+          "id": "S",
+          "label": "落脚点",
+          "kind": "start",
+          "x": 80,
+          "y": 335,
+          "effect": {}
+        },
+        {
+          "id": "A",
+          "label": "前庭小桥",
+          "kind": "empty",
+          "x": 200,
+          "y": 335,
+          "effect": {}
+        },
+        {
+          "id": "B",
+          "label": "穹顶卫兵",
+          "kind": "battle",
+          "x": 320,
+          "y": 335,
+          "reward": "战斗奖励一次",
+          "effect": {},
+          "enemy_id": "mx_vault_guardian"
+        },
+        {
+          "id": "C",
+          "label": "取舍岔口",
+          "kind": "empty",
+          "x": 440,
+          "y": 335,
+          "effect": {}
+        },
+        {
+          "id": "D",
+          "label": "安全连桥",
+          "kind": "empty",
+          "x": 560,
+          "y": 335,
+          "effect": {}
+        },
+        {
+          "id": "E",
+          "label": "整备入口",
+          "kind": "empty",
+          "x": 680,
+          "y": 335,
+          "effect": {}
+        },
+        {
+          "id": "R",
+          "label": "最后休息",
+          "kind": "rest",
+          "x": 800,
+          "y": 335,
+          "reward": "首次免费恢复最大生命的25%；不超上限",
+          "effect": {
+            "heal_percent": 25,
+            "text": "免费恢复生命；不恢复地图行动点。"
+          }
+        },
+        {
+          "id": "K",
+          "label": "穹顶守门者",
+          "kind": "boss",
+          "x": 920,
+          "y": 280,
+          "reward": "副本通关奖励凭证；结算时幂等兑换",
+          "effect": {},
+          "enemy_id": "mx_zero_maintainer"
+        },
+        {
+          "id": "X",
+          "label": "归航出口",
+          "kind": "exit",
+          "x": 920,
+          "y": 145,
+          "effect": {}
+        },
+        {
+          "id": "P",
+          "label": "旅人记录",
+          "kind": "event",
+          "x": 320,
+          "y": 170,
+          "reward": "普通资源一次",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "Q",
+          "label": "补给商人",
+          "kind": "merchant",
+          "x": 480,
+          "y": 170,
+          "reward": "仅生命补给/风行券两类商品；买不起不锁路",
+          "effect": {}
+        },
+        {
+          "id": "T",
+          "label": "观景回廊",
+          "kind": "empty",
+          "x": 640,
+          "y": 170,
+          "effect": {}
+        },
+        {
+          "id": "U",
+          "label": "可选精英",
+          "kind": "elite",
+          "x": 440,
+          "y": 500,
+          "reward": "固定强化机会；首次击败",
+          "optional": true,
+          "effect": {},
+          "enemy_id": "mx_cache_hound"
+        },
+        {
+          "id": "V",
+          "label": "守护物资",
+          "kind": "supply",
+          "x": 600,
+          "y": 500,
+          "reward": "高价值普通物资；须先击败U",
+          "requires_cleared": "U",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "守护档案",
+              "slots": 1,
+              "value": 60,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "击败精英后可领取高价值档案，归航兑换60信用。"
+          }
+        },
+        {
+          "id": "W",
+          "label": "返程桥",
+          "kind": "empty",
+          "x": 760,
+          "y": 500,
+          "effect": {}
+        },
+        {
+          "id": "H",
+          "label": "前庭行囊",
+          "kind": "supply",
+          "x": 80,
+          "y": 170,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "J",
+          "label": "守城手记",
+          "kind": "event",
+          "x": 200,
+          "y": 170,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "L",
+          "label": "观景台物资",
+          "kind": "supply",
+          "x": 800,
+          "y": 170,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        },
+        {
+          "id": "M",
+          "label": "废庭回响",
+          "kind": "event",
+          "x": 200,
+          "y": 500,
+          "reward": "资源记录一次；不恢复地图行动点",
+          "effect": {
+            "gold": 12,
+            "text": "收录遗城的旧记录，获得12金币。"
+          }
+        },
+        {
+          "id": "N",
+          "label": "卫兵储箱",
+          "kind": "supply",
+          "x": 320,
+          "y": 500,
+          "reward": "普通补给一次；不恢复地图行动点",
+          "effect": {
+            "cargo": {
+              "catalog": "material",
+              "content_id": "sky_record",
+              "name": "遗城档案",
+              "slots": 1,
+              "value": 25,
+              "quantity": 1,
+              "stack_limit": 1
+            },
+            "text": "拾取一份遗城档案，可在归航时兑换信用。"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "a": "S",
+          "b": "A"
+        },
+        {
+          "a": "A",
+          "b": "B"
+        },
+        {
+          "a": "B",
+          "b": "C"
+        },
+        {
+          "a": "C",
+          "b": "D"
+        },
+        {
+          "a": "D",
+          "b": "E"
+        },
+        {
+          "a": "E",
+          "b": "R"
+        },
+        {
+          "a": "R",
+          "b": "K"
+        },
+        {
+          "a": "K",
+          "b": "X"
+        },
+        {
+          "a": "B",
+          "b": "P"
+        },
+        {
+          "a": "P",
+          "b": "Q"
+        },
+        {
+          "a": "Q",
+          "b": "T"
+        },
+        {
+          "a": "T",
+          "b": "E"
+        },
+        {
+          "a": "C",
+          "b": "U"
+        },
+        {
+          "a": "U",
+          "b": "V"
+        },
+        {
+          "a": "V",
+          "b": "W"
+        },
+        {
+          "a": "W",
+          "b": "E"
+        },
+        {
+          "a": "S",
+          "b": "H"
+        },
+        {
+          "a": "A",
+          "b": "J"
+        },
+        {
+          "a": "T",
+          "b": "L"
+        },
+        {
+          "a": "A",
+          "b": "M"
+        },
+        {
+          "a": "B",
+          "b": "N"
+        }
+      ],
+      "risk_nodes": [
+        "U"
+      ],
+      "reward_leaves": [
+        "H",
+        "J",
+        "L",
+        "M",
+        "N"
+      ],
+      "rest_before_boss": "R",
+      "boss": "K",
+      "examples": [
+        {
+          "name": "稳妥路线，不进精英区",
+          "path": [
+            "C",
+            "D",
+            "E",
+            "R",
+            "K",
+            "X"
+          ]
+        },
+        {
+          "name": "可选高风险奖励回路",
+          "path": [
+            "C",
+            "U",
+            "V",
+            "W",
+            "E",
+            "R",
+            "K",
+            "X"
+          ]
+        },
+        {
+          "name": "预算内探索后上行",
+          "path": [
+            "S",
+            "A",
+            "B",
+            "C",
+            "U",
+            "V",
+            "W",
+            "E",
+            "R",
+            "K",
+            "X"
+          ],
+          "opens_during_route": false
+        },
+        {
+          "name": "全清成本对照（超预算）",
+          "path": [
+            "S",
+            "H",
+            "S",
+            "A",
+            "J",
+            "A",
+            "M",
+            "A",
+            "B",
+            "N",
+            "B",
+            "P",
+            "Q",
+            "T",
+            "L",
+            "T",
+            "E",
+            "D",
+            "C",
+            "U",
+            "V",
+            "W",
+            "E",
+            "R",
+            "K",
+            "X"
+          ],
+          "opens_during_route": false,
+          "over_budget_reference": true
+        }
+      ],
+      "ap_budget": 12,
+      "recommended_path": [
+        "S",
+        "A",
+        "B",
+        "C",
+        "U",
+        "V",
+        "W",
+        "E",
+        "R",
+        "K",
+        "X"
+      ]
+    }
+  ],
+  "action_points": {
+    "scope": "per_floor",
+    "walk_cost": 1,
+    "wind_ticket_cost": 1,
+    "wind_ticket_edges": [
+      2,
+      3
+    ],
+    "floor_entry": "reset_to_floor_budget_no_carry",
+    "zero_ap": "resolve_arrival_first_then_free_emergency_extract",
+    "map_interaction_cost": 0,
+    "combat_uses_separate_resource": true,
+    "refills_in_floor": false
+  }
+}

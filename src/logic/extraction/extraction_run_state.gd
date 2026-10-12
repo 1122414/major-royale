@@ -2,7 +2,7 @@ class_name ExtractionRunState
 extends RefCounted
 ## 模因远征一局纯数据根状态。任何场景表现都必须从此状态重建。
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const RUN_SEED_MODULUS := 2147483647
 const DEFAULT_MAX_HP := 72
 const DEFAULT_ACTION_POINTS := 18
@@ -17,6 +17,7 @@ const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 var schema_version: int = SCHEMA_VERSION
 var gameplay_version: int = 1
+var dungeon: Dictionary = {}
 var journey: Dictionary = {"deep_entered": false, "reward_count": 0, "tutorial_battle_done": false, "deployments": []}
 var run_id: String = ""
 var seed: int = 1
@@ -128,7 +129,7 @@ static func from_dict(value: Variant) -> Variant:
 	if value is not Dictionary:
 		return null
 	var source: Dictionary = value
-	if int(source.get("schema_version", 0)) != SCHEMA_VERSION:
+	if int(source.get("schema_version", 0)) not in [1, SCHEMA_VERSION]:
 		return null
 	var contract_source: Dictionary = source.get("contract", {}) if source.get("contract", {}) is Dictionary else {}
 	var state: Variant = create(
@@ -139,6 +140,10 @@ static func from_dict(value: Variant) -> Variant:
 		str(source.get("run_id", ""))
 	)
 	state.gameplay_version = clampi(int(source.get("gameplay_version", 1)), 1, 2)
+	var raw_dungeon = source.get("dungeon", {})
+	if raw_dungeon is not Dictionary:
+		return null
+	state.dungeon = raw_dungeon.duplicate(true)
 	var raw_journey: Dictionary = source.get("journey", {}) if source.get("journey", {}) is Dictionary else {}
 	state.journey = {"deep_entered": bool(raw_journey.get("deep_entered", false)), "reward_count": clampi(int(raw_journey.get("reward_count", 0)), 0, 999), "tutorial_battle_done": bool(raw_journey.get("tutorial_battle_done", false)), "deployments": _sanitize_id_array(raw_journey.get("deployments", []))}
 	state.world_tick = clampi(int(source.get("world_tick", 0)), 0, 1000000)
@@ -168,6 +173,7 @@ func to_dict() -> Dictionary:
 	return {
 		"schema_version": schema_version,
 		"gameplay_version": gameplay_version,
+		"dungeon": dungeon.duplicate(true),
 		"journey": journey.duplicate(true),
 		"run_id": run_id,
 		"seed": seed,
@@ -192,6 +198,7 @@ func to_dict() -> Dictionary:
 func validate() -> bool:
 	return (
 		schema_version == SCHEMA_VERSION
+		and (dungeon.is_empty() or load("res://src/logic/extraction/sky_city.gd").validate(self))
 		and seed > 0
 		and difficulty >= 0
 		and difficulty <= 2

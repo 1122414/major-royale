@@ -97,3 +97,15 @@ def test_graceful_quit_releases_audio():
     assert "QUIT: 开始执行统一退出清理" in result.stdout
     assert "instances leaked at exit" not in combined_output
     assert "resources still in use at exit" not in combined_output
+
+
+def test_sky_city_graph_and_save_contracts():
+    """验证四层限步路网、道具、存档及两种构筑的真实战斗。"""
+    result = _run_godot_scene(ROOT / "tests" / "sky_city_runner.tscn")
+    assert "SKY_RESULT" in result.stdout and "failures=0" in result.stdout
+
+
+def test_sky_city_scene_journey():
+    """验证推荐入口到四层归航的真实UI场景闭环。"""
+    result = _run_godot_scene(ROOT / "tests" / "sky_city_ui_runner.tscn")
+    assert "SKY_UI_JOURNEY_OK" in result.stdout

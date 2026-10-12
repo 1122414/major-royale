@@ -8,6 +8,9 @@ func _run_extraction_journey() -> void:
 	await _wait_frames(2)
 	menu.get_node("MenuSidebar/Margin/VBox/StartButton").pressed.emit()
 	var prep = await _wait_for_scene("ExtractionPrepScreen")
+	# 此回归专门覆盖选单中保留的原版棋盘入口。
+	prep.dungeon_option.select(1)
+	prep.dungeon_option.item_selected.emit(1)
 	prep.gameplay_version = 2
 	prep._select_protocol("record")
 	prep.seed_edit.text = "9272701"

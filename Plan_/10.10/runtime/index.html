@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流云遗城 · 实机升级</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,"PingFang SC",sans-serif;color:#213e4e;background:#e6edef}*{box-sizing:border-box}body{margin:0}main{max-width:1300px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;align-items:end;gap:24px}h1{font-family:serif;font-weight:500;font-size:38px;margin:8px 0}p{line-height:1.75}a{color:#365e70}small{letter-spacing:2px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}button{font:inherit;background:#f6f4eb;color:#234655;border:1px solid #94a6a9;padding:10px 16px;cursor:pointer}button[aria-pressed=true]{background:#294959;color:#f2e8cd}button:focus-visible{outline:3px solid #b98434;outline-offset:3px}figure{margin:0;background:#233e50}img{display:block;width:100%;height:auto}figcaption{color:#f2ead8;padding:16px 20px;line-height:1.7}.notes{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px}.notes article{background:#f7f6f0;padding:20px 26px;border:1px solid #c2ced0}h2{font-size:19px;margin-top:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e7edef;padding:14px;font-size:12px}footer{margin:24px 0;color:#5c717c;font-size:13px;line-height:1.8}@media(max-width:700px){main{padding:14px}header{display:block}.notes{grid-template-columns:1fr}h1{font-size:30px}}
+</style>
+<main>
+<header><div><small>副本 01 · GODOT 实机记录</small><h1>流云遗城</h1><p>四层桥网，有限行动。先学会走，再学会选择。</p></div><p><a href="../2026-10-12_流云遗城实机升级与验收.md">升级内容与完整验收</a><br><a href="../index.html">查看路网设计</a></p></header>
+<nav aria-label="实机截图"></nav>
+<figure><img id="screen" src="floor-01.png" alt="第一层云港入口实机地图"><figcaption id="caption">第一层 · 云港入口｜6行动点 / 10节点。主路4步，选择一条奖励支路后仍可上行。</figcaption></figure>
+<section class="notes">
+<article><h2>进入游戏</h2><p>主菜单「开始模因远征」→ 整备页默认「流云遗城 · 四层入门副本」→「进入流云遗城」。本页展示实际游戏截图，操作在Godot窗口中进行。</p><p>在项目根目录运行：</p><pre>tools/Godot.app/Contents/MacOS/Godot --path .</pre><p>点击相邻地点预览，再确认移动。风行券沿2—3条边走、可以转弯。行动点耗尽后仍能处理落点并归航。</p></article>
+<article><h2>已验证到哪里</h2><p>1058项专项检查通过；两种开局、5个固定种子、10次完整四层自动通关，包含40场真实卡牌战斗。</p><p>已覆盖开桥读档、战斗中途恢复、奖励不重复、满舱处理、战败重试、零点出口与结算恢复。1280×720实机场景、键盘选择与1024×768布局夹具已通过。</p><p><a href="validation.json">查看专项数据</a>。广域检查另有两项修改前就存在的失败，详见验收文档；真实新玩家试玩和最终美术验收仍未完成。</p></article>
+</section>
+<footer>本轮素材：四张生成背景、三张组件源表，接入为独立纹理层；图边、文字、选择状态与动作由游戏规则驱动。圆形占位节点已移除。截图不是重新生成的概念效果图。</footer>
+</main>
+<script>
+const shots=[['1F · 云港入口','floor-01.png','第一层 · 云港入口｜6行动点 / 10节点。主路4步，选择一条奖励支路后仍可上行。'],['2F · 回风庭院','floor-02.png','第二层 · 回风庭院｜8行动点 / 15节点。比较长短路线，开始使用风行券。'],['3F · 断桥机庭','floor-03.png','第三层 · 断桥机庭｜10行动点 / 18节点。绞盘免费开桥，探索改变回程价值。'],['4F · 穹顶前庭','floor-04.png','第四层 · 穹顶前庭｜12行动点 / 20节点。可选精英与最后整备，击败守门者后归航。'],['整备入口','prep.png','新的默认副本入口。原版棋盘仍可从副本选单选择。'],['真实战斗','battle.png','复用现有复制 / 蓄势卡牌规则，守卫使用独立且公开的初级攻防意图。'],['归航结算','summary.png','通关或提前归航都带走已有收益。奖励按本局ID幂等结算。']];
+const nav=document.querySelector('nav');shots.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>{document.querySelector('#screen').src=s[1];document.querySelector('#screen').alt=s[0]+'实机截图';document.querySelector('#caption').textContent=s[2];nav.querySelectorAll('button').forEach((el,n)=>el.setAttribute('aria-pressed',String(n===i)));};nav.append(b);});
+</script>
+</html>

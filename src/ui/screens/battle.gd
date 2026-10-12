@@ -122,6 +122,11 @@ func _ready() -> void:
 	var enemy_res = Config.enemies.get(enemy_id)
 	if enemy_res == null:
 		enemy_res = Config.enemies["gpa_anxiety"]
+	if GameState.SkyCityScript.enabled(GameState.extraction_run_state):
+		enemy_res = enemy_res.duplicate(true)
+		enemy_res.name = str(GameState.extraction_run_state.encounter.modifiers.get("sky_name", enemy_res.name))
+		enemy_res.specialty = "守卫遵循公开行动顺序"
+		enemy_res.weakness = "按意图选择进攻或防御"
 	_enemy_res = enemy_res
 	_is_ai_battle = bool(enemy_res.is_ai_native)
 
@@ -182,7 +187,7 @@ func _ready() -> void:
 
 	_update_ui()
 	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null:
-		var tutorial_step := ExtractionTutorialSystem.claim_step(
+		var tutorial_step: Dictionary = {} if GameState.SkyCityScript.enabled(GameState.extraction_run_state) else ExtractionTutorialSystem.claim_step(
 			GameState.extraction_run_state,
 			"battle_enter"
 		)
@@ -2436,7 +2441,7 @@ func _on_battle_ended(victory: bool) -> void:
 	if is_extraction_battle:
 		GameState.change_screen(
 			GameState.Screen.EXTRACTION_MAP
-			if victory
+			if victory or GameState.SkyCityScript.enabled(GameState.extraction_run_state)
 			else GameState.Screen.EXTRACTION_SUMMARY
 		)
 	else:
@@ -2534,6 +2539,10 @@ func _refresh_v2_slots(resource: Dictionary) -> void:
 		_v2_slots_label.text = "蓄势 %d/10\n跨回合保留 · 释放每点造成2伤害" % int(resource.get("heat",0))
 	combo_hunt_bar.hide()
 	combo_hunt_value.hide()
+	if GameState.SkyCityScript.enabled(run):
+		global_hunt_bar.hide()
+		global_hunt_value.hide()
+		pressure_label.hide()
 	_enemy_intent_detail.text = _battle.get_enemy_intent_text()
 	_enemy_intent_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_enemy_intent_detail.custom_minimum_size.x = 250

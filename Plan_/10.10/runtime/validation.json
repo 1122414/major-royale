@@ -1,0 +1,368 @@
+{
+  "battles": [
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "record",
+      "rounds": 2,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "B",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 68,
+      "node": "U",
+      "protocol": "record",
+      "rounds": 3,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 50,
+      "node": "K",
+      "protocol": "record",
+      "rounds": 8,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "record",
+      "rounds": 3,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 68,
+      "node": "B",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 66,
+      "node": "U",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 54,
+      "node": "K",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "record",
+      "rounds": 3,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "B",
+      "protocol": "record",
+      "rounds": 3,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 61,
+      "node": "U",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 61,
+      "node": "K",
+      "protocol": "record",
+      "rounds": 6,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "record",
+      "rounds": 2,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "B",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "U",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 62,
+      "node": "K",
+      "protocol": "record",
+      "rounds": 6,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 71,
+      "node": "C",
+      "protocol": "record",
+      "rounds": 2,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "B",
+      "protocol": "record",
+      "rounds": 4,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 68,
+      "node": "U",
+      "protocol": "record",
+      "rounds": 3,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 61,
+      "node": "K",
+      "protocol": "record",
+      "rounds": 5,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "trending",
+      "rounds": 1,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 71,
+      "node": "B",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 70,
+      "node": "U",
+      "protocol": "trending",
+      "rounds": 3,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 57,
+      "node": "K",
+      "protocol": "trending",
+      "rounds": 4,
+      "seed": 101,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 71,
+      "node": "B",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 70,
+      "node": "U",
+      "protocol": "trending",
+      "rounds": 3,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 50,
+      "node": "K",
+      "protocol": "trending",
+      "rounds": 5,
+      "seed": 202,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 71,
+      "node": "B",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 70,
+      "node": "U",
+      "protocol": "trending",
+      "rounds": 3,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 50,
+      "node": "K",
+      "protocol": "trending",
+      "rounds": 5,
+      "seed": 303,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "trending",
+      "rounds": 1,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 72,
+      "node": "B",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 65,
+      "node": "U",
+      "protocol": "trending",
+      "rounds": 4,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 57,
+      "node": "K",
+      "protocol": "trending",
+      "rounds": 4,
+      "seed": 404,
+      "won": true
+    },
+    {
+      "floor": 1,
+      "hp": 72,
+      "node": "C",
+      "protocol": "trending",
+      "rounds": 2,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 71,
+      "node": "B",
+      "protocol": "trending",
+      "rounds": 3,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 70,
+      "node": "U",
+      "protocol": "trending",
+      "rounds": 3,
+      "seed": 505,
+      "won": true
+    },
+    {
+      "floor": 4,
+      "hp": 50,
+      "node": "K",
+      "protocol": "trending",
+      "rounds": 5,
+      "seed": 505,
+      "won": true
+    }
+  ],
+  "checks": 1058,
+  "engine": "4.4.1-stable (official)",
+  "failures": 0,
+  "human_playtest": false
+}
