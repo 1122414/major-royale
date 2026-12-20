@@ -25,7 +25,7 @@ const HEROES := {
 		"voice": "这钟，我来敲个响的。",
 		"rule": "每挡住 1 点伤害，就存 1 点钟鸣。\n用护甲强化盾击，或用震钟释放钟鸣。",
 		"style": "格挡   /   反震", "gift": "铸甲", "effect": "每轮首次完全挡下攻击，向攻击者反弹等量伤害。",
-		"starter": ["brace","brace","slam","slam","chime","clang","guard","parry","step","read"],
+		"starter": ["brace","chime","slam","slam","chime","clang","guard","parry","step","read"],
 		"pool": ["brace","slam","chime","clang","parry","toll","forge","quake","anvil","temper"],
 		"signature": "clapper",
 	},

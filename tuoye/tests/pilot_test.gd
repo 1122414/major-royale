@@ -22,6 +22,7 @@ func _initialize() -> void:
 
 
 func _sample() -> void:
+	var count := 32 if "--extended" in OS.get_cmdline_user_args() else 8
 	for hero in Book.HEROES:
 		lost_hp = 0
 		enemy_hits = 0
@@ -30,7 +31,7 @@ func _sample() -> void:
 		var rounds := 0
 		var best := 0
 		var remaining := 0
-		for i in 8:
+		for i in count:
 			var run := Journey.new()
 			run.begin(hero,301 + i, i % 2)
 			_play(run,i)
@@ -39,8 +40,12 @@ func _sample() -> void:
 			actions += run.s.played
 			rounds += run.s.turns
 			best = maxi(run.s.best,best)
-		print("PILOT %s gap=%d wins=%d/8 mean_hp=%.1f lost=%.1f hits=%.1f plays=%.1f rounds=%.1f best=%d" % [
-			hero,period,wins,remaining/8.0,lost_hp/8.0,enemy_hits/8.0,actions/8.0,rounds/8.0,best])
+		print("PILOT %s gap=%d wins=%d/%d mean_hp=%.1f lost=%.1f hits=%.1f plays=%.1f rounds=%.1f best=%d" % [
+			hero,period,wins,count,float(remaining)/count,float(lost_hp)/count,float(enemy_hits)/count,
+			float(actions)/count,float(rounds)/count,best])
+		if period in [-1,-2] and wins==count:
+			printerr("FAIL ",hero," 无视敌人意图仍能通过全部样本")
+			failures += 1
 		if wins == 0 and period == 12: failures += 1
 
 

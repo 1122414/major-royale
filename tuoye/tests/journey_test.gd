@@ -27,6 +27,16 @@ func _initialize() -> void:
 		j.fight.s.phase = "lose"
 		j.fight.s.hp = 0
 		check(j.resolve() and j.s.phase == "lost" and j.s.gold == 42,"战败没有奖励")
+	j.begin("duo",43)
+	check(j.s.deck.count("brace")==1 and j.s.deck.count("chime")==2,"老铎起手一张架锤、两张震钟")
+	var prior := j.s.duplicate(true)
+	prior.version = 1
+	prior.erase("plan")
+	prior.erase("merchant")
+	prior.deck[1] = "brace"
+	check(j.restore(prior) and j.travel(0),"老铎旧档能进入首战")
+	var replay: Array = j.fight.s.hand + j.fight.s.deck
+	check(replay.size()==10 and replay.count("brace")==2 and replay.count("chime")==1,"旧牌组保留原有防御牌")
 	j.begin("fei",125)
 	j.s.plan = Journey.CLASSIC.duplicate(true) # 保留旧版存档岔路的精确顺序。
 	j.travel(0)
