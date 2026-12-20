@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101c">
+  <title>驮夜行 · 巨兽之旅</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html,body,canvas,#load{width:100%;height:100%;margin:0;overflow:hidden;background:#060d18}
+    body{color:#f8ead2;font:16px/1.6 system-ui,"PingFang SC",sans-serif}
+    canvas{display:block;outline:none;touch-action:none}
+    #load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;
+      background:linear-gradient(#07101cac,#050915e8),url("night.webp") center/cover}
+    #load[hidden]{display:none}
+    main{width:min(73vw,510px)}
+    img{width:min(98%,55vh);display:block;margin:auto}
+    progress{appearance:none;width:75%;height:4px;border:0;background:#6e5743;border-radius:9px}
+    progress::-webkit-progress-bar{background:#655143}
+    progress::-webkit-progress-value{background:#ffcf83}
+    progress::-moz-progress-bar{background:#ffcf83}
+    small{display:block;font-size:.88em;color:#aab9cb}
+    button{font:inherit;background:#f9cf89;color:#091220;border:0;padding:.6em 2em;cursor:pointer}
+    #saveWarning{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#101c29;
+      border:1px solid #cf8860;color:#ffe4b9;padding:8px 15px;pointer-events:none}
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="驮夜行动作卡牌游戏">请使用支持 WebGL 2 的浏览器。</canvas>
+  <div hidden id="saveWarning" role="alert">浏览器无法保存进度，请保持本页打开。</div>
+  <div id="load" role="status">
+    <main>
+      <img src="title.webp" alt="驮夜行">
+      <progress id="progress" max="100"></progress>
+      <p id="message">正在搭起鹿背栈道…</p>
+      <small>推荐横屏使用键盘和鼠标</small>
+      <button hidden id="retry">重新出发</button>
+    </main>
+  </div>
+  <script src="$GODOT_URL"></script>
+  <script>
+    // 本机页面限制单个资源大小。只在启动时为这两个文件重组分片。
+    const pieces = {} /* TUOYE_PARTS */
+    const nativeFetch = window.fetch
+    async function loadParts(file, init) {
+      if (!Object.hasOwn(pieces, file)) return nativeFetch.call(window, file, init)
+      const chunks = await Promise.all(pieces[file].map(async name => {
+        const response = await nativeFetch.call(window, name)
+        if (!response.ok) throw new Error("未能读取游戏资源 " + name)
+        return response.blob()
+      }))
+      const kind = file.endsWith(".wasm") ? "application/wasm" : "application/octet-stream"
+      const body = new Blob(chunks).stream().pipeThrough(new DecompressionStream("gzip"))
+      return new Response(body, {headers: {"Content-Type": kind}})
+    }
+    function warnSave() {
+      const warning = document.querySelector("#saveWarning")
+      warning.hidden = false
+      setTimeout(() => warning.hidden = true, 5000)
+    }
+    async function connectSave() {
+      if (!window.claude?.use) return
+      try {
+        const db = await window.claude.use("db")
+        const viewer = await window.claude.use("user")
+        if (!db || !viewer || !await viewer.isOwner()) return
+        const ref = db.doc("saves/main")
+        const snap = await ref.get()
+        const save = snap.data() || {}
+        let queue = Promise.resolve()
+        window.tuoyeProgress = {
+          current: save.current || "", previous: save.previous || "",
+          write(current) {
+            if (current === this.current) return true
+            const previous = this.current
+            this.previous = previous
+            this.current = current
+            queue = queue.then(() => ref.set({current, previous})).catch(() => {
+              if (this.current === current) this.current = previous
+              warnSave()
+            })
+            return true
+          }
+        }
+      } catch {
+        window.tuoyeProgress = {current: "", previous: "", write: () => false}
+        warnSave()
+      }
+    }
+    const begin = async () => {
+      const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED})
+      if (missing.length) throw new Error("浏览器缺少 " + missing.join("、") + "。请开启硬件加速或使用桌面版。")
+      const canvas = document.querySelector("canvas")
+      canvas.addEventListener("contextmenu", e => e.preventDefault())
+      await connectSave()
+      const config = $GODOT_CONFIG
+      if (window.tuoyeProgress) config.persistentPaths = []
+      const engine = new Engine(config)
+      if (Object.keys(pieces).length) {
+        if (!window.DecompressionStream) throw new Error("浏览器无法解压游戏，请使用新版浏览器或桌面版。")
+        window.fetch = loadParts
+      }
+      await engine.startGame({
+        canvas, onProgress(current, total) {
+          if (!total) return
+          const value = Math.floor(current * 100 / total)
+          document.querySelector("progress").value = value
+          document.querySelector("#message").textContent = value < 100 ? "正在搭起鹿背栈道   " + value + "%" : "正在点亮第一盏灯…"
+        }
+      }).finally(() => { window.fetch = nativeFetch })
+      canvas.focus()
+      document.querySelector("#load").hidden = true
+    }
+    begin().catch(err => {
+      console.error(err)
+      document.querySelector("#message").textContent = err.message || "游戏资源加载失败，请刷新后重试。"
+      document.querySelector("#retry").hidden = false
+      document.querySelector("#retry").onclick = () => window.location.reload()
+    })
+  </script>
+</body>
+</html>
