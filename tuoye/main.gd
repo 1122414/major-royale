@@ -182,10 +182,11 @@ func changed() -> void:
 	stop.visible = not travel.visible and not arena.visible
 	if arena.visible:
 		arena.begin()
+	# 货架和地图会在同一页面换内容，重绘前不能继续响应旧按钮。
+	interactive().areas.clear()
 	var next: String = "menu" if in_menu else run.s.phase
 	if saved_phase != next:
 		arrive = 1.0 if profile.data.motion else 0.0
-		interactive().areas.clear()
 		saved_phase = next
 	mixer.mix(profile.data,arena.visible,first if in_menu else run.s.world)
 	if not in_menu:
@@ -447,6 +448,7 @@ func command(key: String) -> void:
 		"prev","next":
 			if modal()=="history": overlay.book_page = maxi(0,overlay.book_page+(1 if action=="next" else -1))
 			else: page = maxi(0,page + (1 if action=="next" else -1))
+			interactive().areas.clear()
 			edit_at = -1
 			hover = ""
 		"choose","point","pin":

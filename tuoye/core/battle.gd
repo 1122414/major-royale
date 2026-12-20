@@ -37,7 +37,7 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 	# 奇遇的补给只作用于这场的首轮。旅程在结算时清空，战斗重载不会吞掉奖励。
 	var boon: Dictionary = player.get("boon",{})
 	s.energy += boon.get("energy",0)
-	s.armor += boon.get("armor",0)
+	_block(boon.get("armor",0))
 	_draw(boon.get("draw",0))
 
 
@@ -525,9 +525,10 @@ func tick(delta: float, direction: Vector2) -> void:
 		for foe in victims:
 			if not active(): return
 			_hit(foe,(6 if has("jade_eye") else 4) + (4 if has("arrow") else 0),1,"auto")
-	# 反伤和召唤会改变队列。新成员没有本轮意图。
+	# 新召唤物下轮行动。飞针也可能在同一帧击杀队列里尚未出手的敌人。
 	for foe in s.foes.duplicate():
 		if not active(): return
+		if foe.hp <= 0: continue
 		var move: Dictionary = foe.intent
 		if move.is_empty() or move.done:
 			continue

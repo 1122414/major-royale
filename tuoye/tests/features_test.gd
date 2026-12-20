@@ -102,7 +102,44 @@ func _rumors() -> void:
 	check(seen.size()==18,"十八种独立传闻")
 
 
+func _click_now(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.position = pos
+	event.pressed = true
+	root.push_input(event,true)
+	event.pressed = false
+	root.push_input(event,true)
+
+
+func _queued_inputs() -> void:
+	await _reach(0,"shop")
+	await _travel_to("shop")
+	var s := g.run.s
+	s.gold = 120
+	var original: Array = s.deck.duplicate()
+	var shown: String = s.shop.cards[0]
+	var pay: Vector2 = g.stop.areas["pay/0"].get_center()
+	_click_now(g.stop.areas.refresh.get_center())
+	var next: String = s.shop.cards[0]
+	var cost: int = s.shop.costs[0]
+	_click_now(pay)
+	await frames()
+	check(shown!=next and s.shop.cards[0]==next and s.gold==115 and s.deck==original,"货架重绘前不能从旧按钮买下未展示的新牌")
+	await press("pay/0")
+	check(s.deck==original+[next] and s.gold==115-cost,"新货架显示后只买一张、扣一次钱")
+	s.deck.append_array(["guard","guard","guard","guard"])
+	await press("deck")
+	for i in 6: _click_now(Vector2(600,300),MOUSE_BUTTON_WHEEL_DOWN)
+	await frames()
+	check(g.page==1 and not g.overlay.areas.has("next"),"连续滚动不会超过牌组末页")
+	await press("prev")
+	check(g.page==0 and not g.overlay.areas.has("prev"),"从第二页点一次就能回到首页")
+	await press("back")
+
+
 func _markets() -> void:
+	await _queued_inputs()
 	await _reach(0,"shop")
 	await _travel_to("shop")
 	var s := g.run.s

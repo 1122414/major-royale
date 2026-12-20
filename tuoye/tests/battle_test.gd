@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_test_shock()
 	_test_no_cards()
 	_test_call()
+	_test_simultaneous_attacks()
 	_test_catalog()
 	_test_attacks()
 	_test_cycle()
@@ -536,6 +537,29 @@ func _test_call() -> void:
 	check(b.target().intent.get("cancelled",false),"主动打断")
 
 
+func _test_simultaneous_attacks() -> void:
+	# 232 号战斗第三轮，班主与雏鸦在同一个物理帧出招。普攻后雏鸦正好剩 8 血。
+	for with_fei in [true,false]:
+		var b := game("duo",["mask"],[],["fei"] if with_fei else [],"boss",232)
+		for i in 2:
+			b.toggle()
+			advance(b,240)
+		check(b.play(b.s.hand.find("guard")),"第三轮打出护身")
+		b.select(1)
+		b.toggle()
+		var frame := ceili(b.target().intent.time*60)
+		advance(b,frame-1)
+		check(ceili(b.foe_at(0).intent.time*60)==frame and b.target().hp==8,"首领与雏鸦同帧命中")
+		var avoided: int = b.s.avoided
+		b.events.clear()
+		check(b.dodge(Vector2.UP),"迎击时发动闪避")
+		advance(b,1)
+		var actions := b.events.filter(func(e): return e.kind=="action")
+		var expected := 1 if with_fei else 2
+		check(b.foe_at(1).is_empty()==with_fei and b.foe_at(0).intent.name=="变脸","飞针击杀雏鸦，班主照常追击")
+		check(actions.size()==expected and b.s.avoided==avoided+expected,"被飞针击杀的敌人不再出手，也不多记闪避")
+
+
 func _test_catalog() -> void:
 	for key in Book.CARDS:
 		for suffix in ["","+"]:
@@ -628,6 +652,16 @@ func _test_relics() -> void:
 	b._block(17)
 	b._block(21)
 	check(b.s.chime == 10 and b.s.armor == 38,"护甲可以继续增加，金钟舌每轮最多转十点")
+	for sample in [[7,3],[12,6],[24,10]]:
+		var player := {"hero":"duo","hp":84,"deck":Book.HEROES.duo.starter,"relics":["clapper"],
+			"friends":[],"boon":{"armor":sample[0]}}
+		b.start(player,["king"],"boss",1,77)
+		check(b.s.armor==sample[0] and b.s.chime==sample[1],"奇遇护甲触发金钟舌，奇数向下取整并遵守上限")
+		b._block(20)
+		check(b.s.chime==10,"开场补给和后续叠甲共用一轮转化上限")
+		player.relics = ["scarab"]
+		b.start(player,["king"],"boss",1,77)
+		check(b.s.armor==sample[0]+4 and b.s.chime==0,"未装备金钟舌只获得护甲")
 	b = game("fei",["crow","guard"],["fan","fang"])
 	b.target().armor = 5
 	b.s.hand = ["sweep"]

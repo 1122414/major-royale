@@ -8,6 +8,7 @@ var data := {"run":{}, "wins":[], "sound":true, "motion":true, "music":true, "be
 var web_storage: Variant = null
 var history: Array = []
 var last_closed: Dictionary = {}
+var _from_backup := false
 
 
 func read() -> void:
@@ -17,7 +18,9 @@ func read() -> void:
 	if web_storage != null:
 		for value in [web_storage.current,web_storage.previous]:
 			if value is String and value.length()>0 and value.length()<524288:
-				if _load_data(Marshalls.base64_to_variant(value,false)): return
+				if _load_data(Marshalls.base64_to_variant(value,false)):
+					_from_backup = value != web_storage.current
+					return
 		return
 	for file_name in [path, path + ".previous"]:
 		if not FileAccess.file_exists(file_name): continue
@@ -29,7 +32,9 @@ func read() -> void:
 		file.seek(0)
 		var state = file.get_var(false)
 		file.close()
-		if _load_data(state): return
+		if _load_data(state):
+			_from_backup = file_name != path
+			return
 
 
 func _load_data(state: Variant) -> bool:
@@ -88,7 +93,9 @@ func store(run: Journey = null) -> bool:
 	if path.is_empty(): return true
 	if web_storage != null:
 		var encoded := Marshalls.variant_to_base64(data,false)
-		return encoded.length()<524288 and web_storage.write(encoded)
+		if encoded.length()>=524288 or not web_storage.write(encoded,_from_backup): return false
+		_from_backup = false
+		return true
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if file == null: return false
 	file.store_var(data,false)
@@ -96,6 +103,9 @@ func store(run: Journey = null) -> bool:
 	var ok := file.get_error() == OK
 	file.close()
 	if not ok: return false
-	if FileAccess.file_exists(path):
+	# 从备份恢复后的首次写入只替换损坏的主档，成功后再恢复正常轮换。
+	if not _from_backup and FileAccess.file_exists(path):
 		if DirAccess.rename_absolute(path,path + ".previous") != OK: return false
-	return DirAccess.rename_absolute(path + ".new",path) == OK
+	if DirAccess.rename_absolute(path + ".new",path) != OK: return false
+	_from_backup = false
+	return true

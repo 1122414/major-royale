@@ -81,6 +81,25 @@ func _initialize() -> void:
 	backed.path = save.path
 	backed.read()
 	check(backed.data.run==j.s,"主档截断时自动读取上一份")
+	backed.data.music = false
+	check(backed.store(),"恢复后首次写入新的主档")
+	var restored := Profile.new()
+	restored.path = save.path
+	restored.read()
+	check(restored.data.run==j.s and not restored.data.music,"首次写入会生效")
+	broken = FileAccess.open(save.path,FileAccess.WRITE)
+	broken.store_32(100)
+	broken.close()
+	var twice := Profile.new()
+	twice.path = save.path
+	twice.read()
+	check(twice.data.run==j.s and twice.data.music,"连续两次主档损坏仍能回到原先的可用备份")
+	twice.data.slow = true
+	check(twice.store() and twice.store(),"恢复后继续保存")
+	var previous := Profile.new()
+	previous.path = save.path+".previous"
+	previous.read()
+	check(previous.data.run==j.s and previous.data.slow,"主档修复后正常轮换备份")
 	check(j.leave() and j.choices().size() == 1 and j.choices()[0].id == "forge","市集错过戏台")
 	check(j.travel(0) and j.edit(0) and j.s.deck[0] == "needle+" and not j.edit(1),"强化一次")
 	for suffix in ["",".previous"]:

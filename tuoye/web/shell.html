@@ -103,9 +103,9 @@
         let queue = Promise.resolve()
         window.tuoyeProgress = {
           current: save.current || "", previous: save.previous || "",
-          write(current) {
+          write(current, fromBackup = false) {
             if (current === this.current) return true
-            const previous = this.current
+            const previous = fromBackup ? this.previous : this.current
             this.previous = previous
             this.current = current
             queue = queue.then(() => ref.set({current, previous})).catch(() => {
