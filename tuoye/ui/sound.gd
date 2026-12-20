@@ -10,6 +10,9 @@ const MUSIC := [
 ]
 const FADE_SECONDS := 1.15
 var world := -1
+var playing_world := -1
+var requests := {}
+var downloaded := {}
 var current := 0
 var blend := 1.0
 var volume := -22.5
@@ -54,16 +57,52 @@ func mix(options: Dictionary, battle: bool, next_world: int) -> void:
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Effects"),not enabled)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not music_on)
 	volume = -20.5 if battle else -22.5
-	if world == next_world: return
 	world = next_world
+	if playing_world == world: return
+	var path := "res://music/%s.ogg" % MUSIC[world][0]
+	if ResourceLoader.exists(path):
+		_switch_to(world,load(path) as AudioStreamOggVorbis)
+	elif world in downloaded:
+		_switch_to(world,downloaded[world])
+	else:
+		prepare(world)
+
+
+# 网页首包只含两首首幕曲。到达首领时预取下一幕的两条航线，静音时不请求。
+func prepare(index: int) -> void:
+	if not OS.has_feature("web") or not music_on or index<2 or index>=MUSIC.size(): return
+	if index in requests or index in downloaded: return
+	var client := HTTPRequest.new()
+	client.timeout = 45
+	client.body_size_limit = 5*1024*1024
+	add_child(client)
+	requests[index] = client
+	client.request_completed.connect(_received.bind(index),CONNECT_ONE_SHOT)
+	var base: String = JavaScriptBridge.get_interface("document").baseURI
+	var url := base.split("#")[0].split("?")[0].get_base_dir().path_join("music_"+MUSIC[index][0]+".ogg")
+	if client.request(url) != OK: _received(HTTPRequest.RESULT_CANT_CONNECT,0,[],PackedByteArray(),index)
+
+
+func _received(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray, index: int) -> void:
+	if index in requests:
+		requests[index].queue_free()
+		requests.erase(index)
+	if result!=HTTPRequest.RESULT_SUCCESS or status!=200 or body.slice(0,4).get_string_from_ascii()!="OggS": return
+	var stream := AudioStreamOggVorbis.load_from_buffer(body)
+	if stream == null: return
+	downloaded[index] = stream
+	if index==world and music_on and playing_world!=index: _switch_to(index,stream)
+
+
+func _switch_to(index: int, stream: AudioStreamOggVorbis) -> void:
+	playing_world = index
 	current = 1-current
 	var player := tracks[current]
 	player.stop()
-	var stream := load("res://music/%s.ogg" % MUSIC[world][0]) as AudioStreamOggVorbis
 	stream.loop = true
 	player.stream = stream
 	player.volume_db = -60.0
-	player.set_meta("lufs",MUSIC[world][2])
+	player.set_meta("lufs",MUSIC[index][2])
 	player.play()
 	blend = 0.0
 
@@ -104,6 +143,11 @@ func _process(delta: float) -> void:
 func silence() -> void:
 	set_process(false)
 	enabled = false
+	for request in requests.values():
+		request.cancel_request()
+		request.queue_free()
+	requests.clear()
+	downloaded.clear()
 	var ending: Array[WeakRef] = []
 	for player in tracks + pool:
 		if player.stream != null: ending.append(weakref(player.stream))

@@ -65,7 +65,9 @@ func _credits() -> void:
 		var world: String = Journey.PLACES[Journey.WORLDS[i]][0]
 		txt("%02d     %s" % [i+1,world],495,y,23,tint,205,LEFT,active)
 		txt(g.mixer.MUSIC[i][1],754,y,23,tint,240)
-		if active: txt("当前",995,y,21,MINT,120,END)
+		if active:
+			var state := "当前" if g.mixer.playing_world==i else ("加载中" if i in g.mixer.requests else "未播放")
+			txt(state,995,y,21,MINT,120,END)
 		draw_line(Vector2(490,y+42),Vector2(1110,y+42),Color("a6cbd52b"))
 	txt("原曲循环版   ·   CC BY 4.0",450,609,21,MILK,700,MID)
 	txt("https://creativecommons.org/licenses/by/4.0/",450,648,19,SILVER,700,MID)

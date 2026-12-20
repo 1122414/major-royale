@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="驮夜行"
 config/description="在巨兽背上穿过长夜。走位，出牌，敲响黎明。"
-config/version="0.1.0"
+config/version="0.2.0"
 config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")

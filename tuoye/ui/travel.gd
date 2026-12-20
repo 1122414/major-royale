@@ -73,6 +73,7 @@ func _title() -> void:
 		btn("new","新旅程",Rect2(326,800,125,55))
 		btn("help","说明",Rect2(465,800,94,55),"bare")
 	btn("pause","设置",Rect2(1471,30,91,50))
+	txt("v"+str(ProjectSettings.get_setting("application/config/version")),1397,843,18,SILVER,158,END,true,3)
 
 
 func route_points(key: String) -> PackedVector2Array:

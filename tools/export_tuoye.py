@@ -49,7 +49,13 @@ def web() -> None:
     with tempfile.TemporaryDirectory(prefix="tuoye-web-") as temporary:
         source = Path(temporary) / "tuoye"
         shutil.copytree(PROJECT, source, ignore=shutil.ignore_patterns(
-            ".godot", "*.uid", "*.import", ".DS_Store", "tests"))
+            ".godot", "*.uid", "*.import", ".DS_Store", "tests", "music"))
+        # 浏览器先加载两张初始地图的曲目，后四首随旅程从同一站点取得。
+        (source / "music").mkdir()
+        for track in (PROJECT / "music").glob("*.ogg"):
+            location = (source / "music" / track.name if track.stem in ("chinatown", "ohayashi2")
+                        else target / ("music_" + track.name))
+            shutil.copyfile(track, location)
         # 只改变浏览器副本的导入质量。保留原图、桌面版的完整字体和项目缓存。
         settings = source / "project.godot"
         settings.write_text(settings.read_text().replace(

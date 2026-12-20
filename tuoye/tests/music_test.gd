@@ -49,6 +49,20 @@ func _listen() -> void:
 	mixer.mix(options,false,1)
 	mixer._process(2.0)
 	check(mixer.tracks[mixer.current].stream.resource_path == paths[1],"快速切换保留最后选择")
+	options.music = true
+	mixer.mix(options,true,1)
+	mixer._received(HTTPRequest.RESULT_SUCCESS,404,[],PackedByteArray(),3)
+	check(mixer.downloaded.is_empty() and mixer.playing_world==1,"错误响应不替换当前曲目")
+	mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],"html".to_ascii_buffer(),3)
+	check(mixer.downloaded.is_empty(),"错误内容不喂给音频解码器")
+	for index in range(2,6):
+		var body := FileAccess.get_file_as_bytes(paths[index])
+		mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],body,index)
+		check(mixer.playing_world==1 and mixer.downloaded[index].get_length()>30,"预取不打断当前曲目")
+		mixer.world = index
+		mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],body,index)
+		check(mixer.playing_world==index and mixer.tracks[mixer.current].stream.loop,"选择后续地图开始循环")
+		mixer.mix(options,false,1)
 	await mixer.silence()
 	for player in mixer.tracks + mixer.pool:
 		check(not player.playing and player.stream == null,"退出释放混音流")

@@ -168,7 +168,12 @@ func changed() -> void:
 		interactive().areas.clear()
 		saved_phase = next
 	mixer.mix(profile.data,arena.visible,first if in_menu else run.s.world)
-	if not in_menu: _store()
+	if not in_menu:
+		if run.s.act<2 and run.s.phase in ["map","battle","passage"] and run.s.step>=Journey.STOPS-1:
+			var next_world: int = (run.s.act+1)*2
+			mixer.prepare(next_world)
+			mixer.prepare(next_world+1)
+		_store()
 
 
 func finish_fight() -> void:
