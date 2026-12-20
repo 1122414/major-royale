@@ -27,4 +27,16 @@ SOFTWARE.
 完整的 SIL Open Font License 1.1 及版权声明见 fonts/OFL.txt。
 网页构建仅在导出副本内裁取所需字形。桌面包使用仓库原字体。
 
-本项目使用为此游戏生成的原创美术和程序合成音频。
+本项目使用为此游戏生成的原创美术和程序合成音效。
+
+音乐由 PeriTune 创作并发布。使用作者提供的 Ogg Vorbis 循环版，音频文件未改动。
+游戏在播放时平衡响度并在切换地点时淡入淡出。
+许可 CC BY 4.0    https://creativecommons.org/licenses/by/4.0/
+作者网站          https://peritune.com/
+作品与原始发布页
+鹿背夜市    Chinatown       https://peritune.com/blog/2017/06/22/chinatown/
+百足长街    Ohayashi2A      https://peritune.com/blog/2020/09/13/ohayashi2/
+龟甲王庭    Wuxia           https://peritune.com/blog/2018/06/24/wuxia/
+鲸腹灯都    Shenxian        https://peritune.com/blog/2020/06/05/shenxian/
+蛇骨黑市    Amenoshita2     https://peritune.com/blog/2016/10/13/amenoshita2/
+梦蝶花园    Ametsuchi       https://peritune.com/blog/2018/10/01/ametsuchi/

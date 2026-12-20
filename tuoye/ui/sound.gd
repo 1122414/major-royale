@@ -1,9 +1,21 @@
 extends Node
-## 两条等长音轨从同一时刻循环。战斗时混入鼓声，重击时让音乐短暂退后。
+## 顺序与 Journey.WORLDS 一致。按原始循环版的整体响度（LUFS）补偿地图之间的音量差。
+const MUSIC := [
+	["chinatown","Chinatown",-7.8],
+	["ohayashi2","Ohayashi2A",-12.4],
+	["wuxia","Wuxia",-7.1],
+	["shenxian","Shenxian",-7.1],
+	["amenoshita2","Amenoshita2",-8.8],
+	["ametsuchi","Ametsuchi",-8.9],
+]
+const FADE_SECONDS := 1.15
+var world := -1
+var current := 0
+var blend := 1.0
+var volume := -22.5
 var tracks: Array[AudioStreamPlayer] = []
 var pool: Array[AudioStreamPlayer] = []
 var samples := {}
-var percussion := -60.0
 var damp := 0.0
 var music_on := true
 var enabled := true
@@ -21,16 +33,11 @@ func _ready() -> void:
 		var limiter := AudioEffectLimiter.new()
 		limiter.ceiling_db = -1.0
 		AudioServer.add_bus_effect(0,limiter)
-	for name_id in ["night","roads"]:
-		var stream := load("res://sound/%s.wav" % name_id) as AudioStreamWAV
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_begin = 0
-		stream.loop_end = roundi(stream.get_length()*stream.mix_rate)
+	for i in 2:
 		var player := _player("Music")
-		player.stream = stream
+		player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		player.volume_db = -60.0
 		tracks.append(player)
-	for player in tracks: player.play()
 	for i in 10: pool.append(_player("Effects"))
 
 
@@ -41,12 +48,24 @@ func _player(bus: String) -> AudioStreamPlayer:
 	return player
 
 
-func mix(options: Dictionary, battle: bool) -> void:
+func mix(options: Dictionary, battle: bool, next_world: int) -> void:
 	enabled = options.sound
 	music_on = options.music
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Effects"),not enabled)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not music_on)
-	percussion = -7.0 if battle else -55.0
+	volume = -20.5 if battle else -22.5
+	if world == next_world: return
+	world = next_world
+	current = 1-current
+	var player := tracks[current]
+	player.stop()
+	var stream := load("res://music/%s.ogg" % MUSIC[world][0]) as AudioStreamOggVorbis
+	stream.loop = true
+	player.stream = stream
+	player.volume_db = -60.0
+	player.set_meta("lufs",MUSIC[world][2])
+	player.play()
+	blend = 0.0
 
 
 func cue(id: String) -> void:
@@ -68,9 +87,18 @@ func cue(id: String) -> void:
 
 func _process(delta: float) -> void:
 	damp = maxf(0.0,damp - delta)
+	blend = minf(1.0,blend + delta / FADE_SECONDS)
 	for i in tracks.size():
-		var target := (-5.5 if i == 0 else percussion) - 5.0*damp/0.44
-		tracks[i].volume_db = move_toward(tracks[i].volume_db,target,delta*52)
+		var player := tracks[i]
+		if player.stream == null: continue
+		if i != current and blend >= 1.0:
+			player.stop()
+			player.stream = null
+			continue
+		var weight := sin(blend*PI/2) if i == current else cos(blend*PI/2)
+		var base_db: float = volume - player.get_meta("lufs")
+		var target := base_db + linear_to_db(maxf(0.001,weight)) - 5.0*damp/0.44
+		player.volume_db = move_toward(player.volume_db,target,delta*120.0)
 
 
 func silence() -> void:

@@ -167,7 +167,7 @@ func changed() -> void:
 		arrive = 1.0 if profile.data.motion else 0.0
 		interactive().areas.clear()
 		saved_phase = next
-	mixer.mix(profile.data,arena.visible)
+	mixer.mix(profile.data,arena.visible,first if in_menu else run.s.world)
 	if not in_menu: _store()
 
 
@@ -333,7 +333,9 @@ func command(key: String) -> void:
 			alt = false
 			arrive = 0.6 if profile.data.motion else 0.0
 		"alt": alt = not alt
-		"first": first = 1-first
+		"first":
+			first = 1-first
+			mixer.mix(profile.data,false,first)
 		"again":
 			lead = Ink.LEADS.find(s.hero)
 			first = s.past.front() if not s.past.is_empty() else s.world
@@ -352,7 +354,7 @@ func command(key: String) -> void:
 		"yes":
 			if modal()=="confirm": _new_game()
 			elif modal()=="skip_edit" and run.leave(): changed()
-		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route": push(action)
+		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route","credits": push(action)
 		"back": back()
 		"gear":
 			pending = s.relics[i]
@@ -362,7 +364,7 @@ func command(key: String) -> void:
 			shutdown()
 		"toggle":
 			profile.data[arg] = not profile.data[arg]
-			mixer.mix(profile.data,is_fighting())
+			mixer.mix(profile.data,is_fighting(),first if in_menu else run.s.world)
 			_store()
 		"full":
 			get_window().mode = Window.MODE_FULLSCREEN if get_window().mode != Window.MODE_FULLSCREEN else Window.MODE_WINDOWED

@@ -9,6 +9,7 @@ func paint() -> void:
 			"status": _status()
 			"route": _route()
 			"pause": _settings()
+			"credits": _credits()
 			"replace": _replace()
 			"confirm","skip_edit": _confirm(mode)
 			"gear": _gear()
@@ -47,7 +48,26 @@ func _settings() -> void:
 		else:
 			btn("full","切换全屏",Rect2(805,587,225,57))
 		txt("单轮最高伤害   %d     ·     已通关旅人   %d / 3" % [g.profile.data.best,g.profile.data.wins.size()],550,660,20,SILVER,500,MID)
-	btn("back","返 回    〉",Rect2(673,714,255,66),"gold",true,25)
+	btn("credits","曲目与授权",Rect2(564,714,206,62),"ink",true,21)
+	btn("back","返 回    〉",Rect2(791,714,239,62),"gold",true,25)
+
+
+func _credits() -> void:
+	plaque(Rect2(395,86,810,728),Color("0b1625fc"),GOLD,18)
+	txt("随 行 曲 目",445,135,38,HONEY,710,MID,true)
+	txt("作曲    PeriTune    /    peritune.com",455,197,22,MILK,690,MID)
+	for i in Journey.WORLDS.size():
+		var y := 261 + i*55
+		var active: bool = g.mixer.world == i
+		var tint := MINT if active else SILVER
+		var world: String = Journey.PLACES[Journey.WORLDS[i]][0]
+		txt("%02d     %s" % [i+1,world],495,y,23,tint,205,LEFT,active)
+		txt(g.mixer.MUSIC[i][1],754,y,23,tint,240)
+		if active: txt("当前",995,y,21,MINT,120,END)
+		draw_line(Vector2(490,y+42),Vector2(1110,y+42),Color("a6cbd52b"))
+	txt("原曲循环版   ·   CC BY 4.0",450,609,21,MILK,700,MID)
+	txt("https://creativecommons.org/licenses/by/4.0/",450,648,19,SILVER,700,MID)
+	btn("back","返回设置",Rect2(673,711,255,61),"gold",true,23)
 
 
 func _help() -> void:
