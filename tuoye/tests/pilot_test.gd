@@ -101,22 +101,27 @@ func _play(j: Journey, variant: int) -> void:
 	failures += 1
 
 
+static func best_card(b: Battle) -> int:
+	var which := -1
+	var value := -1.0
+	for k in b.s.hand.size():
+		var p := b.preview(k)
+		if not p.reason.is_empty(): continue
+		var score: float = p.damage + p.armor * 0.47 + p.drawn * 7 + (p.energy-b.s.energy)*7
+		score += (p.chime-b.s.chime)*0.62 + (p.lamps-b.s.lamps)*4.2
+		score += (p.lines-b.target().lines)*1.1 + (20 if p.dead else 0)
+		if score > value:
+			which = k
+			value = score
+	return which
+
+
 func _fight(b: Battle) -> void:
 	for turn in 40:
 		if not b.active(): return
 		for card in 70:
 			if not b.active(): return
-			var which := -1
-			var value := -1.0
-			for k in b.s.hand.size():
-				var p := b.preview(k)
-				if not p.reason.is_empty(): continue
-				var score: float = p.damage + p.armor * 0.47 + p.drawn * 7 + (p.energy-b.s.energy)*7
-				score += (p.chime-b.s.chime)*0.62 + (p.lamps-b.s.lamps)*4.2
-				score += (p.lines-b.target().lines)*1.1 + (20 if p.dead else 0)
-				if score > value:
-					which = k
-					value = score
+			var which := best_card(b)
 			if which == -1: break
 			if not b.play(which):
 				failures += 1
@@ -126,14 +131,14 @@ func _fight(b: Battle) -> void:
 		var dir := Vector2.ZERO
 		for step in 240:
 			if b.s.phase != "live": break
-			if period > 0 and step % period == 0: dir = _avoid(b)
+			if period > 0 and step % period == 0: dir = avoid(b)
 			b.tick(1.0/60,dir)
 		for event in b.events:
 			if event.kind == "hurt": enemy_hits += 1
 		b.events.clear()
 
 
-func _avoid(b: Battle) -> Vector2:
+static func avoid(b: Battle) -> Vector2:
 	var best := Vector2.ZERO
 	var lowest := 1e7
 	for d in [Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,

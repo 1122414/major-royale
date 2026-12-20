@@ -5,6 +5,7 @@ config_version=5
 config/name="驮夜行"
 config/description="在巨兽背上穿过长夜。走位，出牌，敲响黎明。"
 config/version="0.1.0"
+run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]
@@ -15,6 +16,11 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 window/vsync/vsync_mode=1
+
+[importer_defaults]
+texture={
+"mipmaps/generate": true
+}
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

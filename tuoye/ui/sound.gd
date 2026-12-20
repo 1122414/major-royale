@@ -1,0 +1,89 @@
+extends Node
+## 两条等长音轨从同一时刻循环。战斗时混入鼓声，重击时让音乐短暂退后。
+var tracks: Array[AudioStreamPlayer] = []
+var pool: Array[AudioStreamPlayer] = []
+var samples := {}
+var percussion := -60.0
+var damp := 0.0
+var music_on := true
+var enabled := true
+var pool_index := 0
+var rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	rng.randomize()
+	for bus in ["Music","Effects"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count-1,bus)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter := AudioEffectLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0,limiter)
+	for name_id in ["night","roads"]:
+		var stream := load("res://sound/%s.wav" % name_id) as AudioStreamWAV
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = roundi(stream.get_length()*stream.mix_rate)
+		var player := _player("Music")
+		player.stream = stream
+		player.volume_db = -60.0
+		tracks.append(player)
+	for player in tracks: player.play()
+	for i in 10: pool.append(_player("Effects"))
+
+
+func _player(bus: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	add_child(player)
+	player.bus = bus
+	return player
+
+
+func mix(options: Dictionary, battle: bool) -> void:
+	enabled = options.sound
+	music_on = options.music
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Effects"),not enabled)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not music_on)
+	percussion = -7.0 if battle else -55.0
+
+
+func cue(id: String) -> void:
+	if not enabled: return
+	if not samples.has(id): samples[id] = load("res://sound/%s.wav" % id)
+	if id in ["heavy","hurt","win","loss"]: damp = 0.44
+	for i in pool.size():
+		if not pool[pool_index].playing: break
+		pool_index = (pool_index+1)%pool.size()
+	var p := pool[pool_index]
+	if p.playing and id not in ["heavy","win","loss","hurt"]: return
+	pool_index = (pool_index+1)%pool.size()
+	if p.playing: p.stop()
+	p.stream = samples[id]
+	p.pitch_scale = 1.0 if id in ["open","win","loss"] else rng.randf_range(0.97,1.035)
+	p.volume_db = (-14.0 if id in ["play","ui"] else -7.5) + rng.randf_range(-1.0,0.3)
+	p.play()
+
+
+func _process(delta: float) -> void:
+	damp = maxf(0.0,damp - delta)
+	for i in tracks.size():
+		var target := (-5.5 if i == 0 else percussion) - 5.0*damp/0.44
+		tracks[i].volume_db = move_toward(tracks[i].volume_db,target,delta*52)
+
+
+func silence() -> void:
+	set_process(false)
+	enabled = false
+	var ending: Array[WeakRef] = []
+	for player in tracks + pool:
+		if player.stream != null: ending.append(weakref(player.stream))
+		player.stop()
+		player.stream = null
+	samples.clear()
+	# 音频线程先停止混音，主线程再释放资源。低帧率时这两步会跨好几帧。
+	var deadline := Time.get_ticks_msec()+800
+	while not ending.is_empty() and Time.get_ticks_msec()<deadline:
+		await get_tree().process_frame
+		ending = ending.filter(func(ref): return ref.get_ref()!=null)

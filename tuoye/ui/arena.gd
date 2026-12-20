@@ -1,0 +1,553 @@
+extends "res://ui/ink.gd"
+## 物理时钟由 Battle 推进。特效只读取已经结算的事件，不反向决定命中。
+const BASELINES := {
+	"fei":[474,438,456,429,426,450], "qing":[471,462,456,450,435,453],
+	"duo":[474,450,438,456,447,462]
+}
+var b: Battle
+var state: Dictionary
+var effects: Array = []
+var pose := 0
+var pose_left := 0.0
+var recoil := {}
+var strike := {}
+var walking := false
+var running_time := 0.0
+var last_pose := Vector2.ZERO
+var impulse := 0.0
+var focus_at := Vector2.ZERO
+var ending := 0.0
+var ending_max := 0.0
+var toast := ""
+var notice_left := 0.0
+var damage_total := 0
+var flash_left := 0.0
+var combo := ""
+var combo_time := 0.0
+var cut_in := false
+var preview := {}
+var preview_index := -1
+var look := 1.0
+
+
+func begin() -> void:
+	b = j.fight
+	state = b.s
+	effects.clear()
+	recoil.clear()
+	strike.clear()
+	ending = 0.0
+	impulse = 0.0
+	pose_left = 0.0
+	combo_time = 0.0
+	cut_in = false
+	walking = false
+	pose = 0
+	damage_total = 0
+	preview_index = -1
+	notice_left = 0.0
+	flash_left = 0.0
+	look = 1.0
+	consume()
+
+
+func _notify(label: String, duration := 1.05) -> void:
+	toast = label
+	notice_left = duration
+
+
+func _fx(kind: String, at_point: Vector2, value: Variant, color: Color, life: float, wait := 0.0, lane := 0) -> void:
+	effects.append({"type":kind,"point":at_point,"value":value,"color":color,"left":life+wait,"life":life,"lane":lane})
+
+
+func consume() -> void:
+	preview_index = -1
+	var repeats := 0
+	var recent := ""
+	var visual_lane := 0
+	for e in b.events:
+		match e.kind:
+			"card":
+				g.sound("play")
+				pose = 3 if e.attack else 5
+				pose_left = 0.27
+				recent = e.name
+				look = 1 if state.pos.x < b.target().get("pos",Vector2(1100,417)).x else -1
+			"repeat":
+				repeats += 1
+			"return":
+				_notify("取回「%s」" % e.value)
+			"stop":
+				_fx("text",e.pos-Vector2(0,78),"已打断",MINT,1.0,0.18)
+				g.sound("stop")
+			"round":
+				if e.value > 1:
+					g._clear_focus()
+					g.sound("round")
+					_notify("第 %d 轮    ·    时间暂停" % e.value)
+			"block":
+				_fx("ring",e.pos,0,MINT,0.45)
+				_fx("text",e.pos-Vector2(0,90),"护甲 +%d" % e.value,MINT,0.76)
+				g.sound("shield")
+			"hit":
+				recoil[e.slot] = 0.25
+				impulse = 0.21 if e.source == "attack" else 0.13
+				focus_at = e.pos-Vector2(0,99)
+				var color := Color(Book.HEROES[state.hero].color).lightened(0.16)
+				if e.source == "auto":
+					_notify("普攻   ·   %d" % e.value,0.67)
+					pose = 3
+					pose_left = 0.19
+				elif e.source == "counter":
+					_notify("反弹   ·   %d" % e.value)
+					color = HONEY
+				if e.lethal:
+					_fx("ghost",e.pos,e.id,Color.WHITE,0.39)
+				var count := mini(e.hits,5)
+				for i in count:
+					var delay := i*0.059 + minf(visual_lane*0.045,0.14)
+					var origin: Vector2 = state.pos-Vector2(0,96)
+					_fx("cut",focus_at,origin,color,0.27,delay,i)
+					var number: String = str(e.value) if e.hits <= 5 else "%d×%d" % [e.value,e.hits]
+					if e.hits <= 5 or i == 0:
+						var offset := Vector2((i-(count-1)*0.5)*44,16*sin(i*2.7)-i*12)
+						_fx("num",focus_at+offset,number,HONEY,0.79,delay,i)
+				visual_lane += 1
+				if visual_lane == 1: g.sound("heavy" if e.value*e.hits >= 28 or e.lethal else state.hero)
+			"end_card":
+				damage_total = e.value
+				combo = recent + ("  × %d" % (repeats+1) if repeats else "")
+				combo_time = 1.18
+			"miss":
+				_fx("text",e.pos-Vector2(0,89),"避开",MINT,0.54)
+			"action":
+				strike[e.slot] = 0.27
+				if not e.zone.is_empty(): _fx("zone",e.pos,e.zone,LILAC if e.id == "hook" else BRICK,0.19)
+				if e.id not in ["heal","call"]: g.sound("slash")
+			"hurt":
+				pose = 5
+				pose_left = 0.27
+				if e.value > 0:
+					_fx("num",e.pos-Vector2(0,123),"−"+str(e.value),BRICK,0.88)
+					flash_left = 0.24
+					g.sound("hurt")
+				else:
+					_fx("text",e.pos-Vector2(0,97),"格挡 %d" % e.blocked,MINT,0.72)
+					g.sound("shield")
+			"dodge":
+				g.sound("step")
+				if not e.success: _notify("失手    ·    仅滑出半程")
+			"hook": _notify("锁链打断闪避")
+			"heal": _fx("text",e.pos-Vector2(0,112),"+%d" % e.value,MINT,0.65)
+			"summon":
+				_fx("ring",e.pos,0,GOLD,0.46)
+				_notify("雏鸦到场    ·    下轮行动")
+				g.sound("round")
+			"follow":
+				_notify("追击    ·    " + e.value,0.72)
+	b.events.clear()
+	if not b.active() and ending <= 0:
+		cut_in = state.phase == "win" and (state.tier == "boss" or state.round_hit >= 100)
+		ending_max = (1.55 if cut_in else 0.81) if g.profile.data.motion else 0.4
+		ending = ending_max
+		g.sound("win" if state.phase == "win" else "loss")
+
+
+func advance(dt: float) -> void:
+	pose_left = maxf(0,pose_left-dt)
+	impulse = maxf(0,impulse-dt)
+	notice_left = maxf(0,notice_left-dt)
+	combo_time = maxf(0,combo_time-dt)
+	flash_left = maxf(0,flash_left-dt)
+	for entry in [recoil,strike]:
+		for id in entry.keys():
+			entry[id] -= dt
+			if entry[id] <= 0: entry.erase(id)
+	for i in range(effects.size()-1,-1,-1):
+		effects[i].left -= dt
+		if effects[i].left <= 0: effects.remove_at(i)
+	if walking: running_time += dt
+	if ending > 0:
+		ending -= dt
+		if ending <= 0: g.finish_fight()
+
+
+func move(dt: float, direction: Vector2) -> void:
+	last_pose = state.pos
+	b.tick(dt,direction)
+	walking = state.phase == "live" and not state.pos.is_equal_approx(last_pose)
+	if walking and absf(state.dir.x) > 0.1:
+		look = signf(state.dir.x)
+	if not b.events.is_empty(): consume()
+
+
+func paint() -> void:
+	if b == null: return
+	var motion: bool = g.profile.data.motion
+	var finishing: bool = ending > 0 and cut_in and motion
+	var hit := minf(impulse / 0.21,1.0) if motion else 0.0
+	var zoom := 1.0 + (0.035 * hit if state.phase != "live" else 0.0)
+	if finishing: zoom += 0.085 * smoothstep(0.0,0.48,ending_max-ending)
+	var offset := focus_at*(1-zoom)+Vector2(cos(impulse*140),sin(impulse*130))*hit*3
+	draw_set_transform(offset,0,Vector2.ONE*zoom)
+	picture("arena_"+Journey.WORLDS[s.world],Rect2(-13,-59,1626,915))
+	shade(Rect2(0,580,1600,340),Color("08122500"),INK)
+	if motion: fireflies(17,HONEY)
+	for e in state.foes: _warning(e)
+	for e in effects:
+		if e.type == "zone" and motion:
+			draw_colored_polygon(e.value,Color(e.color,0.55*e.left/e.life))
+	_actors()
+	if not finishing or ending_max-ending < 0.32: _show_effects()
+	# 受击判定点永远在最上方。近身时怪物、数字和区域颜色都不应挡住它。
+	draw_circle(state.pos,7.5,INK,true,-1,true)
+	draw_circle(state.pos,5,BRICK if state.stun>0 else MINT,true,-1,true)
+	if state.dash_left>0 and state.evading:
+		draw_circle(state.pos,11,HONEY,false,2,true)
+	draw_set_transform(Vector2.ZERO)
+	if flash_left > 0 and motion:
+		shade(Rect2(0,0,1600,180),Color(1,.12,.04,flash_left*1.45),Color(1,0,0,0))
+	if ending > 0:
+		_closing(finishing)
+		return
+	_hud()
+	_hand()
+
+
+func _warning(e: Dictionary) -> void:
+	var a: Dictionary = e.intent
+	var shape := Foes.zone(a)
+	if shape.is_empty(): return
+	var left: float = a.time - state.elapsed
+	var urgent := 1.0-clampf(left,0,1)
+	var locked: bool = not a.tracking or left <= a.lock
+	var tint := LILAC if a.id == "hook" else (GOLD if a.id == "call" else Color("ff5038"))
+	var color := Color(tint,0.19+urgent*0.23)
+	var boundary := PackedVector2Array()
+	for i in 60:
+		boundary.append(Foes.CENTER + Vector2.from_angle(i*TAU/60) * (Foes.BOUNDS+Vector2(38,22)))
+	var clipped_shapes := Geometry2D.intersect_polygons(boundary,shape)
+	for p in clipped_shapes:
+		if p.size() < 3: continue
+		draw_colored_polygon(p,color)
+		if locked: stroke(p,Color(tint,0.86),2.6+urgent*1.5)
+		else:
+			for i in p.size():
+				draw_dashed_line(p[i],p[(i+1)%p.size()],tint,2.1,8.0)
+	if a.id == "call":
+		emblem(a.aim,0.87,tint)
+		txt("援军",a.aim.x-44,a.aim.y+42,19,HONEY,88,MID,true,3)
+	elif a.tracking:
+		for v in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]:
+			draw_line(a.aim+v*9,a.aim+v*20,tint,3,true)
+
+
+func _actors() -> void:
+	var order: Array = state.foes.duplicate()
+	order.sort_custom(func(a,other): return a.pos.y < other.pos.y)
+	var drawn := false
+	for foe in order:
+		if not drawn and state.pos.y < foe.pos.y:
+			_player()
+			drawn = true
+		_enemy(foe)
+	if not drawn: _player()
+	for foe in order: _enemy_label(foe)
+
+
+func _ellipse(c: Vector2, w: float, h: float, color: Color, outline := false) -> void:
+	var pts := PackedVector2Array()
+	for i in 40: pts.append(c+Vector2.from_angle(i*TAU/40)*Vector2(w,h))
+	if outline: stroke(pts,color,2)
+	else: draw_colored_polygon(pts,color)
+
+
+func _enemy_size(foe: Dictionary) -> float:
+	if foe.boss: return 314.0 if foe.id == "crow" else 282.0
+	var h: float = [187,185,119,142,139,183][foe.art]
+	return h * lerpf(0.92,1.09,(foe.pos.y-290)/250.0)
+
+
+func _foe_sprite(id: String, p: Vector2, h: float, tint := Color.WHITE) -> void:
+	var idx: int = Foes.MONSTERS[id][2]
+	tile("bosses" if id in Foes.BOSSES else "foes",idx,3,2,Rect2(p.x-h*0.5,p.y-h*0.94,h,h),tint,0.7)
+
+
+func _enemy(foe: Dictionary) -> void:
+	var p: Vector2 = foe.pos
+	var h := _enemy_size(foe)
+	var active: bool = foe.slot == state.target
+	_ellipse(p,h*0.42,h*0.085,Color("120b1d92"))
+	if active:
+		_ellipse(p,h*0.49,h*0.135,Color("fcc674"),true)
+		_ellipse(p,h*0.44,h*0.11,Color("f5d16a8a"),true)
+		diamond(p+Vector2(-h*0.49,0),6,HONEY)
+	var sprite := p
+	if g.profile.data.motion:
+		var knock: float = recoil.get(foe.slot,0.0)
+		var lunge: float = strike.get(foe.slot,0.0)
+		var dir: Vector2 = (state.pos - p).normalized()
+		sprite += dir * (sin(PI*lunge/0.27)*46.0 - sin(PI*knock/0.25)*16.0)
+		if foe.id in ["lantern","chick","queen","singer"]:
+			sprite.y -= 7.0+5.2*sin(g.clock*3.2+foe.slot)
+	if foe.lines > 0:
+		for k in mini(foe.lines,5):
+			var y := p.y-h*0.22-k*8
+			draw_polyline(PackedVector2Array([state.pos-Vector2(0,88),Vector2(p.x-h*0.25,y),
+				Vector2(p.x+h*0.28,y-12)]),Color("ff3428be"),1.5,true)
+	var body := Rect2(p.x-h*0.44,p.y-h*0.91,h*0.88,h*0.96)
+	var tint := Color(1.65,1.42,1.36) if recoil.get(foe.slot,0)>0.15 else Color.WHITE
+	if state.pos.y < p.y and body.grow(28).has_point(state.pos): tint.a = 0.53
+	_foe_sprite(foe.id,sprite,h,tint)
+	area("foe/"+str(foe.slot),body)
+
+
+func _enemy_label(foe: Dictionary) -> void:
+	var id := "foe/"+str(foe.slot)
+	var p: Vector2 = foe.pos
+	var h := _enemy_size(foe)
+	var aim: Dictionary = foe.intent
+	var active: bool = foe.slot == state.target
+	var w := 275.0 if foe.boss else 196.0
+	var r := Rect2(p.x-w/2,maxf(85,p.y-h*.88-75),w,68)
+	r.position.x += [-8.0,-18.0,26.0,0.0,54.0][foe.slot]
+	if r.grow(13).has_point(state.pos):
+		r.position.y -= 82
+		draw_line(Vector2(p.x,r.end.y),p-Vector2(0,h*.82),Color("e0c49499"),2,true)
+	var tint := HONEY if active or hot(id) else SILVER
+	var intent_color := Color("ffb092")
+	if aim.is_empty() or aim.done: intent_color = SILVER
+	elif aim.id == "hook": intent_color = LILAC
+	elif aim.id in ["call","heal"]: intent_color = GOLD
+	plaque(r,Color("0a111ee9"),GOLD if active or hot(id) else Color("5d6172"),6,1.7)
+	txt(foe.name,r.position.x+9,r.position.y+3,20,tint,w-90,LEFT,true)
+	txt("%d / %d" % [foe.hp,foe.max_hp],r.end.x-92,r.position.y+5,18,MILK,82,END,true)
+	var bar := Rect2(r.position.x+8,r.position.y+31,w-16,5)
+	draw_rect(bar,Color("643034"))
+	bar.size.x *= float(foe.hp)/foe.max_hp
+	draw_rect(bar,Color("f86345"))
+	var caption := Foes.caption(aim)
+	if not aim.is_empty() and not aim.done:
+		if aim.has("follow"): caption += " 〉%s %d" % [aim.follow.name,aim.follow.damage]
+		elif aim.tracking and aim.time-state.elapsed > aim.lock: caption = "追踪 " + caption
+		txt("%.1f秒" % maxf(0,aim.time-state.elapsed),r.end.x-67,r.position.y+39,17,HONEY,57,END)
+	txt(caption,r.position.x+9,r.position.y+37,19,intent_color,w-73,LEFT,true)
+	if foe.lines > 0:
+		var stamp := Rect2(r.position.x-9,r.end.y+5,77,30)
+		plaque(stamp,Color("7f191af5"),Color("f6946c"),4)
+		center("%d 线" % foe.lines,stamp,19,MILK,true)
+	areas[id] = r.merge(areas[id])
+
+
+func _player() -> void:
+	var p: Vector2 = state.pos
+	var frame := 0
+	if state.dash_left > 0.0: frame = 4
+	elif state.stun > 0.0: frame = 5
+	elif pose_left > 0.0: frame = pose
+	elif walking:
+		frame = 1+int(running_time*8.5)%2
+	var h := 235.0 * lerpf(0.84,1.11,(p.y-200.0)/420.0)
+	if state.hero == "duo": h *= 1.08
+	var base_height: float = BASELINES[state.hero][frame]/512.0
+	var adjusted := p
+	if frame == 3 and g.profile.data.motion:
+		adjusted.x += 39*look*sin(PI*pose_left/0.27)
+	if frame in [1,2]: adjusted.y -= 4.0*absf(sin(running_time*26.7))
+	var rect := Rect2(adjusted.x-h*0.5,adjusted.y-h*base_height,h,h)
+	if look < 0:
+		rect.position.x += h
+		rect.size.x = -h
+	_ellipse(p,h*0.31,h*0.064,Color("0a0819a3"))
+	_ellipse(p,h*0.32,h*0.073,MINT if state.dash_left <= 0 or state.evading else BRICK,true)
+	if frame == 4 and g.profile.data.motion:
+		for i in [3,2,1]:
+			var trail := rect
+			trail.position -= state.dir*Foes.SCALE*25*i
+			tile("pose_"+state.hero,frame,3,2,trail,Color(0.54,0.96,1.0,0.32/i))
+	tile("pose_"+state.hero,frame,3,2,rect)
+	if state.armor > 0:
+		draw_arc(p-Vector2(0,h*.38),h*.47,-1.05,1.22,36,Color("7deeeac5"),3.6,true)
+	if state.lamps > 0:
+		for i in mini(state.lamps,7):
+			var a: float = i*TAU/mini(state.lamps,7)+g.clock*.83
+			var d := p+Vector2(96*cos(a),33*sin(a)-100)
+			draw_circle(d,14,Color("26f6ba44"))
+			diamond(d,7,MINT,1.5)
+			diamond(d,4,MILK,1.3)
+
+
+func _show_effects() -> void:
+	for e in effects:
+		if e.left > e.life: continue
+		var progress: float = 1.0-e.left/e.life
+		var alpha := 1.0 - smoothstep(0.45,1,progress)
+		var p: Vector2 = e.point
+		var c := Color(e.color,alpha)
+		match e.type:
+			"ring":
+				_ellipse(p,48+progress*84,12+progress*31,c,true)
+			"ghost":
+				var h := 292.0 if e.value in Foes.BOSSES else 166.0
+				_foe_sprite(e.value,p+Vector2(progress*30,progress*8),h,Color(1.7,0.95,0.53,1.0-progress))
+			"num","text":
+				var size_px := (44 if e.type == "num" else 25)
+				var fall := 85.0*(1.0-pow(1.0-progress,2))
+				txt(str(e.value),p.x-91,p.y-34-fall,size_px,c,182,MID,true,7)
+			"cut":
+				if not g.profile.data.motion: continue
+				var from: Vector2 = e.value
+				var d := Vector2.from_angle(0.83+e.lane*1.74)
+				var r := 40*(1.0-progress)
+				if state.hero == "duo":
+					draw_arc(p,119*progress,0,TAU,36,c,5*alpha+1,true)
+				else:
+					var now := from.lerp(p,minf(progress*4.5,1.0))
+					draw_line(from.lerp(now,progress),now,c,3.5,true)
+					draw_line(p-d*109,p+d*105,c,7.0*alpha+1,true)
+					draw_line(p-d*78,p+d*78,Color(MILK,alpha),2.8,true)
+				diamond(p,r*0.53,c,1.74)
+				diamond(p,r*0.3,Color(MILK,alpha),2.0)
+				for k in 9:
+					var v := Vector2.from_angle(k*2.4)
+					var at_pos := p+v*(12+progress*(68+k*7))
+					draw_line(at_pos,at_pos+v*(16*alpha+1),c,2.5,true)
+
+
+func _hud() -> void:
+	var live: bool = state.phase == "live"
+	var heading := "行动中" if live else "战术暂停"
+	band("第 %d 轮    ·    %s" % [state.round,heading],true)
+	btn("status","状态",Rect2(1127,24,85,48))
+	var bar := Rect2(613,66,374,6)
+	draw_rect(bar,Color("09111fea"))
+	var fill := bar
+	fill.size.x *= (Battle.ROUND_TIME-state.elapsed)/Battle.ROUND_TIME
+	draw_rect(fill,MINT if live else GOLD)
+	for foe in state.foes:
+		if foe.intent.is_empty() or foe.intent.done: continue
+		var x: float = bar.end.x - bar.size.x*foe.intent.time / Battle.ROUND_TIME
+		diamond(Vector2(x,bar.get_center().y),6,BRICK)
+	txt("%.1f 秒" % (Battle.ROUND_TIME-state.elapsed),1003,52,20,MILK,90,LEFT,true,3)
+	var status := "护甲  %d" % state.armor
+	if state.hero == "fei": status += "    缠线  %d" % b.target().lines
+	if state.hero == "qing": status += "    灯  %d" % state.lamps
+	if state.hero == "duo": status += "    钟鸣  %d" % state.chime
+	plaque(Rect2(39,114,266,43),Color("081320df"),Color("306f76"),6)
+	center(status,Rect2(39,114,266,43),21,MINT,true)
+	if notice_left > 0:
+		txt(toast,40,168,22,HONEY,365,LEFT,true,4)
+	elif state.foes.size() > 1 and not live:
+		txt("点击敌人或按 Tab 切换目标",40,168,20,MILK,316,LEFT,true,4)
+	if combo_time > 0:
+		var summary := combo
+		if damage_total > 0: summary += "    " + str(damage_total) + " 伤害"
+		txt(summary,39,218,30,GOLD,346,LEFT,true,5)
+	shade(Rect2(0,545,1600,240),Color("060b1600"),Color("060d1bf5"))
+	draw_rect(Rect2(0,785,1600,115),Color("060d1bfb"))
+	var energy := Vector2(116,740)
+	draw_circle(energy,60,Color("081222ec"))
+	draw_circle(energy,55,Color("372b2c"))
+	draw_circle(energy,57,GOLD,false,2.3,true)
+	draw_arc(energy,64,-2.9,0.1,36,Color("a57850"),1.3,true)
+	draw_arc(energy,64,0.23,3.13,36,Color("a57850"),1.3,true)
+	center(str(state.energy),Rect2(61,688,110,66),49,HONEY,true)
+	center("能 量",Rect2(61,751,110,32),18,GOLD,true)
+	for i in 3:
+		diamond(Vector2(92+24*i,818),7,GOLD if state.energy > i else Color("4a4c58"),1.15)
+	btn("draw","抽 %d" % state.deck.size(),Rect2(23,839,82,43),"bare",true,19)
+	btn("discard","弃 %d" % state.discard.size(),Rect2(120,839,82,43),"bare",true,19)
+	var control := "暂停出牌" if live else ("继续行动" if state.elapsed > 0.0 else "开始行动")
+	btn("playtime",control,Rect2(1368,690,205,68),"mint" if live else "gold",true,26)
+	center("右键  /  回车",Rect2(1360,759,216,36),20,MILK)
+	var dodge := "闪避已用完"
+	if state.dashes == 0: dodge = "闪避   2 次可用"
+	if state.dashes == 1: dodge = "再闪   " + ("稳定" if b.has("leaf") else "80% 成功")
+	if state.stun > 0: dodge = "锁链缠身"
+	elif state.cooldown > 0 and state.dashes == 1: dodge = "闪避冷却  %.1f 秒" % state.cooldown
+	center(dodge,Rect2(1350,802,234,38),21,MINT if state.dashes != 1 else GOLD,true)
+	var auto := "普攻已出手" if state.auto else ("普攻全体 6" if b.has("jade_eye") else "行动后普攻 4")
+	center(auto,Rect2(1352,842,230,35),18,SILVER)
+
+
+func _hand() -> void:
+	var count: int = state.hand.size()
+	var step := minf(201.0,1120.0/maxi(1,count))
+	var width := minf(190.0,step-9.0)
+	var offset := 789.0 - step*count*0.5
+	var hover := -1
+	for i in count:
+		var key := "card/"+str(i)
+		if hot(key):
+			hover = i
+			continue
+		var r := Rect2(offset+step*i,662,width,218)
+		card(state.hand[i],r,key,b.blocked_reason(i).is_empty(),false,i+1)
+	if hover >= 0:
+		var full := maxf(195.0,width+6)
+		var x := clampf(offset+step*hover-(full-width)*0.5,215,1347-full)
+		var r := Rect2(x,628,full,253)
+		card(state.hand[hover],r,"card/"+str(hover),b.blocked_reason(hover).is_empty(),true,hover+1)
+		if preview_index != hover:
+			preview = b.preview(hover)
+			preview_index = hover
+		_preview_line()
+	else:
+		if count == 0: center("本轮没有手牌，开始行动后换轮。",Rect2(375,722,850,90),26,SILVER)
+		var text := "数字 1–9 出牌    ·    行动中用 WASD 走位，空格闪避"
+		if state.phase == "live": text = "WASD 走位      空格闪避      右键随时暂停出牌"
+		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
+			if state.played == 0:
+				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。",
+					"qing":"试试先点灯，再出流萤。每盏灯让流萤多打一次。",
+					"duo":"试试先架锤，再盾击。护甲越高，盾击越重。"}[state.hero]
+				if state.hero == "fei" and state.target != 0:
+					text = "提铃鸦使会召唤增援。按 Tab 切回它，或先击败鸦卫。"
+			elif state.energy == 0 or (state.hero == "fei" and b.target().hp <= 4):
+				text = "按右键开始行动，WASD 走出红区。时间在行动时才流动。"
+		for enemy in state.foes:
+			if not enemy.intent.is_empty() and not enemy.intent.done and enemy.intent.id == "hook":
+				text = "紫色锁链会打断闪避，提前走出紫区，或用护甲抵挡。"
+		if state.pos.y < 593: txt(text,330,608,22,MILK,940,MID,true,4)
+
+
+func _preview_line() -> void:
+	var parts := PackedStringArray()
+	var danger: bool = not preview.reason.is_empty()
+	if danger:
+		parts.append(preview.reason)
+	else:
+		if preview.damage > 0: parts.append("预计 %d 伤害" % preview.damage)
+		if preview.dead: parts.append("击杀 " + b.target().name)
+		elif preview.lines != b.target().lines: parts.append("缠线 %d" % preview.lines)
+		if preview.lamps != state.lamps: parts.append("灯 %d" % preview.lamps)
+		if preview.chime != state.chime: parts.append("钟鸣 %d" % preview.chime)
+		if preview.armor > 0: parts.append("护甲 +%d" % preview.armor)
+		if not preview["return"].is_empty(): parts.append("取回 " + preview["return"])
+		elif preview.drawn > 0: parts.append("抽 %d 张" % preview.drawn)
+		if preview.echoes > 0: parts.append("额外打 %d 次" % preview.echoes)
+		parts.append("剩 %d 能量" % preview.energy)
+	var text := "   ·   ".join(parts)
+	var w := clampf(bold.get_string_size(text,LEFT,-1,23).x+60,285,935)
+	var y := 514 if state.pos.y >= 544 else 560
+	plaque(Rect2(800-w*.5,y,w,52),Color("081321f4"),BRICK if danger else GOLD,9)
+	center(text,Rect2(812-w*.5,y,w-24,52),23,BRICK if danger else HONEY,true)
+
+
+func _closing(special: bool) -> void:
+	var won: bool = state.phase == "win"
+	if special and ending_max - ending > 0.32:
+		shade(FULL,Color("09132850"),Color("030918e9"))
+		var h := 234.0
+		var sheet: String = "cards_" + state.hero
+		tile(sheet,10,3,4,Rect2(15,274,563,h),Color.WHITE,7)
+		shade(Rect2(358,274,255,h),Color("07102100"),INK,true)
+		draw_rect(Rect2(596,274,1020,h),INK)
+		for y in [273,508]:
+			draw_line(Vector2(0,y),Vector2(1600,y),GOLD,3)
+		txt("一 击 终 幕",675,306,53,HONEY,650,LEFT,true)
+		txt("本轮  %d  伤害" % state.round_hit,680,400,38,MILK,743,LEFT,true)
+		emblem(Vector2(1453,387),3.1,GOLD)
+	elif not special:
+		txt("战 斗 胜 利" if won else "灯 火 熄 灭",300,527,61,HONEY if won else BRICK,1000,MID,true,7)
+	txt("点击跳过",1311,820,21,MILK,235,END,false,3)

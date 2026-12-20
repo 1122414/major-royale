@@ -5,7 +5,7 @@ const HEROES := {
 	"fei": {
 		"name": "绯", "title": "穿针剑士", "hp": 72, "color": "f45645", "weapon": "赤梭针",
 		"voice": "别眨眼。线头在我手上。",
-		"rule": "穿针缠线，收线引爆。拆线还能回能、拿回攻击牌。",
+		"rule": "用穿针给敌人缠线，再用收线引爆。\n拆线可以恢复能量，取回上一张攻击牌。",
 		"style": "连击   /   爆发", "gift": "飞针", "effect": "每轮首次闪避成功，对目标造成 8 伤害。",
 		"starter": ["needle","needle","cut","unwind","sweep","sew","guard","guard","step","read"],
 		"pool": ["needle","cut","unwind","sweep","sew","seam","stitch","ribbon","tangle","bobbin"],
@@ -14,7 +14,7 @@ const HEROES := {
 	"qing": {
 		"name": "青檀", "title": "提灯师", "hp": 66, "color": "37d9c8", "weapon": "梦蝶灯",
 		"voice": "长夜里，每只飞蛾都认得路。",
-		"rule": "点灯让流萤多次命中。灯会留在场上，直到你让它们一起爆开。",
+		"rule": "每点一盏灯，流萤就能多打一次。\n灯可以留到下一轮，也可以一次引爆。",
 		"style": "蓄灯   /   回响", "gift": "借灯", "effect": "每战首张 1 费攻击牌免费再打一次。",
 		"starter": ["light","light","spark","spark","burst","swarm","guard","veil","step","read"],
 		"pool": ["light","spark","burst","swarm","veil","echo","wick","night","moth","prism"],
@@ -23,7 +23,7 @@ const HEROES := {
 	"duo": {
 		"name": "老铎", "title": "铸钟匠", "hp": 84, "color": "ffb23c", "weapon": "破晓锤",
 		"voice": "这钟，我来敲个响的。",
-		"rule": "每挡住 1 点伤害就存 1 点钟鸣。用盾击主动进攻，或敲钟反击。",
+		"rule": "每挡住 1 点伤害，就存 1 点钟鸣。\n用护甲强化盾击，或用震钟释放钟鸣。",
 		"style": "格挡   /   反震", "gift": "铸甲", "effect": "每轮首次完全挡下攻击，向攻击者反弹等量伤害。",
 		"starter": ["brace","brace","slam","slam","chime","clang","guard","parry","step","read"],
 		"pool": ["brace","slam","chime","clang","parry","toll","forge","quake","anvil","temper"],
@@ -59,7 +59,7 @@ const CARDS := {
 	"chime": ["震钟","攻",1,1,"10 伤害，耗尽钟鸣\n每点再加 2 伤害","14 伤害，耗尽钟鸣\n每点再加 3 伤害",22],
 	"clang": ["撞铃","攻",1,1,"全体 8 伤害\n得 5 护甲","全体 11 伤害\n得 8 护甲",23],
 	"parry": ["还手","技",1,1,"得 10 护甲\n本轮反弹所挡伤害","得 15 护甲\n本轮反弹所挡伤害",24],
-	"toll": ["共鸣","技",0,0,"存入等量护甲的钟鸣\n本场移除","护甲转存双倍钟鸣\n本场移除",25],
+	"toll": ["共鸣","技",0,0,"按护甲值存钟鸣\n保留护甲，本场移除","存护甲值两倍钟鸣\n保留护甲，本场移除",25],
 	"forge": ["留火","技",1,0,"本轮剩余护甲\n保留到下一轮","本轮剩余护甲\n保留到下一轮",26],
 	"quake": ["地动","攻",2,2,"全体 12 伤害\n加上当前钟鸣值","全体 18 伤害\n加上当前钟鸣值",27],
 	"anvil": ["砧火","攻",0,0,"6 伤害\n存 3 钟鸣","9 伤害\n存 5 钟鸣",28],

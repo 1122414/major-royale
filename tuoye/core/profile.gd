@@ -3,7 +3,7 @@ extends RefCounted
 const Journey := preload("res://core/journey.gd")
 const Book := preload("res://core/catalog.gd")
 var path := "user://tuoye.save"
-var data := {"run":{}, "wins":[], "sound":true, "motion":true, "music":true, "best":0, "lessons":false}
+var data := {"run":{}, "wins":[], "sound":true, "motion":true, "music":true, "best":0, "slow":false}
 
 
 func read() -> void:
