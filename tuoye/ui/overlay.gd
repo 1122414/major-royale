@@ -168,7 +168,8 @@ func _status() -> void:
 	var buffs := PackedStringArray()
 	for info in g.arena.marks(j.fight):
 		buffs.append("%s  %s" % [info[1],info[2]])
-	if j.fight.has("shuttle"): buffs.append("燕尾梭回收  %d / 2" % fight.recovered)
+	if j.fight.has("shuttle"): buffs.append("燕尾梭已触发" if fight.shuttled else "燕尾梭可用")
+	if fight.unwound: buffs.append("本轮已拆线")
 	if j.fight.has("clapper"): buffs.append("金钟舌存入  %d / 10" % fight.converted)
 	txt("已打出 %d 张牌    ·    累计 %d 伤害" % [fight.acted,fight.round_hit],257,329,24,HONEY,487)
 	for i in buffs.size():

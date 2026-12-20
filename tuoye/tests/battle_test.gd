@@ -40,48 +40,92 @@ func _initialize() -> void:
 
 func _test_chain() -> void:
 	var b := game("fei",["crow"],["shuttle"])
-	b.s.hand = ["needle+","unwind","cut"]
-	var sequence := ["needle+","unwind","needle+","unwind","needle+","cut"]
-	for code in sequence:
+	b.s.hand = ["needle+","unwind","cut","unwind+"]
+	for code in ["needle+","unwind","needle+","cut"]:
 		var i: int = b.s.hand.find(code)
 		var before := b.s.duplicate(true)
+		var random_state := b.rng.state
 		var p := b.preview(i)
-		check(b.s == before, "预览不改实战")
+		check(b.s == before and b.rng.state == random_state and b.preview(i)==p, "重复预览不改实战")
+		if code=="unwind":
+			check(p.get("return","")=="穿针+" and p.get("energy",0)==3, "拆线显示实际取回牌名和能量")
 		check(b.play(i), "接上 " + code)
 		check(p.get("damage", -1) == b.s.total - before.total, "实打与预告一致")
-	check(b.s.total == 156 and b.s.phase == "win" and b.s.energy == 0, "三能六牌打穿 150 血首领")
+	check(b.s.total == 94 and b.s.energy == 0 and b.target().get("hp",0) == 56, "三能四牌不再击杀首领")
+	check(b.s.hand==["unwind+"] and b.s.discard==["unwind","needle+","cut"],"一次回手不增删牌")
 	print("FEI hits=%d energy=%d phase=%s" % [b.s.total,b.s.energy,b.s.phase])
+
+	# 和实测相同的两张牌。模拟重复输入，暂停、切换目标均不能重置次数。
+	for code in ["unwind","unwind+"]:
+		b = game("fei",["crow","guard"],["shuttle"])
+		b.s.hand = ["needle+",code]
+		b.s.deck = []
+		for i in 100:
+			if not b.play(0): break
+		check(b.s.played==3 and b.s.energy==2 and b.s.hand.is_empty(),"燕尾梭不会取回拆线 "+code)
+		check(b.target().lines==(7 if code=="unwind" else 8),"燕尾梭每轮仅给一次额外线")
+		b.s.hand = ["unwind","unwind+"]
+		b.toggle()
+		b.toggle()
+		b.cycle()
+		b.target().lines=10
+		var snapshot := b.s.duplicate(true)
+		for i in 2:
+			check(b.blocked_reason(i).contains("本轮") and not b.play(i) and b.s==snapshot, "同名和强化共用上限")
+		b.cycle()
+		check(not b.play(0),"切回原目标也不能再次拆线")
+		b.s.armor = 999
+		b.toggle()
+		advance(b,240)
+		b.s.hand = ["needle+","unwind"]
+		var lines: int = b.target().lines
+		check(b.play(0) and b.target().lines==lines+6 and b.play(0),"换轮刷新燕尾梭和拆线")
+
 	b = game("fei",["crow"],["shuttle"])
-	b.s.hand = ["needle","unwind"]
-	b.target().hp = 1000
-	for i in 3:
-		check(b.play(0) and b.play(0), "完成第 %d 次穿针和拆线" % (i+1))
-	check(b.s.total == 36 and b.s.energy == 3 and b.s.hand == ["needle"] and b.s.discard == ["unwind"],
-		"第三次拆线仍正常返能和取牌")
-	check(b.s.recovered == 2 and b.play(0) and b.s.hand.is_empty(),"燕尾梭达到两次上限，不能无限回收")
-	check(b.reprise_index() == -1 and not b.play(0),"不能再续打已耗尽的闭环")
-	check(b.s.discard == ["unwind","needle"],"闭环结束不增删牌")
-	b.toggle()
-	advance(b,240)
-	check(b.s.recovered == 0,"下一轮重置回收次数")
+	b.s.hand = ["unwind"]
+	b.s.discard = ["needle+","step","guard"]
+	b.target().lines = 3
+	var untouched := b.s.duplicate(true)
+	check(not b.play(0) and b.s==untouched,"不能取出上轮丢弃的牌或空拿能量")
+	b.s.hand = ["needle+","guard","unwind"]
+	check(b.play(0) and b.s.hand==["guard","unwind"],"三连不会取回护身")
+	check(b.play(0) and b.preview(0).get("return","")=="穿针+","跳过技能，只取回本轮刚打出的攻击")
+	check(b.play(0) and b.s.hand==["needle+"] and b.s.discard==["needle+","step","guard","guard","unwind"],
+		"同名攻击也按弃牌位置取回")
+	b = game("fei",["crow","guard","caller"],["shuttle"])
+	b.s.hand = ["sweep","tangle"]
+	check(b.play(0) and not b.s.shuttled and b.target().lines==1,"横剪分击三人不算连击")
+	check(b.play(0) and b.s.shuttled and b.target().lines==6 and b.foe_at(1).lines==4,"百结只给首个三连目标额外缠线")
 	b = game("fei",["crow","guard"],["shuttle"])
-	b.s.hand = ["needle+","unwind"]
-	for i in 3:
-		check(b.reprise_index()==-1 and b.play(0),"先亲手建立回收链")
-	check(b.reprise_index()==0,"提供下一张回手牌")
-	b.toggle()
-	check(b.reprise_index()==-1,"实时走位期间不续打")
-	b.toggle()
 	b.select(1)
-	check(b.reprise_index()==-1,"换目标后不再续打")
-	b.s.hand = ["needle+","unwind"]
-	b.target().hp=24
-	for i in 3: b.play(0)
-	check(b.s.target==0 and b.reprise_index()==-1,"敌人被击倒时停止，不能伤到下一位")
-	b = game("fei",["crow"])
 	b.s.hand = ["needle","unwind","unwind"]
 	for i in [0,0,1]: b.play(i)
-	check(b.reprise_index()==-1,"恰好有两张同名牌不代表已经能相互回收")
+	check(b.s.target==0 and b.target().hp==150 and b.s.hand==["unwind"] and not b.play(0),"击倒后不误伤下个目标，第二张拆线无效")
+	b = game("fei",["crow"],["lotus"])
+	b.s.hand = ["needle","sew","unwind"]
+	b.s.deck = ["guard","step"]
+	b.play(0)
+	b.play(0)
+	b.events.clear()
+	var p := b.preview(0)
+	check(p.get("return","")=="缝影" and p.get("drawn",0)==2 and p.get("lotus",false) and b.play(0),"并蒂莲抽牌和拆线回手可同时发生")
+	check(b.s.hand==["step","sew","guard"] and b.events.any(func(e):return e.kind=="lotus" and e.value=="护身"),
+		"额外抽到的护身明确标作并蒂莲")
+	b = game("fei",["crow"])
+	b.s.deck=[]
+	b.s.hand=["needle","read","unwind"]
+	b.play(0)
+	b.play(0)
+	check(b.s.hand.has("needle") and not b.play(0),"重洗移走的攻击不能重复取回")
+	b = game("fei",["crow"])
+	b.s.hand=["guard","guard+"]
+	check(b.preview(0).armor==5 and b.preview(1).armor==8 and b.play(0) and b.play(0) and b.s.armor==13,"护身 5，强化 8")
+	b = game("fei",["crow"],["shuttle"])
+	b.s.hand = ["needle+","unwind+","cut+"]
+	b.target().lines = 2
+	for i in [0,0,1,0]:
+		check(b.play(i),"提前攒线后的强化爆发")
+	check(b.s.phase=="win" and b.s.total==174,"前轮留线和强化收线仍能击败满血首领")
 
 
 func _test_timing() -> void:
@@ -102,10 +146,10 @@ func _test_timing() -> void:
 		b.toggle()
 		b.toggle()
 	check(b.s.elapsed == left and b.s.energy == 1 and b.s.hand == ["guard"],"暂停不刷新能量和手牌")
-	check(b.play(0) and b.s.armor == 10,"留费补防")
+	check(b.play(0) and b.s.armor == 5,"留费补防")
 	b.toggle()
 	advance(b,210)
-	check(b.s.hp == 72 and b.s.spawned == 0 and b.s.total == 28,"召唤取消，普攻仅一次")
+	check(b.s.hp == 67 and b.s.spawned == 0 and b.s.total == 28,"护身挡住 5 点，召唤取消且普攻仅一次")
 	check(b.s.round == 2 and b.s.phase == "plan" and b.s.energy == 3 and b.s.armor == 0,"轮末回到战术状态")
 
 
@@ -113,8 +157,8 @@ func _test_guests() -> void:
 	var b := game("fei",["crow"],[],["qing"])
 	b.s.hand = ["needle+","cut"]
 	b.play(0)
-	check(b.target().lines == 12 and b.s.total == 24 and b.s.energy == 2,"青檀借灯")
-	check(b.preview(0).damage == 120 and b.play(0) and b.target().hp == 6,"12 线只消耗一次")
+	check(b.target().lines == 8 and b.s.total == 24 and b.s.energy == 2,"青檀借灯")
+	check(b.preview(0).damage == 80 and b.play(0) and b.target().hp == 46,"8 线只消耗一次")
 	b = game("qing",["crow"],["mirror"])
 	b.s.hand = ["light","spark","spark"]
 	b.play(0)
@@ -129,11 +173,12 @@ func _test_guests() -> void:
 	advance(b,240)
 	check(b.s.hp == 84 and b.s.chime == 20 and b.s.total == 14,"实际格挡、铸钟、反伤")
 	b = game("qing",["guard"],[],["duo"],"normal")
-	b.s.hand = ["guard"]
+	b.s.hand = ["guard","guard"]
+	b.play(0)
 	b.play(0)
 	b.toggle()
 	advance(b,240)
-	check(b.s.total == 14,"铸甲反弹")
+	check(b.s.total == 14,"两张护身挡满 10 点，铸甲反弹")
 	b = game("duo",["crow"],["jade_eye","ring","sun","scarab"],["fei"])
 	check(b.s.hand.size() == 6 and b.s.energy == 4 and b.s.armor == 6,"抽牌、护甲与能量装备")
 	b.toggle()
@@ -233,6 +278,9 @@ func _test_catalog() -> void:
 			b.s.armor = 6
 			b.s.chime = 8
 			b.target().lines = 4
+			if key=="unwind":
+				b.s.hand=["needle"]
+				b.play(0)
 			b.s.hand = [key + suffix]
 			check(Book.read(key + suffix).grade == Book.grade(key),"等阶独立于强化")
 			var before := b.s.duplicate(true)
@@ -240,7 +288,7 @@ func _test_catalog() -> void:
 			var result := b.preview(0)
 			check(b.rng.state == random_state and b.s == before, "安全预览 " + key)
 			check(result.reason == "" and b.play(0) and b.s != before, "可出牌 " + key)
-			check(result.damage == b.s.total and result.armor == b.s.armor - 6 and result.energy == b.s.energy, "结算 " + key)
+			check(result.damage == b.s.total-before.total and result.armor == b.s.armor - 6 and result.energy == b.s.energy, "结算 " + key)
 	for key in Foes.MONSTERS:
 		var b := game("fei",[key])
 		b.target().hp = 1000
@@ -357,7 +405,7 @@ func _test_cycle() -> void:
 		var result := b.preview(k)
 		check(b.s==before and result.exhausted==(i==2),"重洗次数不会被预览消耗")
 		b.play(k)
-	check(b.s.acted==3 and b.s.armor==12 and not b.s.can_shuffle,"两张零费侧身不再无限相互抽取")
+	check(b.s.acted==3 and b.s.armor==6 and not b.s.can_shuffle,"两张零费侧身不再无限相互抽取")
 	check(b.s.energy==3 and b.s.hand.size()+b.s.discard.size()==5,"截断闭环不吞牌，不额外扣费")
 	check(not b.end_round(),"计划中不可跳过敌方行动")
 	b.toggle()

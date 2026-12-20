@@ -243,22 +243,20 @@ func _run() -> void:
 	b = g.run.fight
 	b.s.relics = ["shuttle"]
 	g.run.s.relics = b.s.relics
-	b.s.hand = ["needle+","unwind","cut","guard","guard"]
-	for code in ["needle+","unwind","needle+"]:
+	b.s.hand = ["needle+","unwind+","cut+","guard","guard"]
+	b.target().lines = 2
+	for code in ["needle+","unwind+","needle+"]:
 		var i: int = b.s.hand.find(code)
 		check(i>=0,"连招回手 "+code)
 		if i>=0: key(KEY_1+i)
 		await frames()
-	await snap("reprise")
+	await snap("unwound")
 	key(KEY_R)
-	check(g.repeating and b.s.played==4,"按住续打")
-	key(KEY_R,false)
 	await create_timer(0.24).timeout
-	check(not g.repeating and b.s.played==4,"松开即停")
-	key(KEY_R)
 	key(KEY_R,false)
-	key(KEY_1+b.s.hand.find("cut"))
-	check(b.s.phase=="win" and b.s.round_hit==156,"实战窗口六张牌斩首")
+	check(b.s.played==3 and b.s.round_hit==24 and b.s.unwound and not b.s.hand.has("unwind+"),"按住 R 不会代打或回手技能牌")
+	key(KEY_1+b.s.hand.find("cut+"))
+	check(b.s.phase=="win" and b.s.round_hit==174,"提前留线和强化收线仍可爆发斩首")
 	await create_timer(0.4).timeout
 	await snap("finisher")
 	key(KEY_ENTER)

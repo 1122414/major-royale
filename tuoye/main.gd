@@ -43,8 +43,6 @@ var held: Dictionary = {}
 var pointer := Vector2(-1,-1)
 var saved_phase := ""
 var closing := false
-var repeating := false
-var repeat_delay := 0.0
 
 
 func _ready() -> void:
@@ -80,7 +78,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		foreground = false
 		held.clear()
-		repeating = false
 		if lesson.visible and lesson.state.phase=="live": lesson.handle("playtime")
 		if not isolated and is_fighting() and not run.fight.active(): finish_fight()
 		elif not isolated and not in_menu: _store()
@@ -131,9 +128,6 @@ func _process(dt: float) -> void:
 			if autosave>=20 and not isolated: _store()
 		if travel.walking_to >= 0: travel.advance(dt)
 		elif is_fighting():
-			if repeating:
-				repeat_delay -= dt
-				if repeat_delay <= 0: _continue_loop()
 			arena.advance(dt)
 	if lesson.visible:
 		lesson.advance(dt)
@@ -177,7 +171,6 @@ func _clear_focus() -> void:
 
 
 func changed() -> void:
-	repeating = false
 	panels.clear()
 	lesson.visible = false
 	choice = 0
@@ -217,7 +210,6 @@ func notify(text: String) -> void:
 
 
 func push(mode: String) -> void:
-	repeating = false
 	if mode=="lesson":
 		if is_fighting() and run.fight.s.phase=="live":
 			run.fight.toggle()
@@ -267,7 +259,6 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_point(event.position)
 	elif event is InputEventMouseButton and event.pressed:
-		repeating = false
 		_point(event.position)
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if is_fighting() and arena.ending>0 and panels.is_empty(): finish_fight()
@@ -282,8 +273,6 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		var code: int = event.keycode
 		var physical: int = event.physical_keycode if event.physical_keycode else code
-		if (code==KEY_R and not event.pressed) or (code!=KEY_R and event.pressed and not event.echo):
-			repeating = false
 		if event.pressed: held[physical] = true
 		else: held.erase(physical)
 		if event.pressed and not event.echo: key_press(code,event.shift_pressed)
@@ -333,7 +322,6 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			if code in [KEY_ENTER,KEY_SPACE]: finish_fight()
 			return
 		if code == KEY_TAB:
-			repeating = false
 			run.fight.cycle()
 			arena.preview_index = -1
 			sound("ui")
@@ -350,9 +338,6 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 		if code == KEY_E:
 			command("playtime")
 			return
-		if code == KEY_R:
-			_continue_loop()
-			return
 		if code >= KEY_1 and code <= KEY_9:
 			command("card/"+str(code-KEY_1))
 			return
@@ -367,19 +352,8 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 		elif run.s.phase == "map": command("travel")
 
 
-func _continue_loop() -> void:
-	repeating = false
-	if not panels.is_empty() or not is_fighting(): return
-	var i := run.fight.reprise_index()
-	if i < 0: return
-	command("card/"+str(i))
-	repeat_delay = 0.18
-	repeating = run.fight.reprise_index() >= 0
-
-
 func command(key: String) -> void:
 	if key.is_empty() or travel.walking_to >= 0: return
-	repeating = false
 	var parts := key.split("/")
 	var action := parts[0]
 	var arg := parts[1] if parts.size() > 1 else ""

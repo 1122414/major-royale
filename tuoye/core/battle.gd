@@ -53,10 +53,11 @@ func _next_round() -> void:
 	s.snared = false
 	s.bank = 0
 	s.acted = 0
-	s.recent = []
+	s.last_attack = -1
+	s.unwound = false
 	s.auto = false
 	s.first_attack = true
-	s.recovered = 0
+	s.shuttled = false
 	s.converted = 0
 	s.parry = 0
 	s.replied = false
@@ -126,7 +127,6 @@ func target() -> Dictionary:
 
 func select(slot: int) -> void:
 	if not foe_at(slot).is_empty():
-		if slot != s.target: s.recent.clear()
 		s.target = slot
 
 
@@ -166,19 +166,13 @@ func _draw(count: int) -> void:
 			s.can_shuffle = false
 			s.deck = Book.shuffled(s.discard, rng)
 			s.discard.clear()
+			s.last_attack = -1
 		s.hand.append(s.deck.pop_back())
 
 
-func _retrieve(attack: bool) -> bool:
-	if s.hand.size() == HAND_LIMIT:
-		return false
-	for i in range(s.discard.size() - 1, -1, -1):
-		if Book.read(s.discard[i]).attack == attack:
-			var code: String = s.discard.pop_at(i)
-			s.hand.append(code)
-			events.append({"kind":"return","value":Book.read(code).name})
-			return true
-	return false
+func _can_recover() -> bool:
+	# 只记实际打进弃牌堆的那一张。换轮、重洗或取回后，同名牌不会顶替它。
+	return s.last_attack >= 0 and s.last_attack < s.discard.size() and Book.read(s.discard[s.last_attack]).attack
 
 
 func blocked_reason(index: int) -> String:
@@ -194,6 +188,8 @@ func blocked_reason(index: int) -> String:
 		"cut","ribbon":
 			if foe.lines == 0: return "先给目标缠线"
 		"unwind":
+			if s.unwound: return "本轮已经用过拆线"
+			if not _can_recover(): return "弃牌堆里没有本轮打过的攻击牌"
 			var need := 2 if card.up else 3
 			if foe.lines < need: return "需要 %d 根线" % need
 		"burst","wick","prism":
@@ -213,11 +209,13 @@ func preview(index: int) -> Dictionary:
 	trial.rng.state = rng.state
 	trial.play(index)
 	var returns := ""
+	var lotus_draw := false
 	var repeated := 0
 	var exhausted := false
 	for event in trial.events:
 		if event.kind == "return":
 			returns = event.value
+		if event.kind == "lotus": lotus_draw = not event.value.is_empty()
 		if event.kind == "empty": exhausted = true
 		if event.kind == "repeat":
 			repeated += 1
@@ -225,7 +223,7 @@ func preview(index: int) -> Dictionary:
 	var foe: Dictionary = trial.foe_at(s.target)
 	return {"reason":"", "damage":after.total - s.total, "absorbed":after.absorbed - s.absorbed, "energy":after.energy,
 		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
-		"return":returns, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
+		"return":returns, "lotus":lotus_draw, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
 		"lamps":after.lamps, "chime":after.chime, "echoes":repeated, "exhausted":exhausted}
 
 
@@ -234,8 +232,6 @@ func play(index: int) -> bool:
 		return false
 	var code: String = s.hand.pop_at(index)
 	var card := Book.read(code)
-	s.recent.append(code)
-	if s.recent.size() > 3: s.recent.pop_front()
 	var prev: int = s.total
 	s.energy -= card.cost
 	s.acted += 1
@@ -255,29 +251,19 @@ func play(index: int) -> bool:
 			break
 		if i > 0:
 			events.append({"kind":"repeat","value":card.name})
-		var hits := _resolve(card)
-		if card.attack and hits >= 3 and has("shuttle") and s.recovered < 2 and _retrieve(false):
-			s.recovered += 1
+		_resolve(card)
 	if card.id in Book.EXHAUST:
 		s.gone.append(code)
 	else:
+		if card.attack: s.last_attack = s.discard.size()
 		s.discard.append(code)
 	if s.acted == 3 and has("lotus"):
 		s.energy += 1
+		var count: int = s.hand.size()
 		_draw(1)
+		events.append({"kind":"lotus","value":Book.read(s.hand.back()).name if s.hand.size() > count else ""})
 	events.append({"kind":"end_card","name":card.name,"value":s.total - prev})
 	return true
-
-
-## 只在玩家亲手完成一次相互回收后，给出下一张真实可出的牌。
-func reprise_index() -> int:
-	if s.phase!="plan" or not has("shuttle") or s.recent.size()!=3: return -1
-	var a: String = s.recent[0]
-	var next: String = s.recent[1]
-	if a != s.recent[2]: return -1
-	if [Book.base(a),Book.base(next)] not in [["needle","unwind"],["unwind","needle"]]: return -1
-	var i: int = s.hand.find(next)
-	return i if i >= 0 and blocked_reason(i).is_empty() else -1
 
 
 func _resolve(card: Dictionary) -> int:
@@ -286,14 +272,20 @@ func _resolve(card: Dictionary) -> int:
 	var lines: int = foe.lines
 	match card.id:
 		"needle":
-			return _attack(4,3,2 if up else 1)
+			var hits := _attack(4,3,1)
+			if up and hits == 3: foe.lines += 1
+			return hits
 		"cut":
 			foe.lines = 0
 			if lines > 0: return _attack(lines * (15 if up else 10))
 		"unwind":
 			foe.lines -= 2 if up else 3
 			s.energy += 1
-			_retrieve(true)
+			var recovered: String = s.discard.pop_at(s.last_attack)
+			s.last_attack = -1
+			s.unwound = true
+			s.hand.append(recovered)
+			events.append({"kind":"return","value":Book.read(recovered).name})
 		"sweep":
 			return _attack(10 if up else 7,1,2 if up else 1,true)
 		"sew":
@@ -365,9 +357,9 @@ func _resolve(card: Dictionary) -> int:
 			_block(s.armor)
 			if up: _draw(1)
 		"guard":
-			_block(15 if up else 10)
+			_block(8 if up else 5)
 		"step":
-			_block(7 if up else 4)
+			_block(4 if up else 2)
 			_draw(1)
 		"read":
 			_draw(2)
@@ -417,6 +409,10 @@ func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> i
 		if foe.armor > 0 and has("fang"): power += 3
 		var landed := mini(hits, ceili(float(foe.hp + foe.armor) / power))
 		foe.lines += landed * lines
+		if landed >= 3 and has("shuttle") and not s.shuttled:
+			s.shuttled = true
+			foe.lines += 2
+			events.append({"kind":"shuttle","pos":foe.pos})
 		_hit(foe,power,landed,"attack")
 		count += landed
 	return count

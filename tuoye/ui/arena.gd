@@ -64,6 +64,7 @@ func consume() -> void:
 	preview_index = -1
 	var repeats := 0
 	var recent := ""
+	var recovered := ""
 	var visual_lane := 0
 	for e in b.events:
 		match e.kind:
@@ -76,7 +77,14 @@ func consume() -> void:
 			"repeat":
 				repeats += 1
 			"return":
-				_notify("取回「%s」" % e.value)
+				recovered = "拆线取回「%s」" % e.value
+				_notify(recovered,1.55)
+			"lotus":
+				var draw := "并蒂莲回 1 能量"
+				if not e.value.is_empty(): draw += "，抽到「%s」" % e.value
+				_notify(draw if recovered.is_empty() else recovered + " · " + draw,2.1)
+			"shuttle":
+				_fx("text",e.pos-Vector2(0,118),"燕尾梭 +2 线",MINT,0.94,0.12)
 			"stop":
 				_fx("text",e.pos-Vector2(0,78),"已打断",MINT,1.0,0.18)
 				g.sound("stop")
@@ -538,12 +546,6 @@ func _hand() -> void:
 			preview = b.preview(hover)
 			preview_index = hover
 		_preview_line()
-	elif b.reprise_index() >= 0:
-		var label := "按住 R 续打穿针和拆线    ·    每轮回收两次"
-		if g.repeating: label = "穿针   ×   拆线    ·    松开 R 停止"
-		var y := 519 if state.pos.y >= 552 else 577
-		plaque(Rect2(431,y,738,53),Color("081624f7"),MINT,8)
-		center(label,Rect2(445,y,710,53),23,MINT,true)
 	else:
 		if count == 0: center("本轮没有手牌，开始行动后换轮。",Rect2(375,722,850,90),26,SILVER)
 		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
@@ -581,7 +583,11 @@ func _preview_line() -> void:
 		if preview.chime != state.chime: parts.append("钟鸣 %d" % preview.chime)
 		if preview.armor > 0: parts.append("护甲 +%d" % preview.armor)
 		if not preview["return"].is_empty(): parts.append("取回 " + preview["return"])
-		elif preview.drawn > 0: parts.append("抽 %d 张" % preview.drawn)
+		var drawn: int = preview.drawn - int(not preview["return"].is_empty())
+		if preview.lotus:
+			if drawn > 0: drawn -= 1
+			parts.append("并蒂莲抽 1 张")
+		if drawn > 0: parts.append("抽 %d 张" % drawn)
 		if preview.exhausted: parts.append("重洗已用尽")
 		if preview.echoes > 0: parts.append("额外打 %d 次" % preview.echoes)
 		parts.append("剩 %d 能量" % preview.energy)

@@ -324,6 +324,10 @@ func card(code: String, r: Rect2, id := "", ready := true, selected := false, sh
 	var row_h := h*(0.091 if large else 0.121)
 	var parts: PackedStringArray = data.text.split("\n")
 	if parts.size()==1: y_text += row_h*0.5
+	if parts.size()==3:
+		y_text = y+h*(0.68 if large else 0.635)
+		row_h = h*(0.084 if large else 0.102)
+		body_px = mini(body_px,roundi(row_h*0.83))
 	if large:
 		var line_y := y + h*0.667
 		for sign_dir in [-1,1]:
