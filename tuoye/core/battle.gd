@@ -6,6 +6,7 @@ const Foes := preload("res://core/foes.gd")
 const HAND_LIMIT := 9
 const ROUND_TIME := 4.0
 const STEP_TIME := 0.22
+const DODGE_COST := 1
 const BREAK_COST := 2
 const WALK := 338.0
 
@@ -62,9 +63,11 @@ func _next_round() -> void:
 	s.converted = 0
 	s.parry = 0
 	s.replied = false
+	# 按发动次数结算休整。空闪、被锁链打断和提前结束都不会退还代价。
+	s.fatigued = s.get("dashes",0) > 0
+	if not s.fatigued: s.leaf_saved = false
 	s.dashes = 0
 	s.dash_left = 0.0
-	var extra_draw := int(has("leaf") and s.get("slipped",false))
 	s.slipped = false
 	s.stun = 0.0
 	s.echo = 0
@@ -79,7 +82,8 @@ func _next_round() -> void:
 	if has("pin") and s.round % 2 == 0: _block(7)
 	# 起手补牌不占用主动抽牌的重洗机会。
 	s.can_shuffle = true
-	_draw(5 + int(has("ring")) + extra_draw - int(s.level>=Ascent.FOG and s.round==1))
+	var lost_draw := int(s.fatigued and not s.leaf_saved)
+	_draw(5 + int(has("ring")) - lost_draw - int(s.level>=Ascent.FOG and s.round==1))
 	s.can_shuffle = true
 	var spawn := _free_slot()
 	var times := Foes.schedule(s.foes,timing)
@@ -482,12 +486,17 @@ func dash_time() -> float:
 	return STEP_TIME + (0.08 if has("glass") else 0.0) - (0.04 if s.level>=Ascent.SAND else 0.0)
 
 
+func dodge_limit() -> String:
+	if s.fatigued: return "休整中，本轮禁闪"
+	if s.dashes > 0: return "本轮已闪避"
+	if s.stun > 0: return "锁链缠身，不能闪避"
+	if s.energy < DODGE_COST: return "闪避还差 %d 能量" % (DODGE_COST - s.energy)
+	return ""
+
+
 func dodge_reason() -> String:
 	if s.phase != "live": return "先按右键或 E 开始行动"
-	if s.stun > 0: return "锁链缠身，暂时不能闪避"
-	if s.dashes > 0: return "本轮已经闪避过了"
-	if s.energy < 1: return "闪避需要留 1 能量"
-	return ""
+	return dodge_limit()
 
 
 func dodge(direction: Vector2) -> bool:
@@ -495,7 +504,7 @@ func dodge(direction: Vector2) -> bool:
 	if not direction.is_zero_approx():
 		s.dir = direction.normalized()
 	s.dashes += 1
-	s.energy -= 1
+	s.energy -= DODGE_COST
 	s.dash_left = dash_time()
 	events.append({"kind":"dodge","pos":s.pos})
 	return true
@@ -584,7 +593,9 @@ func _execute(foe: Dictionary) -> void:
 		events.append({"kind":"miss","pos":s.pos})
 		if slipped and not s.slipped:
 			s.slipped = true
-			if has("leaf"): events.append({"kind":"leaf"})
+			if has("leaf"):
+				s.leaf_saved = true
+				events.append({"kind":"leaf"})
 			if s.acted > 0 and s.friends.has("fei"): _hit(target(),8,1,"friend")
 		if s.acted > 0 and has("trap") and not s.snared and foe.hp > 0 and active():
 			s.snared = true

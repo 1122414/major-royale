@@ -22,6 +22,12 @@ func marks(fight: Battle) -> Array:
 	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"倒计时结束前，无法移动或闪避。"])
 	elif p.dash_left > 0:
 		items.append(["dash","闪避","%.1f" % p.dash_left,MINT,"暂时躲过普通攻击。锁链能打断闪避，震场无法闪避。"])
+	if p.dashes>0 or p.fatigued:
+		var note := "已花 %d 能量，本轮不能再闪。\n下轮禁闪，少抽 1 张牌。" % Battle.DODGE_COST
+		if p.leaf_saved: note = "回风叶补回 1 张牌。\n下轮仍不能闪避。"
+		if p.fatigued:
+			note = ("回风叶已补回 1 张。" if p.leaf_saved else "本轮少抽 1 张。") + "\n不能闪避，下轮恢复。"
+		items.append(["fatigue","闪避休整" if p.fatigued else "下轮休整","1轮",BRICK,note])
 	return items
 
 
@@ -55,6 +61,9 @@ func _mark_glyph(id: String, p: Vector2, color: Color) -> void:
 				draw_polyline(PackedVector2Array([Vector2(x,-9),Vector2(x+7,0),Vector2(x,9)]),color,3.2,true)
 		"stun":
 			for i in [-1,1]: draw_circle(Vector2(4*i,-4*i),6,color,false,3,true)
+		"fatigue":
+			draw_arc(Vector2.ZERO,10,0,TAU,24,color,2.6,true)
+			draw_line(Vector2(-7,7),Vector2(7,-7),color,2.6,true)
 		"parry":
 			draw_arc(Vector2.ZERO,9,-2.3,2.8,22,color,3,true)
 			draw_colored_polygon(PackedVector2Array([Vector2(-3,-11),Vector2(-12,-3),Vector2(0,-2)]),color)

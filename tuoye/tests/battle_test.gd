@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_guests()
 	_test_defense()
 	_test_movement()
+	_test_dodge_cost()
 	_test_shock()
 	_test_no_cards()
 	_test_call()
@@ -202,7 +203,7 @@ func _test_guests() -> void:
 	advance(b,3)
 	check(b.s.slipped and b.s.total==14,"挡下原本会命中的攻击，飞针与鸦眼分别生效")
 	advance(b,240)
-	check(b.s.hand.size()==6 and not b.s.slipped,"回风叶只奖励下一轮一张牌")
+	check(b.s.hand.size()==5 and b.s.get("fatigued",false) and not b.s.slipped,"回风叶补回一张牌，仍须休整")
 	b.toggle()
 	advance(b,240)
 	check(b.s.hand.size()==5,"闪避奖励不延续到第三轮")
@@ -276,7 +277,7 @@ func _test_movement() -> void:
 	b.toggle()
 	check(not b.dodge(Vector2.UP) and b.s.energy==2,"闪避完毕和暂停都不能再闪")
 	advance(b,240)
-	check(b.s.round == 2 and b.s.dashes == 0 and b.s.energy==3,"仅换轮刷新")
+	check(b.s.round == 2 and b.s.dashes == 0 and b.s.energy==3 and b.s.hand.size()==4,"成功闪避也要休整一轮，少抽一张")
 	for i in 300:
 		b = game("fei",["guard"],["leaf"] if i%2 else [],[],"normal",i)
 		var random_state := b.rng.state
@@ -287,7 +288,7 @@ func _test_movement() -> void:
 		advance(b,15)
 		check(absf(from.distance_to(b.s.pos) - 191.0) < 0.01 and not b.dodge(Vector2.RIGHT) and b.rng.state==random_state,"每次只滑一次，不影响抽牌")
 		advance(b,225)
-		check(b.s.hand.size()==5 and b.s.hp==62,"过早闪避会挨打，不触发回风叶")
+		check(b.s.hand.size()==4 and b.s.hp==62,"过早闪避会挨打，休整且不触发回风叶")
 	b = game()
 	b.s.energy = 0
 	b.toggle()
@@ -298,6 +299,48 @@ func _test_movement() -> void:
 	advance(b,ceili((b.target().intent.time-b.target().intent.lock)*60))
 	advance(b,240,Vector2.UP)
 	check(b.s.hp == 72 and b.s.pos == Foes.floor_point(b.s.pos),"单纯走位避开锁链")
+
+
+func _test_dodge_cost() -> void:
+	for hero in Book.HEROES:
+		for relics in [[],["glass","ring","leaf"]]:
+			var b := game(hero,["crow"],relics)
+			b.s.hand = ["guard","guard","guard"]
+			for i in 3: check(b.play(0),"实际出牌耗尽能量 "+hero)
+			b.toggle()
+			for i in 2:
+				var before := b.s.duplicate(true)
+				check(not b.dodge(Vector2.UP) and b.s==before,"没能量连按也不位移、不免伤、不休整")
+				advance(b,22)
+				b.toggle()
+				b.toggle()
+			advance(b,200)
+			var hand := 5 + int("ring" in relics)
+			check(b.s.hand.size()==hand and b.s.round==2,"拒绝闪避不会少抽牌")
+			b.toggle()
+			check(b.dodge(Vector2.UP) and b.s.energy==2,"换轮后第一闪扣费")
+			advance(b,220)
+			check(not b.dodge(Vector2.DOWN) and b.s.energy==2,"同轮有余能也不能再闪")
+			check(b.end_round() and b.s.round==3 and b.s.hand.size()==hand-1,"提前结束照常扣一张，额外抽牌独立计算")
+			b.toggle()
+			var resting := b.s.duplicate(true)
+			check(b.dodge_reason().contains("休整") and not b.dodge(Vector2.DOWN) and b.s==resting,"休整轮不能用闪避，也不重复扣费")
+			advance(b,240)
+			b.toggle()
+			check(b.s.round==4 and b.s.hand.size()==hand and b.dodge(Vector2.DOWN),"休整结束恢复正常抽牌和闪避")
+	var hooked := game("fei",["spider"],["leaf"],[],"normal")
+	hooked.toggle()
+	advance(hooked,floori(hooked.target().intent.time*60)-2)
+	check(hooked.dodge(Vector2.RIGHT),"锁链前发动闪避")
+	advance(hooked,240)
+	hooked.toggle()
+	check(hooked.s.round==2 and hooked.s.hand.size()==4 and not hooked.dodge(Vector2.UP),"破闪也要休整，不能用回风叶抵销")
+	var refill := game()
+	refill.s.hand = ["guard","guard","guard","speed","speed"]
+	for i in 3: refill.play(0)
+	refill.toggle()
+	check(not refill.dodge(Vector2.UP) and refill.play(0) and refill.dodge(Vector2.UP),"用牌回到一能量时才能闪避")
+	check(refill.play(0) and refill.s.energy==1 and not refill.dodge(Vector2.UP),"回能不刷新已用闪避")
 
 
 func _test_shock() -> void:

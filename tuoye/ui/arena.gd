@@ -124,7 +124,10 @@ func consume() -> void:
 				if e.value > 1:
 					g._clear_focus()
 					g.sound("round")
-					_notify("第 %d 轮    ·    时间暂停" % e.value)
+					if state.fatigued:
+						_notify("休整中 · 回风叶补回 1 张" if state.leaf_saved else "闪避后休整 · 少抽 1 张",1.8)
+					else:
+						_notify("第 %d 轮    ·    时间暂停" % e.value)
 			"block":
 				_fx("ring",e.pos,0,MINT,0.45)
 				_fx("text",e.pos-Vector2(0,90),"护甲 +%d" % e.value,MINT,0.76)
@@ -185,8 +188,8 @@ func consume() -> void:
 					g.sound("shield")
 			"dodge":
 				g.sound("step")
-				_notify("闪避   −1 能量",0.7)
-			"leaf": _notify("回风叶   ·   下轮多抽 1 张",1.42)
+				_notify("闪避 −%d 能量 · 下轮休整" % Battle.DODGE_COST,1.4)
+			"leaf": _notify("回风叶补回 1 张 · 下轮仍禁闪",1.6)
 			"empty": _notify("本轮已重洗过，下一轮恢复抽牌。")
 			"hook": _notify("锁链打断了闪避" if e.interrupted else "被锁链缠住了，暂时不能动")
 			"heal": _fx("text",e.pos-Vector2(0,112),"+%d" % e.value,MINT,0.65)
@@ -589,15 +592,24 @@ func _controls(live: bool, source: Dictionary, drill := false) -> void:
 		return
 	btn("playtime",control,Rect2(1368,690,205,68),"mint" if live else "gold",true,26)
 	center("右键  /  回车",Rect2(1360,759,216,36),20,MILK)
-	var dodge := "空格闪避   −1 能量"
-	if state.dashes > 0: dodge = "本轮已闪避"
-	elif state.energy == 0: dodge = "没能量闪避了"
-	if state.stun > 0: dodge = "锁链缠身"
-	center(dodge,Rect2(1350,802,234,38),21,MINT if state.dashes==0 and state.energy>0 else SILVER,true)
+	var limit := b.dodge_limit()
+	var dodge := "空格闪避   −%d 能量" % Battle.DODGE_COST if limit.is_empty() else limit
+	var cost := "用后下轮禁闪，少抽 1 张"
+	var color := MINT if limit.is_empty() else SILVER
+	if state.fatigued:
+		color = BRICK
+		cost = "回风叶已补牌 · 下轮恢复" if state.leaf_saved else "少抽 1 张 · 下轮恢复"
+	elif state.dashes>0:
+		color = BRICK
+		cost = "下轮禁闪 · 回风叶补牌" if state.leaf_saved else "下轮禁闪，少抽 1 张"
+	elif not limit.is_empty():
+		cost = "震场无法闪避" if not source.is_empty() else "WASD 走位不耗能"
+	center(dodge,Rect2(1350,795,234,32),21,color,true)
+	center(cost,Rect2(1350,826,234,30),18,HONEY if color!=SILVER else SILVER)
 	var auto_power := (6 if b.has("jade_eye") else 4) + (4 if b.has("arrow") else 0)
 	var auto := "普攻已出手" if state.auto else ("普攻全体 %d" if b.has("jade_eye") else "行动后普攻 %d") % auto_power
 	if state.acted == 0: auto = "出牌后才会普攻"
-	center(auto,Rect2(1352,842,230,35),18,SILVER)
+	center(auto,Rect2(1352,858,230,30),18,SILVER)
 
 
 func _hand() -> void:
@@ -625,7 +637,7 @@ func _hand() -> void:
 	else:
 		if count == 0: center("手牌已用完",Rect2(375,722,850,90),26,SILVER)
 		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
-		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    空格闪避    右键暂停"
+		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    右键暂停出牌"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
 			if state.played == 0:
 				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。" if s.level<5 else "提铃鸦使开场有护甲。连打穿针破甲，再用拆线取回穿针。",
@@ -633,8 +645,8 @@ func _hand() -> void:
 					"duo":"先架锤，再用盾击。每 2 点护甲让盾击多打 1 点。"}[state.hero]
 				if state.hero == "fei" and state.target != 0:
 					text = "提铃鸦使会召唤增援。按 Tab 切回它，或先击败鸦卫。"
-			elif state.energy == 0 or (state.hero == "fei" and b.target().hp <= 4):
-				text = "右键开始行动，红区变实线后用 WASD 走开。空格可以闪避。"
+			elif state.energy == 0:
+				text = "能量用完了。右键开始行动，红区变实线后用 WASD 走开。"
 		for enemy in state.foes:
 			if enemy.intent.is_empty() or enemy.intent.done: continue
 			if enemy.intent.id in ["pin","coin"]:

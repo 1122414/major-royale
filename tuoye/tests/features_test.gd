@@ -21,6 +21,7 @@ func _run() -> void:
 	await _markets()
 	await _cards()
 	await _combat()
+	await _dodge()
 	print("FEATURES checks=%d failures=%d viewport=%s" % [checks,failures,root.get_visible_rect().size])
 	g.shutdown(int(failures>0))
 
@@ -253,3 +254,49 @@ func _combat() -> void:
 		var effect: String = ["lamps","chime"][n]
 		await press("mark/"+effect,true)
 		check(g.arena.tooltip_id==effect,"职业资源 "+effect)
+
+
+func _dodge() -> void:
+	_setup("fei","map")
+	g.run.travel(0)
+	g.changed()
+	var b := g.run.fight
+	for button in [KEY_5,KEY_1,KEY_1]: key(button)
+	check(b.s.armor==5 and b.s.energy==0,"鹿背夜市，护身加两张穿针正好耗尽能量")
+	await press("playtime")
+	var feet: Vector2 = b.s.pos
+	for i in 2:
+		key(KEY_SPACE)
+		key(KEY_SPACE,false)
+		for frame in 22: g.arena.move(1.0/60,Vector2.ZERO)
+	var pad := InputEventJoypadButton.new()
+	pad.pressed = true
+	pad.button_index = JOY_BUTTON_X
+	root.push_input(pad,true)
+	check(b.s.energy==0 and b.s.pos==feet and b.s.dashes==0 and b.s.dash_left==0,"零能量行动后，两次空格与手柄均不能闪避")
+	check(g.arena.toast.contains("1 能量") and not g.arena.areas.has("mark/fatigue"),"提示费用，没有休整")
+	await snap("zero_energy")
+	_setup("fei","map")
+	g.run.travel(0)
+	g.changed()
+	b = g.run.fight
+	key(KEY_1)
+	key(KEY_E)
+	key(KEY_SPACE)
+	for frame in 22: g.arena.move(1.0/60,Vector2.ZERO)
+	key(KEY_E)
+	await press("mark/fatigue",true)
+	check(g.arena.tooltip_id=="fatigue" and b.s.energy==1,"闪避后脚下可查看代价")
+	await snap("dodge_cost")
+	key(KEY_E)
+	key(KEY_SPACE)
+	check(b.s.dashes==1 and b.s.energy==1 and g.arena.toast.contains("已闪避"),"暂停和继续不刷新闪避")
+	for frame in 218: g.arena.move(1.0/60,Vector2.ZERO)
+	check(b.s.phase=="plan" and b.s.hand.size()==4 and b.s.energy==3,"下轮只发 4 张牌")
+	await snap("dodge_rest")
+	key(KEY_E)
+	key(KEY_SPACE)
+	check(b.s.dashes==0 and b.s.energy==3 and g.arena.toast.contains("休整"),"有能量的休整轮也无法闪避")
+	for frame in 240: g.arena.move(1.0/60,Vector2.ZERO)
+	await frames()
+	check(b.s.hand.size()==5 and not g.arena.areas.has("mark/fatigue"),"休整后图标消失，正常发牌")
