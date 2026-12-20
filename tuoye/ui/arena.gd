@@ -449,7 +449,8 @@ func _show_effects() -> void:
 func _hud() -> void:
 	var live: bool = state.phase == "live"
 	var heading := "行动中" if live else "战术暂停"
-	band("第 %d 轮    ·    %s" % [state.round,heading],true)
+	band("第 %d 轮  ·  %s" % [state.round,heading],true)
+	btn("lesson","走位教学",Rect2(522,21,109,43),"mint" if s.step==0 and s.act==0 and state.round==1 else "ink",true,21)
 	btn("status","状态",Rect2(1127,24,85,48))
 	var bar := Rect2(613,66,374,6)
 	draw_rect(bar,Color("09111fea"))
@@ -549,7 +550,7 @@ func _hand() -> void:
 		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    空格闪避    右键暂停"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
 			if state.played == 0:
-				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。",
+				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。" if s.level<5 else "提铃鸦使开场有护甲。连打穿针破甲，再用拆线取回穿针。",
 					"qing":"试试先点灯，再出流萤。每盏灯让流萤多打一次。",
 					"duo":"试试先架锤，再盾击。护甲越高，盾击越重。"}[state.hero]
 				if state.hero == "fei" and state.target != 0:

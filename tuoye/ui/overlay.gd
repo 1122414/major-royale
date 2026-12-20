@@ -84,6 +84,7 @@ func _help() -> void:
 	plaque(Rect2(168,82,1264,737),Color("0a1626fc"),GOLD,18)
 	emblem(Vector2(262,164),1.18)
 	txt("夜 行 手 记",308,133,41,MILK,560,LEFT,true)
+	btn("lesson","进入走位教学",Rect2(937,136,218,53),"mint")
 	btn("back","返回    Esc",Rect2(1183,136,175,53))
 	var hero: String = LEADS[g.lead] if g.in_menu else s.hero
 	var name_text: String = Book.HEROES[hero].name

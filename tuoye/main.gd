@@ -7,6 +7,7 @@ const Sound := preload("res://ui/sound.gd")
 const Travel := preload("res://ui/travel.gd")
 const Arena := preload("res://ui/arena.gd")
 const Stop := preload("res://ui/stop.gd")
+const Lesson := preload("res://ui/lesson.gd")
 const Overlay := preload("res://ui/overlay.gd")
 
 var run := Journey.new()
@@ -15,6 +16,7 @@ var travel := Travel.new()
 var arena := Arena.new()
 var stop := Stop.new()
 var overlay := Overlay.new()
+var lesson := Lesson.new()
 var mixer := Sound.new()
 var textures: Dictionary = {}
 var in_menu := true
@@ -50,7 +52,8 @@ func _ready() -> void:
 	if isolated: profile.path = ""
 	else: profile.read()
 	add_child(mixer)
-	for layer in [travel,stop,arena,overlay]:
+	lesson.visible = false
+	for layer in [travel,stop,arena,overlay,lesson]:
 		add_child(layer)
 		layer.attach(self)
 	get_tree().auto_accept_quit = false
@@ -78,7 +81,9 @@ func _notification(what: int) -> void:
 		foreground = false
 		held.clear()
 		repeating = false
-		if not isolated and not in_menu: _store()
+		if lesson.visible and lesson.state.phase=="live": lesson.handle("playtime")
+		if not isolated and is_fighting() and not run.fight.active(): finish_fight()
+		elif not isolated and not in_menu: _store()
 		if not isolated and is_fighting() and run.fight.s.phase == "live":
 			run.fight.toggle()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
@@ -90,7 +95,8 @@ func _notification(what: int) -> void:
 func shutdown(code := 0) -> void:
 	if closing: return
 	closing = true
-	if not isolated: _store()
+	if not isolated and is_fighting() and not run.fight.active(): finish_fight()
+	elif not isolated: _store()
 	set_process_input(false)
 	set_physics_process(false)
 	set_process(false)
@@ -107,6 +113,7 @@ func modal() -> String:
 
 
 func interactive() -> Ink:
+	if lesson.visible: return lesson
 	if not panels.is_empty(): return overlay
 	if in_menu or run.s.phase in ["map","passage"]: return travel
 	if is_fighting(): return arena
@@ -128,6 +135,10 @@ func _process(dt: float) -> void:
 				repeat_delay -= dt
 				if repeat_delay <= 0: _continue_loop()
 			arena.advance(dt)
+	if lesson.visible:
+		lesson.advance(dt)
+		lesson.queue_redraw()
+		return
 	if travel.visible: travel.queue_redraw()
 	if stop.visible: stop.queue_redraw()
 	if arena.visible: arena.queue_redraw()
@@ -135,6 +146,9 @@ func _process(dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if lesson.visible:
+		lesson.update_drill(dt,movement())
+		return
 	if not panels.is_empty() or not is_fighting() or not run.fight.active(): return
 	arena.move(dt * (0.75 if profile.data.slow else 1.0),movement())
 
@@ -165,6 +179,7 @@ func _clear_focus() -> void:
 func changed() -> void:
 	repeating = false
 	panels.clear()
+	lesson.visible = false
 	choice = 0
 	_clear_focus()
 	message_left = 0.0
@@ -203,6 +218,12 @@ func notify(text: String) -> void:
 
 func push(mode: String) -> void:
 	repeating = false
+	if mode=="lesson":
+		if is_fighting() and run.fight.s.phase=="live":
+			run.fight.toggle()
+			arena.walking = false
+		lesson.open(Ink.LEADS[lead] if in_menu else run.s.hero,first if in_menu else run.s.world)
+		lesson.visible = true
 	if mode=="route": overlay.inspected = ""
 	if mode=="history": overlay.open_book()
 	if mode=="ascent": selected_level = profile.data.level if in_menu else run.s.level
@@ -212,6 +233,9 @@ func push(mode: String) -> void:
 
 
 func back() -> void:
+	if lesson.visible:
+		lesson.visible = false
+		held.clear()
 	if not panels.is_empty(): panels.pop_back()
 	overlay.areas.clear()
 	_clear_focus()
@@ -249,7 +273,8 @@ func _input(event: InputEvent) -> void:
 			if is_fighting() and arena.ending>0 and panels.is_empty(): finish_fight()
 			elif not hover.is_empty(): command(hover)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			if not panels.is_empty(): back()
+			if lesson.visible: command("playtime")
+			elif not panels.is_empty(): back()
 			elif is_fighting(): command("playtime")
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			var key := "prev" if event.button_index == MOUSE_BUTTON_WHEEL_UP else "next"
@@ -294,6 +319,14 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 	if code == KEY_F11:
 		command("full")
 		return
+	if lesson.visible:
+		if code in [KEY_ENTER,KEY_KP_ENTER] and not focus.is_empty() and lesson.areas.has(focus): command(focus)
+		elif code in [KEY_E,KEY_ENTER,KEY_KP_ENTER]: command("playtime")
+		elif code==KEY_SPACE: command("dodge")
+		elif code==KEY_TAB or (pad and code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]): _navigate(shift or code in [KEY_LEFT,KEY_UP])
+		elif code in [KEY_W,KEY_A,KEY_S,KEY_D] and lesson.state.phase=="plan" and lesson.outcome.is_empty():
+			lesson._notify("时间暂停中，右键或 E 继续。",1.1)
+		return
 	if code == KEY_F1 and panels.is_empty(): push("help")
 	if panels.is_empty() and is_fighting():
 		if arena.ending > 0:
@@ -306,7 +339,7 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			sound("ui")
 			return
 		if code in [KEY_W,KEY_A,KEY_S,KEY_D] and run.fight.s.phase=="plan":
-			arena._notify("时间暂停中，右键开始行动再走位",1.8)
+			arena._notify("先右键或 E，再按 WASD。上方有教学。",2.4)
 			return
 		if code == KEY_F:
 			command("end_round")
@@ -353,6 +386,9 @@ func command(key: String) -> void:
 	var i := int(arg)
 	var s := run.s
 	if action not in ["card","dodge","playtime"]: sound("ui")
+	if lesson.visible and action!="back":
+		lesson.handle(action,i)
+		return
 	match action:
 		"lead":
 			lead = i
@@ -392,7 +428,7 @@ func command(key: String) -> void:
 				sound("gold")
 				changed()
 		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route","credits": push(action)
-		"ascent","history","memory": push(action)
+		"ascent","history","memory","lesson": push(action)
 		"level":
 			if modal()=="ascent" and in_menu and Journey.Ascent.valid(i): selected_level = i
 		"apply_level":
