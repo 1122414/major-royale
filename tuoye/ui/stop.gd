@@ -402,6 +402,9 @@ func deck_edit(mode: String) -> void:
 			for friend in s.friends: effects.append(Book.HEROES[friend].name+" · "+Book.HEROES[friend].gift)
 			txt("    /    ".join(effects),94,734,24,GOLD,950,LEFT,true)
 			txt("旅程编号  %d" % s.seed,94,778,18,SILVER)
+		if mode in ["draw","discard"]:
+			var left := "本轮还可重洗一次" if j.fight.s.can_shuffle else "本轮已使用重洗"
+			txt(left+"。出牌期间每轮最多重洗一次，轮首补牌不占次数。",95,744,22,HONEY,1057)
 		if mode == "starter": lines(Book.HEROES[LEADS[g.lead]].rule,Rect2(94,722,1080,75),23,GOLD)
 		btn("back","返回",Rect2(1290,735,193,60),"gold")
 

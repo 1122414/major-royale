@@ -285,6 +285,12 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			arena.preview_index = -1
 			sound("ui")
 			return
+		if code in [KEY_W,KEY_A,KEY_S,KEY_D] and run.fight.s.phase=="plan":
+			arena._notify("时间暂停中，右键开始行动再走位",1.8)
+			return
+		if code == KEY_F:
+			command("end_round")
+			return
 		if code == KEY_SPACE:
 			command("dodge")
 			return
@@ -395,6 +401,10 @@ func command(key: String) -> void:
 		"dodge":
 			if run.fight.dodge(movement()): arena.consume()
 			elif run.fight.s.phase == "plan": arena._notify("先按右键开始行动")
+		"end_round":
+			if run.fight.end_round():
+				arena.walking = false
+				arena.consume()
 		"playtime":
 			run.fight.toggle()
 			_clear_focus()

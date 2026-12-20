@@ -180,6 +180,9 @@ func _combat() -> void:
 	g.run.travel(0)
 	g.changed()
 	var b := g.run.fight
+	key(KEY_W)
+	key(KEY_W,false)
+	check(g.arena.toast.contains("右键") and b.s.elapsed==0,"战术暂停时提示如何开始走位")
 	b.s.hand = ["focus","guard","needle","bobbin"]
 	await press("card/0")
 	await press("card/0")
@@ -200,6 +203,13 @@ func _combat() -> void:
 	await press("mark/stun",true)
 	check(g.arena.tooltip_id=="stun" and g.arena.areas["mark/stun"].end.y<662,"边缘不遮手牌")
 	await snap("marks_bottom")
+	b.toggle()
+	for i in 239:
+		g.arena.move(1.0/60,Vector2.ZERO)
+		if b.can_end_round(): break
+	await frames()
+	await press("end_round")
+	check(b.s.round==2 and b.s.phase=="plan","点击提前结束不跳过敌方或多推进一轮")
 	for n in 2:
 		_setup(["qing","duo"][n],"map",0,n+2)
 		g.run.travel(0)

@@ -146,6 +146,7 @@ func consume() -> void:
 			"dodge":
 				g.sound("step")
 				if not e.success: _notify("失手    ·    仅滑出半程")
+			"empty": _notify("本轮已重洗过，下一轮恢复抽牌。")
 			"hook": _notify("锁链打断闪避")
 			"heal": _fx("text",e.pos-Vector2(0,112),"+%d" % e.value,MINT,0.65)
 			"summon":
@@ -494,8 +495,10 @@ func _hud() -> void:
 	draw_arc(energy,64,0.23,3.13,36,Color("a57850"),1.3,true)
 	center(str(state.energy),Rect2(61,688,110,66),49,HONEY,true)
 	center("能 量",Rect2(61,751,110,32),18,GOLD,true)
-	for i in 3:
-		diamond(Vector2(92+24*i,818),7,GOLD if state.energy > i else Color("4a4c58"),1.15)
+	var cycle_label := "本轮可重洗 1 次" if state.can_shuffle else "本轮重洗已用"
+	center(cycle_label,Rect2(22,800,192,38),18,MINT if state.can_shuffle else SILVER)
+	if b.can_end_round():
+		btn("end_round","结束本轮    F",Rect2(1368,627,205,48),"ink",true,20)
 	btn("draw","抽 %d" % state.deck.size(),Rect2(23,839,82,43),"bare",true,19)
 	btn("discard","弃 %d" % state.discard.size(),Rect2(120,839,82,43),"bare",true,19)
 	var control := "暂停出牌" if live else ("继续行动" if state.elapsed > 0.0 else "开始行动")
@@ -578,6 +581,7 @@ func _preview_line() -> void:
 		if preview.armor > 0: parts.append("护甲 +%d" % preview.armor)
 		if not preview["return"].is_empty(): parts.append("取回 " + preview["return"])
 		elif preview.drawn > 0: parts.append("抽 %d 张" % preview.drawn)
+		if preview.exhausted: parts.append("重洗已用尽")
 		if preview.echoes > 0: parts.append("额外打 %d 次" % preview.echoes)
 		parts.append("剩 %d 能量" % preview.energy)
 	var text := "   ·   ".join(parts)

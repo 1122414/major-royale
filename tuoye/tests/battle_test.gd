@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_call()
 	_test_catalog()
 	_test_attacks()
+	_test_cycle()
 	_test_relics()
 	print("BATTLE checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
@@ -343,3 +344,28 @@ func _test_relics() -> void:
 	advance(b,150)
 	check(b.s.total == 11 and b.s.avoided == 3,"三段羽刃都避开，捕风夹只反击一次")
 	check(Book.RELICS.size()==24 and Book.UNIVERSAL.size()==21,"专属和通用遗物数量")
+
+
+func _test_cycle() -> void:
+	var b := Battle.new()
+	var deck := ["step","step","brace","slam","slam"]
+	b.start({"hero":"duo","deck":deck,"hp":84,"relics":[],"friends":[]},["crow"],"boss",0,303)
+	for i in 100:
+		var k: int = b.s.hand.find("step")
+		if k<0: break
+		var before := b.s.duplicate(true)
+		var result := b.preview(k)
+		check(b.s==before and result.exhausted==(i==2),"重洗次数不会被预览消耗")
+		b.play(k)
+	check(b.s.acted==3 and b.s.armor==12 and not b.s.can_shuffle,"两张零费侧身不再无限相互抽取")
+	check(b.s.energy==3 and b.s.hand.size()+b.s.discard.size()==5,"截断闭环不吞牌，不额外扣费")
+	check(not b.end_round(),"计划中不可跳过敌方行动")
+	b.toggle()
+	advance(b,80)
+	check(not b.end_round(),"多段、追击均不可跳过")
+	var tick_count := 80
+	while not b.can_end_round() and tick_count<238:
+		advance(b,1)
+		tick_count += 1
+	check(b.end_round() and b.s.round==2 and b.s.elapsed==0 and b.s.phase=="plan","敌人出招后可以提前结束")
+	check(b.s.hand.size()==5 and b.s.can_shuffle and not b.end_round(),"轮首补牌不挤占新一轮主动重洗")

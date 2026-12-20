@@ -67,7 +67,10 @@ func _next_round() -> void:
 	if has("scarab"):
 		_block(6)
 	if has("pin") and s.round % 2 == 0: _block(9)
+	# 起手补牌不占用主动抽牌的重洗机会。
+	s.can_shuffle = true
 	_draw(5 + int(has("ring")))
+	s.can_shuffle = true
 	var spawn := _free_slot()
 	var times := Foes.schedule(s.foes,timing)
 	for i in s.foes.size():
@@ -124,15 +127,31 @@ func toggle() -> void:
 		s.phase = "live" if s.phase == "plan" else "plan"
 
 
+func can_end_round() -> bool:
+	if not active() or not s.auto or s.dash_left>0 or s.stun>0: return false
+	for foe in s.foes:
+		if not foe.intent.is_empty() and not foe.intent.done: return false
+	return true
+
+
+func end_round() -> bool:
+	if not can_end_round(): return false
+	_next_round()
+	return true
+
+
 func _draw(count: int) -> void:
 	for i in count:
 		if s.hand.size() >= HAND_LIMIT:
 			return
 		if s.deck.is_empty():
+			if s.discard.is_empty(): return
+			if not s.can_shuffle:
+				events.append({"kind":"empty"})
+				return
+			s.can_shuffle = false
 			s.deck = Book.shuffled(s.discard, rng)
 			s.discard.clear()
-		if s.deck.is_empty():
-			return
 		s.hand.append(s.deck.pop_back())
 
 
@@ -181,9 +200,11 @@ func preview(index: int) -> Dictionary:
 	trial.play(index)
 	var returns := ""
 	var repeated := 0
+	var exhausted := false
 	for event in trial.events:
 		if event.kind == "return":
 			returns = event.value
+		if event.kind == "empty": exhausted = true
 		if event.kind == "repeat":
 			repeated += 1
 	var after: Dictionary = trial.s
@@ -191,7 +212,7 @@ func preview(index: int) -> Dictionary:
 	return {"reason":"", "damage":after.total - s.total, "absorbed":after.absorbed - s.absorbed, "energy":after.energy,
 		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
 		"return":returns, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
-		"lamps":after.lamps, "chime":after.chime, "echoes":repeated}
+		"lamps":after.lamps, "chime":after.chime, "echoes":repeated, "exhausted":exhausted}
 
 
 func play(index: int) -> bool:
