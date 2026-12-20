@@ -22,6 +22,14 @@ const MONSTERS := {
 	"queen": ["织梦女王",465,5,["feather","tide","call","hook"]],
 }
 const BOSSES := ["crow","mask","king","singer","snake","queen"]
+const TIPS := {
+	"crow":"羽刃连打三次，落钟会追着你。",
+	"mask":"开场召唤雏鸦，断招可打断召唤。",
+	"king":"重击接大范围烙印，适合叠甲反击。",
+	"singer":"连续两道横潮，留出上下移动的空间。",
+	"snake":"先用锁链破闪，再追射。留闪避躲追击。",
+	"queen":"三段羽刃后接入梦，记得离开落点。",
+}
 # 追击留到第一招以后，预告包含名称和伤害。锁定时间决定纯走位的余量。
 const FOLLOW := {
 	"crow":["落钟","hunt",10,185.0,0.63],

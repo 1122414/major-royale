@@ -109,7 +109,7 @@ func txt(content: String, x: float, y: float, size_px := 24, color := MILK, widt
 			size_px = maxi(13,floori(size_px * width / actual))
 	var point := Vector2(roundf(x),roundf(y + f.get_ascent(size_px)))
 	if outline > 0:
-		draw_string_outline(f,point,content,align,width,size_px,outline,Color("060a14e0"))
+		draw_string_outline(f,point,content,align,width,size_px,outline,Color(Color("060a14"),0.88*color.a))
 	draw_string(f,point,content,align,width,size_px,color)
 
 

@@ -121,7 +121,7 @@ func choices() -> Array:
 				_stop("risk","挑战精英","battle","得 18 金、一次选牌和一件装备。","精英血量更高，能多召一只雏鸦。",elite,"elite")]
 		6:
 			return [_stop("boss",p[6],"battle","击败%s，结束本幕。" % Foes.MONSTERS[boss_id()][0],
-				"击败首领，随从也会撤退。",[boss_id()],"boss")]
+				Foes.TIPS[boss_id()],[boss_id()],"boss")]
 	return []
 
 

@@ -7,6 +7,7 @@ func paint() -> void:
 		match mode:
 			"help": _help()
 			"status": _status()
+			"route": _route()
 			"pause": _settings()
 			"replace": _replace()
 			"confirm","skip_edit": _confirm(mode)
@@ -142,3 +143,35 @@ func _status() -> void:
 	var caps: Array = Foes.LIMITS[fight.tier]
 	txt("同场最多 %d 个敌人    ·    本场已召唤 %d / %d 次    ·    每轮最多 1 次" % [caps[0],fight.spawned,caps[1]],253,653,24,GOLD,1087,MID)
 	txt("点击左上角的装备可查看效果。关掉此页后战斗会恢复到之前的状态。",250,716,20,SILVER,1098,MID)
+
+
+func _route() -> void:
+	var p := j.place()
+	var stops := [
+		[p[1],"打赢第一场，开始选牌。"],
+		[p[2]+"　或　阿玖市集","打赢守卫可以过桥。逛市集能买牌、买装备或删牌。"],
+		[p[3]+"　或　铁匠铺","过桥复制一张牌，或留在铁匠铺强化一张。"],
+		[p[4],"击退伏击，再选一张牌。"],
+		[p[5]+"　或　篝火营地","接受旅人的帮助，或在篝火旁回血、删牌。"],
+		["巡夜队　或　挑战精英","挑战精英可以多得一件装备。"],
+		[p[6]+"　·　"+Foes.MONSTERS[j.boss_id()][0],Foes.TIPS[j.boss_id()]],
+	]
+	var visited := {"start":p[1],"nest":p[2],"shop":"阿玖市集","theatre":p[3],"forge":"铁匠铺",
+		"cross":p[4],"shrine":p[5],"camp":"篝火营地","gate":"巡夜队","risk":"挑战精英"}
+	if "shop" in s.route:
+		stops[2] = ["铁匠铺","市集已收摊，没赶上长桥。可免费强化一张牌。"]
+	plaque(Rect2(126,73,1348,752),Color("091725fc"),GOLD,17)
+	txt(p[0]+"   /   本幕行程",209,126,40,MILK,971,LEFT,true)
+	btn("back","返回    Esc",Rect2(1212,128,176,57))
+	draw_line(Vector2(222,258),Vector2(222,710),Color("705d49"),2)
+	for i in stops.size():
+		var y: int = 233+i*75
+		var past: bool = i<s.step
+		var here: bool = i==s.step
+		var color := MINT if here else (Color("91a0ae") if past else HONEY)
+		if here: plaque(Rect2(182,y-11,1230,66),Color("123432f5"),MINT,9)
+		diamond(Vector2(222,y+22),8,color)
+		txt("已走过" if past else ("下一站" if here else "第 %d 站" % (i+1)),259,y+6,22,color,113,LEFT,true)
+		txt(visited[s.route[i]] if past else stops[i][0],395,y+3,25,color,349,LEFT,true)
+		txt("已完成" if past else stops[i][1],764,y+6,21,SILVER if not here else MILK,604)
+	txt("每站只可停一次。首领战前可以花 %d 金指定一张起手牌。" % Journey.RESERVE_COST,202,759,21,GOLD,1196,MID)

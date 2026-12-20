@@ -71,9 +71,11 @@ func _title() -> void:
 	txt(hero.style,75,554,22,accent.lightened(0.36),230,LEFT,true)
 	lines(hero.rule,Rect2(75,599,519,72),24,MILK,10)
 	btn("first","首站   " + Journey.PLACES[Journey.WORLDS[g.first]][0] + "    〉",Rect2(75,710,265,56),"ink")
-	btn("starter","起始牌组",Rect2(355,710,161,56),"ink")
+	var starter := "起始牌组"
+	if id in g.profile.data.wins: starter = "起始牌组  " + ("二" if g.alt else "一")
+	btn("starter",starter,Rect2(355,710,161,56),"ink")
 	if id in g.profile.data.wins:
-		btn("alt","异构" if g.alt else "原式",Rect2(526,710,83,56),"mint" if g.alt else "ink")
+		btn("alt","切换",Rect2(526,710,83,56),"mint" if g.alt else "ink")
 	if g.profile.data.run.is_empty():
 		btn("new","启    程     〉",Rect2(70,789,314,76),"gold",true,31)
 		btn("help","玩法说明",Rect2(399,800,144,55),"bare")
@@ -199,6 +201,7 @@ func _map() -> void:
 	shade(Rect2(0,738,1600,162),Color("06122400"),Color("060e1afa"))
 	band()
 	if walking_to >= 0: return
+	btn("route","行程",Rect2(1127,24,85,48))
 	txt(j.place()[0],45,125,43,MILK,345,LEFT,true,5)
 	txt("%s   /   第 %d 站，共 7 站" % [CHAPTERS[s.act],s.step+1],47,193,21,HONEY,352,LEFT,true,4)
 	for i in layout.size():
@@ -260,13 +263,14 @@ func _passage() -> void:
 		var id := "sail/"+str(first+i)
 		var world: String = Journey.WORLDS[first+i]
 		var p: Array = Journey.PLACES[world]
-		var r := Rect2(90+736*i,272-(10 if hot(id) else 0),684,479)
+		var r := Rect2(90+736*i,247-(10 if hot(id) else 0),684,521)
 		plaque(r.grow(3),INK,GOLD if hot(id) else HAIR,5,2)
 		picture("map_"+world,Rect2(r.position,Vector2(684,385)))
 		shade(Rect2(r.position+Vector2(0,228),Vector2(684,158)),Color("09132000"),INK)
 		txt(p[0],r.position.x+27,r.position.y+312,38,MILK,355,LEFT,true)
 		txt("首领   "+Foes.MONSTERS[Foes.BOSSES[first+i]][0],r.position.x+358,r.position.y+332,23,GOLD,298,END)
-		txt(p[7],r.position.x+26,r.position.y+394,22,SILVER,634)
+		txt(p[7],r.position.x+26,r.position.y+398,21,SILVER,634)
+		txt(Foes.TIPS[Foes.BOSSES[first+i]],r.position.x+26,r.position.y+442,23,MINT,634,LEFT,true)
 		area(id,r)
 		btn("board/"+str(first+i),"登 乘    〉",Rect2(r.get_center().x-103,r.end.y-19,206,65),"gold",true,25)
 
