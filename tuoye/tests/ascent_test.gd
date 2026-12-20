@@ -48,8 +48,8 @@ func _initialize() -> void:
 				b.start(s,["ranger"],"normal",0,2)
 				b.s.relics = relics
 				b.toggle()
-				var gap: float = (0.28 if not relics.is_empty() else 0.42)+(0.26 if level>=8 else 0.0)
-				check(b.dodge(Vector2.UP) and is_equal_approx(b.s.cooldown,gap) and not b.dodge(Vector2.UP),"流沙与闪避冷却")
+				var duration: float = (0.30 if not relics.is_empty() else 0.22)-(0.04 if level>=8 else 0.0)
+				check(b.dodge(Vector2.UP) and is_equal_approx(b.s.dash_left,duration) and b.s.energy==2 and not b.dodge(Vector2.UP),"流沙与闪避时长、成本")
 			b.start(s,["guard","caller"],"elite",0,2)
 			check(b.s.foes[0].max_hp==(36 if level>=3 else 30),"悍将")
 			b._execute(b.s.foes[1])

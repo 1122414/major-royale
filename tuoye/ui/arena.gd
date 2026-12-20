@@ -27,6 +27,7 @@ var combo_time := 0.0
 var cut_in := false
 var preview := {}
 var preview_index := -1
+var breaking := false
 var look := 1.0
 
 
@@ -45,9 +46,37 @@ func begin() -> void:
 	pose = 0
 	damage_total = 0
 	preview_index = -1
+	breaking = false
 	notice_left = 0.0
 	flash_left = 0.0
 	look = 1.0
+	consume()
+
+
+func toggle_break() -> void:
+	if not breaking:
+		var reason := b.break_reason()
+		if not reason.is_empty():
+			_notify(reason)
+			return
+		if state.phase == "live":
+			b.toggle()
+			walking = false
+	breaking = not breaking
+	preview_index = -1
+	g._clear_focus()
+
+
+func choose_card(index: int) -> void:
+	if breaking:
+		if not b.break_shock(index):
+			_notify(b.break_reason(index))
+			return
+		toggle_break()
+	elif not b.play(index):
+		if index < state.hand.size(): _notify(b.blocked_reason(index))
+		return
+	g._clear_focus()
 	consume()
 
 
@@ -85,6 +114,9 @@ func consume() -> void:
 				_notify(draw if recovered.is_empty() else recovered + " · " + draw,2.1)
 			"shuttle":
 				_fx("text",e.pos-Vector2(0,118),"燕尾梭 +2 线",MINT,0.94,0.12)
+			"break":
+				combo_time = 0
+				_notify("弃掉「%s」，已打断震场" % e.value,1.75)
 			"stop":
 				_fx("text",e.pos-Vector2(0,78),"已打断",MINT,1.0,0.18)
 				g.sound("stop")
@@ -153,9 +185,10 @@ func consume() -> void:
 					g.sound("shield")
 			"dodge":
 				g.sound("step")
-				if not e.success: _notify("失手    ·    仅滑出半程")
+				_notify("闪避   −1 能量",0.7)
+			"leaf": _notify("回风叶   ·   下轮多抽 1 张",1.42)
 			"empty": _notify("本轮已重洗过，下一轮恢复抽牌。")
-			"hook": _notify("锁链打断闪避")
+			"hook": _notify("锁链打断了闪避" if e.interrupted else "被锁链缠住了，暂时不能动")
 			"heal": _fx("text",e.pos-Vector2(0,112),"+%d" % e.value,MINT,0.65)
 			"summon":
 				_fx("ring",e.pos,0,GOLD,0.46)
@@ -220,7 +253,7 @@ func paint() -> void:
 	# 受击判定点永远在最上方。近身时怪物、数字和区域颜色都不应挡住它。
 	draw_circle(state.pos,7.5,INK,true,-1,true)
 	draw_circle(state.pos,5,BRICK if state.stun>0 else MINT,true,-1,true)
-	if state.dash_left>0 and state.evading:
+	if state.dash_left>0:
 		draw_circle(state.pos,11,HONEY,false,2,true)
 	draw_set_transform(Vector2.ZERO)
 	if flash_left > 0 and motion:
@@ -239,6 +272,18 @@ func _warning(e: Dictionary) -> void:
 	if shape.is_empty(): return
 	var left: float = a.time - state.elapsed
 	var urgent := 1.0-clampf(left,0,1)
+	if a.id == "shock":
+		draw_colored_polygon(shape,Color("ffa435",0.095+0.18*urgent))
+		stroke(shape,Color(HONEY,0.88),3.6)
+		var ratio := clampf(left/a.time,0.0,1.0)
+		var radius := Foes.BOUNDS*(0.05+ratio*0.95)
+		_ellipse(Foes.CENTER,radius.x,radius.y,Color(HONEY,0.48+urgent*0.4),true)
+		_ellipse(Foes.CENTER,radius.x*0.985,radius.y*0.985,Color(HONEY,0.2+urgent*0.23),true)
+		for i in 24:
+			var dir := Vector2.from_angle(TAU*i/24)
+			var point := Foes.CENTER + dir*Foes.BOUNDS
+			draw_line(point,point - dir*Vector2(23,11),GOLD,3.3,true)
+		return
 	var locked: bool = not a.tracking or left <= a.lock
 	var tint := LILAC if a.id == "hook" else (GOLD if a.id == "call" else Color("ff5038"))
 	if a.id in ["pin","coin"] and not locked: tint = Color("ffb755")
@@ -356,7 +401,7 @@ func _enemy_label(foe: Dictionary) -> void:
 	if aim.is_empty() or aim.done: intent_color = SILVER
 	elif aim.id == "hook": intent_color = LILAC
 	elif aim.id in Foes.SUPPORT: intent_color = MINT
-	elif aim.id in ["coin","pin"]: intent_color = GOLD
+	elif aim.id in ["coin","pin","shock"]: intent_color = GOLD
 	plaque(r,Color("0a111ee9"),GOLD if active or hot(id) else Color("5d6172"),6,1.7)
 	txt(foe.name,r.position.x+9,r.position.y+3,20,tint,w-90,LEFT,true)
 	txt("%d / %d" % [foe.hp,foe.max_hp],r.end.x-92,r.position.y+5,18,MILK,82,END,true)
@@ -399,7 +444,7 @@ func _player() -> void:
 	if look < 0:
 		rect.size.x = -h
 	_ellipse(p,h*0.31,h*0.064,Color("0a0819a3"))
-	_ellipse(p,h*0.32,h*0.073,MINT if state.dash_left <= 0 or state.evading else BRICK,true)
+	_ellipse(p,h*0.32,h*0.073,MINT if state.dash_left <= 0 else HONEY,true)
 	if frame == 4 and g.profile.data.motion:
 		for i in [3,2,1]:
 			var trail := rect
@@ -458,7 +503,7 @@ func _hud() -> void:
 	var live: bool = state.phase == "live"
 	var heading := "行动中" if live else "战术暂停"
 	band("第 %d 轮  ·  %s" % [state.round,heading],true)
-	btn("lesson","走位教学",Rect2(522,21,109,43),"mint" if s.step==0 and s.act==0 and state.round==1 else "ink",true,21)
+	btn("lesson","战斗教学",Rect2(522,21,109,43),"mint" if s.step==0 and s.act==0 and state.round==1 else "ink",true,21)
 	btn("status","状态",Rect2(1127,24,85,48))
 	var bar := Rect2(613,66,374,6)
 	draw_rect(bar,Color("09111fea"))
@@ -471,6 +516,7 @@ func _hud() -> void:
 		var aim: Dictionary = foe.intent
 		var x: float = bar.end.x - bar.size.x*aim.time / Battle.ROUND_TIME
 		var color := MINT if aim.id in Foes.SUPPORT else (LILAC if aim.id=="hook" else BRICK)
+		if aim.id == "shock": color = GOLD
 		diamond(Vector2(x,bar.get_center().y),6,color)
 		if aim.has("follow"):
 			diamond(Vector2(bar.end.x-bar.size.x*aim.follow.time/Battle.ROUND_TIME,bar.get_center().y),4,BRICK)
@@ -482,18 +528,39 @@ func _hud() -> void:
 		var left: float = maxf(0.0,imminent.time-state.elapsed)
 		var locked: bool = left <= imminent.lock
 		var cue := "已锁定" if locked else ("预判中" if imminent.lead > 0.0 else "追踪中")
+		if imminent.id == "shock": cue = "全场"
 		warning = "%s    %s    %.1f 秒" % [imminent.name,cue,left]
 		tone = LILAC if imminent.id=="hook" else (Color("ff947c") if locked else HONEY)
-	plaque(Rect2(39,113,297,44),Color("081320ec"),Color(tone,0.71),6)
-	center(warning,Rect2(39,113,297,44),21,tone,true)
-	if notice_left > 0:
-		txt(toast,40,168,22,HONEY,365,LEFT,true,4)
-	elif state.foes.size() > 1 and not live:
-		txt("点击敌人或按 Tab 切换目标",40,168,20,MILK,316,LEFT,true,4)
-	if combo_time > 0:
+	var source := b.shock_source()
+	if not source.is_empty():
+		_shock_warning(source.intent)
+		if imminent.id != "shock":
+			txt(warning,42,219,21,tone,330,LEFT,true,4)
+		elif notice_left > 0 and not toast.begins_with("第 "):
+			txt(toast,40,220,22,HONEY,368,LEFT,true,4)
+	else:
+		plaque(Rect2(39,113,297,44),Color("081320ec"),Color(tone,0.71),6)
+		center(warning,Rect2(39,113,297,44),21,tone,true)
+		if notice_left > 0:
+			txt(toast,40,168,22,HONEY,400,LEFT,true,4)
+		elif state.foes.size() > 1 and not live:
+			txt("点击敌人或按 Tab 切换目标",40,168,20,MILK,316,LEFT,true,4)
+	if combo_time > 0 and source.is_empty():
 		var summary := combo
 		if damage_total > 0: summary += "    " + str(damage_total) + " 伤害"
 		txt(summary,39,218,30,GOLD,346,LEFT,true,5)
+	_controls(live,source)
+
+
+func _shock_warning(hit: Dictionary) -> void:
+	var gap: int = maxi(0,hit.damage-state.armor)
+	plaque(Rect2(39,108,331,105),Color("1d1011f5"),GOLD,9)
+	txt("震场 %d    ·    全场    %.1f 秒" % [hit.damage,hit.time-state.elapsed],56,116,24,HONEY,297,LEFT,true)
+	var guard := "护甲足够" if gap==0 else "还差 %d 甲" % gap
+	txt("走位和闪避无效    %s" % guard,56,161,21,MILK,296,LEFT,true)
+
+
+func _controls(live: bool, source: Dictionary, drill := false) -> void:
 	shade(Rect2(0,545,1600,240),Color("060b1600"),Color("060d1bf5"))
 	draw_rect(Rect2(0,785,1600,115),Color("060d1bfb"))
 	var energy := Vector2(116,740)
@@ -504,23 +571,32 @@ func _hud() -> void:
 	draw_arc(energy,64,0.23,3.13,36,Color("a57850"),1.3,true)
 	center(str(state.energy),Rect2(61,688,110,66),49,HONEY,true)
 	center("能 量",Rect2(61,751,110,32),18,GOLD,true)
-	var cycle_label := "本轮可重洗 1 次" if state.can_shuffle else "本轮重洗已用"
-	center(cycle_label,Rect2(22,800,192,38),18,MINT if state.can_shuffle else SILVER)
-	if b.can_end_round():
+	if not drill:
+		var cycle_label := "本轮可重洗 1 次" if state.can_shuffle else "本轮重洗已用"
+		center(cycle_label,Rect2(22,800,192,38),18,MINT if state.can_shuffle else SILVER)
+		btn("draw","抽 %d" % state.deck.size(),Rect2(23,839,82,43),"bare",true,19)
+		btn("discard","弃 %d" % state.discard.size(),Rect2(120,839,82,43),"bare",true,19)
+	if not source.is_empty():
+		var reason := b.break_reason()
+		var choice := "取消破招   X" if breaking else "破招   X   ·   %d 能量" % Battle.BREAK_COST
+		btn("break",reason if not reason.is_empty() else choice,Rect2(1357,622,222,54),"danger" if breaking else "mint",reason.is_empty(),21)
+	elif b.can_end_round() and not drill:
 		btn("end_round","结束本轮    F",Rect2(1368,627,205,48),"ink",true,20)
-	btn("draw","抽 %d" % state.deck.size(),Rect2(23,839,82,43),"bare",true,19)
-	btn("discard","弃 %d" % state.discard.size(),Rect2(120,839,82,43),"bare",true,19)
 	var control := "暂停出牌" if live else ("继续行动" if state.elapsed > 0.0 else "开始行动")
+	if breaking:
+		center("选一张攻击牌",Rect2(1358,690,221,54),25,HONEY,true)
+		center("右键或 Esc 取消",Rect2(1358,744,221,42),20,MILK)
+		return
 	btn("playtime",control,Rect2(1368,690,205,68),"mint" if live else "gold",true,26)
 	center("右键  /  回车",Rect2(1360,759,216,36),20,MILK)
-	var dodge := "闪避已用完"
-	if state.dashes == 0: dodge = "闪避   2 次可用"
-	if state.dashes == 1: dodge = "再闪   " + ("稳定" if b.has("leaf") else "80% 成功")
+	var dodge := "空格闪避   −1 能量"
+	if state.dashes > 0: dodge = "本轮已闪避"
+	elif state.energy == 0: dodge = "没能量闪避了"
 	if state.stun > 0: dodge = "锁链缠身"
-	elif state.cooldown > 0 and state.dashes == 1: dodge = "闪避冷却  %.1f 秒" % state.cooldown
-	center(dodge,Rect2(1350,802,234,38),21,MINT if state.dashes != 1 else GOLD,true)
+	center(dodge,Rect2(1350,802,234,38),21,MINT if state.dashes==0 and state.energy>0 else SILVER,true)
 	var auto_power := (6 if b.has("jade_eye") else 4) + (4 if b.has("arrow") else 0)
 	var auto := "普攻已出手" if state.auto else ("普攻全体 %d" if b.has("jade_eye") else "行动后普攻 %d") % auto_power
+	if state.acted == 0: auto = "出牌后才会普攻"
 	center(auto,Rect2(1352,842,230,35),18,SILVER)
 
 
@@ -536,18 +612,18 @@ func _hand() -> void:
 			hover = i
 			continue
 		var r := Rect2(offset+step*i,662,width,218)
-		card(state.hand[i],r,key,b.blocked_reason(i).is_empty(),false,i+1)
+		card(state.hand[i],r,key,_card_reason(i).is_empty(),false,i+1)
 	if hover >= 0:
 		var full := maxf(195.0,width+6)
 		var x := clampf(offset+step*hover-(full-width)*0.5,215,1347-full)
 		var r := Rect2(x,628,full,253)
-		card(state.hand[hover],r,"card/"+str(hover),b.blocked_reason(hover).is_empty(),true,hover+1)
+		card(state.hand[hover],r,"card/"+str(hover),_card_reason(hover).is_empty(),true,hover+1)
 		if preview_index != hover:
-			preview = b.preview(hover)
+			preview = {"reason":b.break_reason(hover)} if breaking else b.preview(hover)
 			preview_index = hover
 		_preview_line()
 	else:
-		if count == 0: center("本轮没有手牌，开始行动后换轮。",Rect2(375,722,850,90),26,SILVER)
+		if count == 0: center("手牌已用完",Rect2(375,722,850,90),26,SILVER)
 		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
 		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    空格闪避    右键暂停"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
@@ -566,7 +642,17 @@ func _hand() -> void:
 			if enemy.intent.id == "hook":
 				text = "紫色锁链会打断闪避，提前走出紫区，或用护甲抵挡。"
 				break
-		if state.pos.y < 540 and tooltip_id.is_empty(): txt(text,330,608,22,MILK,940,MID,true,4)
+		if not b.shock_source().is_empty():
+			if breaking: text = "弃一张攻击牌打断震场。这张牌不生效。按 Esc 取消。"
+			elif state.broke: text = "破招已经用过。叠甲、击杀或打出「断招」应对震场。"
+			elif b.break_reason()!="": text = "震场无法躲开。用护甲抵挡，或先击杀施招的敌人。"
+			else: text = "叠甲或先击杀。X 破招每战一次，花 %d 能量并弃 1 张攻击牌。" % Battle.BREAK_COST
+			_card_cue(text,BRICK if breaking else HONEY)
+		elif state.pos.y < 540 and tooltip_id.is_empty(): txt(text,330,608,22,MILK,940,MID,true,4)
+
+
+func _card_reason(index: int) -> String:
+	return b.break_reason(index) if breaking else b.blocked_reason(index)
 
 
 func _preview_line() -> void:
@@ -574,6 +660,8 @@ func _preview_line() -> void:
 	var danger: bool = not preview.reason.is_empty()
 	if danger:
 		parts.append(preview.reason)
+	elif breaking:
+		parts.append("弃掉「%s」打断震场   ·   不造成伤害   ·   剩 %d 能量" % [Book.read(state.hand[preview_index]).name,state.energy-Battle.BREAK_COST])
 	else:
 		if preview.absorbed > 0: parts.append("破甲 %d" % preview.absorbed)
 		if preview.damage > 0: parts.append("预计 %d 伤害" % preview.damage)
@@ -585,17 +673,26 @@ func _preview_line() -> void:
 		if not preview["return"].is_empty(): parts.append("取回 " + preview["return"])
 		var drawn: int = preview.drawn - int(not preview["return"].is_empty())
 		if preview.lotus:
-			if drawn > 0: drawn -= 1
+			drawn -= 1
 			parts.append("并蒂莲抽 1 张")
 		if drawn > 0: parts.append("抽 %d 张" % drawn)
 		if preview.exhausted: parts.append("重洗已用尽")
 		if preview.echoes > 0: parts.append("额外打 %d 次" % preview.echoes)
+		var source := b.shock_source()
+		if not source.is_empty():
+			if preview.stops_shock: parts.append("震场取消")
+			else:
+				var remaining: int = maxi(0,source.intent.damage-state.armor-preview.armor)
+				parts.append("震场还差 %d 甲" % remaining if remaining else "能挡下震场")
 		parts.append("剩 %d 能量" % preview.energy)
-	var text := "   ·   ".join(parts)
+	_card_cue("   ·   ".join(parts),BRICK if danger else HONEY)
+
+
+func _card_cue(text: String, tint: Color) -> void:
 	var w := clampf(bold.get_string_size(text,LEFT,-1,23).x+60,285,935)
 	var y := 514 if state.pos.y >= 544 else 560
-	plaque(Rect2(800-w*.5,y,w,52),Color("081321f4"),BRICK if danger else GOLD,9)
-	center(text,Rect2(812-w*.5,y,w-24,52),23,BRICK if danger else HONEY,true)
+	plaque(Rect2(800-w*.5,y,w,52),Color("081321f4"),tint,9)
+	center(text,Rect2(812-w*.5,y,w-24,52),23,tint,true)
 
 
 func _closing(special: bool) -> void:

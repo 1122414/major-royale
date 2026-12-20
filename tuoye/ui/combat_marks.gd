@@ -19,10 +19,9 @@ func marks(fight: Battle) -> Array:
 	if p.carry: items.append(["carry","留火",1,MINT,"本轮结束时剩下的护甲会保留到下一轮。"])
 	if p.oil: items.append(["oil","长明",p.oil,GOLD,"这场战斗中，之后每轮开始自动点亮 %d 盏灯。" % p.oil])
 	if p.bank: items.append(["bank","定神",p.bank,HONEY,"下轮开始时额外获得 %d 点能量。只生效一次。" % p.bank])
-	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"闪避被打断。倒计时结束前无法移动或闪避。"])
+	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"倒计时结束前，无法移动或闪避。"])
 	elif p.dash_left > 0:
-		items.append(["dash","闪避" if p.evading else "失手","%.1f" % p.dash_left,MINT if p.evading else BRICK,
-			"短暂免疫普通攻击。紫色锁链能打断闪避。" if p.evading else "这次只滑行半程，无法免疫伤害。"])
+		items.append(["dash","闪避","%.1f" % p.dash_left,MINT,"暂时躲过普通攻击。锁链能打断闪避，震场无法闪避。"])
 	return items
 
 

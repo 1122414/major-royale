@@ -6,6 +6,7 @@ const Foes := preload("res://core/foes.gd")
 const HAND_LIMIT := 9
 const ROUND_TIME := 4.0
 const STEP_TIME := 0.22
+const BREAK_COST := 2
 const WALK := 338.0
 
 var s: Dictionary
@@ -25,7 +26,7 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 		"deck":Book.shuffled(player.deck, rng), "hand":[], "discard":[], "gone":[],
 		"armor":0, "lamps":0, "chime":0, "oil":0, "bank":0, "carry":false,
 		"foes":[], "target":0, "spawned":0, "loan_used":false, "total":0,
-		"played":0, "absorbed":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
+		"played":0, "broke":false, "absorbed":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
 	}
 	for i in enemies.size():
 		var foe := Foes.make(enemies[i], i, act, tier)
@@ -63,8 +64,8 @@ func _next_round() -> void:
 	s.replied = false
 	s.dashes = 0
 	s.dash_left = 0.0
-	s.cooldown = 0.0
-	s.evading = false
+	var extra_draw := int(has("leaf") and s.get("slipped",false))
+	s.slipped = false
 	s.stun = 0.0
 	s.echo = 0
 	s.bonus = 0
@@ -78,16 +79,17 @@ func _next_round() -> void:
 	if has("pin") and s.round % 2 == 0: _block(9)
 	# 起手补牌不占用主动抽牌的重洗机会。
 	s.can_shuffle = true
-	_draw(5 + int(has("ring")) - int(s.level>=Ascent.FOG and s.round==1))
+	_draw(5 + int(has("ring")) + extra_draw - int(s.level>=Ascent.FOG and s.round==1))
 	s.can_shuffle = true
 	var spawn := _free_slot()
 	var times := Foes.schedule(s.foes,timing)
+	var due: bool = s.round % 3 == 2
 	for i in s.foes.size():
 		var foe: Dictionary = s.foes[i]
 		if s.level>=Ascent.STORM and s.tier=="boss" and foe.boss and s.round%2==0:
 			_buff(foe,"armor",12)
 			_buff(foe,"rage",2)
-		foe.intent = Foes.form(foe, s.pos, s.act, times[i], spawn, timing.randf_range(2.82,3.70))
+		foe.intent = Foes.form(foe, s.pos, s.act, times[i], spawn, timing.randf_range(2.82,3.70), due and i == 0)
 		if s.level>=Ascent.FANGS:
 			if foe.intent.id not in Foes.SUPPORT: foe.intent.damage += 1
 			if foe.intent.has("follow"): foe.intent.follow.damage += 1
@@ -142,7 +144,7 @@ func toggle() -> void:
 
 
 func can_end_round() -> bool:
-	if not active() or not s.auto or s.dash_left>0 or s.stun>0: return false
+	if not active() or (s.acted>0 and not s.auto) or s.dash_left>0 or s.stun>0: return false
 	for foe in s.foes:
 		if not foe.intent.is_empty() and not foe.intent.done: return false
 	return true
@@ -223,7 +225,7 @@ func preview(index: int) -> Dictionary:
 	var foe: Dictionary = trial.foe_at(s.target)
 	return {"reason":"", "damage":after.total - s.total, "absorbed":after.absorbed - s.absorbed, "energy":after.energy,
 		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
-		"return":returns, "lotus":lotus_draw, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
+		"return":returns, "lotus":lotus_draw, "stops_shock":not shock_source().is_empty() and trial.shock_source().is_empty(), "lines":foe.get("lines", 0), "dead":foe.is_empty(),
 		"lamps":after.lamps, "chime":after.chime, "echoes":repeated, "exhausted":exhausted}
 
 
@@ -383,6 +385,40 @@ func _resolve(card: Dictionary) -> int:
 	return 0
 
 
+func shock_source() -> Dictionary:
+	for foe in s.foes:
+		if foe.intent.get("id","") == "shock" and not foe.intent.done:
+			return foe
+	return {}
+
+
+func break_reason(index: int = -1) -> String:
+	if not active() or shock_source().is_empty(): return "当前没有震场"
+	if s.broke: return "本场已用过破招"
+	if s.energy < BREAK_COST: return "破招还差 %d 能量" % (BREAK_COST - s.energy)
+	if index == -1:
+		for code in s.hand:
+			if Book.read(code).attack: return ""
+		return "破招需要弃一张攻击牌"
+	if index < 0 or index >= s.hand.size(): return "没有这张牌"
+	return "" if Book.read(s.hand[index]).attack else "只能弃攻击牌"
+
+
+func break_shock(index: int) -> bool:
+	if index < 0 or not break_reason(index).is_empty(): return false
+	# 弃牌不是打牌，不触发第三张、重放或拆线。费用和弃牌在选定后一起扣除。
+	var foe := shock_source()
+	var code: String = s.hand.pop_at(index)
+	s.energy -= BREAK_COST
+	s.broke = true
+	s.discard.append(code)
+	foe.intent.done = true
+	foe.intent.cancelled = true
+	_interrupt(foe)
+	events.append({"kind":"break","value":Book.read(code).name})
+	return true
+
+
 func _interrupt(foe: Dictionary) -> void:
 	s.stopped += 1
 	if has("horn"): _block(8)
@@ -441,18 +477,26 @@ func _hit(foe: Dictionary, damage: int, hits: int, source: String) -> void:
 		select(s.foes[0].slot)
 
 
+func dash_time() -> float:
+	return STEP_TIME + (0.08 if has("glass") else 0.0) - (0.04 if s.level>=Ascent.SAND else 0.0)
+
+
+func dodge_reason() -> String:
+	if s.phase != "live": return "先按右键或 E 开始行动"
+	if s.stun > 0: return "锁链缠身，暂时不能闪避"
+	if s.dashes > 0: return "本轮已经闪避过了"
+	if s.energy < 1: return "闪避需要留 1 能量"
+	return ""
+
+
 func dodge(direction: Vector2) -> bool:
-	if s.phase != "live" or s.dashes >= 2 or s.cooldown > 0.0 or s.stun > 0.0:
-		return false
+	if not dodge_reason().is_empty(): return false
 	if not direction.is_zero_approx():
 		s.dir = direction.normalized()
 	s.dashes += 1
-	s.evading = s.dashes == 1 or has("leaf") or rng.randf() < 0.8
-	s.dash_left = STEP_TIME
-	s.cooldown = (0.28 if has("glass") else 0.42) + (0.26 if s.level>=Ascent.SAND else 0.0)
-	events.append({"kind":"dodge","pos":s.pos,"success":s.evading})
-	if s.dashes == 1 and s.friends.has("fei"):
-		_hit(target(),8,1,"friend")
+	s.energy -= 1
+	s.dash_left = dash_time()
+	events.append({"kind":"dodge","pos":s.pos})
 	return true
 
 
@@ -461,16 +505,15 @@ func tick(delta: float, direction: Vector2) -> void:
 		return
 	var previous_pos: Vector2 = s.pos
 	s.elapsed += delta
-	s.cooldown = maxf(0.0, s.cooldown - delta)
 	s.stun = maxf(0.0, s.stun - delta)
 	if s.dash_left > 0:
-		var speed := (191.0 if s.evading else 95.5) / STEP_TIME
+		var speed := 191.0 / dash_time()
 		s.pos = Foes.floor_point(s.pos + s.dir * Foes.SCALE * speed * minf(s.dash_left,delta))
 		s.dash_left = maxf(s.dash_left - delta, 0.0)
 	elif s.stun <= 0.0 and not direction.is_zero_approx():
 		s.dir = direction.normalized()
 		s.pos = Foes.floor_point(s.pos + s.dir * Foes.SCALE * WALK * delta)
-	if not s.auto and s.elapsed >= 0.25:
+	if s.acted > 0 and not s.auto and s.elapsed >= 0.25:
 		s.auto = true
 		var victims: Array = s.foes.duplicate() if has("jade_eye") else [target()]
 		for foe in victims:
@@ -534,17 +577,22 @@ func _execute(foe: Dictionary) -> void:
 				if healed > 0:
 					events.append({"kind":"heal","pos":other.pos,"value":healed})
 			return
-	if not inside or (move.id != "hook" and s.dash_left > 0 and s.evading):
+	var slipped: bool = inside and move.id not in ["hook","shock"] and s.dash_left > 0
+	if not inside or slipped:
 		s.avoided += 1
 		events.append({"kind":"miss","pos":s.pos})
-		if has("trap") and not s.snared:
+		if slipped and not s.slipped:
+			s.slipped = true
+			if has("leaf"): events.append({"kind":"leaf"})
+			if s.acted > 0 and s.friends.has("fei"): _hit(target(),8,1,"friend")
+		if s.acted > 0 and has("trap") and not s.snared and foe.hp > 0 and active():
 			s.snared = true
 			_hit(foe,7,1,"counter")
 		return
 	if move.id == "hook":
+		events.append({"kind":"hook","interrupted":s.dash_left > 0,"pos":s.pos})
 		s.dash_left = 0.0
 		s.stun = 0.29
-		events.append({"kind":"hook","pos":s.pos})
 	var shielded := mini(s.armor, move.damage)
 	var lost: int = move.damage - shielded
 	s.armor -= shielded
@@ -556,6 +604,7 @@ func _execute(foe: Dictionary) -> void:
 		s.phase = "lose"
 		s.cause = foe.name+" · "+move.name
 		return
+	if s.acted == 0: return
 	var replies: int = s.parry + int(has("thorn"))
 	if lost == 0 and s.friends.has("duo") and not s.replied:
 		s.replied = true

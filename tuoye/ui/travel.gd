@@ -77,7 +77,7 @@ func _title() -> void:
 		btn("resume","继续旅程   〉",Rect2(69,789,242,76),"gold",true,28)
 		btn("new","新旅程",Rect2(326,800,125,55))
 		btn("help","说明",Rect2(465,800,94,55),"bare")
-	btn("lesson","WASD 走位教学",Rect2(1099,30,188,50),"mint",true,21)
+	btn("lesson","战斗教学  ·  WASD",Rect2(1099,30,188,50),"mint",true,21)
 	btn("history","旅程记录",Rect2(1302,30,153,50))
 	btn("pause","设置",Rect2(1471,30,91,50))
 	txt("v"+str(ProjectSettings.get_setting("application/config/version")),1397,843,18,SILVER,158,END,true,3)

@@ -56,7 +56,7 @@ const MOVES := {
 	"beam":["直刺",9], "hunt":["追射",11], "hook":["锁链",12], "peck":["啄击",6],
 	"feather":["羽刃",6], "quake":["撼地",17], "tide":["潮涌",14],
 	"shell":["列阵",6], "vault":["铁壁",14], "rally":["擂鼓",2],
-	"pin":["截击",11], "coin":["金钱镖",7],
+	"pin":["截击",11], "coin":["金钱镖",7], "shock":["震场",8],
 }
 
 
@@ -76,7 +76,7 @@ static func floor_point(point: Vector2) -> Vector2:
 	return CENTER + ((point - CENTER) / BOUNDS).limit_length(1.0) * BOUNDS
 
 
-# 各自的出手窗在轮首抽取，随机流与抽牌、闪避分离。追击和多段都须在本轮内落地。
+# 各自的出手窗在轮首抽取，随机流与抽牌分离。追击和多段都须在本轮内落地。
 static func schedule(foes: Array, rng: RandomNumberGenerator) -> Array:
 	var order := Book.shuffled(range(foes.size()),rng)
 	var result := []
@@ -89,21 +89,24 @@ static func schedule(foes: Array, rng: RandomNumberGenerator) -> Array:
 	return result
 
 
-static func form(foe: Dictionary, aim: Vector2, act: int, at: float, spawn: int, follow_at := 3.38) -> Dictionary:
+static func form(foe: Dictionary, aim: Vector2, act: int, at: float, spawn: int, follow_at := 3.38, shock := false) -> Dictionary:
 	var pattern: Array = MONSTERS[foe.id][3]
-	var kind: String = pattern[foe.turn % pattern.size()]
+	var kind: String = "shock" if shock else pattern[foe.turn % pattern.size()]
 	if (kind == "call" and spawn < 0) or (kind == "rally" and foe.rage >= MAX_RAGE):
 		kind = "hunt"
 	var amount: int = MOVES[kind][1]
-	if kind not in SUPPORT:
+	if shock:
+		amount += 3 * act + foe.rage + (2 if foe.boss else 0)
+	elif kind not in SUPPORT:
 		amount += foe.rage + act * (2 if kind in ["feather","coin"] else 3)
 		if foe.boss and kind not in ["feather","quake","coin"]: amount += 4
 	elif kind in ["heal","vault","shell"]: amount += 2 * act
 	var intent := {"id":kind, "name":MOVES[kind][0], "damage":amount, "origin":foe.pos,
 		"aim":aim, "time":at, "hits":3 if kind in ["feather","coin"] else 1, "done":false,
-		"tracking":kind not in SUPPORT, "lock":0.64, "lead":0.0,
+		"tracking":not shock and kind not in SUPPORT, "lock":0.64, "lead":0.0,
 		"spawn":spawn if kind == "call" else -1}
 	match kind:
+		"shock": intent.aim = CENTER
 		"call": intent.aim = SLOTS[spawn]
 		"hunt","pin","coin":
 			intent.lock = 0.51 if kind != "coin" else 0.57
@@ -113,12 +116,15 @@ static func form(foe: Dictionary, aim: Vector2, act: int, at: float, spawn: int,
 		"slam": intent.lead = 0.29
 		"quake": intent.lock = 0.71
 		"fan","feather": intent.lock = 0.67
-	if foe.boss and kind != "call":
+	if foe.boss and kind != "call" and not shock:
 		var second: Array = FOLLOW[foe.id]
 		intent.follow = {"id":second[1],"name":second[0],"damage":second[2]+foe.rage+act*int(foe.id=="ajiu"),"origin":foe.pos,
 			"aim":aim,"time":follow_at,"hits":1,"done":false,"tracking":true,"radius":second[3],
 			"lock":second[4],"lead":0.36 if second[1] in ["hunt","pin"] else 0.15,"spawn":-1}
-	foe.turn += 1
+	if intent.tracking: intent.lock += 0.04
+	if intent.has("follow"): intent.follow.lock += 0.04
+	# 震场独占本次行动，下一轮继续原本的招式顺序。
+	if not shock: foe.turn += 1
 	return intent
 
 
@@ -149,6 +155,9 @@ static func zone(intent: Dictionary) -> PackedVector2Array:
 	if axis.is_zero_approx():
 		axis = Vector2.LEFT
 	match intent.id:
+		"shock":
+			for i in 64:
+				points.append(CENTER + Vector2.from_angle(TAU * i / 64.0) * BOUNDS)
 		"call","peck","slam","hunt","quake","pin","coin":
 			var radius: float = intent.get("radius",{"call":65.0,"peck":121.0,"slam":165.0,"quake":204.0}.get(intent.id,130.0))
 			for i in 48:
@@ -176,4 +185,5 @@ static func zone(intent: Dictionary) -> PackedVector2Array:
 static func contains(intent: Dictionary, point: Vector2) -> bool:
 	if intent.is_empty() or intent.done or intent.id in SUPPORT:
 		return false
+	if intent.id == "shock": return true
 	return Geometry2D.is_point_in_polygon(point, zone(intent))

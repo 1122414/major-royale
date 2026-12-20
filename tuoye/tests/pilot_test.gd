@@ -146,7 +146,7 @@ static func best_card(b: Battle) -> int:
 	for k in b.s.hand.size():
 		var p := b.preview(k)
 		if not p.reason.is_empty(): continue
-		var score: float = p.damage + p.armor * 0.47 + p.drawn * 7 + (p.energy-b.s.energy)*7
+		var score: float = p.damage + p.absorbed + p.armor * 0.47 + p.drawn * 7 + (p.energy-b.s.energy)*7
 		score += (p.chime-b.s.chime)*0.62 + (p.lamps-b.s.lamps)*4.2
 		score += (p.lines-b.target().lines)*1.1 + (20 if p.dead else 0)
 		if score > value:

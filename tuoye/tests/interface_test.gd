@@ -68,6 +68,41 @@ func key(code: Key, down := true) -> void:
 	root.push_input(event,true)
 
 
+func _shock_ui() -> void:
+	_setup("fei","map",6,0)
+	g.run.travel(0)
+	g.changed()
+	var b := g.run.fight
+	b._next_round()
+	g.arena.consume()
+	b.s.hand = ["guard","needle+","unwind","cut","guard"]
+	await snap("shock")
+	check(not b.shock_source().is_empty() and g.arena.areas.has("break"),"震场和破招按钮同时出现")
+	await press("card/0")
+	check(b.s.armor==5 and b.s.energy==2,"先叠甲再决定是否破招")
+	await snap("shock_guard")
+	var before := b.s.duplicate(true)
+	await press("break")
+	check(g.arena.breaking and before==b.s,"破招选择时不扣费")
+	key(KEY_2)
+	check(b.s==before and g.arena.breaking and g.arena.toast.contains("攻击牌"),"技能牌不能用于破招")
+	key(KEY_ESCAPE)
+	check(not g.arena.breaking and g.panels.is_empty() and before==b.s,"Esc 无损撤销")
+	key(KEY_E)
+	key(KEY_X)
+	check(b.s.phase=="plan" and g.arena.breaking,"实时按 X 会先暂停")
+	await press("card/0",true)
+	await snap("break_choice")
+	check(g.arena.preview.reason=="" and b.s.energy==2,"悬停攻击牌显示可以弃牌")
+	await press("card/0")
+	check(not g.arena.breaking and b.s.played==1 and b.s.energy==0 and b.s.total==0 and b.s.discard.back()=="needle+","鼠标破招，弃牌不出牌")
+	check(b.shock_source().is_empty() and b.s.stopped==1 and not g.arena.areas.has("break"),"打断后隐藏破招按钮")
+	await snap("broken")
+	key(KEY_E)
+	key(KEY_SPACE)
+	check(b.s.dashes==0 and g.arena.toast.contains("1 能量"),"没有能量时闪避说明原因")
+
+
 func _run() -> void:
 	g = Scene.instantiate()
 	g.isolated = true
@@ -123,13 +158,13 @@ func _run() -> void:
 	check(not g.profile.data.motion,"减少动态")
 	await press("toggle/motion")
 	await press("back")
-	key(KEY_3)
+	check(g.run.fight.s.energy==1,"留最后一点给闪避")
 	key(KEY_ENTER)
 	key(KEY_W)
 	await create_timer(0.14).timeout
 	key(KEY_SPACE)
 	await frames()
-	check(g.run.fight.s.dashes == 1 and g.run.fight.s.pos.y < 489, "实体移动和闪避")
+	check(g.run.fight.s.dashes == 1 and g.run.fight.s.energy==0 and g.run.fight.s.pos.y < 489, "实体移动和付费闪避")
 	key(KEY_W,false)
 	key(KEY_ENTER)
 	await snap("dodge")
@@ -237,6 +272,7 @@ func _run() -> void:
 	await press("status")
 	await snap("aid_status")
 	key(KEY_ESCAPE)
+	await _shock_ui()
 	_setup("fei","map",6,0)
 	g.run.travel(0)
 	g.changed()

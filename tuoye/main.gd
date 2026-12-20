@@ -210,6 +210,7 @@ func notify(text: String) -> void:
 
 
 func push(mode: String) -> void:
+	if arena.breaking: arena.toggle_break()
 	if mode=="lesson":
 		if is_fighting() and run.fight.s.phase=="live":
 			run.fight.toggle()
@@ -301,7 +302,9 @@ func _navigate(backwards: bool) -> void:
 func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 	if travel.walking_to >= 0: return
 	if code == KEY_ESCAPE:
-		if not panels.is_empty(): back()
+		if lesson.visible and lesson.breaking: lesson.toggle_break()
+		elif not panels.is_empty(): back()
+		elif is_fighting() and arena.breaking: arena.toggle_break()
 		elif is_fighting() and arena.ending>0: finish_fight()
 		else: push("pause")
 		return
@@ -312,6 +315,8 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 		if code in [KEY_ENTER,KEY_KP_ENTER] and not focus.is_empty() and lesson.areas.has(focus): command(focus)
 		elif code in [KEY_E,KEY_ENTER,KEY_KP_ENTER]: command("playtime")
 		elif code==KEY_SPACE: command("dodge")
+		elif code==KEY_X: command("break")
+		elif code>=KEY_1 and code<=KEY_9: command("card/"+str(code-KEY_1))
 		elif code==KEY_TAB or (pad and code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]): _navigate(shift or code in [KEY_LEFT,KEY_UP])
 		elif code in [KEY_W,KEY_A,KEY_S,KEY_D] and lesson.state.phase=="plan" and lesson.outcome.is_empty():
 			lesson._notify("时间暂停中，右键或 E 继续。",1.1)
@@ -328,6 +333,9 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			return
 		if code in [KEY_W,KEY_A,KEY_S,KEY_D] and run.fight.s.phase=="plan":
 			arena._notify("先右键或 E，再按 WASD。上方有教学。",2.4)
+			return
+		if code == KEY_X:
+			command("break")
 			return
 		if code == KEY_F:
 			command("end_round")
@@ -447,20 +455,21 @@ func command(key: String) -> void:
 			if s.phase != "map": return
 			sound("step")
 			travel.walk(choice)
+		"break":
+			arena.toggle_break()
 		"card":
-			if not run.fight.play(i):
-				if i < run.fight.s.hand.size(): arena._notify(run.fight.blocked_reason(i))
-			else:
-				_clear_focus()
-				arena.consume()
+			arena.choose_card(i)
 		"dodge":
 			if run.fight.dodge(movement()): arena.consume()
-			elif run.fight.s.phase == "plan": arena._notify("先按右键开始行动")
+			else: arena._notify(run.fight.dodge_reason())
 		"end_round":
 			if run.fight.end_round():
 				arena.walking = false
 				arena.consume()
 		"playtime":
+			if arena.breaking:
+				arena.toggle_break()
+				return
 			run.fight.toggle()
 			_clear_focus()
 			arena.preview_index = -1
