@@ -22,6 +22,15 @@ const MONSTERS := {
 	"queen": ["织梦女王",465,5,["feather","tide","call","hook"]],
 }
 const BOSSES := ["crow","mask","king","singer","snake","queen"]
+# 追击留到第一招以后，预告包含名称和伤害。锁定时间决定纯走位的余量。
+const FOLLOW := {
+	"crow":["落钟","hunt",10,185.0,0.63],
+	"mask":["变脸","tide",11,148.0,0.56],
+	"king":["烙印","quake",16,238.0,0.76],
+	"singer":["退潮","tide",15,172.0,0.61],
+	"snake":["追牙","hunt",17,163.0,0.54],
+	"queen":["入梦","quake",19,216.0,0.70],
+}
 const MOVES := {
 	"call": ["召雏鸦",0], "heal":["群疗",8], "fan":["横扫",10], "slam":["重击",14],
 	"beam":["直刺",9], "hunt":["追射",11], "hook":["锁链",12], "peck":["啄击",6],
@@ -55,9 +64,15 @@ static func form(foe: Dictionary, aim: Vector2, act: int, at: float, spawn: int)
 			amount += 4
 	var intent := {"id":kind, "name":MOVES[kind][0], "damage":amount, "origin":foe.pos,
 		"aim":aim, "time":at, "hits":3 if kind == "feather" else 1, "done":false,
-		"tracking":kind in ["hunt","quake","tide"], "spawn":spawn if kind == "call" else -1}
+		"tracking":kind in ["hunt","quake","tide"], "lock":0.72 if kind != "hunt" else 0.58,
+		"spawn":spawn if kind == "call" else -1}
 	if kind == "call":
 		intent.aim = SLOTS[spawn]
+	elif foe.boss:
+		var second: Array = FOLLOW[foe.id]
+		intent.follow = {"id":second[1],"name":second[0],"damage":second[2],"origin":foe.pos,
+			"aim":aim,"time":3.52,"hits":1,"done":false,"tracking":true,"radius":second[3],
+			"lock":second[4],"spawn":-1}
 	foe.turn += 1
 	return intent
 
@@ -86,7 +101,7 @@ static func zone(intent: Dictionary) -> PackedVector2Array:
 		axis = Vector2.LEFT
 	match intent.id:
 		"call","peck","slam","hunt","quake":
-			var radius: float = {"call":65.0,"peck":125.0,"slam":200.0,"hunt":136.0,"quake":245.0}[intent.id]
+			var radius: float = intent.get("radius",{"call":65.0,"peck":125.0,"slam":200.0,"hunt":158.0,"quake":223.0}[intent.id])
 			for i in 48:
 				points.append(aim + Vector2.from_angle(TAU * i / 48.0) * radius * SCALE)
 		"fan","feather":
@@ -102,7 +117,7 @@ static func zone(intent: Dictionary) -> PackedVector2Array:
 			if intent.id == "tide":
 				axis = Vector2.LEFT
 				origin = Vector2(1540, aim.y)
-				half_width = 155.0
+				half_width = intent.get("radius",155.0)
 			var side := axis.orthogonal() * half_width
 			for offset in [-axis * 28 + side,axis * 1580 + side,axis * 1580 - side,-axis * 28 - side]:
 				points.append(origin + offset * SCALE)

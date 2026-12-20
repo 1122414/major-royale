@@ -418,10 +418,14 @@ func tick(delta: float, direction: Vector2) -> void:
 		var move: Dictionary = foe.intent
 		if move.is_empty() or move.done:
 			continue
-		if move.tracking and s.elapsed < move.time - 0.72:
+		if move.tracking and s.elapsed < move.time - move.lock:
 			move.aim = s.pos
 		if s.elapsed >= move.time:
 			_execute(foe)
+			if move.done and move.has("follow") and foe.hp > 0 and active():
+				foe.intent = move.follow
+				foe.intent.aim = s.pos
+				events.append({"kind":"follow","value":foe.intent.name,"pos":foe.pos})
 	if s.phase == "live" and s.elapsed >= ROUND_TIME - 0.00001:
 		_next_round()
 

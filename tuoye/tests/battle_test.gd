@@ -116,6 +116,19 @@ func _test_guests() -> void:
 
 
 func _test_movement() -> void:
+	for id in Foes.BOSSES:
+		var boss := game("fei",[id])
+		var primary: Dictionary = boss.target().intent
+		if primary.id == "call":
+			check(not primary.has("follow"), "召唤消耗整次行动")
+			continue
+		check(primary.has("follow"),"首领有追击预告")
+		boss.toggle()
+		advance(boss,160)
+		check(boss.target().intent.name == Foes.FOLLOW[id][0],"第一招后按预告追击")
+		advance(boss,80)
+		var wanted: int = 72 - primary.damage * (3 if primary.id == "feather" else 1) - primary.follow.damage
+		check(boss.s.hp == wanted, "站桩承受预告总伤害")
 	var b := game("fei",["spider"],[],[],"normal")
 	check(Foes.contains(b.target().intent,b.s.pos), "紫区命中初始位置")
 	b.toggle()

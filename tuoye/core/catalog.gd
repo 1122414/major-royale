@@ -3,7 +3,7 @@ extends RefCounted
 
 const HEROES := {
 	"fei": {
-		"name": "绯", "title": "引线人", "hp": 72, "color": "f45645", "weapon": "赤梭针",
+		"name": "绯", "title": "穿针剑士", "hp": 72, "color": "f45645", "weapon": "赤梭针",
 		"voice": "别眨眼。线头在我手上。",
 		"rule": "穿针缠线，收线引爆。拆线还能回能、拿回攻击牌。",
 		"style": "连击   /   爆发", "gift": "飞针", "effect": "每轮首次闪避成功，对目标造成 8 伤害。",
@@ -12,7 +12,7 @@ const HEROES := {
 		"signature": "shuttle",
 	},
 	"qing": {
-		"name": "青檀", "title": "引灯师", "hp": 66, "color": "37d9c8", "weapon": "梦蝶灯",
+		"name": "青檀", "title": "提灯师", "hp": 66, "color": "37d9c8", "weapon": "梦蝶灯",
 		"voice": "长夜里，每只飞蛾都认得路。",
 		"rule": "点灯让流萤多次命中。灯会留在场上，直到你让它们一起爆开。",
 		"style": "蓄灯   /   回响", "gift": "借灯", "effect": "每战首张 1 费攻击牌免费再打一次。",
