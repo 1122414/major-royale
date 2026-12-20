@@ -17,6 +17,7 @@ func _run() -> void:
 	await press("back")
 	await press("back")
 	await _routes()
+	await _rumors()
 	await _markets()
 	await _cards()
 	await _combat()
@@ -31,10 +32,7 @@ func _reach(world: int, id: String, n := 402) -> void:
 	s.world = world
 	s.act = world/2
 	g.run._make_plan()
-	for row in s.plan:
-		if id in row: break
-		s.route.append("nest" if "nest" in row else ("forge" if "forge" in row else row[0]))
-		s.step += 1
+	check(preload("res://tests/paths.gd").reach(g.run,id,"gate" if id=="risk" else ""),"存在通往"+id+"的路线")
 	g.changed()
 	await frames()
 
@@ -63,7 +61,10 @@ func _routes() -> void:
 		await snap("roads"+str(i))
 		await press("route")
 		if i==2: await snap("route_new")
-		await press("back")
+		var row: Array = g.run.s.plan[g.run.s.step]
+		await press("station/%d/%d" % [g.run.s.step,row.find("local")])
+		await press("select_route/"+str(g.run.choice_index("local")))
+		check(g.modal()=="" and g.choice==g.run.choice_index("local"),"行程路标可选中并返回地图")
 		await _travel_to("local")
 		check(g.run.s.phase=="event" and g.mixer.world==i,"到达地图奇遇并切换音乐")
 		await snap("deal"+str(i))
@@ -78,6 +79,26 @@ func _routes() -> void:
 		await press("point/"+str(g.run.choice_index("risk")))
 		await snap("risk"+str(i))
 		check(g.run.choices()[g.choice].id=="risk","精英与巡夜队分别可选")
+
+
+func _rumors() -> void:
+	var seen := {}
+	for n in range(4400,4464):
+		g.run.begin("fei",n)
+		for row in g.run.s.plan:
+			for id in row:
+				if not Journey.Tales.DATA.has(id) or seen.has(id): continue
+				await _reach(0,id,n)
+				g.run.s.relics = ["fire","ring"]
+				await _travel_to(id)
+				check(g.run.s.phase=="event" and g.run.s.choice.id==id,"读到独立传闻 "+id)
+				await snap("tale_"+id)
+				var index := 1 if id in ["well","lot","shell"] else 0
+				await press("deal/"+str(index))
+				check(g.run.s.phase=="map" and g.run.s.route.back()==id,"传闻退回地图 "+id)
+				seen[id] = true
+		if seen.size()==Journey.Tales.DATA.size(): break
+	check(seen.size()==18,"十八种独立传闻")
 
 
 func _markets() -> void:

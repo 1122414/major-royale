@@ -38,11 +38,12 @@ const LOCAL := [
 	["血契当铺","用生命换金，或免费删一张牌。"],
 	["蜕梦花池","将一张白卡化为金卡，或取走花露。"],
 ]
-const CLASSIC := [["start"],["nest","shop"],["theatre","forge"],["cross"],["shrine","camp"],["gate","risk"],["boss"]]
-const NODES := ["start","nest","shop","theatre","forge","cross","shrine","camp","gate","risk","boss","local","flank","cache"]
-const STOPS := 7
+const Itinerary := preload("res://core/itinerary.gd")
+const Tales := preload("res://core/tales.gd")
+const CLASSIC := Itinerary.CLASSIC
+const STOPS := Itinerary.STOPS
 const RESERVE_COST := 25
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 var s: Dictionary = {}
 var fight: Battle
 
@@ -53,7 +54,7 @@ func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = fal
 		"gold":42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
 		"world":clampi(world,0,1),"route":[],"past":[],"phase":"map","choice":{},"offers":[],
 		"found":false,"shop":{},"removed":0,"last":"","kills":0,"best":0,"played":0,"stops":0,
-		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"merchant":"open","plan":[],"missed":[],"reserved":""}
+		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"merchant":"open","plan":[],"boon":{},"missed":[],"reserved":""}
 	_make_plan()
 	if alternate:
 		var keys: Array = {"fei":["tangle","ribbon"],"qing":["night","wick"],"duo":["quake","forge"]}[hero]
@@ -86,26 +87,20 @@ func _friend() -> String:
 
 
 func _make_plan() -> void:
-	# 每幕抽取一次并随旅程保存。复制的岔路要在守卫之后才能开放。
-	var rng := _rng(241)
-	var middle := Book.shuffled([1,2,3,4,5],rng)
-	if middle.find(1) > middle.find(2):
-		middle[middle.find(2)] = 0
-		middle[middle.find(1)] = 2
-		middle[middle.find(0)] = 1
-	# 第一条路先让玩家熟悉普通遭遇，再开放精英。
-	if s.act == 0 and middle[0] == 5:
-		middle[0] = middle[1]
-		middle[1] = 5
-	var local: int = [2,3,4][rng.randi_range(0,2)]
-	s.plan = [["start"]]
-	for group in middle:
-		var options: Array = CLASSIC[group].duplicate()
-		if group == 1 and s.merchant != "open": options[1] = "flank"
-		if group == local: options.append("local")
-		if group == 3 and local != 3 and rng.randf() < 0.7: options.append("cache")
-		s.plan.append(Book.shuffled(options,rng))
-	s.plan.append(["boss"])
+	s.plan = Itinerary.generate(s,_rng(241))
+
+
+func total_steps() -> int:
+	return s.plan.size()
+
+
+func boon_text() -> String:
+	var effects := PackedStringArray()
+	for key in ["energy","armor","draw"]:
+		if s.boon.get(key,0)==0: continue
+		var name_text: String = {"energy":"能量","armor":"护甲","draw":"抽牌"}[key]
+		effects.append(name_text+" %+d" % s.boon[key])
+	return "" if effects.is_empty() else "下战首轮    "+"    ".join(effects)
 
 
 func _matchup(index: int) -> Array:
@@ -129,6 +124,9 @@ func rest_value() -> int:
 
 func node(id: String) -> Dictionary:
 	var p := place()
+	if Tales.DATA.has(id):
+		var tale: Array = Tales.DATA[id]
+		return _stop(id,tale[1],"event",tale[2],"旅途奇遇，二选一。")
 	match id:
 		"start": return _stop(id,p[1],"battle","清出落脚点，得 10 金和一次选牌。","点击敌人可切换攻击目标。",_matchup(0))
 		"nest":
@@ -142,7 +140,7 @@ func node(id: String) -> Dictionary:
 		"cache": return _stop(id,"封印宝匣","battle","得 16 金，必出紫阶以上的选项。","宝匣守卫开场各有 8 护甲。",ELITES[s.world])
 		"shrine":
 			var guest := _friend()
-			var aid := _stop(id,p[5],"guest","有位同行者在等你。","接受帮助会错过营地。")
+			var aid := _stop(id,p[5],"guest","有位同行者在等你。","旅人的援助在本局余下战斗中生效。")
 			aid.guest = guest
 			if guest.is_empty():
 				aid.gain = "两位旅人留下礼物，可再强化一张。"
@@ -150,10 +148,14 @@ func node(id: String) -> Dictionary:
 			else:
 				aid.gain = "遇见%s，获得本局援助「%s」。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
 			return aid
-		"camp": return _stop(id,"篝火营地","rest","恢复 %d 生命，或免费删牌。" % rest_value(),"休息会错过这次路上的相遇。")
-		"gate": return _stop(id,"巡夜队","battle","得 10 金和一次选牌。","绕开精英，少一件遗物。",_matchup(3))
+		"camp": return _stop(id,"篝火营地","rest","恢复 %d 生命，或免费删牌。" % rest_value(),"删牌和恢复只能选一项。")
+		"gate": return _stop(id,"巡夜队","battle","得 10 金和一次选牌。","普通遭遇不会掉落遗物。",_matchup(3))
 		"risk": return _stop(id,"挑战精英","battle","得 18 金、一次选牌和一件遗物。","血量更高，选牌至少出现一张紫或金。",ELITES[s.world],"elite")
 		"boss": return _stop(id,p[6],"battle","击败%s，结束本幕。" % Foes.MONSTERS[boss_id()][0],Foes.TIPS[boss_id()],[boss_id()],"boss")
+		"patrol": return _stop(id,"落单哨兵","battle","得 7 金和一次选牌。","哨兵独自迎战，开场有 12 护甲。",[FIGHTS[s.world][1][0]])
+		"convoy": return _stop(id,"押镖队","battle","得 15 金和一次选牌。","镖师们开场各有 4 护甲。",_matchup(3))
+		"coins": return _stop(id,"失物匣","pickup","直接拾取 6 金。","不触发战斗。")
+		"spring": return _stop(id,"小茶摊","pickup","直接恢复 5 生命。","不触发战斗。")
 		"local": return _stop(id,LOCAL[s.world][0],"event",LOCAL[s.world][1],"本地奇遇，二选一。")
 	return {}
 
@@ -162,7 +164,7 @@ func choices() -> Array:
 	if s.phase != "map": return []
 	var result := []
 	for id in s.plan[s.step]:
-		if id == "theatre" and "nest" not in s.route: continue
+		if not Itinerary.available(s,id): continue
 		result.append(node(id))
 	return result
 
@@ -187,6 +189,13 @@ func travel(index: int) -> bool:
 	match s.phase:
 		"battle":
 			_start_fight()
+		"pickup":
+			if s.choice.id=="coins":
+				s.gold += 6
+				s.last = "打开失物匣，得 6 金。"
+			else:
+				s.last = "喝了杯热茶，恢复 %d 生命。" % heal(5)
+			_finish()
 		"shop":
 			s.shop = {"refresh":0,"cut":false}
 			_stock()
@@ -194,7 +203,7 @@ func travel(index: int) -> bool:
 
 
 func reserve(index: int) -> bool:
-	if s.phase != "map" or s.step != STOPS-1 or not s.reserved.is_empty(): return false
+	if s.phase != "map" or s.step != total_steps()-1 or not s.reserved.is_empty(): return false
 	if index < 0 or index >= s.deck.size() or s.gold < RESERVE_COST: return false
 	s.gold -= RESERVE_COST
 	s.reserved = s.deck[index]
@@ -205,8 +214,8 @@ func reserve(index: int) -> bool:
 func _start_fight() -> void:
 	fight = Battle.new()
 	fight.start(s, s.choice.enemies, s.choice.tier, s.act, _rng(41).randi())
-	if s.choice.id == "cache":
-		for foe in fight.s.foes: foe.armor = 8
+	var armor: int = {"cache":8,"patrol":12,"convoy":4}.get(s.choice.id,0)
+	for foe in fight.s.foes: foe.armor += armor
 	if s.choice.tier=="boss" and not s.reserved.is_empty() and not fight.s.hand.has(s.reserved):
 		# 保留牌只和牌堆中对应的一张对换，不额外抽牌，也不消耗随机数。
 		var index: int = fight.s.deck.find(s.reserved)
@@ -228,6 +237,7 @@ func resolve() -> bool:
 	if s.phase != "battle" or fight == null or fight.active(): return false
 	var end := fight.s
 	s.reserved = ""
+	s.boon = {}
 	s.hp = end.hp
 	s.best = maxi(s.best,end.best)
 	s.avoided += end.avoided
@@ -245,9 +255,9 @@ func resolve() -> bool:
 	_victory_relics()
 	s.reward = {"normal":10,"elite":18,"boss":25}[s.choice.tier]
 	if s.choice.id == "flank": s.reward = 22
-	if s.choice.id == "cache": s.reward = 16
+	s.reward = {"cache":16,"convoy":15,"patrol":7}.get(s.choice.id,s.reward)
 	s.gold += s.reward
-	if s.act == 2 and s.step == 6:
+	if s.act == 2 and s.step == total_steps()-1:
 		s.phase = "clear"
 		return true
 	s.phase = "draft"
@@ -452,6 +462,7 @@ func edit(index: int) -> bool:
 func local_deals() -> Array:
 	if s.phase != "event": return []
 	var rng := _rng(814)
+	if Tales.DATA.has(s.choice.id): return Tales.deals(s,rng)
 	var pool: Array = Book.HEROES[s.hero].pool
 	var gold := Book.offer(pool,[0,0,0,1],rng)
 	var purple := Book.offer(pool,[0,0,1,0],rng)
@@ -492,7 +503,8 @@ func local_deals() -> Array:
 
 
 func deal_allowed(offer: Dictionary) -> bool:
-	return s.phase == "event" and offer.get("valid",true) and s.hp + offer.get("life",0)>0 and s.gold + offer.get("coins",0)>=0
+	return (s.phase == "event" and offer.get("valid",true) and s.hp + offer.get("life",0)>0
+		and s.gold>=offer.get("stake",0) and s.gold + offer.get("coins",0)>=0)
 
 
 func accept(index: int) -> bool:
@@ -512,7 +524,10 @@ func accept(index: int) -> bool:
 	elif deal.has("card"):
 		s.deck.append(deal.card)
 	for i in deal.get("upgrade",[]): s.deck[i] += "+"
-	s.last = deal.detail
+	if deal.has("swap"): s.relics[deal.swap] = deal.relic
+	for key in ["energy","armor","draw"]:
+		if deal.has(key): s.boon[key] = s.boon.get(key,0) + deal[key]
+	s.last = deal.get("result",deal.detail)
 	_finish()
 	return true
 
@@ -550,7 +565,7 @@ func _finish() -> void:
 	s.offers = []
 	s.shop = {}
 	s.step += 1
-	if s.step < STOPS:
+	if s.step < total_steps():
 		s.phase = "map"
 		return
 	s.past.append(s.world)
@@ -596,13 +611,21 @@ func sail(world: int) -> bool:
 
 
 func restore(state: Variant) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,SAVE_VERSION]: return false
+	if not state is Dictionary or state.get("version") not in [1,2,SAVE_VERSION]: return false
+	if state.version<SAVE_VERSION:
+		state = state.duplicate(true)
+		state.boon = {}
 	if state.version == 1:
 		# 旧档保留所在幕的路线和已售商品，下一次换乘才启用新路网。
-		state = state.duplicate(true)
-		state.version = SAVE_VERSION
 		state.plan = CLASSIC.duplicate(true)
 		state.merchant = "open"
+	if state.version<SAVE_VERSION:
+		if not state.get("plan") is Array or state.plan.size()!=CLASSIC.size(): return false
+		state.version = SAVE_VERSION
+	if not state.get("boon") is Dictionary: return false
+	for key in state.boon:
+		if key not in ["energy","armor","draw"] or not state.boon[key] is int: return false
+		if state.boon[key]<(-1 if key=="energy" else 0) or state.boon[key]>64: return false
 	for key in ["hp","max_hp","gold","act","step","world","seed","removed","reward","best","turns","played","kills","stops","avoided"]:
 		if not state.get(key) is int or state[key]<0: return false
 	for key in ["deck","friends","relics","route","past","missed","offers"]:
@@ -614,21 +637,9 @@ func restore(state: Variant) -> bool:
 	if not Book.HEROES.has(state.get("hero")) or state.world not in range(6) or state.act != state.world / 2: return false
 	if state.hp<=0 or state.max_hp!=Book.HEROES[state.hero].hp or state.hp>state.max_hp: return false
 	if state.get("phase") not in ["map","battle","shop","draft","relic","guest","upgrade","copy","rest","passage","wanderer","event","trim","spoils"]: return false
-	if state.step not in range(8) or (state.step == STOPS) != (state.phase in ["passage","wanderer"]): return false
-	if state.step == STOPS and state.act==2: return false
-	if state.route.size()!=state.step or state.deck.size()<5 or state.relics.size()>3 or state.friends.size()>2: return false
+	if state.deck.size()<5 or state.relics.size()>3 or state.friends.size()>2: return false
 	if state.get("merchant") not in ["open","duel","won","lost"]: return false
-	if not state.get("plan") is Array or state.plan.size()!=STOPS: return false
-	if state.plan.front()!=["start"] or state.plan.back()!=["boss"]: return false
-	var seen := []
-	for i in STOPS:
-		var row = state.plan[i]
-		if not row is Array or row.size() not in [1,2,3] or row == ["theatre"]: return false
-		for id in row:
-			if id not in NODES or id in seen: return false
-			seen.append(id)
-		if i < state.step and state.route[i] not in row: return false
-		if i >= state.step and "shop" in row and state.merchant in ["won","lost"] and state.phase != "spoils": return false
+	if not Itinerary.valid(state): return false
 	for world in state.past:
 		if world not in range(6): return false
 	for hero in state.friends:
@@ -638,7 +649,7 @@ func restore(state: Variant) -> bool:
 	for id in state.relics:
 		if not Book.RELICS.has(id): return false
 	var kept = state.get("reserved","")
-	if kept!="" and (kept not in state.deck or state.step!=STOPS-1 or state.phase not in ["map","battle"]): return false
+	if kept!="" and (kept not in state.deck or state.step!=state.plan.size()-1 or state.phase not in ["map","battle"]): return false
 	if not _valid_stop(state): return false
 	s = state.duplicate(true)
 	s.reserved = kept
@@ -658,8 +669,8 @@ func _valid_stop(state: Dictionary) -> bool:
 	if state.phase in ["map","passage","wanderer"]: return true
 	var c: Dictionary = state.choice
 	if not c.get("title") is String or not c.get("id") is String: return false
-	if c.id not in state.plan[state.step]: return false
-	if state.phase in ["event","trim"] and c.id != "local": return false
+	if not Itinerary.available(state,c.id): return false
+	if state.phase in ["event","trim"] and c.id != "local" and not Tales.DATA.has(c.id): return false
 	if state.phase == "shop" and (state.merchant!="open" or c.id!="shop"): return false
 	if state.phase in ["battle","draft","relic","spoils"]:
 		if c.get("type")!="battle" or not Foes.LIMITS.has(c.get("tier")): return false

@@ -29,6 +29,11 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 	for i in enemies.size():
 		s.foes.append(Foes.make(enemies[i], i, act, tier))
 	_next_round()
+	# 奇遇的补给只作用于这场的首轮。旅程在结算时清空，战斗重载不会吞掉奖励。
+	var boon: Dictionary = player.get("boon",{})
+	s.energy += boon.get("energy",0)
+	s.armor += boon.get("armor",0)
+	_draw(boon.get("draw",0))
 
 
 func _next_round() -> void:

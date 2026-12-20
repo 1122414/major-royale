@@ -1,5 +1,8 @@
 extends "res://ui/stop.gd"
 ## 有弹窗时，主界面的按键与战斗时钟都冻结。关闭后返回原来的面板。
+var inspected := ""
+
+
 func paint() -> void:
 	var mode: String = g.modal()
 	if not mode.is_empty():
@@ -96,7 +99,7 @@ func _help() -> void:
 		txt(tips[i][0],x,y,25,MINT if i%2==0 else HONEY,507,LEFT,true)
 		lines(tips[i][1],Rect2(x,y+45,508,108),21,MILK,8)
 	draw_line(Vector2(238,740),Vector2(1362,740),HAIR)
-	txt("共三幕，每幕七站。金币只在本局有效，最多同时装备三件。通关解锁另一套起始牌组。",226,760,20,GOLD,1150,MID)
+	txt("新旅程共三幕，每幕 15 站后迎战首领。「行程」可看分岔。金币只在本局有效，遗物最多三件。",226,760,20,GOLD,1150,MID)
 
 
 func _confirm(mode: String) -> void:
@@ -180,35 +183,86 @@ func _status() -> void:
 	txt("鼠标指向角色脚下的图标可查看数值和持续时间。点击左上角遗物查看效果。",250,716,20,SILVER,1098,MID)
 
 
+func _station(i: int, k: int) -> Vector2:
+	var width: int = s.plan[i].size()
+	var gap := minf(208,1350.0/(j.total_steps()-1))
+	var x := 800+gap*(i-(j.total_steps()-1)*0.5)
+	return Vector2(x,397+(k-(width-1)*0.5)*97)
+
+
 func _route() -> void:
-	plaque(Rect2(124,65,1352,770),Color("081421fb"),GOLD,17)
-	txt(j.place()[0]+"    /    本幕行程",205,112,40,MILK,868,LEFT,true)
-	btn("back","返回    Esc",Rect2(1212,114,176,57))
-	txt("每站选一处停留。小旗标出前路，亮起全名的路标现在可达。",208,181,21,SILVER,990)
-	draw_line(Vector2(220,266),Vector2(220,688),Color("705d49"),2)
-	for i in Journey.STOPS:
-		var y := 243+i*70
+	plaque(Rect2(51,41,1498,818),Color("071423fb"),GOLD,17)
+	var count := j.total_steps()
+	var total := 0
+	for row in s.plan: total += row.size()
+	txt(j.place()[0]+"    /    本幕行程",104,75,38,MILK,640,LEFT,true)
+	txt("第 %02d / %02d 站    ·    共 %d 处地点" % [s.step+1,count,total],747,85,25,HONEY,497,END,true)
+	btn("back","返回    Esc",Rect2(1300,74,182,56))
+	var options := j.choices()
+	var current: String = options[clampi(g.choice,0,options.size()-1)].id
+	var selected := "station/%d/%d" % [s.step,s.plan[s.step].find(current)]
+	for k in [inspected,g.focus,g.hover]:
+		if k.begins_with("station/"): selected = k
+	var col := selected.get_slice("/",1).to_int()
+	var lane := selected.get_slice("/",2).to_int()
+	var state_color := Color("5a697b")
+	var reachable := []
+	for i in count:
 		var here: bool = i==s.step
-		var past: bool = i<s.step
-		var color := MINT if here else (Color("91a0ae") if past else HONEY)
-		if here: plaque(Rect2(180,y-10,1236,63),Color("123432f5"),MINT,9)
-		diamond(Vector2(220,y+21),8,color)
-		txt("已走过" if past else ("下一站" if here else "第 %d 站" % (i+1)),258,y+5,21,color,113,LEFT,true)
+		var x := _station(i,0).x
 		var row: Array = s.plan[i]
+		var live := []
+		if here:
+			plaque(Rect2(x-36,157,72,448),Color("153331be"),Color("4fdbb866"),12)
+		txt("%02d" % (i+1),x-33,164,21,MINT if here else SILVER,66,MID,true)
 		for k in row.size():
 			var id: String = row[k]
-			var name_text: String = j.node(id).title
-			var missed: bool = (past and id != s.route[i]) or (id=="theatre" and ("shop" in s.route or "flank" in s.route))
-			if id=="shop" and s.merchant != "open": name_text = "阿玖已收摊"
-			if id=="boss": name_text += "   /   "+Foes.MONSTERS[j.boss_id()][0]
-			var stamp: String = g.travel.BADGES[id]
-			var x := 396+k*338
-			var ink: Color = Color("788697") if missed else g.travel._pin_color(id)
-			draw_colored_polygon(clipped(Rect2(x,y+2,37,37),4),ink)
-			center(stamp,Rect2(x,y+2,37,37),20,INK,true)
-			txt(name_text,x+50,y+3,23,ink,280 if row.size()>1 else 670,LEFT,true)
-			if missed: txt("错过",x+238,y+5,18,ink,73)
-	if "shop" in s.route or "flank" in s.route:
-		txt("已绕过守卫，通往复制点的路关闭了。铁匠铺仍可强化。",177,751,22,GOLD,1248,MID)
-	else:
-		txt("打赢%s的守卫才能去%s复制牌。首领战前可花 %d 金指定起手。" % [j.place()[2],j.place()[3],Journey.RESERVE_COST],177,751,21,GOLD,1248,MID)
+			var pos := _station(i,k)
+			var path: bool = i<s.step and s.route[i]==id
+			var possible := i==0
+			if i>0:
+				for a in s.plan[i-1].size():
+					var prev: String = s.plan[i-1][a]
+					if not Journey.Itinerary.linked(s.plan,i,prev,id): continue
+					var on_route: bool = prev in reachable[i-1]
+					if on_route: possible = true
+					var chosen: bool = on_route and (path or here or (i==s.step+1 and prev==current))
+					var color := Color("d5b177") if path else MINT
+					if not chosen: color = Color("506172") if on_route and i>s.step else Color("253544")
+					draw_line(_station(i-1,a),pos,color,3.2 if chosen else 1.5,true)
+			if i<s.step: possible = path
+			elif here: possible = j.choice_index(id)>=0
+			elif id=="theatre" and ("shop" in s.route or "flank" in s.route): possible = false
+			if possible: live.append(id)
+		reachable.append(live)
+	for i in count:
+		for k in s.plan[i].size():
+			var id: String = s.plan[i][k]
+			var key := "station/%d/%d" % [i,k]
+			var pos := _station(i,k)
+			var active: bool = id in reachable[i]
+			var visited: bool = i<s.step and active
+			var accent: Color = g.travel._pin_color(id) if active else state_color
+			var stamp := Rect2(pos-Vector2(24,24),Vector2(48,48))
+			if key==selected: plaque(stamp.grow(7),Color("153b41"),MINT,10,2.4)
+			var lit: bool = active and i==s.step
+			plaque(stamp,MINT if lit else (HONEY if visited else INK),accent,8,2)
+			center(g.travel.badge(id),stamp,25,INK if (lit or visited) else accent,true)
+			area(key,stamp.grow(6))
+	var id: String = s.plan[col][lane]
+	var chosen := j.node(id)
+	var enabled: bool = id in reachable[col]
+	var can_go: bool = enabled and col==s.step
+	var label := "现在可选" if can_go else ("已到访" if col<s.step else "后续站点")
+	if not enabled: label = "已错过" if col<s.step else "无法到达"
+	var color: Color = MINT if can_go else (g.travel._pin_color(id) if enabled else SILVER)
+	draw_line(Vector2(107,623),Vector2(1493,623),HAIR,1.4)
+	txt("第 %02d 站    /    %s" % [col+1,label],115,651,21,color,298,LEFT,true)
+	txt(chosen.title,110,691,34,MILK,304,LEFT,true)
+	txt(chosen.gain,446,650,23,MILK,727,LEFT,true)
+	txt(chosen.cost,446,698,21,SILVER,727,LEFT)
+	if can_go:
+		btn("select_route/"+str(j.choice_index(id)),"选为下一站    〉",Rect2(1211,658,259,68),"gold")
+	elif col>=s.step:
+		txt("需先打赢守卫" if id=="theatre" else ("沿连线前进" if enabled else "岔路已关闭"),1191,674,23,color,274,MID,true)
+	txt("金底已走过    ·    青底现在可选    ·    灰色无法到达    ·    指向或点选路标看详情",119,783,21,SILVER,1357,MID)

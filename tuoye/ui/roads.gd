@@ -103,6 +103,28 @@ const BOARDS := [
 		"rows":[[0],[3,31,1],[6,28,14],[8,27,16],[10,23,33],[12,22,17],[18]],
 	},
 ]
+# 沿 paths 顺序，每段栈道在原有 points 后依次补入两个三等分点。
+# 每个长行程预留 58 个不同的落脚点，实际按本幕的列数选用。
+const LONG_ROWS := [
+	# 鹿背夜市
+	[[0],[32,55,4,28],[40,51,34,43],[12,8,27,2],[39,49,23,42],[19,6,47,29],[38,5,7,1],[13,77,48,57],
+		[16,61,37,9],[71,75,50,33],[78,64,59,56],[66,73,18,54],[80,14,76,24],[63,15,74,60],[79,72,65,11],[21]],
+	# 百足长街
+	[[1],[36,4,41,46],[40,43,49,52],[42,47,55,81],[7,10,29,24],[9,53,58,61],[51,13,30,63],[78,90,14,66],
+		[26,88,76,15],[74,11,25,19],[89,77,59,72],[83,57,70,62],[80,75,92,64],[82,56,71,67],[84,23,60,73],[28]],
+	# 龟甲王庭
+	[[2],[52,1,34,10],[50,55,41,4],[6,48,46,60],[99,35,40,45],[7,54,38,11],[23,73,13,3],[21,14,66,62],
+		[9,24,15,64],[96,31,89,82],[26,92,27,17],[95,111,29,87],[97,104,30,83],[106,93,88,28],[94,32,90,86],[33]],
+	# 鲸腹灯都
+	[[1],[73,35,25,0],[43,37,58,32],[5,6,33,85],[72,36,59,27],[44,38,84,31],[42,74,34,23],[3,24,63,86],
+		[62,18,88,91],[19,69,55,12],[82,52,28,48],[66,29,54,49],[64,68,51,56],[17,13,89,93],[65,14,50,16],[15]],
+	# 蛇骨黑市
+	[[1],[5,3,15,17],[45,58,36,16],[4,59,56,63],[44,37,52,70],[39,46,57,68],[8,13,55,84],[47,10,69,66],
+		[92,12,71,18],[32,54,14,77],[94,24,100,81],[51,26,74,21],[95,72,22,82],[93,27,99,19],[29,102,73,20],[28]],
+	# 梦蝶花园
+	[[0],[31,49,39,5],[80,48,3,74],[81,38,53,7],[40,2,75,55],[47,13,52,60],[108,1,15,58],[116,71,14,63],
+		[114,44,36,65],[112,72,107,102],[70,115,100,96],[66,104,113,98],[12,19,101,111],[17,41,34,99],[11,43,21,33],[18]],
+]
 const Journey := preload("res://core/journey.gd")
 var paths := AStar2D.new()
 var world := -1
@@ -118,15 +140,26 @@ func load_world(index: int) -> void:
 		paths.add_point(i,Vector2(p[0],p[1])*2)
 	for road in map.paths:
 		for i in range(1,road.size()):
-			paths.connect_points(road[i-1],road[i])
+			var start := paths.get_point_position(road[i-1])
+			var end := paths.get_point_position(road[i])
+			var mid := paths.get_point_count()
+			paths.add_point(mid,start.lerp(end,1.0/3))
+			paths.add_point(mid+1,start.lerp(end,2.0/3))
+			paths.connect_points(road[i-1],mid)
+			paths.connect_points(mid,mid+1)
+			paths.connect_points(mid+1,road[i])
 
 
 func anchor(s: Dictionary, step: int, id: String) -> int:
-	var row: Array = BOARDS[s.world].rows[step]
+	var row: Array = (LONG_ROWS[s.world] if s.plan.size()==Journey.STOPS else BOARDS[s.world].rows)[step]
 	var slot: int = s.plan[step].find(id)
 	var shift := 0
 	if row.size()>1 and s.plan[step].size()<row.size() and s.plan != Journey.CLASSIC:
 		shift = posmod((s.seed >> (step*2)) + s.world*17 + step,row.size())
+	if row.size()==4 and s.plan[step].size()<4:
+		# 保持行程上相邻的分支在栈道上也靠近。
+		if s.plan[step].size()==2: return row[slot*2+shift%2]
+		return row[slot+int(slot>=shift)]
 	return row[(slot+shift)%row.size()]
 
 

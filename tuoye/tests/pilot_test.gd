@@ -50,7 +50,7 @@ func _sample() -> void:
 
 
 func _play(j: Journey, variant: int) -> void:
-	for n in 100:
+	for n in 230:
 		var s := j.s
 		match s.phase:
 			"map":
@@ -63,6 +63,10 @@ func _play(j: Journey, variant: int) -> void:
 					return
 				lost_hp += s.hp - j.fight.s.hp
 				j.resolve()
+			"event":
+				j.accept(deal_option(j))
+			"trim":
+				if not j.edit(maxi(s.deck.find("guard"),0)): j.leave()
 			"shop":
 				if s.relics.size() < 3: j.equip(s.shop.relic)
 				if s.deck.has("guard"): j.edit(s.deck.find("guard"))
@@ -106,11 +110,34 @@ static func route_option(j: Journey, variant: int) -> int:
 	if j.choice_index("nest") >= 0:
 		var shop := j.choice_index("shop")
 		return shop if shop >= 0 and (variant+s.act)%3 != 0 else j.choice_index("nest")
-	if j.choice_index("camp") >= 0: return j.choice_index("camp" if s.hp < s.max_hp*0.52 else "shrine")
-	if j.choice_index("risk") >= 0: return j.choice_index("risk" if s.hp > 32 else "gate")
-	for id in ["forge","cross","start","boss"]:
-		if j.choice_index(id) >= 0: return j.choice_index(id)
-	return -1
+	if j.choice_index("camp")>=0 and s.hp < s.max_hp*0.52: return j.choice_index("camp")
+	if j.choice_index("shrine")>=0: return j.choice_index("shrine")
+	if j.choice_index("risk")>=0 and s.hp>32 and j.choice_index("gate")>=0: return j.choice_index("risk")
+	for id in ["forge","local","camp","coins","spring"]:
+		if j.choice_index(id)>=0: return j.choice_index(id)
+	for item in j.choices():
+		if item.type=="event": return j.choice_index(item.id)
+	for id in ["patrol","gate","cross","start","boss"]:
+		if j.choice_index(id)>=0: return j.choice_index(id)
+	return 0
+
+
+static func deal_option(j: Journey) -> int:
+	var deals := j.local_deals()
+	var best := -1
+	var value := -INF
+	for i in deals.size():
+		var d: Dictionary = deals[i]
+		if not j.deal_allowed(d): continue
+		var score: float = mini(j.s.max_hp-j.s.hp,d.get("life",0)) + d.get("energy",0)*6 + d.get("draw",0)*2
+		score += d.get("armor",0)*0.26
+		if not d.has("result"):
+			score += d.get("coins",0)*0.2+d.get("upgrade",[]).size()*5
+		if Book.base(d.get("card","")) in PICKS: score += 5
+		if value<score:
+			best = i
+			value = score
+	return best
 
 
 static func best_card(b: Battle) -> int:

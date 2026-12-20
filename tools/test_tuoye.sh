@@ -23,7 +23,7 @@ check_godot() {
 }
 
 check_godot import 'Godot Engine' --headless --import --quit
-for name in music battle journey roads pilot pace raid interface features playthrough; do
+for name in music battle journey atlas roads pilot pace raid interface features playthrough; do
   label="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
   check_godot "$name" "^$label .*failures=0" --headless --quit-after 4200 --script "res://tests/${name}_test.gd" -- --test
 done

@@ -82,6 +82,7 @@ func route_points(key: String) -> PackedVector2Array:
 
 func walk(index: int) -> void:
 	s = j.s
+	if index<0 or index>=j.choices().size(): return
 	walking_to = index
 	walking = route_points(j.choices()[index].id)
 	distance = 0.0
@@ -146,10 +147,17 @@ func _walker(p: Vector2, moving: bool) -> void:
 const BADGES := {
 	"start":"战","nest":"守","shop":"市","flank":"金","theatre":"影","forge":"锻","cross":"战","cache":"宝",
 	"shrine":"伴","camp":"营","gate":"战","risk":"险","local":"奇","boss":"王",
+	"patrol":"哨","convoy":"镖","coins":"金","spring":"茶",
 }
 
 
+func badge(id: String) -> String:
+	return BADGES.get(id,"遇")
+
+
 func _pin_color(id: String) -> Color:
+	if Journey.Tales.DATA.has(id): return LILAC
+	if id in ["spring","coins"]: return MINT
 	if id in ["local","cache","theatre"]: return LILAC
 	if id in ["risk","boss"]: return Color("ffa077")
 	if id in ["forge","shop","camp","shrine"]: return MINT
@@ -158,8 +166,10 @@ func _pin_color(id: String) -> Color:
 
 func _distant_stops() -> void:
 	# 小旗只标路口，当前可达的建筑展开名称，打开行程后再列出每一站的取舍。
-	for i in range(s.step+1,Journey.STOPS):
+	for i in range(s.step+1,j.total_steps()):
+		if j.total_steps()==Journey.STOPS and i>s.step+1 and i<j.total_steps()-1: continue
 		for id in s.plan[i]:
+			if i==s.step+1 and not layout.any(func(c): return Journey.Itinerary.linked(s.plan,i,c.id,id)): continue
 			if id=="theatre" and ("shop" in s.route or "flank" in s.route): continue
 			var p := roads.position(s,i,id)
 			var tint := _pin_color(id)
@@ -169,7 +179,7 @@ func _distant_stops() -> void:
 			var shape := PackedVector2Array([p+Vector2(-1,-44),p+Vector2(32,-44),p+Vector2(28,-28),p+Vector2(32,-12),p+Vector2(-1,-16)])
 			draw_colored_polygon(shape,Color(INK,alpha))
 			stroke(shape,Color(tint,alpha),1.1)
-			txt(BADGES[id],p.x+2,p.y-42,18,Color(tint,alpha),23,MID,true)
+			txt(badge(id),p.x+2,p.y-42,18,Color(tint,alpha),23,MID,true)
 			diamond(p,3.4,Color(tint,alpha))
 
 
@@ -187,6 +197,16 @@ func _label_box(at_pos: Vector2, used: Array) -> Rect2:
 		if cost < best_cost:
 			best = r
 			best_cost = cost
+	if used.any(func(r): return best.grow(5).intersects(r)):
+		# 密集栈道上常规的九种摆法有时都会盖住角色。只在冲突时找最近的空地。
+		best_cost = INF
+		for x in range(-3,4):
+			for y in range(-5,6):
+				var rect := Rect2(clampf(at_pos.x-103+x*89,17,1377),clampf(at_pos.y-25+y*61,106,695),206,50)
+				var d := at_pos.distance_squared_to(rect.get_center())
+				if d>=best_cost or used.any(func(r): return rect.grow(5).intersects(r)): continue
+				best = rect
+				best_cost = d
 	return best
 
 
@@ -215,7 +235,7 @@ func _signs(selected: int, lean: Vector2, zoom: float, feet: Vector2) -> void:
 		plaque(box,Color("0c302fee") if bright else Color("081423f5"),accent,8,2.4 if over else 1.3)
 		var stamp := Rect2(box.position+Vector2(8,7),Vector2(36,36))
 		draw_colored_polygon(clipped(stamp,4),accent)
-		center(BADGES[c.id],stamp,22,INK,true)
+		center(badge(c.id),stamp,22,INK,true)
 		center(c.title,Rect2(box.position+Vector2(47,0),Vector2(151,50)),23,MILK,true)
 		area(key,box)
 		area("pin/"+str(i),Rect2(pos-Vector2(33,28),Vector2(66,56)))
@@ -252,19 +272,25 @@ func _map() -> void:
 	shade(Rect2(0,0,1600,154),Color("020c19b8"),Color("02111b00"))
 	band(j.place()[0]+"    /    "+CHAPTERS[s.act])
 	if walking_to >= 0: return
-	for i in Journey.STOPS:
-		var x: float = 679+i*40
-		if i<6: draw_line(Vector2(x,78),Vector2(x+40,78),Color("a28e71"),1.5)
+	var count := j.total_steps()
+	var interval := minf(40,350.0/(count-1))
+	var x0 := 796-(count-1)*interval*0.5
+	draw_line(Vector2(x0,78),Vector2(1592-x0,78),Color("a28e71"),1.5)
+	for i in count:
+		var x: float = x0+i*interval
 		diamond(Vector2(x,78),8 if i==s.step else 5,INK)
 		diamond(Vector2(x,78),6 if i==s.step else 3,MINT if i<=s.step else HONEY)
-	btn("route","行程",Rect2(1127,24,85,48))
+	btn("route","行程   %02d / %02d" % [s.step+1,count],Rect2(1030,24,182,48))
 	if not s.last.is_empty():
 		txt(s.last,42,101,21,MILK,468,LEFT,true,4)
 	_signs(selected,lean,zoom,point*zoom+lean)
 	shade(Rect2(0,707,1600,120),Color("030d1900"),Color("030a15fc"))
 	draw_rect(Rect2(0,827,1600,73),Color("030a15fc"))
+	var blessing := j.boon_text()
+	if not blessing.is_empty():
+		txt(blessing,755,756,21,MINT,559,END,true,4)
 	var accent := _pin_color(route.id)
-	var kind: String = {"copy":"复制","shop":"市集","upgrade":"强化","guest":"旅人","rest":"营地","event":"奇遇"}.get(route.type,
+	var kind: String = {"copy":"复制","shop":"市集","upgrade":"强化","guest":"旅人","rest":"营地","event":"奇遇","pickup":"补给"}.get(route.type,
 		{"normal":"遭遇","elite":"精英","boss":"首领"}[route.tier])
 	var label := "%02d   /   %s" % [s.step+1,kind]
 	txt(label,44,770,20,accent,104,LEFT,true,4)
@@ -275,7 +301,7 @@ func _map() -> void:
 		txt("  ·  ".join(enemies),353,771,20,HONEY,355,LEFT,true,4)
 	txt(route.gain,44,812,22,MILK,658,LEFT,true,4)
 	txt(route.cost,44,849,20,accent,685,LEFT,true,3)
-	if s.step == Journey.STOPS-1:
+	if s.step == count-1:
 		if s.reserved.is_empty():
 			btn("reserve","指定起手牌   %d 金" % Journey.RESERVE_COST,Rect2(802,805,298,61),"ink",s.gold>=Journey.RESERVE_COST)
 		else:

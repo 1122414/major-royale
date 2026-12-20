@@ -17,7 +17,7 @@ func _run() -> void:
 	await press("lead/0")
 	seed(20261220)
 	await press("new")
-	for i in 100:
+	for i in 230:
 		if failures: break
 		var s := g.run.s
 		match s.phase:
@@ -28,6 +28,10 @@ func _run() -> void:
 				if g.travel.walking_to >= 0: g.travel.advance(2)
 				await frames()
 			"battle": await _fight()
+			"event": await press("deal/"+str(Pilot.deal_option(g.run)))
+			"trim":
+				await press("edit/0")
+				await press("apply")
 			"shop":
 				if s.relics.size() < 3 and s.gold >= s.shop.price:
 					await press("equip/"+s.shop.relic)
@@ -78,7 +82,7 @@ func _run() -> void:
 			"clear","lost": break
 			_: check(false,"未覆盖的阶段 "+s.phase)
 	var end := g.run.s
-	check(end.phase == "clear" and end.kills==12 and boss_damage.size()==3,"自然三幕通关")
+	check(end.phase == "clear" and end.kills>=15 and end.step==15 and end.past.size()==2 and boss_damage.size()==3,"自然三幕通关")
 	if end.phase=="clear":
 		await snap("actual_ending")
 		await press("home")

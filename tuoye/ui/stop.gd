@@ -192,14 +192,17 @@ func _event() -> void:
 	draw_colored_polygon(clipped(art.grow(8),31),INK)
 	var drift := 3.0*sin(g.clock*0.4)
 	var box := Rect2(art.position-Vector2(9+drift,9),art.size+Vector2(18,18))
-	_card_texture("stories",s.world,Vector2i(3,2),clipped(art,26),box,Color.WHITE,5)
+	var tale: Array = Journey.Tales.DATA.get(s.choice.id,[])
+	var picture_id: String = "stories" if tale.is_empty() else "tales_"+str(tale[0]/6)
+	var slot: int = s.world if tale.is_empty() else tale[0]%6
+	_card_texture(picture_id,slot,Vector2i(3,2),clipped(art,26),box,Color.WHITE,5)
 	stroke(clipped(art.grow(1),26),GOLD,2)
 	stroke(clipped(art.grow(7),29),Color("b28d576e"),1.6)
 	for p in [Vector2(art.position.x,art.end.y),Vector2(art.end.x,art.position.y)]: diamond(p,7,GOLD,1.4)
 	band(j.place()[0])
-	txt("当 地 奇 遇",793,184,22,MINT,500,LEFT,true)
+	txt("当 地 奇 遇" if tale.is_empty() else "旅 途 奇 遇",793,184,22,MINT,500,LEFT,true)
 	txt(s.choice.title,786,225,56,HONEY,693,LEFT,true)
-	lines(STORY[s.world],Rect2(790,328,715,115),25,MILK,15)
+	lines(STORY[s.world] if tale.is_empty() else tale[3],Rect2(790,328,715,115),25,MILK,15)
 	var deals := j.local_deals()
 	for i in deals.size():
 		var d: Dictionary = deals[i]
@@ -218,7 +221,10 @@ func _event() -> void:
 			var reason := "生命不足" if d.get("life",0)<0 else "金币不足"
 			if not d.get("valid",true): reason = "没有可用的牌"
 			txt(reason,r.end.x-152,r.position.y+42,20,SILVER,129,END)
-		if d.has("upgrade"):
+		if d.has("relic"):
+			var item: Array = Book.RELICS[d.relic]
+			txt(item[0]+"   ·   "+item[1],787,786,22,HONEY,724)
+		if d.has("upgrade") and not d.has("result"):
 			for k in d.upgrade.size():
 				var code: String = s.deck[d.upgrade[k]]
 				txt(Book.read(code).name+"    "+"   /   ".join(upgrade_changes(code)),787,781+35*k,20,MINT,724)

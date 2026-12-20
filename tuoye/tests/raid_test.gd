@@ -14,7 +14,12 @@ func _initialize() -> void:
 
 func _trial(hero: String, city: int, number: int) -> void:
 	var j := Journey.new()
-	j.begin(hero,number,city)
+	# 商店位置随路网变动，从固定区间找一条保留首战后立即抢店的真实路线。
+	for n in range(number,number+64):
+		j.begin(hero,n,city)
+		if "shop" in j.s.plan[1]:
+			number = n
+			break
 	if not j.travel(0): return _fail("未能出发")
 	_fight(j.fight)
 	if not j.resolve() or not j.draft(-1) or not j.travel(j.choice_index("shop")):

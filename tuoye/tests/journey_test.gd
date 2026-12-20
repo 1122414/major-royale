@@ -125,7 +125,7 @@ func _reserve(hero: String) -> void:
 func _win(j: Journey) -> void:
 	# 仅隔离检验出战后的事务。无修改的实战全程由 pilot_test 负责。
 	for foe in j.fight.s.foes.duplicate():
-		j.fight._hit(foe,foe.hp,1,"attack")
+		j.fight._hit(foe,foe.hp+foe.armor,1,"attack")
 	check(j.resolve() and not j.resolve(),"战斗奖励不重复")
 
 
@@ -133,7 +133,7 @@ func _route(hero: String, variant: int) -> void:
 	var j := Journey.new()
 	j.begin(hero,variant + 77,variant % 2,variant > 7)
 	var previous := 0
-	for n in 100:
+	for n in 230:
 		var r := Journey.new()
 		if j.s.phase == "clear":
 			var profile := Profile.new()
@@ -145,13 +145,13 @@ func _route(hero: String, variant: int) -> void:
 		match j.s.phase:
 			"map":
 				var options := j.choices()
-				var pick := -1
+				var pick := (n+variant)%options.size()
 				for id in ["start","cross","risk","boss"]:
 					if j.choice_index(id) >= 0: pick = j.choice_index(id)
 				if j.choice_index("nest") >= 0: pick = j.choice_index(["nest","shop"][(variant+j.s.act)%2])
 				if j.choice_index("forge") >= 0:
 					pick = j.choice_index("theatre" if j.choice_index("theatre")>=0 and (variant>>1)%2==0 else "forge")
-				if j.choice_index("camp") >= 0: pick = j.choice_index(["shrine","camp"][(variant>>2)%2])
+				if j.choice_index("camp")>=0 and j.choice_index("shrine")>=0: pick = j.choice_index(["shrine","camp"][(variant>>2)%2])
 				check(not j.travel(options.size()) and j.travel(pick), "只能前往可达地点")
 			"battle":
 				check(j.fight.s.hand == r.fight.s.hand,"重进战斗起手相同")
@@ -166,6 +166,13 @@ func _route(hero: String, variant: int) -> void:
 				check(j.refresh() == (balance >= price) and j.s.shop.refresh == int(balance >= price)
 					and j.s.gold == (balance-price if balance>=price else balance),"刷新或余额不足原样保留")
 				j.leave()
+			"event":
+				var deals := j.local_deals()
+				var index := variant%2
+				if not j.deal_allowed(deals[index]): index = 1-index
+				check(j.accept(index),"旅途事件可结算")
+			"trim":
+				check(j.edit(0),"旅途删牌")
 			"draft":
 				check(j.s.offers.size() == 3 and j.draft(0),"选牌")
 			"relic":
@@ -180,11 +187,12 @@ func _route(hero: String, variant: int) -> void:
 			"upgrade":
 				for i in j.s.deck.size():
 					if j.edit(i): break
+				if j.s.phase=="upgrade": j.leave()
 			"guest":
 				var visitor: String = j.s.choice.guest
 				check(visitor != hero and visitor not in j.s.friends and j.leave() and visitor in j.s.friends,"援助无自身和重复")
 			"rest":
-				j.s.hp -= 11
+				j.s.hp = j.s.max_hp-11
 				check(j.leave() and j.s.hp == j.s.max_hp,"营地生命上限")
 			"wanderer":
 				previous += 1
@@ -194,7 +202,7 @@ func _route(hero: String, variant: int) -> void:
 			"passage":
 				check(not j.sail(0) and j.sail((j.s.act + 1)*2 + ((variant >> (j.s.act + 1)) % 2)), "换乘仅能前往下一幕")
 			"clear":
-				check(j.s.relics.size() == 3 and j.s.kills >= 12 and j.s.step == 6 and previous == 1, "三幕终局")
+				check(j.s.relics.size() == 3 and j.s.kills >= 15 and j.s.step == 15 and previous == 1, "三幕终局")
 				return
 	check(false,"路线未结束 " + j.s.phase)
 
@@ -205,10 +213,7 @@ func _at_node(world: int, id: String, seed_num := 555) -> Journey:
 	j.s.world = world
 	j.s.act = world / 2
 	j._make_plan()
-	for row in j.s.plan:
-		if id in row: break
-		j.s.route.append("nest" if "nest" in row else ("forge" if "forge" in row else row[0]))
-		j.s.step += 1
+	check(preload("res://tests/paths.gd").reach(j,id),"可达前缀 "+id)
 	check(j.travel(j.choice_index(id)),"实际路网可达 "+id)
 	return j
 
@@ -229,7 +234,8 @@ func _test_maps() -> void:
 				var row: Array = plan[i]
 				all.append_array(row)
 				if "shop" in row: markets[i] = true
-				check(row.size() in [1,2,3],"一至三条支路")
+				check(row.size() in [1,2,3,4],"最多四个落脚点")
+			check(plan.size()==16 and all.size()>=48 and all.size()<=51,"16 站、48 至 51 个落脚点")
 			variants[str(plan)] = true
 			check(all.count("local")==1 and all.find("nest")<all.find("theatre") and all.front()=="start" and all.back()=="boss","特色和首尾站、守卫开路")
 			check(j.restore(j.s) and j.s.plan == plan,"读档后无重抽")

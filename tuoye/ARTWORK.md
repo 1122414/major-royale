@@ -1,6 +1,6 @@
-# 驮夜行 · v0.2.0 美术记录
+# 驮夜行 · 美术记录
 
-本版保留[鹿背夜市](art/map_deer.webp)的斜俯视视角和空间层次。其他五张地图各自绘制，并按实际可见的栈道标记可行走的路口。十项新增或替换的美术资源均使用内置 ImageGen 生成，项目中保存为 WebP。以下收录相应成品、参考图与最终提示词。生成描述表达构图意图，实际路线以游戏内的路口和连线为准。
+本版保留[鹿背夜市](art/map_deer.webp)的斜俯视视角和空间层次。其他五张地图各自绘制，并按实际可见的栈道标记可行走的路口。v0.2.0 的十项新增或替换的美术资源均使用内置 ImageGen 生成，项目中保存为 WebP。以下收录相应成品、参考图与最终提示词。生成描述表达构图意图，实际路线以游戏内的路口和连线为准。
 
 | 场景 | 资源结构与接入位置 |
 | --- | --- |
@@ -94,4 +94,44 @@ Wide 16:9 background-only illustration for an original premium Chinese anime rog
 
 ```text
 Create a precise 2x2 seamless GRID of FOUR DIFFERENT, completely blank illustrated washi card STOCK backgrounds for an original high quality Chinese anime deckbuilding RPG. The output is PORTRAIT, 3:4 aspect ratio. The four equal rectangles each fill exactly 50% width and 50% height touching edges. Edge-to-edge flat COLOR TEXTURES, no gaps, no outer padding, NO perspective, no shadows, NO text, no numbers, NO characters, no icons, NO window cutouts, no label boxes, no frames, no realistic page folds. Treat these as four separate fine art stationery paper swatches. Paper material, subtle gilded wisps of cloud, brush wash, fine granulation of pigments, fibers, subtle pearlescent sheen, graceful gilded botanical flourishes along each lower left and lower right corner ONLY. It is essential that the central 75 percent of every swatch stays calm BARE PALE paper suitable to overlay dark text. Top left: pearl white rice paper touched with warm dove-gray, pale silver reeds and wind, fine swallows weaving in the two lower corners. Top right: ice-blue paper touched with light turquoise, fine blue ink water waves, tips of a kingfisher-blue koi tail and dark blue curling lines in the two lower corners. Bottom left: very light lilac parchment, a pair of orchid purple and iridescent violet butterflies and winding wisteria in the two lower corners only. Bottom right: luminous champagne ivory paper with golden flecks, elaborate gilded phoenix feathers and orange-red embroidery only on the lower outer corners, our most luxurious rarity. Cherish negative space. Focal detail at EXTREME edges with a broad empty surface for text. Each design has restrained ornate lower corners. A flat production-ready game texture atlas. No mockup, no desk, no surrounding objects. No gradients to dark in the center.
+```
+
+## v0.3.0 旅途传闻
+
+三套图集由内置 ImageGen 生成，导入时用 `cwebp -q 91 -m 6` 转为 WebP。每张按三列两行裁切，每格对应 [tales.gd](core/tales.gd) 中的插画序号。`features_test.gd` 通过游戏交互截取 `tale_*` 画面。
+
+### [第 1 组](art/tales_0.webp)
+
+```text
+Create an original premium hand-painted 2.5D anime game event illustration atlas, a LANDSCAPE 3:2 image containing EXACTLY SIX SQUARE tiles, a 3-column by 2-row grid, all sizes identical and perfectly vertically aligned. NO GUTTERS, NO frames, NO borders or UI. Full bleed. Each square is its own intimate cinematic cutscene still for a Chinese fantasy traveling deckbuilder set on the backs of giant beasts at night. Hero prop in the center, clearly readable silhouette against dark atmospheric depth, leave the outer 8% of each square expendable for cropping. Inky midnight blue and petrol green shadows, warm amber or vermilion light selectively catching edges, romantic nocturnal colors, expressive brush shapes, clean sharp hand-drawn anime outlines on the objects and softly painted backgrounds, detailed and refined fantasy concept art, not photoreal. No people, faces, text, letters, calligraphy, logos, numbers or recognizable characters. Different objects and camera angles per tile.
+Top left — A navy-and-ivory swift alighting on an antique wooden roadside letterbox carrying an envelope tied up with a fine red cord. Red lantern strings behind.
+Top center — A slender wooden skiff with an arch of reeds carrying a tiny warm lantern across a reflecting turquoise river, a gigantic crescent moon in the sky.
+Top right — A small porcelain white fox mask beside a lacquered gold copy, looking at each other on a counter amid red brocade.
+Bottom left — An ornate seven string guqin zither diagonally on a pavilion under wet bamboo, tiny light plumes shimmering on the vibrating golden strings.
+Bottom center — A gourd-shaped apothecary flask of incandescent coral tonic beside scales between herb jars on a shelf.
+Bottom right — A spiral ivory conch with purple bioluminescent core resting on a low mahjong table, two tiny wooden dice and a few old coins.
+```
+
+### [第 2 组](art/tales_1.webp)
+
+```text
+Create an original premium hand-painted 2.5D anime game event illustration atlas, a LANDSCAPE 3:2 image containing EXACTLY SIX SQUARE tiles, a 3-column by 2-row grid, all sizes identical and perfectly vertically aligned. NO GUTTERS, NO frames, NO borders or UI. Full bleed. Each square is its own intimate cinematic cutscene still for a Chinese fantasy traveling deckbuilder set on the backs of giant beasts at night. Hero prop in the center, clearly readable silhouette against dark atmospheric depth, leave the outer 8% of each square expendable for cropping. Inky midnight blue and petrol green shadows, warm amber or vermilion light selectively catching edges, romantic nocturnal colors, expressive brush shapes, clean sharp hand-drawn anime outlines on the objects and softly painted backgrounds, detailed and refined fantasy concept art, not photoreal. No people, faces, text, letters, calligraphy, logos, numbers or recognizable characters. Different objects and camera angles per tile.
+Top left — Two tiny colorful embroidered goat-horn shadow puppets bowing in unison framed by crimson stage curtains.
+Top center — A large blazing goldfish-shaped paper kite tethered to a balcony over a starry navy sky, scarlet ribbons flutter.
+Top right — An old stone well surrounded by blue fireflies, water reflects a golden moon, a ghostly jade handprint on the edge.
+Bottom left — A wooden one-wheeled salt cart carrying dazzling salt crystals and a coil of rope on a narrow steep path at dusk.
+Bottom center — Small red lacquer divination cylinder spilling unmarked golden bamboo sticks across a dark teal altar with smoke spiralling up.
+Bottom right — An enormous iron naval anchor covered in rust and small corals suspended by a thick rope at an airborne dock, lantern lights along the pier.
+```
+
+### [第 3 组](art/tales_2.webp)
+
+```text
+Create an original premium hand-painted 2.5D anime game event illustration atlas, a LANDSCAPE 3:2 image containing EXACTLY SIX SQUARE tiles, a 3-column by 2-row grid, all sizes identical and perfectly vertically aligned. NO GUTTERS, NO frames, NO borders or UI. Full bleed. Each square is its own intimate cinematic cutscene still for a Chinese fantasy traveling deckbuilder set on the backs of giant beasts at night. Hero prop in the center, clearly readable silhouette against dark atmospheric depth, leave the outer 8% of each square expendable for cropping. Inky midnight blue and petrol green shadows, warm amber or vermilion light selectively catching edges, romantic nocturnal colors, expressive brush shapes, clean sharp hand-drawn anime outlines on the objects and softly painted backgrounds, detailed and refined fantasy concept art, not photoreal. No people, faces, text, letters, calligraphy, logos, numbers or recognizable characters. Different objects and camera angles per tile.
+Top left — A wooden Go game board with black and white stones, a fallen maple leaf, one black stone catching fire, warm lamplight.
+Top center — A long thin shard of radiant scarlet sword steel in a battered open black wooden sword case lined with dark burgundy velvet.
+Top right — A small wild hare with blue-tipped white fur sitting in fresh snow between berry branches holding a tiny pink camellia in its paws.
+Bottom left — A flaming blue falling star in a dark purple sky burning a long path towards a cliff of traditional rooftops, golden sparks.
+Bottom center — A tiny fully mechanical brass whale automaton breaching above a red copper bowl of shimmering water, jeweler tools and gears on the desk.
+Bottom right — A silver dreamcatcher of silk threads woven into a lunar spiderweb hung under a tiled roof with colorful empty glass dream bottles and a drifting violet cloud.
 ```

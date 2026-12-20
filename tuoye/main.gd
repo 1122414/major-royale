@@ -169,7 +169,7 @@ func changed() -> void:
 		saved_phase = next
 	mixer.mix(profile.data,arena.visible,first if in_menu else run.s.world)
 	if not in_menu:
-		if run.s.act<2 and run.s.phase in ["map","battle","passage"] and run.s.step>=Journey.STOPS-1:
+		if run.s.act<2 and run.s.phase in ["map","battle","passage"] and run.s.step>=run.total_steps()-1:
 			var next_world: int = (run.s.act+1)*2
 			mixer.prepare(next_world)
 			mixer.prepare(next_world+1)
@@ -191,6 +191,7 @@ func notify(text: String) -> void:
 
 func push(mode: String) -> void:
 	repeating = false
+	if mode=="route": overlay.inspected = ""
 	panels.append(mode)
 	overlay.areas.clear()
 	_clear_focus()
@@ -374,6 +375,11 @@ func command(key: String) -> void:
 				sound("gold")
 				changed()
 		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route","credits": push(action)
+		"station": overlay.inspected = key
+		"select_route":
+			if modal()=="route" and i>=0 and i<run.choices().size():
+				choice = i
+				back()
 		"back": back()
 		"gear":
 			pending = s.relics[i]
