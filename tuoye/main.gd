@@ -352,7 +352,7 @@ func command(key: String) -> void:
 		"yes":
 			if modal()=="confirm": _new_game()
 			elif modal()=="skip_edit" and run.leave(): changed()
-		"help","pause","deck","starter","draw","discard","remove","skip_edit","status": push(action)
+		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve": push(action)
 		"back": back()
 		"gear":
 			pending = s.relics[i]
@@ -415,7 +415,8 @@ func command(key: String) -> void:
 			if run.refresh(): changed()
 		"edit": edit_at = i
 		"apply":
-			if run.edit(edit_at):
+			var done := run.reserve(edit_at) if modal()=="reserve" else run.edit(edit_at)
+			if done:
 				sound("gold")
 				changed()
 		"leave":

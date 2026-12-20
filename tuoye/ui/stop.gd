@@ -138,7 +138,8 @@ func _camp() -> void:
 
 func deck_edit(mode: String) -> void:
 	var titles := {"copy":"戏台 · 复制一张牌","upgrade":"铁匠铺 · 强化一张牌","remove":"移除一张牌",
-		"deck":"旅途牌组","draw":"抽牌堆  ·  不按顺序显示","discard":"弃牌堆","starter":"起始牌组"}
+		"deck":"旅途牌组","draw":"抽牌堆  ·  不按顺序显示","discard":"弃牌堆","starter":"起始牌组",
+		"reserve":"指定一张首领战起手牌  ·  %d 金" % Journey.RESERVE_COST}
 	var cards: Array
 	if mode == "starter":
 		var sample := Journey.new()
@@ -149,7 +150,7 @@ func deck_edit(mode: String) -> void:
 		if mode == "draw": cards.sort()
 	else:
 		cards = s.deck
-	var can_choose := mode in ["copy","upgrade","remove"]
+	var can_choose := mode in ["copy","upgrade","remove","reserve"]
 	var pricing := "免费"
 	if mode == "remove" and s.phase == "shop": pricing = str(j.cut_cost())+" 金"
 	var caption: String = titles[mode]
@@ -179,11 +180,15 @@ func deck_edit(mode: String) -> void:
 				line += "    强化后    " + Book.read(code+"+").text.replace("\n","，")
 			if mode == "remove":
 				line += "    将从本局牌组移除。"
+			if mode == "reserve":
+				line += "    仅限这场首领战，起手张数不变。"
 			txt(line,94,749,23,HONEY,832,LEFT,true)
 		else:
 			txt("点一张牌查看结果，再确认。",94,750,23,SILVER,770)
-		btn("apply",{"copy":"复制","upgrade":"强化","remove":"移除"}[mode],Rect2(1280,732,206,67),"gold",index>=0,25)
-		btn("back" if mode == "remove" else "skip_edit","返回" if mode == "remove" else "跳过",Rect2(1082,737,160,57))
+		var confirm := {"copy":"复制","upgrade":"强化","remove":"移除","reserve":"支付 %d 金" % Journey.RESERVE_COST}
+		btn("apply",confirm[mode],Rect2(1280,732,206,67),"gold",index>=0,25)
+		var modal_edit := mode in ["remove","reserve"]
+		btn("back" if modal_edit else "skip_edit","返回" if modal_edit else "跳过",Rect2(1082,737,160,57))
 	else:
 		if mode == "deck":
 			var effects := PackedStringArray([Book.HEROES[s.hero].weapon])

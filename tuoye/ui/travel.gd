@@ -237,6 +237,11 @@ func _map() -> void:
 		for enemy in route.enemies: enemies.append(Foes.MONSTERS[enemy][0])
 		txt("  ·  ".join(enemies),65,450,20,Color("ffaf91"),373)
 	txt(s.last if not s.last.is_empty() else j.place()[7],45,826,23,MILK,657,LEFT,true,4)
+	if s.step == Journey.STOPS-1:
+		if s.reserved.is_empty():
+			btn("reserve","指定起手牌   %d 金" % Journey.RESERVE_COST,Rect2(802,805,298,61),"ink",s.gold>=Journey.RESERVE_COST)
+		else:
+			txt("已选   "+Book.read(s.reserved).name,780,819,23,MINT,309,END,true,4)
 	var x := 1332-layout.size()*183
 	for i in layout.size():
 		btn("choose/"+str(i),layout[i].title,Rect2(x+i*183,804,168,62),"mint" if selected == i else "ink")

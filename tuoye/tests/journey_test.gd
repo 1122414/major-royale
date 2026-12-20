@@ -48,6 +48,21 @@ func _initialize() -> void:
 	check(save.store(j) and save.store(j),"重复持久化")
 	fresh.read()
 	check(fresh.data.run == j.s and j.restore(fresh.data.run),"商店读档保留售罄")
+	var malformed := j.s.duplicate(true)
+	malformed.shop.cards = ["wrong"]
+	check(not j.restore(malformed),"拒绝缺失商品的存档")
+	malformed = j.s.duplicate(true)
+	malformed.route.clear()
+	check(not j.restore(malformed),"拒绝缺失路线的存档")
+	check(save.store(j),"保留上一份可用存档")
+	var broken := FileAccess.open(save.path,FileAccess.WRITE)
+	broken.store_32(200)
+	broken.store_32(9)
+	broken.close()
+	var backed := Profile.new()
+	backed.path = save.path
+	backed.read()
+	check(backed.data.run==j.s,"主档截断时自动读取上一份")
 	check(j.leave() and j.choices().size() == 1 and j.choices()[0].id == "forge","市集错过戏台")
 	check(j.travel(0) and j.edit(0) and j.s.deck[0] == "needle+" and not j.edit(1),"强化一次")
 	for suffix in ["",".previous"]:
@@ -57,8 +72,39 @@ func _initialize() -> void:
 	for hero in Book.HEROES:
 		for variant in 16:
 			_route(hero,variant)
+		_reserve(hero)
 	print("JOURNEY checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
+
+
+func _reserve(hero: String) -> void:
+	var j := Journey.new()
+	j.begin(hero,78)
+	check(not j.reserve(0),"不能提前指定")
+	j.s.step = 6
+	j.s.route = ["start","shop","forge","cross","camp","gate"]
+	j.s.gold = Journey.RESERVE_COST-1
+	check(not j.reserve(0) and j.s.reserved=="","钱不够不扣款")
+	j.s.gold += 1
+	var base := j.s.duplicate(true)
+	var normal := Journey.new()
+	check(normal.restore(base) and normal.travel(0),"建立首领战随机起手")
+	for i in base.deck.size():
+		check(j.restore(base) and j.reserve(i) and not j.reserve(i),"保留一次 "+hero)
+		var paid := j.s.duplicate(true)
+		check(j.restore(paid) and j.s.gold==0 and j.travel(0) and not j.reserve(i),"读档后零余额不重复扣款")
+		check(base.deck[i] in j.fight.s.hand and j.fight.s.hand.size()==5,"选中的牌进入起手")
+		var cards: Array = j.fight.s.deck + j.fight.s.hand
+		cards.sort()
+		var expected: Array = base.deck.duplicate()
+		expected.sort()
+		check(cards==expected,"指定起手不复制或丢牌")
+		if base.deck[i] in normal.fight.s.hand:
+			check(j.fight.s.hand==normal.fight.s.hand,"原本在手中时保持其余牌的顺序")
+		var hand: Array = j.fight.s.hand.duplicate()
+		check(j.restore(j.s) and j.fight.s.hand==hand and j.s.gold==0,"首领战读档起手不变")
+		_win(j)
+		check(j.s.reserved=="" and j.s.gold==25,"战利品只领一次并消耗选择")
 
 
 func _win(j: Journey) -> void:

@@ -11,7 +11,7 @@ func paint() -> void:
 			"replace": _replace()
 			"confirm","skip_edit": _confirm(mode)
 			"gear": _gear()
-			"deck","starter","remove","draw","discard":
+			"deck","starter","remove","draw","discard","reserve":
 				plaque(Rect2(53,83,1494,749),Color("0c1625fa"),HAIR,21)
 				deck_edit(mode)
 	if g.message_left > 0:

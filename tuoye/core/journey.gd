@@ -27,6 +27,7 @@ const FIGHTS := [
 	[["caller","ranger","spider"],["lantern","spider","guard"],["ranger","guard","ranger"],["spider","caller","lantern"]],
 ]
 const STOPS := 7
+const RESERVE_COST := 25
 const SAVE_VERSION := 1
 var s: Dictionary = {}
 var fight: Battle
@@ -38,7 +39,7 @@ func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = fal
 		"gold":42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
 		"world":clampi(world,0,1),"route":[],"past":[],"phase":"map","choice":{},"offers":[],
 		"found":false,"shop":{},"removed":0,"last":"","kills":0,"best":0,"played":0,"stops":0,
-		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"missed":[]}
+		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"missed":[],"reserved":""}
 	if alternate:
 		var keys: Array = {"fei":["tangle","ribbon"],"qing":["night","wick"],"duo":["quake","forge"]}[hero]
 		s.deck[1] = keys[0]
@@ -142,9 +143,24 @@ func travel(index: int) -> bool:
 	return true
 
 
+func reserve(index: int) -> bool:
+	if s.phase != "map" or s.step != STOPS-1 or not s.reserved.is_empty(): return false
+	if index < 0 or index >= s.deck.size() or s.gold < RESERVE_COST: return false
+	s.gold -= RESERVE_COST
+	s.reserved = s.deck[index]
+	s.last = "「%s」会出现在这场首领战的起手里。" % Book.read(s.reserved).name
+	return true
+
+
 func _start_fight() -> void:
 	fight = Battle.new()
 	fight.start(s, s.choice.enemies, s.choice.tier, s.act, _rng(41).randi())
+	if s.choice.tier=="boss" and not s.reserved.is_empty() and not fight.s.hand.has(s.reserved):
+		# 保留牌只和牌堆中对应的一张对换，不额外抽牌，也不消耗随机数。
+		var index: int = fight.s.deck.find(s.reserved)
+		if index >= 0:
+			fight.s.deck[index] = fight.s.hand.back()
+			fight.s.hand[-1] = s.reserved
 	# 初次登船给出可直接验证的起手，其余遭遇按种子洗牌。
 	if s.act == 0 and s.step == 0 and s.world == 0 and not s.alts:
 		var wanted: Array = {"fei":["needle","needle","unwind","cut","guard"],
@@ -159,6 +175,7 @@ func _start_fight() -> void:
 func resolve() -> bool:
 	if s.phase != "battle" or fight == null or fight.active(): return false
 	var end := fight.s
+	s.reserved = ""
 	s.hp = end.hp
 	s.best = maxi(s.best,end.best)
 	s.avoided += end.avoided
@@ -372,21 +389,76 @@ func sail(world: int) -> bool:
 
 func restore(state: Variant) -> bool:
 	if not state is Dictionary or state.get("version") != SAVE_VERSION: return false
-	for key in ["hero","hp","max_hp","deck","gold","act","step","world","friends","relics","choice","phase","route","seed","time","past","missed","last","offers","shop","removed","reward","alts","best","turns","played","kills","stops","avoided"]:
-		if not state.has(key): return false
-	if not Book.HEROES.has(state.hero) or state.world not in range(6) or state.act != state.world / 2: return false
-	if not state.has("found") or state.phase not in ["map","battle","shop","draft","relic","guest","upgrade","copy","rest","passage","wanderer"]: return false
+	for key in ["hp","max_hp","gold","act","step","world","seed","removed","reward","best","turns","played","kills","stops","avoided"]:
+		if not state.get(key) is int or state[key]<0: return false
+	for key in ["deck","friends","relics","route","past","missed","offers"]:
+		if not state.get(key) is Array: return false
+	for key in ["choice","shop"]:
+		if not state.get(key) is Dictionary: return false
+	if not state.get("last") is String or not state.get("time") is float: return false
+	if not state.get("found") is bool or not state.get("alts") is bool: return false
+	if not Book.HEROES.has(state.get("hero")) or state.world not in range(6) or state.act != state.world / 2: return false
+	if state.hp<=0 or state.max_hp!=Book.HEROES[state.hero].hp or state.hp>state.max_hp: return false
+	if state.get("phase") not in ["map","battle","shop","draft","relic","guest","upgrade","copy","rest","passage","wanderer"]: return false
 	if state.step not in range(8) or (state.step == STOPS) != (state.phase in ["passage","wanderer"]): return false
-	if not state.deck is Array or state.deck.size() < 5: return false
+	if state.step == STOPS and state.act==2: return false
+	if state.route.size()!=state.step or state.deck.size()<5 or state.relics.size()>3 or state.friends.size()>2: return false
+	for step in state.route:
+		if step not in ["start","nest","shop","theatre","forge","cross","camp","shrine","gate","risk","boss"]: return false
+	for world in state.past:
+		if world not in range(6): return false
+	for hero in state.friends:
+		if not Book.HEROES.has(hero) or hero==state.hero: return false
 	for code in state.deck:
 		if not code is String or not Book.CARDS.has(Book.base(code)): return false
 	for id in state.relics:
 		if not Book.RELICS.has(id): return false
-	if state.phase == "battle":
-		if not state.choice.has("enemies") or state.choice.enemies.is_empty() or not Foes.LIMITS.has(state.choice.get("tier")): return false
-		for id in state.choice.enemies:
-			if not Foes.MONSTERS.has(id): return false
+	var kept = state.get("reserved","")
+	if kept!="" and (kept not in state.deck or state.step!=STOPS-1 or state.phase not in ["map","battle"]): return false
+	if not _valid_stop(state): return false
 	s = state.duplicate(true)
+	s.reserved = kept
 	fight = null
 	if s.phase == "battle": _start_fight()
+	return true
+
+
+func _valid_stop(state: Dictionary) -> bool:
+	for route in state.missed:
+		if not route is Dictionary or not route.get("title") is String or not route.get("id") is String: return false
+	if state.phase == "wanderer":
+		if state.offers.size()!=2: return false
+		for offer in state.offers:
+			if offer not in state.missed: return false
+	if state.phase in ["map","passage","wanderer"]: return true
+	var c: Dictionary = state.choice
+	if not c.get("title") is String or not c.get("id") is String: return false
+	if state.phase in ["battle","draft","relic"]:
+		if c.get("type")!="battle" or not Foes.LIMITS.has(c.get("tier")): return false
+		if not c.get("enemies") is Array or c.enemies.is_empty() or c.enemies.size()>Foes.LIMITS[c.tier][0]: return false
+		for id in c.enemies:
+			if not Foes.MONSTERS.has(id): return false
+	elif c.get("type")!=state.phase: return false
+	match state.phase:
+		"guest":
+			if not Book.HEROES.has(c.get("guest")) or c.guest==state.hero: return false
+		"draft":
+			if state.offers.size()!=3: return false
+			for code in state.offers:
+				if not code is String or not Book.CARDS.has(Book.base(code)): return false
+		"relic":
+			if state.offers.size()!=2: return false
+			for id in state.offers:
+				if not Book.RELICS.has(id): return false
+		"shop":
+			var shop: Dictionary = state.shop
+			if not shop.get("refresh") is int or not shop.get("cut") is bool: return false
+			if shop.get("relic")!="" and not Book.RELICS.has(shop.get("relic")): return false
+			if not shop.get("price") is int or shop.price<0: return false
+			if not shop.get("cards") is Array or shop.cards.size()!=3: return false
+			if not shop.get("costs") is Array or shop.costs.size()!=3: return false
+			for code in shop.cards:
+				if not code is String or (code!="" and not Book.CARDS.has(Book.base(code))): return false
+			for price in shop.costs:
+				if not price is int or price<0: return false
 	return true

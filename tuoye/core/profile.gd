@@ -11,6 +11,10 @@ func read() -> void:
 		if not FileAccess.file_exists(file_name): continue
 		var file := FileAccess.open(file_name,FileAccess.READ)
 		if file == null: continue
+		if file.get_length()<8 or file.get_32()!=file.get_length()-4:
+			file.close()
+			continue
+		file.seek(0)
 		var state = file.get_var(false)
 		file.close()
 		if not state is Dictionary or not state.get("run") is Dictionary: continue
@@ -19,6 +23,9 @@ func read() -> void:
 		var valid := true
 		for hero in state.wins:
 			if not Book.HEROES.has(hero): valid = false
+		for key in ["sound","motion","music","slow"]:
+			if not state.get(key,data[key]) is bool: valid = false
+		if not state.get("best",0) is int: valid = false
 		if not valid: continue
 		data.merge(state,true)
 		return
