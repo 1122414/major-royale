@@ -55,6 +55,25 @@ func _test_chain() -> void:
 		check(b.play(0) and b.play(0), "无隐藏出牌上限")
 	check(b.s.total == 480 and b.s.energy == 3 and b.s.hand == ["needle"] and b.s.discard == ["unwind"],
 		"40 次闭环，穿针在手里，拆线在弃牌堆")
+	check(b.reprise_index() == 0,"已建立的循环允许继续")
+	b.toggle()
+	check(b.reprise_index() == -1,"实时走位期间不续打")
+	b.toggle()
+	b = game("fei",["crow","guard"],["shuttle"])
+	b.s.hand = ["needle+","unwind"]
+	for i in 3:
+		check(b.reprise_index()==-1 and b.play(0),"先亲手建立回收链")
+	check(b.reprise_index()==0,"提供下一张回手牌")
+	b.select(1)
+	check(b.reprise_index()==-1,"换目标后不再续打")
+	b.s.hand = ["needle+","unwind"]
+	b.target().hp=24
+	for i in 3: b.play(0)
+	check(b.s.target==0 and b.reprise_index()==-1,"敌人被击倒时停止，不能伤到下一位")
+	b = game("fei",["crow"])
+	b.s.hand = ["needle","unwind","unwind"]
+	for i in [0,0,1]: b.play(i)
+	check(b.reprise_index()==-1,"恰好有两张同名牌不代表已经能相互回收")
 
 
 func _test_timing() -> void:

@@ -133,6 +133,13 @@ func _run() -> void:
 	key(KEY_W,false)
 	key(KEY_ENTER)
 	await snap("dodge")
+	key(KEY_A)
+	key(KEY_ENTER)
+	await create_timer(0.47).timeout
+	key(KEY_A,false)
+	key(KEY_ENTER)
+	check(g.arena.look<0,"向左走位时人物朝向同步")
+	await snap("left")
 	await press("pause")
 	await press("home")
 	await snap("resume")
@@ -165,6 +172,18 @@ func _run() -> void:
 	check(g.run.s.deck[0] == "needle+","强化应用")
 	_setup("fei","map",2)
 	await snap("bridge")
+	await press("travel")
+	g.travel.advance(0.4)
+	await snap("on_bridge")
+	g.travel.advance(2.0)
+	check(g.run.s.phase=="copy","过桥到戏台")
+	for i in 6:
+		_setup(["fei","qing","duo"][i%3],"map",1,i)
+		await snap("fork"+str(i))
+		await press("point/1")
+		check(g.choice==1,"直接点击地图选择市集")
+		await press("point/0")
+		check(g.choice==0,"直接点击地图选择守卫")
 	_setup("qing","map",4,3)
 	await snap("whale")
 	g.run.travel(0)
@@ -205,11 +224,20 @@ func _run() -> void:
 	b.s.relics = ["shuttle"]
 	g.run.s.relics = b.s.relics
 	b.s.hand = ["needle+","unwind","cut","guard","guard"]
-	for code in ["needle+","unwind","needle+","unwind","needle+","cut"]:
+	for code in ["needle+","unwind","needle+"]:
 		var i: int = b.s.hand.find(code)
 		check(i>=0,"连招回手 "+code)
 		if i>=0: key(KEY_1+i)
 		await frames()
+	await snap("reprise")
+	key(KEY_R)
+	check(g.repeating and b.s.played==4,"按住续打")
+	key(KEY_R,false)
+	await create_timer(0.24).timeout
+	check(not g.repeating and b.s.played==4,"松开即停")
+	key(KEY_R)
+	key(KEY_R,false)
+	key(KEY_1+b.s.hand.find("cut"))
 	check(b.s.phase=="win" and b.s.round_hit==156,"实战窗口六张牌斩首")
 	await create_timer(0.4).timeout
 	await snap("finisher")

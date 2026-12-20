@@ -40,6 +40,7 @@ func _next_round() -> void:
 	s.energy = 3 + int(has("sun")) + s.bank
 	s.bank = 0
 	s.acted = 0
+	s.recent = []
 	s.auto = false
 	s.first_attack = true
 	s.parry = 0
@@ -103,6 +104,7 @@ func target() -> Dictionary:
 
 func select(slot: int) -> void:
 	if not foe_at(slot).is_empty():
+		if slot != s.target: s.recent.clear()
 		s.target = slot
 
 
@@ -191,6 +193,8 @@ func play(index: int) -> bool:
 		return false
 	var code: String = s.hand.pop_at(index)
 	var card := Book.read(code)
+	s.recent.append(code)
+	if s.recent.size() > 3: s.recent.pop_front()
 	var prev: int = s.total
 	s.energy -= card.cost
 	s.acted += 1
@@ -222,6 +226,17 @@ func play(index: int) -> bool:
 		_draw(1)
 	events.append({"kind":"end_card","name":card.name,"value":s.total - prev})
 	return true
+
+
+## 只在玩家亲手完成一次相互回收后，给出下一张真实可出的牌。
+func reprise_index() -> int:
+	if s.phase!="plan" or not has("shuttle") or s.recent.size()!=3: return -1
+	var a: String = s.recent[0]
+	var next: String = s.recent[1]
+	if a != s.recent[2]: return -1
+	if [Book.base(a),Book.base(next)] not in [["needle","unwind"],["unwind","needle"]]: return -1
+	var i: int = s.hand.find(next)
+	return i if i >= 0 and blocked_reason(i).is_empty() else -1
 
 
 func _resolve(card: Dictionary) -> int:

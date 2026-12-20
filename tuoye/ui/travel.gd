@@ -164,7 +164,6 @@ func _walker(p: Vector2, moving: bool) -> void:
 			frame = 1 + int(walked/36.0)%2
 			var dir := _position_on(walking,walked+1)-p
 			if dir.x < 0:
-				actor.position.x += h
 				actor.size.x = -h
 		actor.position.y += h*0.09
 		tile("pose_"+s.hero,frame,3,2,actor)
@@ -178,16 +177,26 @@ func _map() -> void:
 	if layout.is_empty(): return
 	var selected: int = clampi(g.choice,0,layout.size()-1)
 	var route: Dictionary = layout[selected]
+	var point: Vector2 = FEET["start" if s.route.is_empty() else s.route.back()]
+	var lean := Vector2.ZERO
+	var zoom := 1.0
+	if walking_to >= 0: point = _position_on(walking,walked)
+	if g.profile.data.motion:
+		var t: float = g.clock
+		var stride := sin(t*1.48) if s.world in [0,1,2] else sin(t*0.91)
+		# 镜头与人物沿同一条路前进，文字和按钮留在屏幕坐标。
+		var follow := sin(PI*clampf(walked/maxf(1.0,distance),0,1)) if walking_to>=0 else 0.0
+		zoom += 0.017 + 0.16*follow
+		var anchor := Vector2(800,450).lerp(point,follow)
+		lean = anchor*(1-zoom) + Vector2(sin(t*0.72)*7,stride*4.6)
+	draw_set_transform(lean,0,Vector2(zoom,zoom))
 	picture("map_"+Journey.WORLDS[s.world],FULL)
-	fireflies(20,MINT if s.world in [3,4] else GOLD)
+	if g.profile.data.motion: _weather()
+	if walking_to < 0: _trail(route_points(route.id))
+	_walker(point,walking_to >= 0)
+	draw_set_transform(Vector2.ZERO)
 	shade(Rect2(0,0,1600,154),Color("020c19b8"),Color("02111b00"))
 	shade(Rect2(0,738,1600,162),Color("06122400"),Color("060e1afa"))
-	var point: Vector2 = FEET["start" if s.route.is_empty() else s.route.back()]
-	if walking_to < 0:
-		_trail(route_points(route.id))
-	else:
-		point = _position_on(walking,walked)
-	_walker(point,walking_to >= 0)
 	band()
 	if walking_to >= 0: return
 	txt(j.place()[0],45,125,43,MILK,345,LEFT,true,5)
@@ -195,7 +204,7 @@ func _map() -> void:
 	for i in layout.size():
 		var c: Dictionary = layout[i]
 		if c.id == "risk": continue
-		var pos: Vector2 = SPOTS[c.id]
+		var pos: Vector2 = SPOTS[c.id] * zoom + lean
 		var id := "point/"+str(i)
 		var box := Rect2(pos.x-92,pos.y-91,184,146)
 		area(id,box)
@@ -255,3 +264,40 @@ func _passage() -> void:
 		txt(p[7],r.position.x+26,r.position.y+394,22,SILVER,634)
 		area(id,r)
 		btn("board/"+str(first+i),"登 乘    〉",Rect2(r.get_center().x-103,r.end.y-19,206,65),"gold",true,25)
+
+
+# 近处的纸叶、雪和气泡掠过栈道，远处的粒子移动得更慢。
+func _weather() -> void:
+	var t: float = g.clock
+	var world: String = Journey.WORLDS[s.world]
+	var colors := [Color("e65423"),Color("ffb746"),Color("f9faff"),MINT,Color("b7ed68"),Color("ffc6f8")]
+	var col: Color = colors[s.world]
+	var n := 42 if world=="tortoise" else 21
+	for i in n:
+		var z := (i%7+1)/7.0
+		var a := i*2.7+t*(1.1+0.8*z)
+		var x := fposmod(1798.0-i*457.0-(48.0+68.0*z)*t,1740.0)-70
+		var y := fposmod(i*121.0+t*(13.0+42.0*z),972.0)-32
+		var p := Vector2(x+cos(a)*17,y+sin(a)*22)
+		var ink := Color(col,0.22+0.43*z)
+		match world:
+			"deer","centipede","butterfly":
+				var leaf := Vector2.from_angle(0.83*sin(a)+0.32)*(3.0+z*10)
+				var side := leaf.orthogonal()*absf(0.25+0.13*cos(2.4*a))
+				draw_colored_polygon(PackedVector2Array([p-leaf,p+side,p+leaf,p-side]),ink)
+				draw_line(p-leaf,p+leaf*0.3,Color(HONEY,0.48*z),1,true)
+			"tortoise":
+				draw_circle(p,1.2+z*2.2,ink,true,-1.0,true)
+				draw_line(p,p+Vector2(8,-4)*z,Color(col,0.32*z),1.6,true)
+			"whale":
+				p = Vector2(800+(1 if i%2==0 else -1)*(501+fposmod(79*i,319))+cos(a)*17,
+					926-fposmod(233*i+t*(18+z*49),968))
+				draw_circle(p,z*7+2,Color(MINT,0.24),false,1.2,true)
+				draw_arc(p,z*6+1,-2.2,-0.7,9,Color(MILK,0.62*z),1.7,true)
+			"snake":
+				diamond(Vector2(x,900-y),z*3+1,ink,1.76)
+	for light in [Vector2(796,562),Vector2(1099,624),Vector2(971,395)]:
+		var pulse := 0.8+0.17*sin(7.5*t+light.x)
+		for i in 5:
+			draw_circle(light,(16.0+i*11)*pulse,Color(MINT if light.y<400 else GOLD,0.035*pulse))
+	fireflies(19,MINT if world in ["whale","snake"] else GOLD)

@@ -356,7 +356,6 @@ func _player() -> void:
 	if frame in [1,2]: adjusted.y -= 4.0*absf(sin(running_time*26.7))
 	var rect := Rect2(adjusted.x-h*0.5,adjusted.y-h*base_height,h,h)
 	if look < 0:
-		rect.position.x += h
 		rect.size.x = -h
 	_ellipse(p,h*0.31,h*0.064,Color("0a0819a3"))
 	_ellipse(p,h*0.32,h*0.073,MINT if state.dash_left <= 0 or state.evading else BRICK,true)
@@ -492,6 +491,12 @@ func _hand() -> void:
 			preview = b.preview(hover)
 			preview_index = hover
 		_preview_line()
+	elif b.reprise_index() >= 0:
+		var label := "已接通穿针与拆线    ·    按住 R 续打，松开停止"
+		if g.repeating: label = "穿针   ×   拆线    ·    松开 R 停止"
+		var y := 519 if state.pos.y >= 552 else 577
+		plaque(Rect2(431,y,738,53),Color("081624f7"),MINT,8)
+		center(label,Rect2(445,y,710,53),23,MINT,true)
 	else:
 		if count == 0: center("本轮没有手牌，开始行动后换轮。",Rect2(375,722,850,90),26,SILVER)
 		var text := "数字 1–9 出牌    ·    行动中用 WASD 走位，空格闪避"
