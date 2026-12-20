@@ -8,6 +8,7 @@ const PICKS := ["speed","step","tangle","needle","stitch","light","spark","moth"
 const PRIORITY := ["shuttle","mirror","clapper","sun","lotus","fire","ring","scarab","jade_eye","jade","thorn","leaf","trap","pin","fan","crane","arrow","seed","horn","fang","glass","drum","gourd","dice"]
 var failures := 0
 var routes := 0
+var starter_only := false
 var period := 12
 var lost_hp := 0
 var enemy_hits := 0
@@ -52,6 +53,16 @@ func _sample() -> void:
 func _play(j: Journey, variant: int) -> void:
 	for n in 230:
 		var s := j.s
+		if starter_only:
+			if s.deck!=Book.HEROES[s.hero].starter or not s.relics.is_empty():
+				failures+=1
+				return
+			if s.phase=="draft":
+				j.draft(-1)
+				continue
+			if s.phase in ["trim","shop","upgrade","copy","relic"]:
+				j.leave()
+				continue
 		match s.phase:
 			"map":
 				j.travel(route_option(j,variant))
@@ -64,7 +75,7 @@ func _play(j: Journey, variant: int) -> void:
 				lost_hp += s.hp - j.fight.s.hp
 				j.resolve()
 			"event":
-				j.accept(deal_option(j))
+				j.accept(deal_option(j,starter_only))
 			"trim":
 				if not j.edit(maxi(s.deck.find("guard"),0)): j.leave()
 			"shop":
@@ -122,13 +133,14 @@ static func route_option(j: Journey, variant: int) -> int:
 	return 0
 
 
-static func deal_option(j: Journey) -> int:
+static func deal_option(j: Journey, keep_deck := false) -> int:
 	var deals := j.local_deals()
 	var best := -1
 	var value := -INF
 	for i in deals.size():
 		var d: Dictionary = deals[i]
 		if not j.deal_allowed(d): continue
+		if keep_deck and (d.has("card") or d.has("upgrade") or d.has("swap")): continue
 		var score: float = mini(j.s.max_hp-j.s.hp,d.get("life",0)) + d.get("energy",0)*6 + d.get("draw",0)*2
 		score += d.get("armor",0)*0.26
 		if not d.has("result"):

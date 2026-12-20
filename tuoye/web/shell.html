@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07101c">
+  <meta name="application-version" content="TUOYE_VERSION">
   <title>驮夜行 · 巨兽之旅</title>
   <link rel="icon" href="data:,">
   <style>
@@ -34,7 +35,7 @@
       <img src="title.webp" alt="驮夜行">
       <progress id="progress" max="100"></progress>
       <p id="message">正在搭起鹿背栈道…</p>
-      <small>推荐横屏使用键盘和鼠标</small>
+      <small>vTUOYE_VERSION　·　推荐横屏使用键盘和鼠标</small>
       <button hidden id="retry">重新出发</button>
     </main>
   </div>
@@ -127,6 +128,21 @@
       await connectSave()
       const config = $GODOT_CONFIG
       if (window.tuoyeProgress) config.persistentPaths = []
+      config.focusCanvas = window.self === window.top
+      if (!config.focusCanvas) {
+        canvas.addEventListener("pointerdown", () => canvas.focus())
+        if (window.claude?.use) {
+          // 预览宿主右下角有悬浮工具。优先用画面自带的黑边，避免挡住闪避代价。
+          const fitPreview = () => {
+            const bottom = (innerHeight + Math.min(innerHeight, innerWidth * 9 / 16)) / 2
+            const scale = Math.min(1, Math.max(0.85, (innerHeight - 60) / bottom))
+            canvas.style.transformOrigin = "top center"
+            canvas.style.transform = "scale(" + scale + ")"
+          }
+          fitPreview()
+          window.addEventListener("resize", fitPreview)
+        }
+      }
       const engine = new Engine(config)
       const useParts = packedSize && window.DecompressionStream && window.TransformStream
       if (useParts) window.fetch = loadParts
@@ -141,7 +157,6 @@
         window.fetch = nativeFetch
         downloads.clear()
       })
-      canvas.focus()
       document.querySelector("#load").hidden = true
     }
     begin().catch(err => {

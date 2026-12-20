@@ -25,7 +25,9 @@ const DATA := {
 
 static func _card(label: String, code: String, coins := 0, life := 0) -> Dictionary:
 	var cost := "花 %d 金，" % -coins if coins<0 else ("失去 %d 生命，" % -life if life<0 else "")
-	return {"label":label,"detail":cost+"获得「%s」" % Book.read(code).name,"card":code,"coins":coins,"life":life}
+	var detail := cost+"获得「%s」" % Book.read(code).name
+	if life>0: detail += "，恢复 %d 生命" % life
+	return {"label":label,"detail":detail,"card":code,"coins":coins,"life":life}
 
 
 static func _change(s: Dictionary, pick: Array, grade: int, code: String) -> Dictionary:
@@ -49,7 +51,7 @@ static func deals(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var blue := Book.offer(pool,[0,1,0,0],rng)
 	var common := Book.offer(Book.COMMON,[0,1,1,0],rng)
 	var money := {"label":"收下零钱","detail":"得 7 金","coins":7}
-	var guard := {"label":"护身","detail":"下场战斗开场获得 12 护甲","armor":12}
+	var guard := {"label":"借甲","detail":"下场战斗开场获得 12 护甲","armor":12}
 	var draw := {"label":"借风","detail":"下场战斗起手多抽 2 张","draw":2}
 	var power := {"label":"抢先手","detail":"下场战斗首轮多 1 能量","energy":1}
 	match s.choice.id:
@@ -87,9 +89,9 @@ static func deals(s: Dictionary, rng: RandomNumberGenerator) -> Array:
 			var swap: String = Book.shuffled(pool_relics,rng)[0]
 			return [{"label":"起锚","detail":"「%s」换成「%s」" % [Book.RELICS[s.relics[slot]][0],Book.RELICS[swap][0]],"swap":slot,"relic":swap},money]
 		"go": return [{"label":"让一手","detail":"得 24 金，下场战斗首轮少 1 能量","coins":24,"energy":-1},power]
-		"blade": return [_card("取刃",Book.offer(pool,[0,0,1,0],rng),0,5),guard]
+		"blade": return [_card("取刃",Book.offer(pool,[0,0,1,0],rng),0,-5),guard]
 		"hare": return [{"label":"换花入药","detail":"花 4 金，恢复 10 生命","life":10,"coins":-4},money]
 		"meteor": return [_forge(s,pick,0),power]
-		"toy": return [_card("买下泡泡",common+"+",8),guard]
+		"toy": return [_card("买下泡泡",common+"+",-8),guard]
 		"dream": return [_change(s,pick,1,Book.offer(pool,[0,0,0,1],rng)),money]
 	return []

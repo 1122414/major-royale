@@ -9,7 +9,7 @@ func marks(fight: Battle) -> Array:
 	match p.hero:
 		"fei":
 			items.append(["lines","缠线",fight.target().get("lines",0),Color("ff887c"),
-				"当前目标身上的线。收线会消耗全部线，每根造成 10 伤害，强化后为 15。"])
+				"收线引爆全部线，每根打 6，强化打 9。\n满 6 根时，每根额外打 3。"])
 		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯让流萤多打一次。灯火跨轮保留，万灯落会消耗所有灯。"])
 		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每挡住 1 点伤害就存入 1 点钟鸣。跨轮保留，震钟消耗全部钟鸣。"])
 	if p.bonus: items.append(["bonus","聚锋",p.bonus,BRICK,"本轮的攻击牌每一击都额外造成 %d 点伤害。" % p.bonus])

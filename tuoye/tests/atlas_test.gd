@@ -41,11 +41,35 @@ func _initialize() -> void:
 					check(not bag.has(id),"跨幕不重复旅途传闻")
 					bag[id] = true
 		check(bag.size()==18,"一局三幕能看到十八种传闻")
-	for hero in Book.HEROES: _interactions(hero)
+	for hero in Book.HEROES:
+		_interactions(hero)
+		_trade_prices(hero)
 	_legacy()
 	print("ATLAS checks=%d maps=%d cells=%d sizes=%s combat_range=%d-%d events=%d failures=%d" % [
 		checks,maps,entries,sizes,min_battles,max_battles,visited.size(),failures])
 	quit(int(failures>0))
+
+
+func _trade_prices(hero: String) -> void:
+	for id in ["blade","toy"]:
+		var j := Journey.new()
+		j.begin(hero,8821 if id=="blade" else 8826)
+		check(Paths.reach(j,id) and j.travel(j.choice_index(id)),"到达付费奇遇 "+id)
+		var blood: bool = id=="blade"
+		var balance := "hp" if blood else "gold"
+		var price := 5 if blood else 8
+		var minimum := 6 if blood else 8
+		var saved := j.s.duplicate(true)
+		for amount in [minimum-1,minimum,minimum+1]:
+			saved[balance] = amount
+			check(j.restore(saved),"奇遇交易前续档")
+			var offer: Dictionary = j.local_deals()[0]
+			check(offer.detail.contains("失去 5 生命" if blood else "花 8 金"),"标明实际代价")
+			var before := j.s.duplicate(true)
+			if amount<minimum:
+				check(not j.deal_allowed(offer) and not j.accept(0) and j.s==before,"余额不足或会致命，不能白拿卡牌")
+			else:
+				check(j.accept(0) and j.s[balance]==amount-price and j.s.deck==before.deck+[offer.card],"支付指定价格后只得一张牌")
 
 
 func _graph(j: Journey) -> void:
@@ -105,6 +129,17 @@ func _interactions(hero: String) -> void:
 			var saved := j.s.duplicate(true)
 			var offers := j.local_deals()
 			check(offers.size()==2 and j.restore(saved) and j.local_deals()==offers,"传闻报价读档一致 "+id)
+			if id=="puppet":
+				check(offers[0].card==saved.deck[0] and not offers[0].detail.contains("恢复") and offers[0].life==0,
+					"有强化牌时只复制，不承诺额外治疗")
+				var plain := Journey.new()
+				var state := saved.duplicate(true)
+				state.deck[0] = Book.base(state.deck[0])
+				check(plain.restore(state),"羊角戏班普通牌组读档")
+				var copy: Dictionary = plain.local_deals()[0]
+				check(copy.detail.contains("恢复 2 生命") and copy.detail.contains(Book.read(copy.card).name),
+					"无强化牌时预告复制的牌和额外治疗")
+				check(plain.accept(0) and plain.s.hp==34 and plain.s.deck==state.deck+[copy.card],"复制普通牌并恢复 2 生命")
 			for i in 2:
 				var d: Dictionary = offers[i]
 				var outcome := Journey.new()

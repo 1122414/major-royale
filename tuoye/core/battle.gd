@@ -278,12 +278,13 @@ func _resolve(card: Dictionary) -> int:
 	var lines: int = foe.lines
 	match card.id:
 		"needle":
-			var hits := _attack(4,3,1)
+			var hits := _attack(4 if up else 3,3,1)
 			if up and hits == 3: foe.lines += 1
 			return hits
 		"cut":
 			foe.lines = 0
-			if lines > 0: return _attack(lines * (15 if up else 10))
+			var per_line := (9 if up else 6) + (3 if lines>=6 else 0)
+			if lines > 0: return _attack(lines * per_line)
 		"unwind":
 			foe.lines -= 2 if up else 3
 			s.energy += 1
@@ -297,9 +298,14 @@ func _resolve(card: Dictionary) -> int:
 		"sew":
 			if lines > 0: _draw(1)
 			return _attack(13 if up else 9,1,3 if up else 2)
-		"seam":
-			_block(mini(6,lines) * (3 if up else 2))
-			foe.lines += 3 if up else 2
+		"guard","seam","veil","brace","parry":
+			_block(8 if up else 5)
+			match card.id:
+				"seam": foe.lines += 3 if up else 2
+				"veil":
+					if s.lamps>0: s.lamps += 1
+				"brace": s.chime += 5 if up else 3
+				"parry": s.parry += 1
 		"stitch":
 			return _attack(8 if up else 5,1,2 if up else 1)
 		"ribbon":
@@ -312,16 +318,14 @@ func _resolve(card: Dictionary) -> int:
 			s.lamps += 3 if up else 2
 			_draw(1)
 		"spark":
-			return _attack(6 if up else 4,1 + s.lamps)
+			return _attack(5 if up else 4,1 + s.lamps)
 		"burst":
 			var lamps: int = s.lamps
 			s.lamps = 0
-			if lamps > 0: return _attack(lamps * (18 if up else 13),1,0,true)
+			if lamps > 0: return _attack(lamps * (12 if up else 7),1,0,true)
 		"swarm":
 			s.lamps += 2 if up else 1
-			return _attack(10 if up else 7,1,0,true)
-		"veil":
-			_block((7 if up else 4) + mini(4,s.lamps) * 2)
+			return _attack(10 if up else 5,1,0,true)
 		"echo":
 			s.echo += 1
 		"wick":
@@ -335,21 +339,15 @@ func _resolve(card: Dictionary) -> int:
 			return _attack(10 if up else 6)
 		"prism":
 			s.lamps += mini(4,s.lamps)
-		"brace":
-			_block(9 if up else 6)
-			s.chime += 5 if up else 3
 		"slam":
 			return _attack(floori(s.armor * 0.5) + (11 if up else 8))
 		"chime":
 			var power: int = s.chime
 			s.chime = 0
-			return _attack(14 + power * 3 if up else 10 + power * 2)
+			return _attack(14 + power * 3 if up else 12 + power * 2)
 		"clang":
 			_block(5 if up else 3)
-			return _attack(11 if up else 8,1,0,true)
-		"parry":
-			_block(8 if up else 5)
-			s.parry += 1
+			return _attack(11 if up else 6,1,0,true)
 		"toll":
 			s.chime += s.armor * (2 if up else 1)
 			s.armor = 0
@@ -363,8 +361,6 @@ func _resolve(card: Dictionary) -> int:
 		"temper":
 			_block(s.armor)
 			if up: _draw(1)
-		"guard":
-			_block(8 if up else 5)
 		"step":
 			_block(4 if up else 2)
 			_draw(1)

@@ -140,12 +140,12 @@ func _run() -> void:
 	await press("card/0")
 	check(g.hover.is_empty() and g.arena.preview_index == -1,"出牌后不沿用旧位置的预览")
 	key(KEY_1)
-	check(g.run.fight.target().hp == 4 and g.run.fight.s.energy == 1,"连击")
+	check(g.run.fight.target().hp == 14 and g.run.fight.s.energy == 1,"两张穿针打掉十八血")
 	await snap("combo")
 	await press("playtime")
 	await create_timer(0.35).timeout
 	key(KEY_ENTER)
-	check(g.run.fight.s.phase == "plan" and g.run.fight.s.stopped == 1,"普攻打断召唤再暂停")
+	check(g.run.fight.s.phase == "plan" and g.run.fight.s.stopped == 0 and g.run.fight.target().hp == 10,"普攻仅补四点，鸦使仍会召唤")
 	await press("help")
 	await snap("help")
 	key(KEY_ESCAPE)
@@ -280,7 +280,7 @@ func _run() -> void:
 	b.s.relics = ["shuttle"]
 	g.run.s.relics = b.s.relics
 	b.s.hand = ["needle+","unwind+","cut+","guard","guard"]
-	b.target().lines = 2
+	b.target().lines = 3
 	for code in ["needle+","unwind+","needle+"]:
 		var i: int = b.s.hand.find(code)
 		check(i>=0,"连招回手 "+code)
@@ -292,7 +292,7 @@ func _run() -> void:
 	key(KEY_R,false)
 	check(b.s.played==3 and b.s.round_hit==24 and b.s.unwound and not b.s.hand.has("unwind+"),"按住 R 不会代打或回手技能牌")
 	key(KEY_1+b.s.hand.find("cut+"))
-	check(b.s.phase=="win" and b.s.round_hit==174,"提前留线和强化收线仍可爆发斩首")
+	check(b.s.phase=="win" and b.s.round_hit==156,"提前留线和强化收线仍可爆发斩首")
 	await create_timer(0.4).timeout
 	await snap("finisher")
 	key(KEY_ENTER)

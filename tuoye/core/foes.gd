@@ -67,7 +67,10 @@ static func make(id: String, slot: int, act: int, tier: String) -> Dictionary:
 	if id == "ajiu":
 		hp = [145,252,370][act]
 	elif not boss:
-		hp = roundi(hp * [1.0, 1.80, 2.65][act] * (1.25 if tier == "elite" and id != "chick" else 1.0))
+		var scale: float = [1.0, 1.80, 2.65][act]
+		if id != "chick" and act == 0 and tier == "normal": scale = 1.15
+		if id != "chick" and tier == "elite": scale *= 1.25
+		hp = roundi(hp * scale)
 	return {"id":id, "slot":slot, "pos":SLOTS[slot], "boss":boss, "name":data[0], "art":data[2],
 		"hp":hp, "max_hp":hp, "turn":0, "lines":0, "armor":0, "rage":0, "intent":{}}
 

@@ -640,7 +640,7 @@ func _hand() -> void:
 		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    右键暂停出牌"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
 			if state.played == 0:
-				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。" if s.level<5 else "提铃鸦使开场有护甲。连打穿针破甲，再用拆线取回穿针。",
+				text = {"fei":"穿针后用拆线取回穿针。再打穿针和收线，能截住召唤。",
 					"qing":"试试先点灯，再出流萤。每盏灯让流萤多打一次。",
 					"duo":"先架锤，再用盾击。每 2 点护甲让盾击多打 1 点。"}[state.hero]
 				if state.hero == "fei" and state.target != 0:

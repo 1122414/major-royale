@@ -2,9 +2,11 @@
 """用机器上已有的 Godot 与匹配模板构建《驮夜行》。网页导入始终在临时副本中完成。"""
 import argparse
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -96,20 +98,27 @@ def split_resources(target: Path) -> None:
         data = (target / name).read_bytes()
         compressed = gzip.compress(data, compresslevel=6, mtime=0)
         parts = []
+        urls = []
         for start in range(0, len(compressed), chunk_size):
             part = name + "." + str(start // chunk_size) + ".bin"
-            (target / part).write_bytes(compressed[start:start+chunk_size])
+            chunk = compressed[start:start+chunk_size]
+            (target / part).write_bytes(chunk)
             parts.append(part)
-        names[name] = {"parts": parts, "size": len(compressed)}
+            # 仅更换发生变化的分片地址，浏览器仍可复用相同的引擎和美术资源。
+            urls.append(part + "?v=" + hashlib.sha256(chunk).hexdigest()[:16])
         combined = b"".join((target / item).read_bytes() for item in parts)
         if gzip.decompress(combined) != data:
             raise SystemExit("分片还原失败 " + name)
+        names[name] = {"parts": urls, "size": len(compressed)}
     page = target / "index.html"
     marker = "{} /* TUOYE_PARTS */"
     html = page.read_text()
     if marker not in html:
         raise SystemExit("网页缺少资源分片标记")
-    page.write_text(html.replace(marker, json.dumps(names)))
+    version = re.search(r'^config/version="([0-9.]+)"$', (PROJECT / "project.godot").read_text(), re.M)
+    if not version or "TUOYE_VERSION" not in html:
+        raise SystemExit("网页缺少游戏版本号")
+    page.write_text(html.replace(marker, json.dumps(names)).replace("TUOYE_VERSION", version[1]))
 
 
 if __name__ == "__main__":

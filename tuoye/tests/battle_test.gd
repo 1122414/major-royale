@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_test_timing()
 	_test_guests()
 	_test_defense()
+	_test_starters()
 	_test_movement()
 	_test_dodge_cost()
 	_test_shock()
@@ -56,7 +57,7 @@ func _test_chain() -> void:
 			check(p.get("return","")=="穿针+" and p.get("energy",0)==3, "拆线显示实际取回牌名和能量")
 		check(b.play(i), "接上 " + code)
 		check(p.get("damage", -1) == b.s.total - before.total, "实打与预告一致")
-	check(b.s.total == 94 and b.s.energy == 0 and b.target().get("hp",0) == 56, "三能四牌不再击杀首领")
+	check(b.s.total == 87 and b.s.energy == 0 and b.target().get("hp",0) == 63, "三能四牌不再击杀首领")
 	check(b.s.hand==["unwind+"] and b.s.discard==["unwind","needle+","cut"],"一次回手不增删牌")
 	print("FEI hits=%d energy=%d phase=%s" % [b.s.total,b.s.energy,b.s.phase])
 
@@ -103,7 +104,7 @@ func _test_chain() -> void:
 	check(b.play(0) and b.s.shuttled and b.target().lines==6 and b.foe_at(1).lines==4,"百结只给首个三连目标额外缠线")
 	b = game("fei",["crow","guard"],["shuttle"])
 	b.select(1)
-	b.s.hand = ["needle","unwind","unwind"]
+	b.s.hand = ["needle+","unwind","unwind"]
 	for i in [0,0,1]: b.play(i)
 	check(b.s.target==0 and b.target().hp==150 and b.s.hand==["unwind"] and not b.play(0),"击倒后不误伤下个目标，第二张拆线无效")
 	b = game("fei",["crow"],["lotus"])
@@ -127,10 +128,10 @@ func _test_chain() -> void:
 	check(b.preview(0).armor==5 and b.preview(1).armor==8 and b.play(0) and b.play(0) and b.s.armor==13,"护身 5，强化 8")
 	b = game("fei",["crow"],["shuttle"])
 	b.s.hand = ["needle+","unwind+","cut+"]
-	b.target().lines = 2
+	b.target().lines = 3
 	for i in [0,0,1,0]:
 		check(b.play(i),"提前攒线后的强化爆发")
-	check(b.s.phase=="win" and b.s.total==174,"前轮留线和强化收线仍能击败满血首领")
+	check(b.s.phase=="win" and b.s.total==156,"前轮留线和强化收线仍能击败满血首领")
 
 
 func _test_timing() -> void:
@@ -144,7 +145,7 @@ func _test_timing() -> void:
 	b.toggle()
 	advance(b,30)
 	b.toggle()
-	check(b.s.stopped == 1 and b.target().hp == 24 and b.s.total == 28,"普攻补刀并打断召唤")
+	check(b.s.stopped == 0 and b.target().hp == 10 and b.s.total == 22,"两次普通穿针加普攻不再秒杀鸦使")
 	var left: float = b.s.elapsed
 	for i in 5:
 		advance(b,200)
@@ -154,7 +155,7 @@ func _test_timing() -> void:
 	check(b.play(0) and b.s.armor == 5,"留费补防")
 	b.toggle()
 	advance(b,210)
-	check(b.s.hp == 67 and b.s.spawned == 0 and b.s.total == 28,"护身挡住 5 点，召唤取消且普攻仅一次")
+	check(b.s.hp == 67 and b.s.spawned == 1 and b.s.total == 22,"护身挡住 5 点，召唤成功且普攻仅一次")
 	check(b.s.round == 2 and b.s.phase == "plan" and b.s.energy == 3 and b.s.armor == 0,"轮末回到战术状态")
 
 
@@ -163,7 +164,7 @@ func _test_guests() -> void:
 	b.s.hand = ["needle+","cut"]
 	b.play(0)
 	check(b.target().lines == 8 and b.s.total == 24 and b.s.energy == 2,"青檀借灯")
-	check(b.preview(0).damage == 80 and b.play(0) and b.target().hp == 46,"8 线只消耗一次")
+	check(b.preview(0).damage == 72 and b.play(0) and b.target().hp == 54,"8 线只消耗一次")
 	b = game("qing",["crow"],["mirror"])
 	b.s.hand = ["light","spark","spark"]
 	b.play(0)
@@ -176,7 +177,7 @@ func _test_guests() -> void:
 	b.play(0)
 	b.toggle()
 	advance(b,240)
-	check(b.s.hp == 84 and b.s.chime == 18 and b.s.total == 14,"实际格挡、铸钟、反伤")
+	check(b.s.hp == 84 and b.s.chime == 17 and b.s.total == 14,"实际格挡、铸钟、反伤")
 	b = game("qing",["guard"],[],["duo"],"normal")
 	b.s.hand = ["guard","guard"]
 	b.play(0)
@@ -213,15 +214,15 @@ func _test_defense() -> void:
 	var b := game("fei")
 	b.s.hand=["seam","seam+"]
 	b.target().lines=8
-	check(b.preview(0).armor==12 and b.play(0) and b.target().lines==10,"绣骨先算旧线，最多按六根叠甲")
-	check(b.preview(0).armor==18 and b.play(0) and b.target().lines==13,"强化绣骨叠甲有上限，缠线仍能为收线累积")
+	check(b.preview(0).armor==5 and b.play(0) and b.target().lines==10,"绣骨固定五甲，缠线仍累积")
+	check(b.preview(0).armor==8 and b.play(0) and b.target().lines==13,"强化绣骨固定八甲，另缠三线")
 	b = game("qing",["queen"],["mirror"])
 	b.s.hand=["light+","light+","prism+","spark+"]
 	for i in 4: check(b.play(0),"点灯、琉璃镜、流萤")
-	check(b.s.lamps==10 and b.s.total==132,"琉璃镜最多新增四灯，奇数轮引魂镜重放")
+	check(b.s.lamps==10 and b.s.total==110,"琉璃镜最多新增四灯，奇数轮引魂镜重放")
 	b._next_round()
 	b.s.hand=["veil","veil+","spark"]
-	check(b.play(0) and b.s.armor==12 and b.play(0) and b.s.armor==27,"灯罩只算前四盏灯")
+	check(b.play(0) and b.s.armor==5 and b.play(0) and b.s.armor==13 and b.s.lamps==12,"灯罩固定五甲，强化八甲，有灯就多点一盏")
 	check(b.preview(0).echoes==0,"偶数轮引魂镜不重放")
 	b._next_round()
 	b.s.hand=["spark"]
@@ -238,6 +239,52 @@ func _test_defense() -> void:
 	var p := b.preview(0)
 	check(p.armor==-16 and p.chime==32 and before==b.s,"共鸣明确预告失去的护甲")
 	check(b.play(0) and b.s.armor==0 and b.s.chime==32 and b.play(0) and b.s.total==110,"用尽护甲爆发后要另想办法防守")
+
+
+func _test_starters() -> void:
+	for hero in Book.HEROES:
+		for id in Book.HEROES[hero].starter:
+			var b := game(hero)
+			b.target().lines = 12
+			b.s.lamps = 12
+			b.s.hand = [id]
+			var p := b.preview(0)
+			check(p.get("armor",0)<=5,"未强化初始牌最多给 5 甲 "+id)
+			if id not in ["guard","seam","veil","brace","parry"]: continue
+			check(Book.read(id).text.begins_with("得 5 护甲") and p.armor==5 and b.play(0) and b.s.armor==5,
+				"起始防御牌面、预览、实得均为 5 甲 "+id)
+			b.s.hand = [id+"+"]
+			check(Book.read(id+"+").text.begins_with("得 8 护甲") and b.preview(0).armor==8 and b.play(0) and b.s.armor==13,
+				"原有护甲不重复计算，强化再加 8 甲 "+id)
+	var empty := game("qing")
+	empty.s.hand = ["veil"]
+	check(empty.play(0) and empty.s.lamps==0 and empty.s.armor==5,"无灯时灯罩不能起灯")
+	for code in ["cut","cut+"]:
+		for n in [5,6]:
+			var b := game()
+			b.target().lines = n
+			b.s.hand = [code]
+			var expected: int = {"cut":[30,54],"cut+":[45,72]}[code][n-5]
+			check(b.preview(0).damage==expected and b.play(0) and b.s.total==expected and b.target().lines==0,"收线在六根时增伤并耗尽缠线")
+	var rush := game("fei",["caller","guard"],[],[],"normal")
+	rush.s.hand = ["needle","needle","unwind","cut","guard"]
+	for id in ["needle","unwind","needle","cut"]:
+		check(rush.play(rush.s.hand.find(id)),"用完能量截住召唤 "+id)
+	rush.toggle()
+	check(rush.s.total==36 and rush.s.stopped==1 and rush.s.energy==0 and not rush.dodge(Vector2.UP),"击杀鸦使后不能再闪避")
+	advance(rush,240)
+	check(rush.s.spawned==0 and rush.s.hp==62 and rush.target().hp==24,"不走位会吃满横扫，普攻转向鸦卫")
+	var lamps := game("qing",["caller","guard"],[],[],"normal")
+	lamps.s.hand = ["light","burst"]
+	check(lamps.play(0) and lamps.play(0) and lamps.s.total==28 and lamps.s.lamps==0 and lamps.s.foes.size()==2,
+		"两盏灯的万灯落每人十四点，不再清掉鸦卫")
+	var bell := game("duo")
+	bell.s.hand = ["brace","chime","guard"]
+	check(bell.play(0) and bell.s.chime==3 and bell.s.armor==5,"架锤既给五甲也存三点钟鸣")
+	check(bell.preview(0).damage==18 and bell.play(0) and bell.s.energy==0 and bell.s.chime==0 and not bell.play(0),"两费震钟耗尽钟鸣，不能同时再打护身")
+	check(Book.read("chime").cost==2 and Book.read("chime+").cost==1,"强化震钟降回一费")
+	check(Foes.make("chick",0,0,"normal").hp==12 and Foes.make("guard",0,1,"normal").hp==43
+		and Foes.make("guard",0,2,"normal").hp==64,"第一幕普通战调整不影响雏鸦和后续两幕")
 
 
 func _test_movement() -> void:
@@ -400,7 +447,7 @@ func _test_shock() -> void:
 	b.s.energy = 2
 	check(b.break_shock(0) and b.s.energy==0 and b.s.hand==["unwind"] and b.s.discard.back()=="cut+","破招费用固定，弃掉选择的攻击牌")
 	check(src.intent.cancelled and not b.target().intent.done and b.s.stopped==1,"切换目标后仍然只取消震场")
-	check(b.s.total==24 and b.s.played==2 and b.s.acted==2,"弃牌不伤害敌人，不触发并蒂莲")
+	check(b.s.total==18 and b.s.played==2 and b.s.acted==2,"弃牌不伤害敌人，不触发并蒂莲")
 	b.cycle()
 	check(b.preview(0).get("return","")=="穿针" and b.play(0) and b.s.hand[0]=="needle","拆线不会取回为破招丢弃的牌")
 	before=b.s.duplicate(true)
@@ -417,7 +464,7 @@ func _test_shock() -> void:
 	b = game("fei",["crow"])
 	b._next_round()
 	b.target().hp=12
-	b.s.hand=["needle"]
+	b.s.hand=["needle+"]
 	check(b.preview(0).stops_shock and b.play(0) and b.s.phase=="win" and b.shock_source().is_empty(),"提前击杀阻止震场")
 
 	# 第六课同一手牌的斩杀线。敌人仅多一滴血，进攻就从无伤取胜变成致死。
@@ -559,8 +606,8 @@ func _test_attacks() -> void:
 	check(b.target().intent.id=="shock" and b.target().intent.damage==10,"战鼓从下一轮震场起生效")
 	b.s.hand = ["needle"]
 	var preview := b.preview(0)
-	check(preview.absorbed == 6 and preview.damage == 6,"预览拆开吸收与实际伤害")
-	check(b.play(0) and b.target().hp == 34 and b.target().armor == 0 and b.target().lines == 3,"多段先扣甲，缠线仍按命中数")
+	check(preview.absorbed == 6 and preview.damage == 3,"预览拆开吸收与实际伤害")
+	check(b.play(0) and b.target().hp == 43 and b.target().armor == 0 and b.target().lines == 3,"多段先扣甲，缠线仍按命中数")
 	for turn in 10:
 		b.s.armor = 999
 		b.toggle()
@@ -596,7 +643,7 @@ func _test_relics() -> void:
 	advance(b,240)
 	check(b.s.energy == 3 and b.s.armor == 0,"用尽能量不能结转")
 	b = game("fei",["caller","guard"],["horn","arrow","glass"],[],"normal")
-	b.s.hand = ["needle","needle"]
+	b.s.hand = ["needle+","needle+"]
 	b.play(0)
 	b.play(0)
 	b.toggle()

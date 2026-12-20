@@ -1,14 +1,15 @@
-extends "res://tests/pilot_test.gd"
-## 从正常开局到阿玖对战，只用出牌、行动和交易。分别试主动应战和原地等待。
+extends "res://tests/tactics_test.gd"
+## 按公开预览出牌和破招，分别试主动应战和原地等待。种子、货物和通关条件固定。
 var fights := 0
 var cleared := 0
 
 
 func _initialize() -> void:
+	tactic = "judge"
 	for city in 2:
 		for hero in Book.HEROES:
 			_trial(hero,city,301)
-	print("RAID duels=%d cleared=%d failures=%d" % [fights,cleared,failures])
+	print("RAID duels=%d cleared=%d breaks=%d failures=%d" % [fights,cleared,breaks,failures])
 	quit(int(failures>0))
 
 
