@@ -354,6 +354,14 @@ func command(key: String) -> void:
 		"yes":
 			if modal()=="confirm": _new_game()
 			elif modal()=="skip_edit" and run.leave(): changed()
+		"raid":
+			if run.can_raid(): push("raid")
+		"duel":
+			if modal()=="raid" and run.raid(): changed()
+		"deal":
+			if run.accept(i):
+				sound("gold")
+				changed()
 		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route","credits": push(action)
 		"back": back()
 		"gear":
@@ -368,9 +376,11 @@ func command(key: String) -> void:
 			_store()
 		"full":
 			get_window().mode = Window.MODE_FULLSCREEN if get_window().mode != Window.MODE_FULLSCREEN else Window.MODE_WINDOWED
-		"prev": page = maxi(page-1,0)
-		"next": page += 1
-		"choose","point":
+		"prev","next":
+			page = maxi(0,page + (1 if action=="next" else -1))
+			edit_at = -1
+			hover = ""
+		"choose","point","pin":
 			choice = i
 		"travel":
 			if s.phase != "map": return
@@ -391,6 +401,7 @@ func command(key: String) -> void:
 			arena.preview_index = -1
 			arena.walking = false
 			sound("ui")
+		"mark": push("status")
 		"foe":
 			run.fight.select(i)
 			arena.preview_index = -1
@@ -414,7 +425,9 @@ func command(key: String) -> void:
 				sound("gold")
 				changed()
 		"refresh":
-			if run.refresh(): changed()
+			if run.refresh():
+				sound("gold")
+				changed()
 		"edit": edit_at = i
 		"apply":
 			var done := run.reserve(edit_at) if modal()=="reserve" else run.edit(edit_at)

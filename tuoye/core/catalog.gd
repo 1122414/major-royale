@@ -54,12 +54,12 @@ const CARDS := {
 	"night": ["长明","技",2,1,"每轮开始点 2 灯\n本场移除","每轮开始点 2 灯\n本场移除",17],
 	"moth": ["逐光","攻",0,0,"6 伤害\n点 1 盏灯","10 伤害\n点 1 盏灯",18],
 	"prism": ["琉璃镜","技",1,0,"现有灯数翻倍\n本场移除","现有灯数翻倍\n本场移除",19],
-	"brace": ["架锤","技",1,1,"得 9 护甲\n存 4 钟鸣","得 13 护甲\n存 6 钟鸣",20],
+	"brace": ["架锤","技",1,1,"得 7 护甲\n存 3 钟鸣","得 11 护甲\n存 5 钟鸣",20],
 	"slam": ["盾击","攻",1,1,"8 伤害\n加上当前护甲值","11 伤害\n加上当前护甲值",21],
 	"chime": ["震钟","攻",1,1,"10 伤害，耗尽钟鸣\n每点再加 2 伤害","14 伤害，耗尽钟鸣\n每点再加 3 伤害",22],
 	"clang": ["撞铃","攻",1,1,"全体 8 伤害\n得 5 护甲","全体 11 伤害\n得 8 护甲",23],
-	"parry": ["还手","技",1,1,"得 10 护甲\n本轮反弹所挡伤害","得 15 护甲\n本轮反弹所挡伤害",24],
-	"toll": ["共鸣","技",0,0,"按护甲值存钟鸣\n保留护甲，本场移除","存护甲值两倍钟鸣\n保留护甲，本场移除",25],
+	"parry": ["还手","技",1,1,"得 8 护甲\n本轮反弹所挡伤害","得 12 护甲\n本轮反弹所挡伤害",24],
+	"toll": ["共鸣","技",0,0,"按护甲值存钟鸣\n不耗甲，本场移除","存护甲值两倍钟鸣\n不耗甲，本场移除",25],
 	"forge": ["留火","技",1,0,"本轮剩余护甲\n保留到下一轮","本轮剩余护甲\n保留到下一轮",26],
 	"quake": ["地动","攻",2,2,"全体 12 伤害\n加上当前钟鸣值","全体 18 伤害\n加上当前钟鸣值",27],
 	"anvil": ["砧火","攻",0,0,"6 伤害\n存 3 钟鸣","9 伤害\n存 5 钟鸣",28],
@@ -75,21 +75,40 @@ const CARDS := {
 	"bracelet": ["断招","攻",2,2,"14 伤害\n取消目标本轮行动","24 伤害\n取消目标本轮行动",38],
 }
 
+# 等阶属于牌种，强化是独立维度。每个角色和通用池都有四个等阶。
+const GRADES := ["白","蓝","紫","金"]
+const BLUE := ["cut","unwind","seam","burst","veil","wick","chime","parry","forge","read","wave","flurry"]
+const PURPLE := ["stitch","tangle","echo","moth","quake","anvil","focus","still"]
+const GOLD := ["ribbon","bobbin","night","prism","toll","temper","speed","bracelet"]
+
 const RELICS := {
-	"shuttle": ["燕尾梭","一张攻击牌命中至少 3 次，取回最近打出的技能牌。"],
+	"shuttle": ["燕尾梭","攻击牌命中至少 3 次，取回最近的技能牌。每轮最多取回 2 次。"],
 	"mirror": ["引魂镜","每轮打出的第一张攻击牌免费再打一次。"],
-	"clapper": ["金钟舌","每次获得护甲，同时存入等量钟鸣。"],
+	"clapper": ["金钟舌","获得护甲时，将一半数值向下取整存为钟鸣，每轮最多存 10 点。"],
 	"jade": ["长生扣","每次战斗胜利，恢复 5 点生命。"],
 	"fire": ["燎原芯","每次出牌的每一击伤害 +2。"],
 	"ring": ["小满环","每轮多抽 1 张牌。"],
-	"sun": ["旭日珀","每轮开始多 1 点能量。"],
+	"sun": ["旭日珀","第 1、3、5 等奇数轮多 1 点能量。"],
 	"leaf": ["回风叶","第二次闪避成功率提升至 100%，仍会被紫色招式打断。"],
 	"scarab": ["甲虫扣","每轮开始获得 6 护甲。"],
 	"thorn": ["荆棘铠","每次挡住伤害，向攻击者反弹所挡伤害。"],
 	"jade_eye": ["鸦眼","普攻改为同时命中所有敌人，各造成 6 伤害。"],
 	"lotus": ["并蒂莲","每轮第 3 张牌打出后，回 1 能并抽 1 张。"],
+	"fan": ["赤羽扇","群体攻击牌每击额外造成 3 伤害。"],
+	"dice": ["海蓝骰","每间市集第一次刷新免费。"],
+	"gourd": ["春露葫芦","在篝火休息时多恢复 10 点生命。"],
+	"fang": ["碎甲牙","出招时目标有护甲，这段攻击每击伤害 +3。"],
+	"glass": ["流沙盏","两次闪避的最短间隔缩至 0.28 秒。"],
+	"crane": ["折纸鹤","本轮结束时还有能量，下一轮多 1 能量。"],
+	"arrow": ["焰尾矢","自动普攻额外造成 4 伤害。"],
+	"pin": ["月白簪","第 2、4、6 等偶数轮开始时获得 9 护甲。"],
+	"horn": ["镇潮螺","打断敌方行动或击杀正在召唤的敌人，获得 8 护甲。"],
+	"seed": ["长青种","战斗胜利时生命低于一半，恢复 8 点生命。"],
+	"drum": ["催阵鼓","每场战斗第一轮多 1 能量。"],
+	"trap": ["捕风夹","每轮首次避开攻击，对出手的敌人造成 7 伤害。"],
 }
-const UNIVERSAL := ["jade","fire","ring","sun","leaf","scarab","thorn","jade_eye","lotus"]
+const UNIVERSAL := ["jade","fire","ring","sun","leaf","scarab","thorn","jade_eye","lotus",
+	"fan","dice","gourd","fang","glass","crane","arrow","pin","horn","seed","drum","trap"]
 const EXHAUST := ["ribbon","night","prism","toll","temper","speed"]
 
 
@@ -97,12 +116,36 @@ static func base(code: String) -> String:
 	return code.trim_suffix("+")
 
 
+static func grade(code: String) -> int:
+	var key := base(code)
+	if key in GOLD: return 3
+	if key in PURPLE: return 2
+	if key in BLUE: return 1
+	return 0
+
+
+# 按等阶权重抽取，再在同阶中等概率选牌。去掉已经抽走的牌种，不让空档吞掉概率。
+static func offer(pool_cards: Array, weights: Array, rng: RandomNumberGenerator) -> String:
+	var tiers := [[],[],[],[]]
+	for code in pool_cards: tiers[grade(code)].append(code)
+	var total := 0
+	for i in tiers.size():
+		if not tiers[i].is_empty(): total += weights[i]
+	if total == 0: return pool_cards[rng.randi_range(0,pool_cards.size()-1)]
+	var roll := rng.randi_range(0,total-1)
+	for i in tiers.size():
+		if tiers[i].is_empty(): continue
+		roll -= weights[i]
+		if roll < 0: return tiers[i][rng.randi_range(0,tiers[i].size()-1)]
+	return pool_cards.front()
+
+
 static func read(code: String) -> Dictionary:
 	var key := base(code)
 	var card: Array = CARDS[key]
 	var up := code.ends_with("+")
 	return {"id":key, "up":up, "name":card[0] + ("+" if up else ""), "attack":card[1]=="攻",
-		"cost":card[3 if up else 2], "text":card[5 if up else 4], "art":card[6]}
+		"grade":grade(key), "cost":card[3 if up else 2], "text":card[5 if up else 4], "art":card[6]}
 
 
 static func pool(hero: String) -> Array:

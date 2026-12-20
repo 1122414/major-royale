@@ -8,13 +8,15 @@ func paint() -> void:
 			"help": _help()
 			"status": _status()
 			"route": _route()
+			"raid": _raid()
 			"pause": _settings()
 			"credits": _credits()
 			"replace": _replace()
 			"confirm","skip_edit": _confirm(mode)
 			"gear": _gear()
 			"deck","starter","remove","draw","discard","reserve":
-				plaque(Rect2(53,83,1494,749),Color("0c1625fa"),HAIR,21)
+				picture("spoils",FULL)
+				plaque(Rect2(53,83,1494,749),Color("0b1625bf"),HAIR,21)
 				deck_edit(mode)
 	if g.message_left > 0:
 		plaque(Rect2(478,112,644,60),Color("0b1925fa"),GOLD)
@@ -80,10 +82,10 @@ func _help() -> void:
 	var ability: String = Book.HEROES[hero].rule
 	var tips := [
 		["01   每轮先停下想一想","每轮抽 5 张，得到 3 能量。点敌人或按 Tab 选目标，点手牌或按数字键出牌。移到牌上可预览结果。"],
-		["02   右键开始行动","行动持续 4 秒。角色自动普攻一次，通常造成 4 伤害。你只管用 WASD 走位。再按右键可以停下补牌。"],
-		["03   走出红区，留意紫区","脚下的小点决定是否受击。虚线区会追踪，实线表示已锁定。紫色锁链能打断闪避，提前走开或叠护甲。"],
+		["02   右键开始行动","每轮有 4 秒行动时间，敌人会在中途出手。你会自动普攻一次。用 WASD 走位，右键随时暂停补牌。"],
+		["03   走出红区，留意紫区","脚下亮点决定是否被击中。虚线会追踪，金色还会预判走向。等实线锁定后转向。紫色锁链能打断闪避。"],
 		["04   空格闪避，每轮两次","第一次稳定，第二次有 80% 成功率。失手只滑出半程且不免伤。护甲先抵消伤害，通常到下一轮清空。"],
-		["05   看清敌人下一招","召唤前击杀或打断施法者，可阻止增援。新敌人下一轮才行动。击败首领后，场上随从一起撤退。"],
+		["05   看清敌人下一招","可以打断召唤、叠甲和战鼓。敌人最多有 32 甲，战鼓至多加 6 攻，从下一招起生效。悬停脚下图标可看状态。"],
 		["06   "+name_text+"的打法",ability+"\n轮末弃掉手牌，抽空后重洗弃牌。"],
 	]
 	for i in tips.size():
@@ -103,6 +105,20 @@ func _confirm(mode: String) -> void:
 	txt(desc,526,410,23,SILVER,548,MID)
 	btn("back","返回",Rect2(547,507,223,63))
 	btn("yes","启 程" if fresh else "离 开",Rect2(819,506,225,65),"gold")
+
+
+func _raid() -> void:
+	var r := Rect2(385,175,830,548)
+	plaque(r,Color("150f1afb"),BRICK,18,2)
+	txt("要和阿玖动手吗？",449,225,42,MILK,720,MID,true)
+	var hp: int = Foes.make("ajiu",0,s.act,"duel").hp
+	txt("阿玖    /    %d 生命    ·    三连钱镖、截击、破闪" % hp,461,308,24,HONEY,680,MID)
+	draw_line(Vector2(463,369),Vector2(1137,369),Color("764239"))
+	txt("赢下单挑，架上剩余的卡牌和遗物全部免费。",462,399,24,MILK,686,MID)
+	txt("落败后只剩 1 生命，带着原有牌组继续上路。",462,450,24,MILK,686,MID)
+	txt("一旦开打，本局所有市集永久停业。",462,512,26,BRICK,686,MID,true)
+	btn("back","算了，继续逛",Rect2(475,597,293,67),"ink",true,25)
+	btn("duel","确认抢店",Rect2(833,597,293,67),"gold",true,25)
 
 
 func _replace() -> void:
@@ -141,16 +157,13 @@ func _status() -> void:
 	draw_line(Vector2(257,247),Vector2(1341,247),HAIR)
 	txt("这一轮",255,273,27,MINT,495,LEFT,true)
 	var buffs := PackedStringArray()
-	if fight.bonus: buffs.append("每击伤害 +%d" % fight.bonus)
-	if fight.bobbin: buffs.append("每次出牌缠 %d 根线" % fight.bobbin)
-	if fight.echo: buffs.append("下张攻击牌额外打 %d 次" % fight.echo)
-	if fight.parry: buffs.append("反弹所挡伤害 × %d" % fight.parry)
-	if fight.carry: buffs.append("剩余护甲保留到下一轮")
-	if fight.oil: buffs.append("每轮开始点 %d 盏灯" % fight.oil)
-	if fight.bank: buffs.append("下轮额外获得 %d 能量" % fight.bank)
-	if buffs.is_empty(): buffs.append("没有额外的卡牌效果")
+	for info in g.arena.marks(j.fight):
+		buffs.append("%s  %s" % [info[1],info[2]])
+	if j.fight.has("shuttle"): buffs.append("燕尾梭回收  %d / 2" % fight.recovered)
+	if j.fight.has("clapper"): buffs.append("金钟舌存入  %d / 10" % fight.converted)
 	txt("已打出 %d 张牌    ·    累计 %d 伤害" % [fight.acted,fight.round_hit],257,329,24,HONEY,487)
-	lines("\n".join(buffs),Rect2(257,386,456,220),23,MILK,10)
+	for i in buffs.size():
+		txt(buffs[i],257+(i%2)*244,380+(i/2)*38,22,MILK,226)
 	txt("本局援助",793,273,27,MINT,528,LEFT,true)
 	if s.friends.is_empty(): txt("路上遇见其他旅人时，可以获得帮助。",796,334,22,SILVER,540)
 	for i in s.friends.size():
@@ -162,36 +175,38 @@ func _status() -> void:
 	draw_line(Vector2(257,618),Vector2(1341,618),HAIR)
 	var caps: Array = Foes.LIMITS[fight.tier]
 	txt("同场最多 %d 个敌人    ·    本场已召唤 %d / %d 次    ·    每轮最多 1 次" % [caps[0],fight.spawned,caps[1]],253,653,24,GOLD,1087,MID)
-	txt("点击左上角的装备可查看效果。关掉此页后战斗会恢复到之前的状态。",250,716,20,SILVER,1098,MID)
+	txt("鼠标指向角色脚下的图标可查看数值和持续时间。点击左上角遗物查看效果。",250,716,20,SILVER,1098,MID)
 
 
 func _route() -> void:
-	var p := j.place()
-	var stops := [
-		[p[1],"打赢第一场，开始选牌。"],
-		[p[2]+"　或　阿玖市集","打赢守卫可以过桥。逛市集能买牌、买装备或删牌。"],
-		[p[3]+"　或　铁匠铺","过桥复制一张牌，或留在铁匠铺强化一张。"],
-		[p[4],"击退伏击，再选一张牌。"],
-		[p[5]+"　或　篝火营地","接受旅人的帮助，或在篝火旁回血、删牌。"],
-		["巡夜队　或　挑战精英","挑战精英可以多得一件装备。"],
-		[p[6]+"　·　"+Foes.MONSTERS[j.boss_id()][0],Foes.TIPS[j.boss_id()]],
-	]
-	var visited := {"start":p[1],"nest":p[2],"shop":"阿玖市集","theatre":p[3],"forge":"铁匠铺",
-		"cross":p[4],"shrine":p[5],"camp":"篝火营地","gate":"巡夜队","risk":"挑战精英"}
-	if "shop" in s.route:
-		stops[2] = ["铁匠铺","市集已收摊，没赶上长桥。可免费强化一张牌。"]
-	plaque(Rect2(126,73,1348,752),Color("091725fc"),GOLD,17)
-	txt(p[0]+"   /   本幕行程",209,126,40,MILK,971,LEFT,true)
-	btn("back","返回    Esc",Rect2(1212,128,176,57))
-	draw_line(Vector2(222,258),Vector2(222,710),Color("705d49"),2)
-	for i in stops.size():
-		var y: int = 233+i*75
-		var past: bool = i<s.step
+	plaque(Rect2(124,65,1352,770),Color("081421fb"),GOLD,17)
+	txt(j.place()[0]+"    /    本幕行程",205,112,40,MILK,868,LEFT,true)
+	btn("back","返回    Esc",Rect2(1212,114,176,57))
+	txt("每站选一处停留。小旗标出前路，亮起全名的路标现在可达。",208,181,21,SILVER,990)
+	draw_line(Vector2(220,266),Vector2(220,688),Color("705d49"),2)
+	for i in Journey.STOPS:
+		var y := 243+i*70
 		var here: bool = i==s.step
+		var past: bool = i<s.step
 		var color := MINT if here else (Color("91a0ae") if past else HONEY)
-		if here: plaque(Rect2(182,y-11,1230,66),Color("123432f5"),MINT,9)
-		diamond(Vector2(222,y+22),8,color)
-		txt("已走过" if past else ("下一站" if here else "第 %d 站" % (i+1)),259,y+6,22,color,113,LEFT,true)
-		txt(visited[s.route[i]] if past else stops[i][0],395,y+3,25,color,349,LEFT,true)
-		txt("已完成" if past else stops[i][1],764,y+6,21,SILVER if not here else MILK,604)
-	txt("每站只可停一次。首领战前可以花 %d 金指定一张起手牌。" % Journey.RESERVE_COST,202,759,21,GOLD,1196,MID)
+		if here: plaque(Rect2(180,y-10,1236,63),Color("123432f5"),MINT,9)
+		diamond(Vector2(220,y+21),8,color)
+		txt("已走过" if past else ("下一站" if here else "第 %d 站" % (i+1)),258,y+5,21,color,113,LEFT,true)
+		var row: Array = s.plan[i]
+		for k in row.size():
+			var id: String = row[k]
+			var name_text: String = j.node(id).title
+			var missed: bool = (past and id != s.route[i]) or (id=="theatre" and ("shop" in s.route or "flank" in s.route))
+			if id=="shop" and s.merchant != "open": name_text = "阿玖已收摊"
+			if id=="boss": name_text += "   /   "+Foes.MONSTERS[j.boss_id()][0]
+			var stamp: String = g.travel.BADGES[id]
+			var x := 396+k*338
+			var ink: Color = Color("788697") if missed else g.travel._pin_color(id)
+			draw_colored_polygon(clipped(Rect2(x,y+2,37,37),4),ink)
+			center(stamp,Rect2(x,y+2,37,37),20,INK,true)
+			txt(name_text,x+50,y+3,23,ink,280 if row.size()>1 else 670,LEFT,true)
+			if missed: txt("错过",x+238,y+5,18,ink,73)
+	if "shop" in s.route or "flank" in s.route:
+		txt("已绕过守卫，通往复制点的路关闭了。铁匠铺仍可强化。",177,751,22,GOLD,1248,MID)
+	else:
+		txt("打赢%s的守卫才能去%s复制牌。首领战前可花 %d 金指定起手。" % [j.place()[2],j.place()[3],Journey.RESERVE_COST],177,751,21,GOLD,1248,MID)

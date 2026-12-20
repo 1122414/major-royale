@@ -205,6 +205,9 @@ func btn(id: String, label: String, r: Rect2, style := "ink", enabled := true, s
 		draw_colored_polygon(shape,HONEY if glow else GOLD)
 		stroke(shape,MILK if glow else Color("ecb45e"),1.6)
 		draw_line(r.position+Vector2(16,3),Vector2(r.end.x-5,r.position.y+3),Color("ffefbd"),2)
+	elif style == "danger" and enabled:
+		plaque(r,Color("80332c") if glow else Color("391820fa"),BRICK,9,2.1)
+		base = MILK if glow else Color("ffac93")
 	elif style == "bare":
 		if glow: draw_line(Vector2(r.position.x+6,r.end.y),r.end-Vector2(6,0),GOLD,2)
 		base = HONEY if glow else MILK
@@ -241,52 +244,98 @@ func band(title: String = "", in_battle := false) -> void:
 
 
 func relic(id: String, r: Rect2) -> void:
-	tile("relics",Book.RELICS.keys().find(id),4,3,r)
+	var index := Book.RELICS.keys().find(id)
+	tile("relics" if index < 12 else "artifacts",index%12,4,3,r)
 	draw_rect(r,HAIR,false,1.3)
 
 
-func card_art(index: int, r: Rect2, tint := Color.WHITE) -> void:
-	var sheet: String = ["fei","qing","duo","common"][index/10]
-	tile("cards_"+sheet,index%10,3,4,r,tint,6)
+const RARITY := [Color("ede9db"),Color("66c5ff"),Color("d8a1ff"),Color("ffcd59")]
+const PRINT := [Color("433d41"),Color("125487"),Color("642d89"),Color("8c430b")]
+
+
+func _card_texture(sheet: String, slot: int, grid: Vector2i, shape: PackedVector2Array, r: Rect2, tint: Color, crop: float) -> void:
+	var t := tex(sheet)
+	var cell := t.get_size()/Vector2(grid)
+	var box := Rect2(cell*Vector2(slot % grid.x,slot / grid.x),cell).grow(-crop)
+	# 只裁去画面两侧，人物与兵器不会被窄手牌压扁。
+	if grid.x==3:
+		var w := minf(box.size.x,box.size.y*r.size.x/r.size.y)
+		box.position.x += (box.size.x-w)*0.5
+		box.size.x = w
+	var uv := PackedVector2Array()
+	for p in shape: uv.append((box.position+(p-r.position)/r.size*box.size)/t.get_size())
+	draw_polygon(shape,PackedColorArray([tint]),uv,t)
 
 
 func card(code: String, r: Rect2, id := "", ready := true, selected := false, shortcut := 0) -> void:
 	var data := Book.read(code)
 	var active := selected or hot(id)
-	var edge := GOLD if data.attack else MINT
-	if data.up: edge = Color("bcf494")
-	var fg := MILK if ready else Color("a8afba")
-	var rim := HONEY if active else (edge if ready else Color("647080"))
-	var title := int(clampf(r.size.x*0.133,20,33))
-	var body := int(clampf(r.size.x*.107,16,24))
+	var large := r.size.y>=337.0
+	var grade: int = data.grade
+	var edge: Color = RARITY[grade]
+	var ink: Color = PRINT[grade]
+	var base := Color("221c2b")
 	var x := r.position.x
 	var y := r.position.y
 	var w := r.size.x
 	var h := r.size.y
-	var image_box := Rect2(x+6,y+6,w-12,h*0.43)
+	var px := clampf(w/228.0,0.77,1.35)
+	var cut := 13.0*px
+	var image_h := h*(0.485 if large else 0.44)
+	var border := clipped(r,cut)
+	var center_x := x+w*0.5
+	var seam := y+image_h
+	var shade_color := Color.WHITE if ready else Color("adb0b8")
 	if active:
-		plaque(r.grow(5),Color("fad48b42"),GOLD,11,1.5)
-	plaque(r,Color("192337") if ready else Color("161c29"),rim,9,2.5 if active else 1.7)
-	card_art(data.art,image_box,Color.WHITE if ready else Color("8d8a93"))
-	draw_line(Vector2(x+8,image_box.end.y),image_box.end,Color(rim,0.6),1.6)
-	diamond(Vector2(x+w/2,image_box.end.y),4,rim)
-	var cost := Vector2(x+21,y+19)
-	draw_circle(cost,21,INK)
-	draw_circle(cost,20,Color("9e382a") if data.attack else Color("0a504d"))
-	draw_circle(cost,20,rim,false,2,true)
-	center(str(data.cost),Rect2(cost-Vector2(18,19),Vector2(36,37)),26,MILK,true)
-	var seal := Rect2(image_box.end.x-32,image_box.end.y-27,32,27)
-	draw_rect(seal,Color("671f19f5") if data.attack else Color("07433ff5"))
-	center("攻" if data.attack else "技",seal,17,(HONEY if data.attack else MINT) if ready else SILVER,true)
-	if shortcut > 0:
-		plaque(Rect2(r.end.x-35,y+8,27,28),Color("08101ce6"),HAIR,3)
-		center(str(shortcut),Rect2(r.end.x-35,y+7,27,28),18,MILK,true)
-	center(data.name,Rect2(x+6,y+h*0.47,w-12,h*0.19),title,rim if data.up else fg,true)
+		for k in 4:
+			var grow := float(5+k*4)
+			draw_colored_polygon(clipped(r.grow(grow),cut+grow*.6),Color(edge,0.16-k*0.035))
+	draw_colored_polygon(clipped(Rect2(r.position+Vector2(3,7),r.size).grow(3),cut),Color("020811b5"))
+	_card_texture("card_stock",grade,Vector2i(2,2),border,r,shade_color,4)
+	var art_box := Rect2(x,y,w,image_h)
+	var art := PackedVector2Array([Vector2(x,y+cut),Vector2(x+cut,y),Vector2(x+w-cut,y),Vector2(x+w,y+cut),
+		Vector2(x+w,seam-12*px),Vector2(center_x+41*px,seam),Vector2(center_x-41*px,seam),Vector2(x,seam-12*px)])
+	var source: String = ["fei","qing","duo","common"][data.art/10]
+	_card_texture("cards_"+source,data.art%10,Vector2i(3,4),art,art_box,Color.WHITE if ready else Color("807582"),6)
+	stroke(art,ink,3.0*px)
+	stroke(art,edge,1.4*px)
+	stroke(border,Color("11121e"),5.0*px)
+	stroke(border,edge if ready else SILVER,2.6*px if active or grade>=2 else 1.7*px)
+	stroke(clipped(r.grow(-4.0*px),cut*.78),Color(ink,0.58),1.1)
+	var seal := Color("a3342a") if data.attack else Color("08615c")
+	var cost := Vector2(x+21*px,y+22*px)
+	diamond(cost,26*px,INK,1.02)
+	diamond(cost,24*px,edge,1.02)
+	diamond(cost,21*px,seal,1.02)
+	center(str(data.cost),Rect2(cost-Vector2(19,20),Vector2(38,40)),roundi(25*px),MILK,true)
+	if shortcut>0:
+		var number := Rect2(r.end.x-34,y+7,26,27)
+		plaque(number,Color("080f1cea"),Color(edge,0.65),4)
+		center(str(shortcut),number,18,MILK,true)
+	var tag := Rect2(center_x-49*px,seam-16*px,98*px,24*px)
+	plaque(tag,ink,edge,6*px,1.5)
+	center(Book.GRADES[grade]+"阶  ·  "+("攻击" if data.attack else "技能"),tag,roundi(16*px),Color.WHITE,true)
+	var title_px := roundi(clampf(w*0.133,20,37))
+	var body_px := roundi(clampf(w*.106,16,27))
+	var title_top := y+h*(0.52 if large else 0.482)
+	var name_tint := Color("006557") if data.up else ink
+	center(data.name,Rect2(x+6,title_top,w-12,h*0.145),title_px,name_tint,true)
+	var y_text := y+h*(0.704 if large else 0.66)
+	var row_h := h*(0.091 if large else 0.121)
 	var parts: PackedStringArray = data.text.split("\n")
-	var start := y + h*0.65 + (h*0.065 if parts.size() == 1 else 0.0)
+	if parts.size()==1: y_text += row_h*0.5
+	if large:
+		var line_y := y + h*0.667
+		for sign_dir in [-1,1]:
+			draw_line(Vector2(center_x+sign_dir*(grade+1)*9,line_y),Vector2(center_x+sign_dir*w*.34,line_y),Color(ink,0.32),1.2)
+		for i in range(grade+1): diamond(Vector2(center_x+(i-grade*.5)*15,line_y),4.1,ink,1.22)
 	for k in parts.size():
-		center(parts[k],Rect2(x+6,start+k*h*0.14,w-12,h*0.145),body,fg)
-	draw_line(Vector2(x+15,r.end.y-5),Vector2(r.end.x-15,r.end.y-5),Color(rim,0.4))
+		center(parts[k],Rect2(x+10,y_text+k*row_h,w-20,row_h),body_px,base,large)
+	if active or grade == 3:
+		var light := 0.7+0.3*sin(g.clock*3.0)
+		for at_pos in [Vector2(x+cut,y),Vector2(r.end.x,r.end.y-cut)]:
+			diamond(at_pos,6*px*light,Color.WHITE,0.3)
+			diamond(at_pos,2.3*px*light,Color.WHITE,3.3)
 	area(id,r)
 
 

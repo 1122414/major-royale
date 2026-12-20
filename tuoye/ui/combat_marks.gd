@@ -1,0 +1,99 @@
+extends "res://ui/ink.gd"
+## 图标在战场投影后绘制。数值、持续时间和提示都从同一份即时状态读取。
+var tooltip_id := ""
+
+
+func marks(fight: Battle) -> Array:
+	var p := fight.s
+	var items := [["armor","护甲",p.armor,MINT,"先抵消等量伤害。未保留的护甲换轮时清空。"]]
+	match p.hero:
+		"fei":
+			items.append(["lines","缠线",fight.target().get("lines",0),Color("ff887c"),
+				"当前目标身上的线。收线会消耗全部线，每根造成 10 伤害，强化后为 15。"])
+		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯让流萤多打一次。灯火跨轮保留，万灯落会消耗所有灯。"])
+		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每挡住 1 点伤害就存入 1 点钟鸣。跨轮保留，震钟消耗全部钟鸣。"])
+	if p.bonus: items.append(["bonus","聚锋",p.bonus,BRICK,"本轮的攻击牌每一击都额外造成 %d 点伤害。" % p.bonus])
+	if p.echo: items.append(["echo","回光",p.echo,LILAC,"本轮下一张攻击牌免费再出 %d 次，用完即消失。" % p.echo])
+	if p.bobbin: items.append(["bobbin","飞梭",p.bobbin,BRICK,"本轮每次出牌前，给当前目标追加 %d 根线。" % p.bobbin])
+	if p.parry: items.append(["parry","还手",p.parry,MINT,"本轮每次挡下伤害，向攻击者反弹所挡数值的 %d 倍。" % p.parry])
+	if p.carry: items.append(["carry","留火",1,MINT,"本轮结束时剩下的护甲会保留到下一轮。"])
+	if p.oil: items.append(["oil","长明",p.oil,GOLD,"这场战斗中，之后每轮开始自动点亮 %d 盏灯。" % p.oil])
+	if p.bank: items.append(["bank","定神",p.bank,HONEY,"下轮开始时额外获得 %d 点能量。只生效一次。" % p.bank])
+	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"闪避被打断。倒计时结束前无法移动或闪避。"])
+	elif p.dash_left > 0:
+		items.append(["dash","闪避" if p.evading else "失手","%.1f" % p.dash_left,MINT if p.evading else BRICK,
+			"短暂免疫普通攻击。紫色锁链能打断闪避。" if p.evading else "这次只滑行半程，无法免疫伤害。"])
+	return items
+
+
+func _mark_glyph(id: String, p: Vector2, color: Color) -> void:
+	# 在 24 像素的印面里保留粗轮廓，缩小窗口仍能按形状区分。
+	draw_set_transform(p)
+	match id:
+		"armor","carry":
+			draw_colored_polygon(PackedVector2Array([Vector2(0,-12),Vector2(10,-8),Vector2(8,5),Vector2(0,12),Vector2(-8,5),Vector2(-10,-8)]),color)
+			if id == "armor":
+				draw_colored_polygon(PackedVector2Array([Vector2(0,-8),Vector2(6,-6),Vector2(5,3),Vector2(0,8)]),INK)
+			else: diamond(Vector2.ZERO,4,INK,1.6)
+		"lines","bobbin":
+			for i in 3:
+				var a := Vector2(-9+i,4*i-7)
+				draw_line(a,a+Vector2(16,5),color,2.5,true)
+			draw_line(Vector2(-6,11),Vector2(8,-12),color,2.0,true)
+			if id=="bobbin": draw_circle(Vector2(7,-8),3.2,color,false,2,true)
+		"lamps","oil":
+			draw_circle(Vector2.ZERO,8,color,true,-1,true)
+			diamond(Vector2.ZERO,3.5,INK,1.8)
+			for y in [-10,10]: draw_line(Vector2(-6,y),Vector2(6,y),color,2,true)
+			if id=="oil": draw_circle(Vector2.ZERO,12,color,false,1.6,true)
+		"chime":
+			draw_circle(Vector2(0,-3),7.7,color,true,-1,true)
+			draw_colored_polygon(PackedVector2Array([Vector2(-7,-5),Vector2(7,-5),Vector2(11,6),Vector2(-11,6)]),color)
+			draw_circle(Vector2(0,9),2.6,color,true,-1,true)
+			draw_line(Vector2(-6,3),Vector2(6,3),INK,2,true)
+		"echo","dash":
+			for x in [-7,2]:
+				draw_polyline(PackedVector2Array([Vector2(x,-9),Vector2(x+7,0),Vector2(x,9)]),color,3.2,true)
+		"stun":
+			for i in [-1,1]: draw_circle(Vector2(4*i,-4*i),6,color,false,3,true)
+		"parry":
+			draw_arc(Vector2.ZERO,9,-2.3,2.8,22,color,3,true)
+			draw_colored_polygon(PackedVector2Array([Vector2(-3,-11),Vector2(-12,-3),Vector2(0,-2)]),color)
+		"bank":
+			draw_colored_polygon(PackedVector2Array([Vector2(1,-12),Vector2(-9,2),Vector2(-1,2),Vector2(-3,12),Vector2(9,-3),Vector2(2,-3)]),color)
+		"bonus":
+			draw_line(Vector2(-8,8),Vector2(9,-9),color,4,true)
+			draw_line(Vector2(-9,1),Vector2(0,10),color,2.7,true)
+			diamond(Vector2(-6,-7),3.5,color,1.4)
+	draw_set_transform(Vector2.ZERO)
+
+
+func foot_marks(fight: Battle, feet: Vector2) -> void:
+	tooltip_id = ""
+	var values := marks(fight)
+	var width := float(values.size())*67.0
+	var start := Vector2(clampf(feet.x-width/2,15,1585-width),minf(620.0,feet.y+21))
+	var tip := []
+	var box := Rect2()
+	for i in values.size():
+		var item: Array = values[i]
+		var key: String = "mark/"+item[0]
+		var r := Rect2(start+Vector2(67*i,0),Vector2(63,36))
+		var over: bool = g.interactive()==self and (g.focus==key or r.has_point(g.pointer))
+		var col: Color = item[3]
+		plaque(r,Color("091320f2"),col if over else Color(col,0.62),6,2.3 if over else 1.3)
+		_mark_glyph(item[0],r.position+Vector2(16,18),col)
+		center(str(item[2]),Rect2(r.position+Vector2(29,0),Vector2(30,36)),20,MILK,true)
+		area(key,r)
+		if over:
+			tip = item
+			box = r
+	if tip.is_empty(): return
+	tooltip_id = tip[0]
+	var left: float = minf(feet.x-572,box.position.x-462) if feet.x>800 else maxf(feet.x+130,box.end.x+19)
+	var r := Rect2(clampf(left,15,1142),clampf(box.position.y-108,107,473),442,148)
+	plaque(r,Color("081424fa"),tip[3],10,1.7)
+	_mark_glyph(tip[0],r.position+Vector2(34,33),tip[3])
+	txt("%s    %s" % [tip[1],tip[2]],r.position.x+60,r.position.y+15,25,tip[3],326,LEFT,true)
+	draw_line(r.position+Vector2(20,57),r.position+Vector2(421,57),Color(tip[3],0.35))
+	lines(tip[4],Rect2(r.position+Vector2(21,68),Vector2(401,70)),20,MILK,4)

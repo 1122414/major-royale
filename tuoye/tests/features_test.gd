@@ -1,0 +1,223 @@
+extends "res://tests/interface_test.gd"
+## 使用原生点击覆盖新版岔路、停业和不同屏幕尺寸下的提示。战斗输赢另有完整实战测试。
+const Journey := preload("res://core/journey.gd")
+const Book := preload("res://core/catalog.gd")
+
+
+func _run() -> void:
+	g = Scene.instantiate()
+	g.isolated = true
+	root.add_child(g)
+	current_scene = g
+	g.set_physics_process(false)
+	await frames(4)
+	await press("pause")
+	await press("credits")
+	await snap("credits")
+	await press("back")
+	await press("back")
+	await _routes()
+	await _markets()
+	await _cards()
+	await _combat()
+	print("FEATURES checks=%d failures=%d viewport=%s" % [checks,failures,root.get_visible_rect().size])
+	g.shutdown(int(failures>0))
+
+
+func _reach(world: int, id: String, n := 402) -> void:
+	g.in_menu = false
+	g.run.begin("fei",n)
+	var s := g.run.s
+	s.world = world
+	s.act = world/2
+	g.run._make_plan()
+	for row in s.plan:
+		if id in row: break
+		s.route.append("nest" if "nest" in row else ("forge" if "forge" in row else row[0]))
+		s.step += 1
+	g.changed()
+	await frames()
+
+
+func _travel_to(id: String) -> void:
+	var i := g.run.choice_index(id)
+	check(i>=0,"可达 "+id)
+	await press("point/"+str(i))
+	await press("travel")
+	if g.travel.walking_to>=0: g.travel.advance(2)
+	await frames()
+
+
+func _routes() -> void:
+	for i in 6:
+		await _reach(i,"start",302+i)
+		await snap("entry"+str(i))
+		await _reach(i,"local",302+i)
+		var options := g.run.choices()
+		for k in options.size():
+			await press("point/"+str(k))
+			check(g.choice==k,"三路路标命中")
+			await press("pin/"+str(k))
+			check(g.choice==k,"直接点击路面落点命中")
+		await press("point/"+str(g.run.choice_index("local")))
+		await snap("roads"+str(i))
+		await press("route")
+		if i==2: await snap("route_new")
+		await press("back")
+		await _travel_to("local")
+		check(g.run.s.phase=="event" and g.mixer.world==i,"到达地图奇遇并切换音乐")
+		await snap("deal"+str(i))
+		await press("deal/"+str([1,1,0,1,0,0][i]))
+		if i==1:
+			check(g.run.s.phase=="trim","事件删牌入口")
+			await press("edit/2")
+			await press("apply")
+		check(g.run.s.phase=="map" and g.run.s.route.back()=="local","奇遇结束")
+		await _reach(i,"risk",470+i)
+		await press("point/"+str(g.run.choice_index("gate")))
+		await press("point/"+str(g.run.choice_index("risk")))
+		await snap("risk"+str(i))
+		check(g.run.choices()[g.choice].id=="risk","精英与巡夜队分别可选")
+
+
+func _markets() -> void:
+	await _reach(0,"shop")
+	await _travel_to("shop")
+	var s := g.run.s
+	var first: Array = s.shop.cards.duplicate()
+	s.gold = 120
+	await press("refresh")
+	check(s.gold==115 and first!=s.shop.cards,"付费刷新")
+	await press("remove")
+	await press("edit/1")
+	await snap("delete")
+	await press("apply")
+	check(s.deck.size()==9 and s.gold==95 and not g.stop.areas.has("remove"),"付费删牌")
+	var price: int = s.shop.costs[0]
+	await press("pay/0")
+	check(s.shop.cards[0]=="" and s.gold==95-price,"牌款仅扣一次")
+	await press("raid")
+	await snap("raid_prompt")
+	await press("back")
+	check(g.modal()=="" and s.merchant=="open","取消抢店仍可交易")
+	await press("raid")
+	await press("duel")
+	check(s.merchant=="duel" and g.run.fight.target().id=="ajiu","确认抢店")
+	await snap("ajiu")
+	await press("pause")
+	await press("home")
+	await press("resume")
+	s = g.run.s
+	check(s.phase=="battle" and s.merchant=="duel" and s.shop.cards[0]=="","抢店进度保留")
+	g.run.fight.s.phase = "win"
+	g.finish_fight()
+	await snap("spoils")
+	check(s.deck.size()==12 and s.shop.relic in s.relics and s.gold==95-price,"胜利收取库存")
+	await press("leave")
+	check(s.phase=="map" and s.merchant=="won","本局停业")
+	_setup("fei","map",4,3)
+	g.run.s.merchant = "won"
+	await _travel_to("camp")
+	await snap("closed")
+	check(not g.stop.areas.has("refresh") and not g.stop.areas.has("raid"),"营地偶遇不再卖货")
+	await _reach(1,"shop")
+	await _travel_to("shop")
+	await press("raid")
+	await press("duel")
+	g.run.fight.s.phase = "lose"
+	g.run.fight.s.hp = 0
+	g.finish_fight()
+	await snap("spared")
+	await press("leave")
+	check(g.run.s.hp==1 and g.run.s.merchant=="lost" and g.run.s.phase=="map","败北仍上路")
+	await _reach(5,"shop")
+	g.run.s.relics = ["fire","lotus","trap"]
+	await _travel_to("shop")
+	await press("raid")
+	await press("duel")
+	g.run.fight.s.phase = "win"
+	g.finish_fight()
+	await snap("loot_full")
+	var item: String = g.run.s.shop.relic
+	await press("equip/"+item)
+	await press("swap/0")
+	check(g.run.s.relics[0]==item and not g.run.pending_loot(),"满槽免费手动替换")
+
+
+func _cards() -> void:
+	_setup("fei","draft")
+	var s := g.run.s
+	s.offers = ["stitch","unwind","ribbon+"]
+	await press("draft/1",true)
+	await snap("rare_draft")
+	await press("draft/2")
+	check(s.deck.back()=="ribbon+","选中金阶强化牌")
+	await press("deck")
+	await snap("rarities")
+	await press("back")
+	await _reach(2,"forge")
+	s = g.run.s
+	s.deck.append_array(["ribbon","tangle","speed","needle+"])
+	await _travel_to("forge")
+	await press("edit/0")
+	await snap("upgrade_power")
+	check(g.stop.upgrade_changes("needle")==PackedStringArray(["每击缠 1 根线   →   每击缠 2 根线"]),"强化效果单独标注")
+	await press("next")
+	check(g.edit_at==-1 and not g.stop.areas.has("apply"),"翻页清除过期选择")
+	check(not g.stop.areas.has("edit/13"),"已经强化的牌不能重复强化")
+	await press("edit/10")
+	await snap("upgrade_cost")
+	check(g.stop.upgrade_changes("ribbon")==PackedStringArray(["费用降低    1 → 0"]),"强化降费单独标注")
+	await press("apply")
+	check(s.deck[10]=="ribbon+" and Book.read(s.deck[10]).cost==0,"降费预览和结算")
+	_setup("qing","relic")
+	g.run.s.offers=["gourd","trap"]
+	await snap("artifacts")
+
+
+func _combat() -> void:
+	_setup("fei","map",0)
+	g.run.travel(0)
+	g.changed()
+	var b := g.run.fight
+	b.s.hand = ["focus","guard","needle","bobbin"]
+	await press("card/0")
+	await press("card/0")
+	await press("mark/armor",true)
+	check(g.arena.tooltip_id=="armor" and b.s.armor==10,"脚下护甲提示")
+	await snap("marks")
+	await press("mark/bonus",true)
+	check(g.arena.tooltip_id=="bonus","增益提示")
+	await snap("bonus")
+	await press("mark/bonus")
+	check(g.modal()=="status","点击图标展开状态")
+	await press("back")
+	b.s.pos = Vector2(800,614)
+	b.s.bobbin = 2
+	b.s.echo = 1
+	b.s.bank = 1
+	b.s.stun = 0.15
+	await press("mark/stun",true)
+	check(g.arena.tooltip_id=="stun" and g.arena.areas["mark/stun"].end.y<662,"边缘不遮手牌")
+	await snap("marks_bottom")
+	for n in 2:
+		_setup(["qing","duo"][n],"map",0,n+2)
+		g.run.travel(0)
+		b = g.run.fight
+		b.start(g.run.s,["lion","drum","crane"] if n==0 else ["ray","viper","drum"],"elite",1,301)
+		g.changed()
+		if n==0:
+			await snap("buffs")
+			b.toggle()
+			for i in 240: g.arena.move(1.0/60,Vector2.ZERO)
+			check(b.target().armor>0 and b.target().rage>0,"敌方攻防均显示")
+			await snap("armored")
+		else:
+			b.toggle()
+			var attack: Dictionary = b.s.foes[1].intent
+			for i in ceili((attack.time-attack.lock)*60)+2: g.arena.move(1.0/60,Vector2.RIGHT)
+			b.toggle()
+			await snap("locked")
+		var effect: String = ["lamps","chime"][n]
+		await press("mark/"+effect,true)
+		check(g.arena.tooltip_id==effect,"职业资源 "+effect)

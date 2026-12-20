@@ -23,7 +23,7 @@ check_godot() {
 }
 
 check_godot import 'Godot Engine' --headless --import --quit
-for name in music battle journey pilot interface playthrough; do
+for name in music battle journey roads pilot pace interface features playthrough; do
   label="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
   check_godot "$name" "^$label .*failures=0" --headless --quit-after 4200 --script "res://tests/${name}_test.gd" -- --test
 done
@@ -32,6 +32,8 @@ if [[ "${1:-}" == "--visual" ]]; then
   for size in 960x540 1280x720 1440x900; do
     check_godot "visual-$size" '^INTERFACE .*failures=0' --windowed --resolution "$size" \
       --quit-after 1500 --script res://tests/interface_test.gd -- --test "--capture=$output/$size"
+    check_godot "features-$size" '^FEATURES .*failures=0' --windowed --resolution "$size" \
+      --quit-after 1700 --script res://tests/features_test.gd -- --test "--capture=$output/$size"
   done
   check_godot live '^PLAYTHROUGH .*failures=0' --windowed --resolution 1280x720 \
     --quit-after 4200 --script res://tests/playthrough_test.gd -- --test "--capture=$output/playthrough"

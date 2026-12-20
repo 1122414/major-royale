@@ -1,4 +1,4 @@
-extends "res://ui/ink.gd"
+extends "res://ui/combat_marks.gd"
 ## 物理时钟由 Battle 推进。特效只读取已经结算的事件，不反向决定命中。
 const BASELINES := {
 	"fei":[474,438,456,429,426,450], "qing":[471,462,456,450,435,453],
@@ -103,13 +103,16 @@ func consume() -> void:
 					color = HONEY
 				if e.lethal:
 					_fx("ghost",e.pos,e.id,Color.WHITE,0.39)
+				if e.blocked > 0:
+					_fx("text",focus_at+Vector2(0,44),"抵消 %d" % e.blocked,MINT,0.8)
 				var count := mini(e.hits,5)
 				for i in count:
 					var delay := i*0.059 + minf(visual_lane*0.045,0.14)
 					var origin: Vector2 = state.pos-Vector2(0,96)
 					_fx("cut",focus_at,origin,color,0.27,delay,i)
-					var number: String = str(e.value) if e.hits <= 5 else "%d×%d" % [e.value,e.hits]
-					if e.hits <= 5 or i == 0:
+					var hp_damage := maxi(0,e.value-clampi(e.blocked-i*e.value,0,e.value))
+					var number := str(hp_damage) if e.hits <= 5 else str(e.value*e.hits-e.blocked)
+					if (e.hits <= 5 and hp_damage>0) or (e.hits > 5 and i == 0):
 						var offset := Vector2((i-(count-1)*0.5)*44,16*sin(i*2.7)-i*12)
 						_fx("num",focus_at+offset,number,HONEY,0.79,delay,i)
 				visual_lane += 1
@@ -123,7 +126,13 @@ func consume() -> void:
 			"action":
 				strike[e.slot] = 0.27
 				if not e.zone.is_empty(): _fx("zone",e.pos,e.zone,LILAC if e.id == "hook" else BRICK,0.19)
-				if e.id not in ["heal","call"]: g.sound("slash")
+				if e.id not in Foes.SUPPORT: g.sound("slash")
+			"armor","rage":
+				if e.value > 0:
+					var armor: bool = e.kind=="armor"
+					_fx("ring",e.pos,0,MINT if armor else BRICK,0.46)
+					_fx("text",e.pos-Vector2(0,97),("护甲 +%d" if armor else "攻击 +%d") % e.value,MINT if armor else BRICK,0.9)
+					g.sound("shield" if armor else "round")
 			"hurt":
 				pose = 5
 				pose_left = 0.27
@@ -147,7 +156,7 @@ func consume() -> void:
 				_notify("追击    ·    " + e.value,0.72)
 	b.events.clear()
 	if not b.active() and ending <= 0:
-		cut_in = state.phase == "win" and (state.tier == "boss" or state.round_hit >= 100)
+		cut_in = state.phase == "win" and (state.tier in ["boss","duel"] or state.round_hit >= 100)
 		ending_max = (1.55 if cut_in else 0.81) if g.profile.data.motion else 0.4
 		ending = ending_max
 		g.sound("win" if state.phase == "win" else "loss")
@@ -211,6 +220,7 @@ func paint() -> void:
 		_closing(finishing)
 		return
 	_hud()
+	foot_marks(b,offset+state.pos*zoom)
 	_hand()
 
 
@@ -222,7 +232,8 @@ func _warning(e: Dictionary) -> void:
 	var urgent := 1.0-clampf(left,0,1)
 	var locked: bool = not a.tracking or left <= a.lock
 	var tint := LILAC if a.id == "hook" else (GOLD if a.id == "call" else Color("ff5038"))
-	var color := Color(tint,0.19+urgent*0.23)
+	if a.id in ["pin","coin"] and not locked: tint = Color("ffb755")
+	var color := Color(tint,(0.22 if locked else 0.095)+urgent*0.2)
 	var boundary := PackedVector2Array()
 	for i in 60:
 		boundary.append(Foes.CENTER + Vector2.from_angle(i*TAU/60) * (Foes.BOUNDS+Vector2(38,22)))
@@ -233,11 +244,18 @@ func _warning(e: Dictionary) -> void:
 		if locked: stroke(p,Color(tint,0.86),2.6+urgent*1.5)
 		else:
 			for i in p.size():
-				draw_dashed_line(p[i],p[(i+1)%p.size()],tint,2.1,8.0)
+				var end: Vector2 = p[(i+1)%p.size()]
+				if p[i].distance_to(end) < 20:
+					if i%2 == 0: draw_line(p[i],end,tint,2.3,true)
+				else: draw_dashed_line(p[i],end,tint,2.3,10.0)
 	if a.id == "call":
 		emblem(a.aim,0.87,tint)
 		txt("援军",a.aim.x-44,a.aim.y+42,19,HONEY,88,MID,true,3)
 	elif a.tracking:
+		if locked:
+			draw_arc(a.aim,26,-PI/2,-PI/2 + TAU*clampf(left/a.lock,0,1),48,Color(tint,0.97),3.2,true)
+		elif a.id in ["pin","coin"]:
+			draw_dashed_line(state.pos,a.aim,Color(tint,0.85),2,5)
 		for v in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]:
 			draw_line(a.aim+v*9,a.aim+v*20,tint,3,true)
 
@@ -263,6 +281,8 @@ func _ellipse(c: Vector2, w: float, h: float, color: Color, outline := false) ->
 
 
 func _enemy_size(foe: Dictionary) -> float:
+	if foe.id in Foes.VISITORS:
+		return [199.0,182.0,174.0,188.0,184.0,272.0][foe.art]
 	if foe.boss: return 314.0 if foe.id == "crow" else 282.0
 	var h: float = [187,185,119,142,139,183][foe.art]
 	return h * lerpf(0.92,1.09,(foe.pos.y-290)/250.0)
@@ -270,7 +290,15 @@ func _enemy_size(foe: Dictionary) -> float:
 
 func _foe_sprite(id: String, p: Vector2, h: float, tint := Color.WHITE) -> void:
 	var idx: int = Foes.MONSTERS[id][2]
-	tile("bosses" if id in Foes.BOSSES else "foes",idx,3,2,Rect2(p.x-h*0.5,p.y-h*0.94,h,h),tint,0.7)
+	if id in Foes.VISITORS:
+		var baselines := [475,467,467,486,487,477]
+		var left := [1,508,1007,1,517,1033]
+		var right := [495,982,1535,503,995,1535]
+		var src := Rect2(left[idx],512*(idx/3)+1,right[idx]-left[idx],509)
+		var size := src.size*h/512.0
+		draw_texture_rect_region(tex("visitors"),Rect2(p-Vector2(size.x/2,h*baselines[idx]/512.0),size),src,tint)
+	else:
+		tile("bosses" if id in Foes.BOSSES else "foes",idx,3,2,Rect2(p.x-h*0.5,p.y-h*0.94,h,h),tint,0.7)
 
 
 func _enemy(foe: Dictionary) -> void:
@@ -288,7 +316,7 @@ func _enemy(foe: Dictionary) -> void:
 		var lunge: float = strike.get(foe.slot,0.0)
 		var dir: Vector2 = (state.pos - p).normalized()
 		sprite += dir * (sin(PI*lunge/0.27)*46.0 - sin(PI*knock/0.25)*16.0)
-		if foe.id in ["lantern","chick","queen","singer"]:
+		if foe.id in ["lantern","chick","queen","singer","crane","ray"]:
 			sprite.y -= 7.0+5.2*sin(g.clock*3.2+foe.slot)
 	if foe.lines > 0:
 		for k in mini(foe.lines,5):
@@ -318,7 +346,8 @@ func _enemy_label(foe: Dictionary) -> void:
 	var intent_color := Color("ffb092")
 	if aim.is_empty() or aim.done: intent_color = SILVER
 	elif aim.id == "hook": intent_color = LILAC
-	elif aim.id in ["call","heal"]: intent_color = GOLD
+	elif aim.id in Foes.SUPPORT: intent_color = MINT
+	elif aim.id in ["coin","pin"]: intent_color = GOLD
 	plaque(r,Color("0a111ee9"),GOLD if active or hot(id) else Color("5d6172"),6,1.7)
 	txt(foe.name,r.position.x+9,r.position.y+3,20,tint,w-90,LEFT,true)
 	txt("%d / %d" % [foe.hp,foe.max_hp],r.end.x-92,r.position.y+5,18,MILK,82,END,true)
@@ -332,10 +361,13 @@ func _enemy_label(foe: Dictionary) -> void:
 		elif aim.tracking and aim.time-state.elapsed > aim.lock: caption = "追踪 " + caption
 		txt("%.1f秒" % maxf(0,aim.time-state.elapsed),r.end.x-67,r.position.y+39,17,HONEY,57,END)
 	txt(caption,r.position.x+9,r.position.y+37,19,intent_color,w-73,LEFT,true)
-	if foe.lines > 0:
-		var stamp := Rect2(r.position.x-9,r.end.y+5,77,30)
-		plaque(stamp,Color("7f191af5"),Color("f6946c"),4)
-		center("%d 线" % foe.lines,stamp,19,MILK,true)
+	var x := r.position.x
+	for badge in [[foe.armor,"甲",Color("0d575b"),MINT],[foe.rage,"攻",Color("87342b"),HONEY],[foe.lines,"线",Color("7f191a"),Color("ffb699")]]:
+		if badge[0] <= 0: continue
+		var stamp := Rect2(x,r.end.y+3,64,28)
+		plaque(stamp,badge[2],badge[3],4)
+		center("%s %d" % [badge[1],badge[0]],stamp,17,MILK,true)
+		x += 66
 	areas[id] = r.merge(areas[id])
 
 
@@ -387,7 +419,7 @@ func _show_effects() -> void:
 			"ring":
 				_ellipse(p,48+progress*84,12+progress*31,c,true)
 			"ghost":
-				var h := 292.0 if e.value in Foes.BOSSES else 166.0
+				var h := 292.0 if e.value in Foes.BOSSES or e.value == "ajiu" else 166.0
 				_foe_sprite(e.value,p+Vector2(progress*30,progress*8),h,Color(1.7,0.95,0.53,1.0-progress))
 			"num","text":
 				var size_px := (44 if e.type == "num" else 25)
@@ -423,17 +455,27 @@ func _hud() -> void:
 	var fill := bar
 	fill.size.x *= (Battle.ROUND_TIME-state.elapsed)/Battle.ROUND_TIME
 	draw_rect(fill,MINT if live else GOLD)
+	var imminent := {}
 	for foe in state.foes:
 		if foe.intent.is_empty() or foe.intent.done: continue
-		var x: float = bar.end.x - bar.size.x*foe.intent.time / Battle.ROUND_TIME
-		diamond(Vector2(x,bar.get_center().y),6,BRICK)
+		var aim: Dictionary = foe.intent
+		var x: float = bar.end.x - bar.size.x*aim.time / Battle.ROUND_TIME
+		var color := MINT if aim.id in Foes.SUPPORT else (LILAC if aim.id=="hook" else BRICK)
+		diamond(Vector2(x,bar.get_center().y),6,color)
+		if aim.has("follow"):
+			diamond(Vector2(bar.end.x-bar.size.x*aim.follow.time/Battle.ROUND_TIME,bar.get_center().y),4,BRICK)
+		if aim.id not in Foes.SUPPORT and (imminent.is_empty() or aim.time<imminent.time): imminent = aim
 	txt("%.1f 秒" % (Battle.ROUND_TIME-state.elapsed),1003,52,20,MILK,90,LEFT,true,3)
-	var status := "护甲  %d" % state.armor
-	if state.hero == "fei": status += "    缠线  %d" % b.target().lines
-	if state.hero == "qing": status += "    灯  %d" % state.lamps
-	if state.hero == "duo": status += "    钟鸣  %d" % state.chime
-	plaque(Rect2(39,114,266,43),Color("081320df"),Color("306f76"),6)
-	center(status,Rect2(39,114,266,43),21,MINT,true)
+	var warning := "暂无攻击   ·   可继续行动"
+	var tone := MINT
+	if not imminent.is_empty():
+		var left: float = maxf(0.0,imminent.time-state.elapsed)
+		var locked: bool = left <= imminent.lock
+		var cue := "已锁定" if locked else ("预判中" if imminent.lead > 0.0 else "追踪中")
+		warning = "%s    %s    %.1f 秒" % [imminent.name,cue,left]
+		tone = LILAC if imminent.id=="hook" else (Color("ff947c") if locked else HONEY)
+	plaque(Rect2(39,113,297,44),Color("081320ec"),Color(tone,0.71),6)
+	center(warning,Rect2(39,113,297,44),21,tone,true)
 	if notice_left > 0:
 		txt(toast,40,168,22,HONEY,365,LEFT,true,4)
 	elif state.foes.size() > 1 and not live:
@@ -465,7 +507,8 @@ func _hud() -> void:
 	if state.stun > 0: dodge = "锁链缠身"
 	elif state.cooldown > 0 and state.dashes == 1: dodge = "闪避冷却  %.1f 秒" % state.cooldown
 	center(dodge,Rect2(1350,802,234,38),21,MINT if state.dashes != 1 else GOLD,true)
-	var auto := "普攻已出手" if state.auto else ("普攻全体 6" if b.has("jade_eye") else "行动后普攻 4")
+	var auto_power := (6 if b.has("jade_eye") else 4) + (4 if b.has("arrow") else 0)
+	var auto := "普攻已出手" if state.auto else ("普攻全体 %d" if b.has("jade_eye") else "行动后普攻 %d") % auto_power
 	center(auto,Rect2(1352,842,230,35),18,SILVER)
 
 
@@ -492,15 +535,15 @@ func _hand() -> void:
 			preview_index = hover
 		_preview_line()
 	elif b.reprise_index() >= 0:
-		var label := "已接通穿针与拆线    ·    按住 R 续打，松开停止"
+		var label := "按住 R 续打穿针和拆线    ·    每轮回收两次"
 		if g.repeating: label = "穿针   ×   拆线    ·    松开 R 停止"
 		var y := 519 if state.pos.y >= 552 else 577
 		plaque(Rect2(431,y,738,53),Color("081624f7"),MINT,8)
 		center(label,Rect2(445,y,710,53),23,MINT,true)
 	else:
 		if count == 0: center("本轮没有手牌，开始行动后换轮。",Rect2(375,722,850,90),26,SILVER)
-		var text := "数字 1–9 出牌    ·    行动中用 WASD 走位，空格闪避"
-		if state.phase == "live": text = "WASD 走位      空格闪避      右键随时暂停出牌"
+		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
+		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    空格闪避    右键暂停"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
 			if state.played == 0:
 				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。",
@@ -509,11 +552,15 @@ func _hand() -> void:
 				if state.hero == "fei" and state.target != 0:
 					text = "提铃鸦使会召唤增援。按 Tab 切回它，或先击败鸦卫。"
 			elif state.energy == 0 or (state.hero == "fei" and b.target().hp <= 4):
-				text = "按右键开始行动，WASD 走出红区。时间在行动时才流动。"
+				text = "右键开始行动，红区变实线后用 WASD 走开。空格可以闪避。"
 		for enemy in state.foes:
-			if not enemy.intent.is_empty() and not enemy.intent.done and enemy.intent.id == "hook":
+			if enemy.intent.is_empty() or enemy.intent.done: continue
+			if enemy.intent.id in ["pin","coin"]:
+				text = "金色虚线会预判走向，变红后用 WASD 转向。别一直直走。"
+			if enemy.intent.id == "hook":
 				text = "紫色锁链会打断闪避，提前走出紫区，或用护甲抵挡。"
-		if state.pos.y < 593: txt(text,330,608,22,MILK,940,MID,true,4)
+				break
+		if state.pos.y < 540 and tooltip_id.is_empty(): txt(text,330,608,22,MILK,940,MID,true,4)
 
 
 func _preview_line() -> void:
@@ -522,6 +569,7 @@ func _preview_line() -> void:
 	if danger:
 		parts.append(preview.reason)
 	else:
+		if preview.absorbed > 0: parts.append("破甲 %d" % preview.absorbed)
 		if preview.damage > 0: parts.append("预计 %d 伤害" % preview.damage)
 		if preview.dead: parts.append("击杀 " + b.target().name)
 		elif preview.lines != b.target().lines: parts.append("缠线 %d" % preview.lines)

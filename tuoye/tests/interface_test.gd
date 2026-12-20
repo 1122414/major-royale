@@ -284,6 +284,7 @@ func _setup(hero: String, phase: String, step := 0, world := 0) -> void:
 	g.run.begin(hero,301)
 	var s := g.run.s
 	s.world = world
+	s.plan = g.run.CLASSIC.duplicate(true) # 旧档固定路线的回归夹具。新种子路网另测。
 	s.act = world/2
 	s.step = step
 	s.route = ["start","nest","forge","cross","shrine","gate"].slice(0,step)

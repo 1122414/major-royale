@@ -19,16 +19,30 @@ const PLACES := {
 		"梦里天就快亮了。要带走真正的太阳，得先叫醒她。"],
 }
 const FIGHTS := [
-	[["caller","guard"],["ranger","chick"],["spider","guard"],["ranger","caller"]],
-	[["guard","lantern"],["caller","spider"],["ranger","lantern"],["spider","ranger"]],
-	[["guard","ranger"],["guard","guard","lantern"],["spider","guard","chick"],["ranger","caller","guard"]],
-	[["lantern","ranger"],["caller","lantern"],["ranger","spider","chick"],["lantern","guard","spider"]],
-	[["spider","ranger","guard"],["ranger","lantern","chick"],["caller","spider","ranger"],["spider","guard","lantern"]],
-	[["caller","ranger","spider"],["lantern","spider","guard"],["ranger","guard","ranger"],["spider","caller","lantern"]],
+	[["caller","guard"],["ranger","crane"],["drum","guard","chick"],["ranger","caller","crane"]],
+	[["guard","drum"],["caller","spider"],["crane","drum","chick"],["spider","ranger","drum"]],
+	[["lion","ranger"],["guard","lion","crane"],["spider","lion","chick"],["ranger","caller","lion"]],
+	[["ray","ranger"],["caller","ray"],["ray","crane","chick"],["lantern","ray","spider"]],
+	[["viper","ranger","guard"],["viper","lantern","chick"],["caller","viper","ranger"],["spider","drum","viper"]],
+	[["crane","ranger","spider"],["crane","ray","guard"],["ranger","guard","crane"],["crane","caller","drum"]],
 ]
+const ELITES := [
+	["caller","ranger","crane"],["drum","spider","ranger"],["lion","drum","spider"],
+	["ray","crane","ranger"],["viper","caller","drum"],["crane","viper","spider"],
+]
+const LOCAL := [
+	["鹿灯彩铺","用小钱换紫卡，或直接拿彩金。"],
+	["替身戏台","复制一张牌，或免费删一张牌。"],
+	["地心熔炉","用生命连锻两张牌，或取走炉金。"],
+	["回声泉","回复生命，或带走一份回响。"],
+	["血契当铺","用生命换金，或免费删一张牌。"],
+	["蜕梦花池","将一张白卡化为金卡，或取走花露。"],
+]
+const CLASSIC := [["start"],["nest","shop"],["theatre","forge"],["cross"],["shrine","camp"],["gate","risk"],["boss"]]
+const NODES := ["start","nest","shop","theatre","forge","cross","shrine","camp","gate","risk","boss","local","flank","cache"]
 const STOPS := 7
 const RESERVE_COST := 25
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 var s: Dictionary = {}
 var fight: Battle
 
@@ -39,7 +53,8 @@ func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = fal
 		"gold":42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
 		"world":clampi(world,0,1),"route":[],"past":[],"phase":"map","choice":{},"offers":[],
 		"found":false,"shop":{},"removed":0,"last":"","kills":0,"best":0,"played":0,"stops":0,
-		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"missed":[],"reserved":""}
+		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"merchant":"open","plan":[],"missed":[],"reserved":""}
+	_make_plan()
 	if alternate:
 		var keys: Array = {"fei":["tangle","ribbon"],"qing":["night","wick"],"duo":["quake","forge"]}[hero]
 		s.deck[1] = keys[0]
@@ -70,11 +85,34 @@ func _friend() -> String:
 	return Book.shuffled(guests,_rng(8))[0]
 
 
+func _make_plan() -> void:
+	# 每幕抽取一次并随旅程保存。复制的岔路要在守卫之后才能开放。
+	var rng := _rng(241)
+	var middle := Book.shuffled([1,2,3,4,5],rng)
+	if middle.find(1) > middle.find(2):
+		middle[middle.find(2)] = 0
+		middle[middle.find(1)] = 2
+		middle[middle.find(0)] = 1
+	# 第一条路先让玩家熟悉普通遭遇，再开放精英。
+	if s.act == 0 and middle[0] == 5:
+		middle[0] = middle[1]
+		middle[1] = 5
+	var local: int = [2,3,4][rng.randi_range(0,2)]
+	s.plan = [["start"]]
+	for group in middle:
+		var options: Array = CLASSIC[group].duplicate()
+		if group == 1 and s.merchant != "open": options[1] = "flank"
+		if group == local: options.append("local")
+		if group == 3 and local != 3 and rng.randf() < 0.7: options.append("cache")
+		s.plan.append(Book.shuffled(options,rng))
+	s.plan.append(["boss"])
+
+
 func _matchup(index: int) -> Array:
 	var base: Array = FIGHTS[s.world][index].duplicate()
 	if (s.act == 0 and index == 0) or _rng(17).randi_range(0,2) > 0:
 		return base
-	var options := ["spider","guard","ranger","caller","lantern"]
+	var options := ["spider","guard","ranger","caller","lantern","lion","drum","crane","ray","viper"]
 	for id in base: options.erase(id)
 	base[base.size() - 1] = Book.shuffled(options, _rng(9))[0]
 	return base
@@ -85,44 +123,55 @@ func _stop(id: String, title: String, type: String, gain: String, cost: String,
 	return {"id":id,"title":title,"type":type,"gain":gain,"cost":cost,"enemies":enemies,"tier":tier}
 
 
-func choices() -> Array:
-	if s.phase != "map": return []
+func rest_value() -> int:
+	return 28 if "gourd" in s.relics else 18
+
+
+func node(id: String) -> Dictionary:
 	var p := place()
-	match s.step:
-		0:
-			return [_stop("start",p[1],"battle","清出落脚点，得 10 金和一次选牌。","点击敌人可切换攻击目标。",_matchup(0))]
-		1:
-			return [
-				_stop("nest",p[2],"battle","打赢守卫，赶上长桥去复制牌。","市集会在你回来前收摊。",_matchup(1)),
-				_stop("shop","阿玖市集","shop","买牌、买装备或精简牌组。","错过长桥，只能去铁匠铺。")]
-		2:
-			var options := []
-			if s.route.back() == "nest":
-				options.append(_stop("theatre",p[3],"copy","复制一张牌，保留强化。","过桥后错过铁匠铺。"))
-			options.append(_stop("forge","铁匠铺","upgrade","免费强化一张牌。","选定后本次停留结束。"))
-			return options
-		3:
-			return [_stop("cross",p[4],"battle","冲过伏击，得 10 金和一次选牌。","击杀施法者可以阻止召唤。",_matchup(2))]
-		4:
+	match id:
+		"start": return _stop(id,p[1],"battle","清出落脚点，得 10 金和一次选牌。","点击敌人可切换攻击目标。",_matchup(0))
+		"nest":
+			var cost := "去市集的路会关闭。" if s.merchant == "open" else "赶路会错过运金队。"
+			return _stop(id,p[2],"battle","击败守卫，开启后续的复制岔路。",cost,_matchup(1))
+		"shop": return _stop(id,"阿玖市集","shop","买牌、换货、删牌或挑战阿玖。","逛市集会错过本幕的复制岔路。")
+		"flank": return _stop(id,"运金队","battle","拦下车队，得 22 金和一次选牌。","走此路将错过复制。",_matchup(3))
+		"theatre": return _stop(id,p[3],"copy","复制一张牌，保留强化。","只有打赢守卫才会开放。")
+		"forge": return _stop(id,"铁匠铺","upgrade","免费强化一张牌。","选择前可以对比强化效果。")
+		"cross": return _stop(id,p[4],"battle","冲过伏击，得 10 金和一次选牌。","优先解决会为同伴加护甲的敌人。",_matchup(2))
+		"cache": return _stop(id,"封印宝匣","battle","得 16 金，必出紫阶以上的选项。","宝匣守卫开场各有 8 护甲。",ELITES[s.world])
+		"shrine":
 			var guest := _friend()
-			var aid := _stop("shrine",p[5],"guest","有位同行者在等你。","接受帮助会错过营地。")
+			var aid := _stop(id,p[5],"guest","有位同行者在等你。","接受帮助会错过营地。")
 			aid.guest = guest
 			if guest.is_empty():
-				aid.gain = "两位旅人留下了礼物，可再强化一张。"
+				aid.gain = "两位旅人留下礼物，可再强化一张。"
 				aid.type = "upgrade"
 			else:
 				aid.gain = "遇见%s，获得本局援助「%s」。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
-			return [aid,_stop("camp","篝火营地","rest","休息恢复 18 生命，或免费删牌。","错过这次路上的相遇。")]
-		5:
-			var elite := ["caller","ranger","spider"]
-			if s.world % 2 == 1: elite = ["guard","lantern","ranger"]
-			return [
-				_stop("gate","巡夜队","battle","得 10 金和一次选牌。","绕开精英，少一件装备。",_matchup(3)),
-				_stop("risk","挑战精英","battle","得 18 金、一次选牌和一件装备。","精英血量更高，能多召一只雏鸦。",elite,"elite")]
-		6:
-			return [_stop("boss",p[6],"battle","击败%s，结束本幕。" % Foes.MONSTERS[boss_id()][0],
-				Foes.TIPS[boss_id()],[boss_id()],"boss")]
-	return []
+			return aid
+		"camp": return _stop(id,"篝火营地","rest","恢复 %d 生命，或免费删牌。" % rest_value(),"休息会错过这次路上的相遇。")
+		"gate": return _stop(id,"巡夜队","battle","得 10 金和一次选牌。","绕开精英，少一件遗物。",_matchup(3))
+		"risk": return _stop(id,"挑战精英","battle","得 18 金、一次选牌和一件遗物。","血量更高，选牌至少出现一张紫或金。",ELITES[s.world],"elite")
+		"boss": return _stop(id,p[6],"battle","击败%s，结束本幕。" % Foes.MONSTERS[boss_id()][0],Foes.TIPS[boss_id()],[boss_id()],"boss")
+		"local": return _stop(id,LOCAL[s.world][0],"event",LOCAL[s.world][1],"本地奇遇，二选一。")
+	return {}
+
+
+func choices() -> Array:
+	if s.phase != "map": return []
+	var result := []
+	for id in s.plan[s.step]:
+		if id == "theatre" and "nest" not in s.route: continue
+		result.append(node(id))
+	return result
+
+
+func choice_index(id: String) -> int:
+	var options := choices()
+	for i in options.size():
+		if options[i].id == id: return i
+	return -1
 
 
 func travel(index: int) -> bool:
@@ -130,8 +179,9 @@ func travel(index: int) -> bool:
 	if index < 0 or index >= path.size():
 		return false
 	s.choice = path[index]
-	if path.size() > 1:
-		var missed: Dictionary = path[1-index]
+	for i in path.size():
+		if i == index: continue
+		var missed: Dictionary = path[i]
 		s.missed.append({"id":missed.id,"title":missed.title})
 	s.phase = s.choice.type
 	match s.phase:
@@ -155,6 +205,8 @@ func reserve(index: int) -> bool:
 func _start_fight() -> void:
 	fight = Battle.new()
 	fight.start(s, s.choice.enemies, s.choice.tier, s.act, _rng(41).randi())
+	if s.choice.id == "cache":
+		for foe in fight.s.foes: foe.armor = 8
 	if s.choice.tier=="boss" and not s.reserved.is_empty() and not fight.s.hand.has(s.reserved):
 		# 保留牌只和牌堆中对应的一张对换，不额外抽牌，也不消耗随机数。
 		var index: int = fight.s.deck.find(s.reserved)
@@ -183,25 +235,67 @@ func resolve() -> bool:
 	s.stops += end.stopped
 	s.turns += end.round
 	fight = null
+	if s.choice.tier == "duel":
+		_settle_raid(end.phase == "win")
+		return true
 	if end.phase == "lose":
 		s.phase = "lost"
 		return true
 	s.kills += 1
-	if s.relics.has("jade"): heal(5)
+	_victory_relics()
 	s.reward = {"normal":10,"elite":18,"boss":25}[s.choice.tier]
+	if s.choice.id == "flank": s.reward = 22
+	if s.choice.id == "cache": s.reward = 16
 	s.gold += s.reward
 	if s.act == 2 and s.step == 6:
 		s.phase = "clear"
 		return true
 	s.phase = "draft"
-	var options := Book.shuffled(Book.pool(s.hero),_rng(111))
-	# 至少一张本角色的牌，确保通用牌不会挤掉全部流派选择。
-	var signature: String = Book.shuffled(Book.HEROES[s.hero].pool,_rng(79))[0]
-	options.erase(signature)
-	s.offers = [signature,options[0],options[1]]
+	_draft_cards()
+	return true
+
+
+func _victory_relics() -> void:
+	var low: bool = s.hp*2 < s.max_hp
+	if "jade" in s.relics: heal(5)
+	if low and "seed" in s.relics: heal(8)
+
+
+func _draft_cards() -> void:
+	var rng := _rng(111)
+	var weights: Array = {"normal":[50,33,14,3],"elite":[20,37,33,10],"boss":[5,30,43,22]}[s.choice.tier]
+	var first := weights
+	if s.choice.tier == "elite" or s.choice.id == "cache": first = [0,0,82,18]
+	if s.choice.tier == "boss": first = [0,0,0,1]
+	var pool := Book.pool(s.hero)
+	# 第一张始终来自当前角色。稀有度和强化分别决定，强化不修改等阶。
+	var signature := Book.offer(Book.HEROES[s.hero].pool,first,rng)
+	pool.erase(signature)
+	s.offers = [signature]
+	for i in 2:
+		var next := Book.offer(pool,weights,rng)
+		pool.erase(next)
+		s.offers.append(next)
 	if s.choice.tier == "boss" or (s.act > 0 and _rng(31).randf() < 0.32):
 		s.offers[0] += "+"
-	return true
+
+
+func _settle_raid(won: bool) -> void:
+	s.phase = "spoils"
+	s.merchant = "won" if won else "lost"
+	s.reward = 0
+	if not won:
+		s.hp = 1
+		s.last = "阿玖放你一马，只剩 1 生命。市集不再营业。"
+		return
+	s.kills += 1
+	_victory_relics()
+	for code in s.shop.cards:
+		if code != "": s.deck.append(code)
+	var relic: String = s.shop.relic
+	if relic != "" and s.relics.size() < 3:
+		s.relics.append(relic)
+	s.last = "剩余商品归你了。阿玖收了摊。"
 
 
 func draft(index: int) -> bool:
@@ -236,11 +330,13 @@ func equip(id: String, replace: int = -1) -> bool:
 	if id in s.relics or (s.relics.size() >= 3 and (replace < 0 or replace >= 3)):
 		return false
 	if s.phase == "shop":
-		if s.shop.relic != id or s.gold < s.shop.price: return false
+		if s.merchant != "open" or s.shop.relic != id or s.gold < s.shop.price: return false
 		s.gold -= s.shop.price
 		s.shop.relic = ""
 	elif s.phase == "relic":
 		if id not in s.offers: return false
+	elif s.phase == "spoils":
+		if not pending_loot() or s.shop.relic != id: return false
 	else:
 		return false
 	if s.relics.size() >= 3:
@@ -254,23 +350,62 @@ func equip(id: String, replace: int = -1) -> bool:
 
 func _stock() -> void:
 	var n: int = s.shop.refresh
-	s.shop.cards = Book.shuffled(Book.pool(s.hero),_rng(127 + n)).slice(0,3)
-	s.shop.cards[2] += "+"
-	s.shop.relic = _relics(2,512+n)[0 if n == 0 else 1]
-	s.shop.price = 45 if n == 0 else 36
-	s.shop.costs = [14,18,29]
+	var rng := _rng(127+n)
+	var pool := Book.pool(s.hero)
+	for code in s.shop.get("stock",[]):
+		pool.erase(Book.base(code))
+	var cards := []
+	var prices := []
+	for i in 3:
+		var weights: Array = [[65,35,0,0],[15,40,36,9],[10,43,37,10]][i]
+		var code := Book.offer(pool,weights,rng)
+		pool.erase(code)
+		cards.append(code + ("+" if i==2 else ""))
+		prices.append([14,18,25,34][Book.grade(code)] + (9 if i==2 else 0))
+	s.shop.stock = cards.duplicate()
+	s.shop.cards = cards
+	s.shop.costs = prices
+	var relics := _relics(4,512+n)
+	if n > 0:
+		relics.erase(s.shop.get("relic",""))
+		relics = Book.shuffled(relics,rng)
+	s.shop.relic = relics[0]
+	s.shop.price = 45 if s.shop.relic == Book.HEROES[s.hero].signature else 36
+
+
+func refresh_cost() -> int:
+	return 0 if "dice" in s.relics and s.shop.get("refresh",0)==0 else 5
 
 
 func refresh() -> bool:
-	if s.phase != "shop" or s.gold < 5: return false
-	s.gold -= 5
+	if s.phase != "shop" or s.merchant != "open" or s.gold < refresh_cost(): return false
+	s.gold -= refresh_cost()
 	s.shop.refresh += 1
 	_stock()
 	return true
 
 
+func can_raid() -> bool:
+	if s.phase != "shop" or s.merchant != "open": return false
+	return s.shop.relic != "" or s.shop.cards.any(func(code): return code != "")
+
+
+func raid() -> bool:
+	if not can_raid(): return false
+	# 开战即封店。战斗重开只允许重试原库存，不能返回购物或刷新。
+	s.merchant = "duel"
+	s.choice = _stop("shop","阿玖的最后一单","battle","","",["ajiu"],"duel")
+	s.phase = "battle"
+	_start_fight()
+	return true
+
+
+func pending_loot() -> bool:
+	return s.phase == "spoils" and s.merchant == "won" and s.shop.relic != "" and s.shop.relic not in s.relics
+
+
 func buy(index: int) -> bool:
-	if s.phase != "shop" or index < 0 or index >= s.shop.cards.size(): return false
+	if s.phase != "shop" or s.merchant != "open" or index < 0 or index >= s.shop.cards.size(): return false
 	var code: String = s.shop.cards[index]
 	var price: int = s.shop.costs[index]
 	if code.is_empty() or s.gold < price: return false
@@ -297,10 +432,10 @@ func edit(index: int) -> bool:
 		"copy":
 			s.deck.append(code)
 			s.last = "戏台多留了一张「%s」。" % title
-		"shop","rest":
+		"shop","rest","trim":
 			if s.deck.size() <= 5: return false
 			if s.phase == "shop":
-				if s.shop.cut or s.gold < cut_cost(): return false
+				if s.merchant != "open" or s.shop.cut or s.gold < cut_cost(): return false
 				s.gold -= cut_cost()
 				s.shop.cut = true
 				s.removed += 1
@@ -309,6 +444,75 @@ func edit(index: int) -> bool:
 			if s.phase == "shop": return true
 		_:
 			return false
+	_finish()
+	return true
+
+
+# 先生成具体的两份报价，界面、支付和读档后使用同一份确定性结果。
+func local_deals() -> Array:
+	if s.phase != "event": return []
+	var rng := _rng(814)
+	var pool: Array = Book.HEROES[s.hero].pool
+	var gold := Book.offer(pool,[0,0,0,1],rng)
+	var purple := Book.offer(pool,[0,0,1,0],rng)
+	var trim := {"label":"轻装","detail":"免费删去一张牌","edit":"trim","valid":s.deck.size()>5}
+	var copy := {"label":"留影","detail":"复制牌组中的一张牌","edit":"copy"}
+	match s.world:
+		0:
+			return [{"label":"兑彩","detail":"得 14 金","coins":14},
+				{"label":"拆灯","detail":"花 6 金，得紫卡「%s」" % Book.read(purple).name,"coins":-6,"card":purple}]
+		1: return [copy,trim]
+		2:
+			var targets := []
+			var titles := PackedStringArray()
+			for i in Book.shuffled(range(s.deck.size()),rng):
+				if s.deck[i].ends_with("+"): continue
+				targets.append(i)
+				titles.append(Book.read(s.deck[i]).name)
+				if targets.size()==2: break
+			var detail := "失去 8 生命，强化" + "、".join(titles) if targets.size()>0 else "所有牌都已强化"
+			return [{"label":"血淬","detail":detail,"life":-8,"upgrade":targets,"valid":not targets.is_empty()},
+				{"label":"拾金","detail":"得 20 金","coins":20}]
+		3:
+			return [{"label":"泉水","detail":"恢复 18 生命","life":18},
+				{"label":"回声","detail":"获得强化牌「%s」" % Book.read(purple+"+").name,"card":purple+"+"}]
+		4:
+			return [{"label":"签契","detail":"失去 10 生命，得 45 金","life":-10,"coins":45},
+				trim if s.deck.size()>5 else {"label":"作罢","detail":"恢复 6 生命","life":6}]
+		5:
+			var index := -1
+			for i in Book.shuffled(range(s.deck.size()),rng):
+				if Book.grade(s.deck[i]) == 0:
+					index = i
+					break
+			var desc := "没有可转化的白卡" if index == -1 else "用「%s」换金卡「%s」" % [Book.read(s.deck[index]).name,Book.read(gold).name]
+			return [{"label":"破茧","detail":desc,"replace":index,"card":gold,"valid":index>=0},
+				{"label":"采露","detail":"恢复 12 生命，得 6 金","life":12,"coins":6}]
+	return []
+
+
+func deal_allowed(offer: Dictionary) -> bool:
+	return s.phase == "event" and offer.get("valid",true) and s.hp + offer.get("life",0)>0 and s.gold + offer.get("coins",0)>=0
+
+
+func accept(index: int) -> bool:
+	var deals := local_deals()
+	if index < 0 or index >= deals.size() or not deal_allowed(deals[index]): return false
+	var deal: Dictionary = deals[index]
+	if deal.has("edit"):
+		s.phase = deal.edit
+		s.choice.type = s.phase
+		return true
+	s.gold += deal.get("coins",0)
+	var change: int = deal.get("life",0)
+	if change > 0: heal(change)
+	else: s.hp += change
+	if deal.has("replace"):
+		s.deck[deal.replace] = deal.card
+	elif deal.has("card"):
+		s.deck.append(deal.card)
+	for i in deal.get("upgrade",[]): s.deck[i] += "+"
+	s.last = deal.detail
 	_finish()
 	return true
 
@@ -322,14 +526,17 @@ func heal(value: int) -> int:
 func leave() -> bool:
 	match s.phase:
 		"rest":
-			s.last = "篝火旁休息，恢复 %d 生命。" % heal(18)
+			s.last = "篝火旁休息，恢复 %d 生命。" % heal(rest_value())
 		"guest":
 			var guest: String = s.choice.guest
 			s.friends.append(guest)
 			s.last = "%s送来了「%s」。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
 		"shop":
 			s.last = "告别阿玖，带着 %d 金上路。" % s.gold
-		"copy","upgrade","relic":
+		"spoils":
+			if pending_loot():
+				s.last = "拿走剩余卡牌，留下「%s」。" % Book.RELICS[s.shop.relic][0]
+		"trim","copy","upgrade","relic":
 			s.last = "把这次机会留给下一个旅人。"
 		_:
 			return false
@@ -382,13 +589,20 @@ func sail(world: int) -> bool:
 	s.route = []
 	s.missed = []
 	s.step = 0
+	_make_plan()
 	s.last = ""
 	s.phase = "map"
 	return true
 
 
 func restore(state: Variant) -> bool:
-	if not state is Dictionary or state.get("version") != SAVE_VERSION: return false
+	if not state is Dictionary or state.get("version") not in [1,SAVE_VERSION]: return false
+	if state.version == 1:
+		# 旧档保留所在幕的路线和已售商品，下一次换乘才启用新路网。
+		state = state.duplicate(true)
+		state.version = SAVE_VERSION
+		state.plan = CLASSIC.duplicate(true)
+		state.merchant = "open"
 	for key in ["hp","max_hp","gold","act","step","world","seed","removed","reward","best","turns","played","kills","stops","avoided"]:
 		if not state.get(key) is int or state[key]<0: return false
 	for key in ["deck","friends","relics","route","past","missed","offers"]:
@@ -399,12 +613,22 @@ func restore(state: Variant) -> bool:
 	if not state.get("found") is bool or not state.get("alts") is bool: return false
 	if not Book.HEROES.has(state.get("hero")) or state.world not in range(6) or state.act != state.world / 2: return false
 	if state.hp<=0 or state.max_hp!=Book.HEROES[state.hero].hp or state.hp>state.max_hp: return false
-	if state.get("phase") not in ["map","battle","shop","draft","relic","guest","upgrade","copy","rest","passage","wanderer"]: return false
+	if state.get("phase") not in ["map","battle","shop","draft","relic","guest","upgrade","copy","rest","passage","wanderer","event","trim","spoils"]: return false
 	if state.step not in range(8) or (state.step == STOPS) != (state.phase in ["passage","wanderer"]): return false
 	if state.step == STOPS and state.act==2: return false
 	if state.route.size()!=state.step or state.deck.size()<5 or state.relics.size()>3 or state.friends.size()>2: return false
-	for step in state.route:
-		if step not in ["start","nest","shop","theatre","forge","cross","camp","shrine","gate","risk","boss"]: return false
+	if state.get("merchant") not in ["open","duel","won","lost"]: return false
+	if not state.get("plan") is Array or state.plan.size()!=STOPS: return false
+	if state.plan.front()!=["start"] or state.plan.back()!=["boss"]: return false
+	var seen := []
+	for i in STOPS:
+		var row = state.plan[i]
+		if not row is Array or row.size() not in [1,2,3] or row == ["theatre"]: return false
+		for id in row:
+			if id not in NODES or id in seen: return false
+			seen.append(id)
+		if i < state.step and state.route[i] not in row: return false
+		if i >= state.step and "shop" in row and state.merchant in ["won","lost"] and state.phase != "spoils": return false
 	for world in state.past:
 		if world not in range(6): return false
 	for hero in state.friends:
@@ -430,14 +654,23 @@ func _valid_stop(state: Dictionary) -> bool:
 		if state.offers.size()!=2: return false
 		for offer in state.offers:
 			if offer not in state.missed: return false
+	if state.merchant == "duel" and state.phase != "battle": return false
 	if state.phase in ["map","passage","wanderer"]: return true
 	var c: Dictionary = state.choice
 	if not c.get("title") is String or not c.get("id") is String: return false
-	if state.phase in ["battle","draft","relic"]:
+	if c.id not in state.plan[state.step]: return false
+	if state.phase in ["event","trim"] and c.id != "local": return false
+	if state.phase == "shop" and (state.merchant!="open" or c.id!="shop"): return false
+	if state.phase in ["battle","draft","relic","spoils"]:
 		if c.get("type")!="battle" or not Foes.LIMITS.has(c.get("tier")): return false
 		if not c.get("enemies") is Array or c.enemies.is_empty() or c.enemies.size()>Foes.LIMITS[c.tier][0]: return false
+		if c.tier == "duel":
+			if c.id!="shop" or c.enemies!=["ajiu"] or not _valid_shop(state.shop): return false
+			if state.phase == "battle": return state.merchant == "duel"
+			return state.phase == "spoils" and state.merchant in ["won","lost"]
+		if state.phase=="spoils" or state.merchant=="duel": return false
 		for id in c.enemies:
-			if not Foes.MONSTERS.has(id): return false
+			if not Foes.MONSTERS.has(id) or id == "ajiu": return false
 	elif c.get("type")!=state.phase: return false
 	match state.phase:
 		"guest":
@@ -450,15 +683,19 @@ func _valid_stop(state: Dictionary) -> bool:
 			if state.offers.size()!=2: return false
 			for id in state.offers:
 				if not Book.RELICS.has(id): return false
-		"shop":
-			var shop: Dictionary = state.shop
-			if not shop.get("refresh") is int or not shop.get("cut") is bool: return false
-			if shop.get("relic")!="" and not Book.RELICS.has(shop.get("relic")): return false
-			if not shop.get("price") is int or shop.price<0: return false
-			if not shop.get("cards") is Array or shop.cards.size()!=3: return false
-			if not shop.get("costs") is Array or shop.costs.size()!=3: return false
-			for code in shop.cards:
-				if not code is String or (code!="" and not Book.CARDS.has(Book.base(code))): return false
-			for price in shop.costs:
-				if not price is int or price<0: return false
+		"shop": return _valid_shop(state.shop)
+	return true
+
+
+func _valid_shop(shop: Dictionary) -> bool:
+	if not shop.get("refresh") is int or shop.refresh < 0 or not shop.get("cut") is bool: return false
+	if shop.get("relic")!="" and not Book.RELICS.has(shop.get("relic")): return false
+	if not shop.get("price") is int or shop.price<0: return false
+	if not shop.get("cards") is Array or shop.cards.size()!=3: return false
+	if not shop.get("costs") is Array or shop.costs.size()!=3: return false
+	if not shop.get("stock",[]) is Array or shop.get("stock",[]).size() not in [0,3]: return false
+	for code in shop.cards + shop.get("stock",[]):
+		if not code is String or (code!="" and not Book.CARDS.has(Book.base(code))): return false
+	for price in shop.costs:
+		if not price is int or price<0: return false
 	return true

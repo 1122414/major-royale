@@ -22,10 +22,7 @@ func _run() -> void:
 		var s := g.run.s
 		match s.phase:
 			"map":
-				var option := 0
-				if s.step == 1: option = 1
-				if s.step == 4: option = int(s.hp < s.max_hp * 0.52)
-				if s.step == 5: option = int(s.hp > 32)
+				var option := Pilot.route_option(g.run,1-s.act)
 				if option > 0: await press("choose/"+str(option))
 				await press("travel")
 				if g.travel.walking_to >= 0: g.travel.advance(2)
@@ -46,7 +43,7 @@ func _run() -> void:
 						id = k
 						break
 				if id >= 0:
-					if id >= 14: await press("next")
+					for page in (id / (10 if s.phase=="upgrade" else 14)): await press("next")
 					await press("edit/"+str(id))
 					await press("apply")
 				else:

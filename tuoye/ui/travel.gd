@@ -1,17 +1,6 @@
 extends "res://ui/ink.gd"
 ## 路径坐标沿着原画栈道布置，路标只指向本次可选的地点。
-const FEET := {
-	"start":Vector2(347,697),"nest":Vector2(626,534),"shop":Vector2(530,731),
-	"theatre":Vector2(495,184),"forge":Vector2(730,603),"cross":Vector2(866,603),
-	"shrine":Vector2(960,440),"camp":Vector2(1045,646),"gate":Vector2(1244,468),
-	"risk":Vector2(1244,468),"boss":Vector2(1337,378),
-}
-const SPOTS := {
-	"start":Vector2(394,626),"nest":Vector2(482,475),"shop":Vector2(586,691),
-	"theatre":Vector2(510,132),"forge":Vector2(797,539),"cross":Vector2(860,598),
-	"shrine":Vector2(986,379),"camp":Vector2(1090,595),"gate":Vector2(1241,459),
-	"risk":Vector2(1241,459),"boss":Vector2(1378,264),
-}
+var roads := preload("res://ui/roads.gd").new()
 var walking := PackedVector2Array()
 var walked := 0.0
 var distance := 0.0
@@ -87,28 +76,7 @@ func _title() -> void:
 
 
 func route_points(key: String) -> PackedVector2Array:
-	var origin: String = "start" if s.route.is_empty() else s.route.back()
-	var path := PackedVector2Array([FEET[origin]])
-	match key:
-		"nest": path.append_array([Vector2(370,655),Vector2(469,521),Vector2(560,516)])
-		"shop": path.append_array([Vector2(390,664),Vector2(468,709)])
-		"theatre": path.append_array([Vector2(675,487),Vector2(610,340)])
-		"forge":
-			if origin == "shop":
-				path.append_array([Vector2(585,756),Vector2(657,712)])
-		"cross":
-			if origin == "theatre":
-				path.append_array([Vector2(610,340),Vector2(675,487),Vector2(649,538),FEET.forge])
-			path.append(Vector2(787,634))
-		"shrine": path.append_array([Vector2(891,537),Vector2(875,495)])
-		"camp": path.append(Vector2(980,643))
-		"gate","risk":
-			if origin == "camp":
-				path.append_array([Vector2(1127,663),Vector2(1190,611)])
-			else:
-				path.append_array([Vector2(1020,415),Vector2(1160,469)])
-	if key != origin: path.append(FEET[key])
-	return path
+	return roads.route(s,key)
 
 
 func walk(index: int) -> void:
@@ -174,19 +142,96 @@ func _walker(p: Vector2, moving: bool) -> void:
 	diamond(tip,5,HONEY,1.4)
 
 
+const BADGES := {
+	"start":"战","nest":"守","shop":"市","flank":"金","theatre":"影","forge":"锻","cross":"战","cache":"宝",
+	"shrine":"伴","camp":"营","gate":"战","risk":"险","local":"奇","boss":"王",
+}
+
+
+func _pin_color(id: String) -> Color:
+	if id in ["local","cache","theatre"]: return LILAC
+	if id in ["risk","boss"]: return Color("ffa077")
+	if id in ["forge","shop","camp","shrine"]: return MINT
+	return HONEY
+
+
+func _distant_stops() -> void:
+	# 小旗只标路口，当前可达的建筑展开名称，打开行程后再列出每一站的取舍。
+	for i in range(s.step+1,Journey.STOPS):
+		for id in s.plan[i]:
+			if id=="theatre" and ("shop" in s.route or "flank" in s.route): continue
+			var p := roads.position(s,i,id)
+			var tint := _pin_color(id)
+			var alpha := 0.98 if i == s.step+1 or id=="boss" else 0.77
+			draw_line(p,p-Vector2(0,47),Color("2f211b"),4.5,true)
+			draw_line(p,p-Vector2(0,47),Color(tint,alpha),1.7,true)
+			var shape := PackedVector2Array([p+Vector2(-1,-44),p+Vector2(32,-44),p+Vector2(28,-28),p+Vector2(32,-12),p+Vector2(-1,-16)])
+			draw_colored_polygon(shape,Color(INK,alpha))
+			stroke(shape,Color(tint,alpha),1.1)
+			txt(BADGES[id],p.x+2,p.y-42,18,Color(tint,alpha),23,MID,true)
+			diamond(p,3.4,Color(tint,alpha))
+
+
+func _label_box(at_pos: Vector2, used: Array) -> Rect2:
+	var best := Rect2()
+	var best_cost := INF
+	var candidates := [Vector2(-103,-105),Vector2(69,-49),Vector2(-275,-49),
+		Vector2(-103,53),Vector2(55,-140),Vector2(-261,-140),Vector2(-103,-201),Vector2(62,37),Vector2(-268,37)]
+	for delta in candidates:
+		var base: Vector2 = at_pos+delta
+		var r := Rect2(clampf(base.x,17,1377),clampf(base.y,106,695),206,50)
+		var cost := r.get_center().distance_to(at_pos)
+		for other in used:
+			cost += r.grow(6).intersection(other).get_area()
+		if cost < best_cost:
+			best = r
+			best_cost = cost
+	return best
+
+
+func _signs(selected: int, lean: Vector2, zoom: float, feet: Vector2) -> void:
+	var used := [Rect2(feet-Vector2(62,146),Vector2(124,153))]
+	if not s.last.is_empty(): used.append(Rect2(40,98,474,39))
+	for c in layout:
+		var foot := roads.position(s,s.step,c.id)*zoom + lean
+		used.append(Rect2(foot-Vector2(33,28),Vector2(66,56)))
+	for i in layout.size():
+		var c: Dictionary = layout[i]
+		var pos := roads.position(s,s.step,c.id)*zoom + lean
+		var key := "point/"+str(i)
+		var bright := selected == i
+		var over := bright or hot(key) or hot("pin/"+str(i))
+		var accent := MINT if over else _pin_color(c.id)
+		var box := _label_box(pos,used)
+		used.append(box)
+		var end := Vector2(clampf(pos.x,box.position.x+6,box.end.x-6),clampf(pos.y,box.position.y,box.end.y))
+		draw_line(end,pos,INK,4.5,true)
+		draw_line(end,pos,accent,2,true)
+		var pulse: float = 1.5*sin(g.clock*3.1)
+		diamond(pos,12+pulse,INK,0.62)
+		diamond(pos,9+pulse,accent,0.62)
+		diamond(pos,4,INK,0.62)
+		plaque(box,Color("0c302fee") if bright else Color("081423f5"),accent,8,2.4 if over else 1.3)
+		var stamp := Rect2(box.position+Vector2(8,7),Vector2(36,36))
+		draw_colored_polygon(clipped(stamp,4),accent)
+		center(BADGES[c.id],stamp,22,INK,true)
+		center(c.title,Rect2(box.position+Vector2(47,0),Vector2(151,50)),23,MILK,true)
+		area(key,box)
+		area("pin/"+str(i),Rect2(pos-Vector2(33,28),Vector2(66,56)))
+
+
 func _map() -> void:
 	layout = j.choices()
 	if layout.is_empty(): return
 	var selected: int = clampi(g.choice,0,layout.size()-1)
 	var route: Dictionary = layout[selected]
-	var point: Vector2 = FEET["start" if s.route.is_empty() else s.route.back()]
+	var point := roads.position(s,0,"start") if s.route.is_empty() else roads.position(s,s.step-1,s.route.back())
 	var lean := Vector2.ZERO
 	var zoom := 1.0
 	if walking_to >= 0: point = _position_on(walking,walked)
 	if g.profile.data.motion:
 		var t: float = g.clock
 		var stride := sin(t*1.48) if s.world in [0,1,2] else sin(t*0.91)
-		# 镜头与人物沿同一条路前进，文字和按钮留在屏幕坐标。
 		var follow := sin(PI*clampf(walked/maxf(1.0,distance),0,1)) if walking_to>=0 else 0.0
 		zoom += 0.017 + 0.16*follow
 		var anchor := Vector2(800,450).lerp(point,follow)
@@ -194,52 +239,41 @@ func _map() -> void:
 	draw_set_transform(lean,0,Vector2(zoom,zoom))
 	picture("map_"+Journey.WORLDS[s.world],FULL)
 	if g.profile.data.motion: _weather()
-	if walking_to < 0: _trail(route_points(route.id))
+	if walking_to < 0:
+		_distant_stops()
+		for i in layout.size():
+			var path := route_points(layout[i].id)
+			if i == selected: continue
+			for k in range(1,path.size()): draw_dashed_line(path[k-1],path[k],Color("35201c96"),3.3,8)
+		_trail(route_points(route.id))
 	_walker(point,walking_to >= 0)
 	draw_set_transform(Vector2.ZERO)
 	shade(Rect2(0,0,1600,154),Color("020c19b8"),Color("02111b00"))
-	shade(Rect2(0,738,1600,162),Color("06122400"),Color("060e1afa"))
-	band()
+	band(j.place()[0]+"    /    "+CHAPTERS[s.act])
 	if walking_to >= 0: return
+	for i in Journey.STOPS:
+		var x: float = 679+i*40
+		if i<6: draw_line(Vector2(x,78),Vector2(x+40,78),Color("a28e71"),1.5)
+		diamond(Vector2(x,78),8 if i==s.step else 5,INK)
+		diamond(Vector2(x,78),6 if i==s.step else 3,MINT if i<=s.step else HONEY)
 	btn("route","行程",Rect2(1127,24,85,48))
-	txt(j.place()[0],45,125,43,MILK,345,LEFT,true,5)
-	txt("%s   /   第 %d 站，共 7 站" % [CHAPTERS[s.act],s.step+1],47,193,21,HONEY,352,LEFT,true,4)
-	for i in layout.size():
-		var c: Dictionary = layout[i]
-		if c.id == "risk": continue
-		var pos: Vector2 = SPOTS[c.id] * zoom + lean
-		var id := "point/"+str(i)
-		var box := Rect2(pos.x-92,pos.y-91,184,146)
-		area(id,box)
-		var bright: bool = selected == i or s.step == 5
-		var over := bright or hot(id)
-		var accent := MINT if over else HONEY
-		var label: String = route.title if s.step == 5 else c.title
-		var label_box := Rect2(pos.x-84,pos.y-87,168,42)
-		if c.id == "theatre": label_box.position.y = 73
-		if c.id == "start": label_box.position.x -= 171
-		if c.id == "nest": label_box.position.x += 76
-		plaque(label_box,Color("08252bee") if bright else Color("07101cf0"),accent,7,2 if over else 1.2)
-		center(label,label_box,22,accent,true)
-		var point_x := clampf(pos.x,label_box.position.x+20,label_box.end.x-20)
-		var tip := Vector2(point_x,label_box.end.y+9+3*sin(g.clock*3.2))
-		draw_colored_polygon(PackedVector2Array([tip-Vector2(10,3),tip+Vector2(10,-3),tip+Vector2(0,9)]),accent)
-		areas[id] = box.merge(label_box)
-	var panel := Rect2(43,303,414,161)
-	if route.type == "battle": panel.size.y = 195
-	plaque(panel,Color("06111bef"),GOLD,15.0)
-	diamond(panel.position+Vector2(23,33),5,MINT)
-	txt(route.title,84,316,29,MILK,252,LEFT,true)
-	txt({"copy":"复制","shop":"商店","upgrade":"强化","guest":"旅人","rest":"休息"}.get(route.type,
-		{"normal":"遭遇","elite":"精英","boss":"首领"}[route.tier]),337,323,20,MINT,88,END,true)
-	draw_line(Vector2(66,365),Vector2(433,365),Color("846d4d"))
-	txt(route.gain,65,377,21,MILK,373)
-	txt(route.cost,65,413,20,GOLD,373)
+	if not s.last.is_empty():
+		txt(s.last,42,101,21,MILK,468,LEFT,true,4)
+	_signs(selected,lean,zoom,point*zoom+lean)
+	shade(Rect2(0,707,1600,120),Color("030d1900"),Color("030a15fc"))
+	draw_rect(Rect2(0,827,1600,73),Color("030a15fc"))
+	var accent := _pin_color(route.id)
+	var kind: String = {"copy":"复制","shop":"市集","upgrade":"强化","guest":"旅人","rest":"营地","event":"奇遇"}.get(route.type,
+		{"normal":"遭遇","elite":"精英","boss":"首领"}[route.tier])
+	var label := "%02d   /   %s" % [s.step+1,kind]
+	txt(label,44,770,20,accent,104,LEFT,true,4)
+	txt(route.title,162,758,31,MILK,202,LEFT,true,5)
 	if route.type == "battle":
 		var enemies := PackedStringArray()
 		for enemy in route.enemies: enemies.append(Foes.MONSTERS[enemy][0])
-		txt("  ·  ".join(enemies),65,450,20,Color("ffaf91"),373)
-	txt(s.last if not s.last.is_empty() else j.place()[7],45,826,23,MILK,657,LEFT,true,4)
+		txt("  ·  ".join(enemies),353,771,20,HONEY,355,LEFT,true,4)
+	txt(route.gain,44,812,22,MILK,658,LEFT,true,4)
+	txt(route.cost,44,849,20,accent,685,LEFT,true,3)
 	if s.step == Journey.STOPS-1:
 		if s.reserved.is_empty():
 			btn("reserve","指定起手牌   %d 金" % Journey.RESERVE_COST,Rect2(802,805,298,61),"ink",s.gold>=Journey.RESERVE_COST)
@@ -269,7 +303,8 @@ func _passage() -> void:
 		shade(Rect2(r.position+Vector2(0,228),Vector2(684,158)),Color("09132000"),INK)
 		txt(p[0],r.position.x+27,r.position.y+312,38,MILK,355,LEFT,true)
 		txt("首领   "+Foes.MONSTERS[Foes.BOSSES[first+i]][0],r.position.x+358,r.position.y+332,23,GOLD,298,END)
-		txt(p[7],r.position.x+26,r.position.y+398,21,SILVER,634)
+		var event: Array = Journey.LOCAL[first+i]
+		txt(event[0]+"   ·   "+event[1],r.position.x+26,r.position.y+398,21,SILVER,634)
 		txt(Foes.TIPS[Foes.BOSSES[first+i]],r.position.x+26,r.position.y+442,23,MINT,634,LEFT,true)
 		area(id,r)
 		btn("board/"+str(first+i),"登 乘    〉",Rect2(r.get_center().x-103,r.end.y-19,206,65),"gold",true,25)
@@ -305,7 +340,8 @@ func _weather() -> void:
 				draw_arc(p,z*6+1,-2.2,-0.7,9,Color(MILK,0.62*z),1.7,true)
 			"snake":
 				diamond(Vector2(x,900-y),z*3+1,ink,1.76)
-	for light in [Vector2(796,562),Vector2(1099,624),Vector2(971,395)]:
+	for step in [2,4,6]:
+		var light := roads.position(s,step,s.plan[step][0])
 		var pulse := 0.8+0.17*sin(7.5*t+light.x)
 		for i in 5:
 			draw_circle(light,(16.0+i*11)*pulse,Color(MINT if light.y<400 else GOLD,0.035*pulse))

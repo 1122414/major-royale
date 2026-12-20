@@ -31,6 +31,8 @@ func _initialize() -> void:
 	_test_movement()
 	_test_call()
 	_test_catalog()
+	_test_attacks()
+	_test_relics()
 	print("BATTLE checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -51,19 +53,24 @@ func _test_chain() -> void:
 	b = game("fei",["crow"],["shuttle"])
 	b.s.hand = ["needle","unwind"]
 	b.target().hp = 1000
-	for i in 40:
-		check(b.play(0) and b.play(0), "无隐藏出牌上限")
-	check(b.s.total == 480 and b.s.energy == 3 and b.s.hand == ["needle"] and b.s.discard == ["unwind"],
-		"40 次闭环，穿针在手里，拆线在弃牌堆")
-	check(b.reprise_index() == 0,"已建立的循环允许继续")
+	for i in 3:
+		check(b.play(0) and b.play(0), "完成第 %d 次穿针和拆线" % (i+1))
+	check(b.s.total == 36 and b.s.energy == 3 and b.s.hand == ["needle"] and b.s.discard == ["unwind"],
+		"第三次拆线仍正常返能和取牌")
+	check(b.s.recovered == 2 and b.play(0) and b.s.hand.is_empty(),"燕尾梭达到两次上限，不能无限回收")
+	check(b.reprise_index() == -1 and not b.play(0),"不能再续打已耗尽的闭环")
+	check(b.s.discard == ["unwind","needle"],"闭环结束不增删牌")
 	b.toggle()
-	check(b.reprise_index() == -1,"实时走位期间不续打")
-	b.toggle()
+	advance(b,240)
+	check(b.s.recovered == 0,"下一轮重置回收次数")
 	b = game("fei",["crow","guard"],["shuttle"])
 	b.s.hand = ["needle+","unwind"]
 	for i in 3:
 		check(b.reprise_index()==-1 and b.play(0),"先亲手建立回收链")
 	check(b.reprise_index()==0,"提供下一张回手牌")
+	b.toggle()
+	check(b.reprise_index()==-1,"实时走位期间不续打")
+	b.toggle()
 	b.select(1)
 	check(b.reprise_index()==-1,"换目标后不再续打")
 	b.s.hand = ["needle+","unwind"]
@@ -119,7 +126,7 @@ func _test_guests() -> void:
 	b.play(0)
 	b.toggle()
 	advance(b,240)
-	check(b.s.hp == 84 and b.s.chime == 33 and b.s.total == 14,"实际格挡、铸钟、反伤")
+	check(b.s.hp == 84 and b.s.chime == 20 and b.s.total == 14,"实际格挡、铸钟、反伤")
 	b = game("qing",["guard"],[],["duo"],"normal")
 	b.s.hand = ["guard"]
 	b.play(0)
@@ -151,13 +158,13 @@ func _test_movement() -> void:
 	var b := game("fei",["spider"],[],[],"normal")
 	check(Foes.contains(b.target().intent,b.s.pos), "紫区命中初始位置")
 	b.toggle()
-	advance(b,129)
+	advance(b,floori(b.target().intent.time*60.0)-2)
 	check(b.dodge(Vector2.RIGHT),"首次必定发动")
 	advance(b,3)
 	check(b.s.stun > 0 and b.s.dash_left == 0 and b.s.hp == 60,"紫链穿透并中断")
 	b = game("fei",["guard"],[],[],"normal")
 	b.toggle()
-	advance(b,129)
+	advance(b,floori(b.target().intent.time*60.0)-2)
 	b.dodge(Vector2.RIGHT)
 	advance(b,3)
 	check(b.s.hp == 72 and b.s.avoided == 1 and not b.dodge(Vector2.RIGHT),"正常攻击无敌和冷却")
@@ -165,7 +172,7 @@ func _test_movement() -> void:
 	check(b.dodge(Vector2.UP),"第二次可发动")
 	advance(b,35)
 	check(not b.dodge(Vector2.UP),"禁止第三次")
-	advance(b,43)
+	advance(b,240)
 	check(b.s.round == 2 and b.s.dashes == 0,"仅换轮刷新")
 	var success := 0
 	for i in 300:
@@ -184,12 +191,15 @@ func _test_movement() -> void:
 	print("DODGE fixed_sample=%d/300" % success)
 	b = game("fei",["spider"],[],[],"normal")
 	b.toggle()
+	advance(b,ceili((b.target().intent.time-b.target().intent.lock)*60))
 	advance(b,240,Vector2.UP)
 	check(b.s.hp == 72 and b.s.pos == Foes.floor_point(b.s.pos),"单纯走位避开锁链")
 
 
 func _test_call() -> void:
-	for tier in Foes.LIMITS:
+	var shop := game("fei",["ajiu"],[],[],"duel")
+	check(shop._free_slot()==-1 and shop.target().boss,"商人单挑没有援军")
+	for tier in ["normal","elite","boss"]:
 		var b := game("fei",["caller","caller"],[],[],tier)
 		b.target().hp = 1000 # 隔离普攻补刀，专测多轮召唤配额。
 		var limit: Array = Foes.LIMITS[tier]
@@ -223,6 +233,7 @@ func _test_catalog() -> void:
 			b.s.chime = 8
 			b.target().lines = 4
 			b.s.hand = [key + suffix]
+			check(Book.read(key + suffix).grade == Book.grade(key),"等阶独立于强化")
 			var before := b.s.duplicate(true)
 			var random_state := b.rng.state
 			var result := b.preview(0)
@@ -234,8 +245,101 @@ func _test_catalog() -> void:
 		b.target().hp = 1000
 		for i in 5:
 			var move: Dictionary = b.target().intent
-			if move.id not in ["call","heal"]:
+			if move.id not in Foes.SUPPORT:
 				check(Foes.contains(move,b.s.pos),"预警包含原站位 " + key + " " + move.id)
 			b.s.armor = 999
 			b.toggle()
 			advance(b,240)
+
+
+func _test_attacks() -> void:
+	var stamps := {}
+	for seed_num in 64:
+		var b := game("fei",["crane","guard","drum"],[],[],"normal",seed_num)
+		var twin := game("fei",["crane","guard","drum"],[],[],"normal",seed_num)
+		check(b.s.foes == twin.s.foes and b.s.hand == twin.s.hand,"同种子出手和起手均可复现")
+		var times := []
+		for foe in b.s.foes:
+			var t: float = foe.intent.time
+			check(t > foe.intent.lock and t < Battle.ROUND_TIME and t not in times,"错峰出手且保留反应时间")
+			times.append(t)
+		var intent: Dictionary = b.target().intent
+		stamps[roundi(intent.time*60)] = true
+		b.toggle()
+		advance(b,4,Vector2.RIGHT)
+		check(intent.aim.x > b.s.pos.x,"截击能预判前方位置")
+		advance(b,ceili((intent.time-intent.lock)*60)-4,Vector2.RIGHT)
+		var locked: Vector2 = intent.aim
+		advance(b,3,Vector2.LEFT)
+		check(intent.aim == locked,"锁定后反向不会继续被追踪")
+	check(stamps.size() > 30,"出手时间随种子变化")
+	var b := game("fei",["crane"],[],[],"normal",3)
+	var twin := game("fei",["crane"],[],[],"normal",3)
+	var clock: float = b.target().intent.time
+	var lock_ticks := ceili((clock - b.target().intent.lock)*60)
+	b.toggle()
+	twin.toggle()
+	advance(b,lock_ticks,Vector2.RIGHT)
+	advance(twin,lock_ticks,Vector2.RIGHT)
+	advance(b,ceili(clock*60)-lock_ticks,Vector2.RIGHT)
+	advance(twin,ceili(clock*60)-lock_ticks,Vector2.LEFT)
+	check(b.s.elapsed < Battle.ROUND_TIME and b.s.hp == 61 and twin.s.hp == 72,"同一截击直走会受伤，锁定后反向可躲开")
+	b = game("fei",["lion","drum","crane"],[],[],"normal")
+	b.toggle()
+	advance(b,240)
+	check(b.s.hp == 61 and b.target().armor == 6 and b.target().rage == 2,"护甲和战鼓不伤人，原有攻击不暗改")
+	check(b.target().intent.damage == 16,"战鼓从下一招起生效")
+	b.s.hand = ["needle"]
+	var preview := b.preview(0)
+	check(preview.absorbed == 6 and preview.damage == 6,"预览拆开吸收与实际伤害")
+	check(b.play(0) and b.target().hp == 30 and b.target().armor == 0 and b.target().lines == 3,"多段先扣甲，缠线仍按命中数")
+	for turn in 10:
+		b.s.armor = 999
+		b.toggle()
+		advance(b,240)
+		for enemy in b.s.foes:
+			check(enemy.armor <= Foes.MAX_ARMOR and enemy.rage <= Foes.MAX_RAGE,"防御和增益有上限")
+	b = game("fei",["drum"],[],[],"normal")
+	b.s.hand = ["bracelet"]
+	b.play(0)
+	b.toggle()
+	advance(b,240)
+	check(b.target().rage == 0 and b.s.stopped == 1,"断招可阻止增益")
+
+
+func _test_relics() -> void:
+	var b := game("duo",["king"],["clapper"])
+	b._block(17)
+	b._block(21)
+	check(b.s.chime == 10 and b.s.armor == 38,"护甲可以继续增加，金钟舌每轮最多转十点")
+	b = game("fei",["crow","guard"],["fan","fang"])
+	b.target().armor = 5
+	b.s.hand = ["sweep"]
+	var p := b.preview(0)
+	check(p.damage == 18 and p.absorbed == 5 and b.play(0) and b.s.total == p.damage,"赤羽扇与碎甲牙按各目标分开结算")
+	b = game("fei",["crow"],["drum","pin","crane"])
+	check(b.s.energy == 4 and b.s.armor == 0,"首轮催阵鼓")
+	b.toggle()
+	advance(b,240)
+	check(b.s.energy == 4 and b.s.armor == 9,"余能触发折纸鹤，偶数轮触发月白簪")
+	b.s.energy = 0
+	b.toggle()
+	advance(b,240)
+	check(b.s.energy == 3 and b.s.armor == 0,"用尽能量不能结转")
+	b = game("fei",["caller","guard"],["horn","arrow","glass"],[],"normal")
+	b.s.hand = ["needle","needle"]
+	b.play(0)
+	b.play(0)
+	b.toggle()
+	b.dodge(Vector2.UP)
+	check(is_equal_approx(b.s.cooldown,0.28),"流沙盏缩短间隔")
+	advance(b,17)
+	check(b.s.total == 32 and b.s.armor == 8 and b.s.stopped == 1,"焰尾矢补刀，镇潮螺打断回甲")
+	b = game("fei",["crow"],["trap"])
+	b.s.armor = 100
+	b.target().intent.tracking = false
+	b.target().intent.aim = Vector2(1102,200)
+	b.toggle()
+	advance(b,150)
+	check(b.s.total == 11 and b.s.avoided == 3,"三段羽刃都避开，捕风夹只反击一次")
+	check(Book.RELICS.size()==24 and Book.UNIVERSAL.size()==21,"专属和通用遗物数量")

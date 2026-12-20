@@ -28,6 +28,7 @@ func _initialize() -> void:
 		j.fight.s.hp = 0
 		check(j.resolve() and j.s.phase == "lost" and j.s.gold == 42,"战败没有奖励")
 	j.begin("fei",125)
+	j.s.plan = Journey.CLASSIC.duplicate(true) # 保留旧版存档岔路的精确顺序。
 	j.travel(0)
 	j.fight.play(0)
 	var save := Profile.new()
@@ -73,6 +74,9 @@ func _initialize() -> void:
 		for variant in 16:
 			_route(hero,variant)
 		_reserve(hero)
+	_test_maps()
+	_test_shop()
+	_test_loot()
 	print("JOURNEY checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -80,6 +84,7 @@ func _initialize() -> void:
 func _reserve(hero: String) -> void:
 	var j := Journey.new()
 	j.begin(hero,78)
+	j.s.plan = Journey.CLASSIC.duplicate(true)
 	check(not j.reserve(0),"不能提前指定")
 	j.s.step = 6
 	j.s.route = ["start","shop","forge","cross","camp","gate"]
@@ -130,11 +135,13 @@ func _route(hero: String, variant: int) -> void:
 		match j.s.phase:
 			"map":
 				var options := j.choices()
-				var pick := 0
-				if j.s.step == 1: pick = (variant + j.s.act) % 2
-				if j.s.step == 2 and options.size() > 1: pick = (variant >> 1) % 2
-				if j.s.step == 4: pick = (variant >> 2) % 2
-				if j.s.step == 5: pick = 1
+				var pick := -1
+				for id in ["start","cross","risk","boss"]:
+					if j.choice_index(id) >= 0: pick = j.choice_index(id)
+				if j.choice_index("nest") >= 0: pick = j.choice_index(["nest","shop"][(variant+j.s.act)%2])
+				if j.choice_index("forge") >= 0:
+					pick = j.choice_index("theatre" if j.choice_index("theatre")>=0 and (variant>>1)%2==0 else "forge")
+				if j.choice_index("camp") >= 0: pick = j.choice_index(["shrine","camp"][(variant>>2)%2])
 				check(not j.travel(options.size()) and j.travel(pick), "只能前往可达地点")
 			"battle":
 				check(j.fight.s.hand == r.fight.s.hand,"重进战斗起手相同")
@@ -144,7 +151,10 @@ func _route(hero: String, variant: int) -> void:
 				var cost := j.cut_cost()
 				check(j.edit(0) and not j.edit(0) and j.s.gold == total - cost, "商店限删一次")
 				check(j.buy(0) and not j.buy(0),"商品限购")
-				check(j.refresh() and j.s.shop.refresh == 1,"刷新商品")
+				var price := j.refresh_cost()
+				var balance: int = j.s.gold
+				check(j.refresh() == (balance >= price) and j.s.shop.refresh == int(balance >= price)
+					and j.s.gold == (balance-price if balance>=price else balance),"刷新或余额不足原样保留")
 				j.leave()
 			"draft":
 				check(j.s.offers.size() == 3 and j.draft(0),"选牌")
@@ -177,3 +187,172 @@ func _route(hero: String, variant: int) -> void:
 				check(j.s.relics.size() == 3 and j.s.kills >= 12 and j.s.step == 6 and previous == 1, "三幕终局")
 				return
 	check(false,"路线未结束 " + j.s.phase)
+
+
+func _at_node(world: int, id: String, seed_num := 555) -> Journey:
+	var j := Journey.new()
+	j.begin("fei",seed_num)
+	j.s.world = world
+	j.s.act = world / 2
+	j._make_plan()
+	for row in j.s.plan:
+		if id in row: break
+		j.s.route.append("nest" if "nest" in row else ("forge" if "forge" in row else row[0]))
+		j.s.step += 1
+	check(j.travel(j.choice_index(id)),"实际路网可达 "+id)
+	return j
+
+
+func _test_maps() -> void:
+	var j := Journey.new()
+	for world in Journey.WORLDS.size():
+		var variants := {}
+		var markets := {}
+		for seed_num in range(20,68):
+			j.begin("fei",seed_num)
+			j.s.world = world
+			j.s.act = world/2
+			j._make_plan()
+			var plan: Array = j.s.plan.duplicate(true)
+			var all := []
+			for i in plan.size():
+				var row: Array = plan[i]
+				all.append_array(row)
+				if "shop" in row: markets[i] = true
+				check(row.size() in [1,2,3],"一至三条支路")
+			variants[str(plan)] = true
+			check(all.count("local")==1 and all.find("nest")<all.find("theatre") and all.front()=="start" and all.back()=="boss","特色和首尾站、守卫开路")
+			check(j.restore(j.s) and j.s.plan == plan,"读档后无重抽")
+			j._make_plan()
+			check(j.s.plan == plan,"同一种子可复现完整路网")
+		print("MAP ",Journey.WORLDS[world]," seeds=48 plans=",variants.size()," shop_rows=",markets.size())
+		check(variants.size()>=30 and markets.size()>=3,"同一张地图可改变顺序、分支方向与商店站点")
+		for choice in 2:
+			j = _at_node(world,"local")
+			var deals := j.local_deals()
+			check(j.s.phase=="event" and deals.size()==2 and j.restore(j.s) and j.local_deals()==deals,"本地事件读档不重抽")
+			var deal: Dictionary = deals[choice]
+			var before := j.s.duplicate(true)
+			check(j.accept(choice) and not j.accept(choice),"事件只能结算一次")
+			check(j.s.gold==before.gold+deal.get("coins",0) and j.s.hp==mini(before.max_hp,before.hp+deal.get("life",0)),"事件扣款与回血一致")
+			if deal.has("edit"):
+				check(j.restore(j.s) and j.edit(0) and j.s.deck.size()==before.deck.size()+(1 if deal.edit=="copy" else -1),"事件复制或删牌")
+			if deal.has("card"): check(deal.card in j.s.deck,"事件获得预告的牌")
+			if deal.has("upgrade"):
+				check(deal.upgrade.size()==2,"熔炉强化两张")
+				for index in deal.upgrade: check(j.s.deck[index]==before.deck[index]+"+","按预览强化")
+			check(j.s.phase=="map" and j.s.route.back()=="local" and j.restore(j.s),"事件后回图可存读")
+	j = _at_node(4,"local")
+	j.s.hp = 10
+	var before := j.s.duplicate(true)
+	check(not j.accept(0) and j.s==before,"拒绝致命血契")
+	j = _at_node(0,"local")
+	j.s.gold = 5
+	before = j.s.duplicate(true)
+	check(not j.accept(1) and j.s==before,"兑彩不足不扣款")
+	j.begin("fei",250)
+	var legacy := j.s.duplicate(true)
+	legacy.erase("plan")
+	legacy.erase("merchant")
+	legacy.version = 1
+	legacy.step = 1
+	legacy.route = ["start"]
+	check(j.restore(legacy) and j.s.plan==Journey.CLASSIC and j.choice_index("shop")==1,"旧档当前幕保留原路线")
+	j.travel(1)
+	legacy = j.s.duplicate(true)
+	legacy.erase("plan")
+	legacy.erase("merchant")
+	legacy.shop.erase("stock")
+	legacy.version = 1
+	legacy.shop.cards[0] = ""
+	check(j.restore(legacy) and j.s.shop.cards[0]=="" and j.refresh(),"旧版商店售罄与换货兼容")
+	j.begin("fei",300)
+	legacy = j.s.duplicate(true)
+	legacy.plan[1] = ["unknown"]
+	check(not j.restore(legacy),"拒绝无法渲染的路线")
+
+
+func _test_shop() -> void:
+	var j := _at_node(0,"shop")
+	j.s.relics = ["dice"]
+	var sum: int = j.s.gold
+	var old: Dictionary = j.s.shop.duplicate(true)
+	check(j.refresh_cost()==0 and j.refresh() and j.s.gold==sum and j.refresh_cost()==5,"海蓝骰首次刷新免费")
+	for code in j.s.shop.cards:
+		check(Book.base(code) not in old.cards.map(Book.base),"换货不重复上一批牌")
+	check(j.s.shop.relic != old.relic,"换货更新遗物")
+	check(j.edit(0) and j.refresh() and not j.edit(1) and j.s.gold==sum-25,"换货不能重置删牌次数")
+	j.s.gold = 4
+	var before := j.s.duplicate(true)
+	check(not j.refresh() and j.s==before,"余额不足，库存和现金不变")
+	for win in [true,false]:
+		for full in [true,false]:
+			j = _at_node(0,"shop")
+			if full: j.s.relics = ["lotus","fire","ring"]
+			check(j.buy(0),"开战前允许正常交易")
+			var stock: Dictionary = j.s.shop.duplicate(true)
+			before = j.s.duplicate(true)
+			check(j.raid() and not j.raid() and j.s.merchant=="duel" and j.fight.target().id=="ajiu","开战即封店")
+			check(j.restore(j.s) and j.s.shop == stock and j.s.phase=="battle" and not j.buy(1) and not j.refresh(),"单挑读档无法回店")
+			var corrupt := j.s.duplicate(true)
+			corrupt.merchant = "open"
+			check(not j.restore(corrupt),"拒绝重开商店的单挑存档")
+			if win:
+				_win(j)
+				check(j.s.deck==before.deck+[stock.cards[1],stock.cards[2]] and j.s.merchant=="won","只收下未售出商品")
+				check(j.pending_loot()==full,"满槽时等待手动替换")
+				if full:
+					check(j.restore(j.s) and not j.equip(stock.relic) and j.equip(stock.relic,1) and not j.equip(stock.relic,2),"免费选择替换且只领一次")
+				check(stock.relic in j.s.relics and not j.pending_loot(),"胜利获得剩余遗物")
+			else:
+				j.fight.s.hp = 0
+				j.fight.s.phase = "lose"
+				check(j.resolve() and j.s.merchant=="lost" and j.s.hp==1 and not j.pending_loot(),"败北留一命")
+				check(j.s.deck==before.deck and j.s.relics==before.relics and not j.equip(stock.relic,0),"败北不给货")
+			check(j.s.phase=="spoils" and j.restore(j.s) and j.s.gold==before.gold,"单挑没有重复金币")
+			check(j.leave() and not j.leave() and j.restore(j.s),"结算推进一次")
+			for world in [2,4]:
+				j.s.phase = "passage"
+				check(j.sail(world),"换乘")
+				for row in j.s.plan: check("shop" not in row,"后续不出现销售节点")
+				check(j.restore(j.s) and not j.raid() and not j.refresh(),"读档仍然停业")
+	j = _at_node(0,"shop")
+	j.s.gold = 300
+	for i in 3: j.buy(i)
+	j.equip(j.s.shop.relic)
+	check(not j.can_raid() and not j.raid(),"无剩余货物不开放空抢")
+	j.begin("fei",511)
+	check(j.s.merchant=="open","新旅程重置")
+
+
+func _test_loot() -> void:
+	for hero in Book.HEROES:
+		var rates := [0,0,0,0]
+		for n in 200:
+			var j := Journey.new()
+			j.begin(hero,n)
+			j.travel(0)
+			_win(j)
+			var seen := []
+			for code in j.s.offers:
+				var base := Book.base(code)
+				check(base not in seen,"三张奖励不重样")
+				seen.append(base)
+				rates[Book.grade(code)] += 1
+			check(seen[0] in Book.HEROES[hero].pool,"首格一定是角色牌")
+			for tier in ["elite","boss"]:
+				j.s.choice.tier = tier
+				j._draft_cards()
+				check(Book.grade(j.s.offers[0]) >= (3 if tier=="boss" else 2),"精英保紫，首领保金")
+		print("GRADES ",hero," 600 normal cards ",rates)
+		check(rates[0]>rates[1] and rates[1]>rates[2] and rates[2]>rates[3] and rates[3]>0,"四阶均能出现且高阶更稀有")
+	var j := _at_node(0,"camp")
+	j.s.relics = ["gourd"]
+	j.s.hp = 10
+	check(j.leave() and j.s.hp == 38,"春露葫芦提升实际营地回复")
+	j.begin("fei",10)
+	j.s.hp = 35
+	j.s.relics = ["seed","jade"]
+	j.travel(0)
+	_win(j)
+	check(j.s.hp == 48,"长青种按胜利时的血量判断")

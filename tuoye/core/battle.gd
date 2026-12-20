@@ -10,10 +10,12 @@ const WALK := 338.0
 var s: Dictionary
 var events: Array = []
 var rng := RandomNumberGenerator.new()
+var timing := RandomNumberGenerator.new()
 
 
 func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_seed: int) -> void:
 	rng.seed = battle_seed
+	timing.seed = battle_seed ^ 0x52714
 	events.clear()
 	s = {
 		"hero":player.hero, "hp":player.hp, "relics":player.relics.duplicate(),
@@ -22,7 +24,7 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 		"deck":Book.shuffled(player.deck, rng), "hand":[], "discard":[], "gone":[],
 		"armor":0, "lamps":0, "chime":0, "oil":0, "bank":0, "carry":false,
 		"foes":[], "target":0, "spawned":0, "loan_used":false, "total":0,
-		"played":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
+		"played":0, "absorbed":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
 	}
 	for i in enemies.size():
 		s.foes.append(Foes.make(enemies[i], i, act, tier))
@@ -37,12 +39,17 @@ func _next_round() -> void:
 	s.hand.clear()
 	s.elapsed = 0.0
 	s.phase = "plan"
-	s.energy = 3 + int(has("sun")) + s.bank
+	if s.round > 1 and s.energy > 0 and has("crane"): s.bank += 1
+	s.energy = 3 + int(has("sun") and s.round % 2 == 1) + s.bank
+	if s.round == 1 and has("drum"): s.energy += 1
+	s.snared = false
 	s.bank = 0
 	s.acted = 0
 	s.recent = []
 	s.auto = false
 	s.first_attack = true
+	s.recovered = 0
+	s.converted = 0
 	s.parry = 0
 	s.replied = false
 	s.dashes = 0
@@ -59,15 +66,13 @@ func _next_round() -> void:
 	s.carry = false
 	if has("scarab"):
 		_block(6)
+	if has("pin") and s.round % 2 == 0: _block(9)
 	_draw(5 + int(has("ring")))
 	var spawn := _free_slot()
-	var count: int = s.foes.size()
-	for i in count:
+	var times := Foes.schedule(s.foes,timing)
+	for i in s.foes.size():
 		var foe: Dictionary = s.foes[i]
-		var at: float = 1.55 + (1.83 * i / maxf(count - 1, 1))
-		if count == 1:
-			at = 2.18
-		foe.intent = Foes.form(foe, s.pos, s.act, at, spawn)
+		foe.intent = Foes.form(foe, s.pos, s.act, times[i], spawn, timing.randf_range(2.82,3.70))
 		if foe.intent.id == "call":
 			spawn = -1
 	events.append({"kind":"round","value":s.round})
@@ -131,15 +136,16 @@ func _draw(count: int) -> void:
 		s.hand.append(s.deck.pop_back())
 
 
-func _retrieve(attack: bool) -> void:
+func _retrieve(attack: bool) -> bool:
 	if s.hand.size() == HAND_LIMIT:
-		return
+		return false
 	for i in range(s.discard.size() - 1, -1, -1):
 		if Book.read(s.discard[i]).attack == attack:
 			var code: String = s.discard.pop_at(i)
 			s.hand.append(code)
 			events.append({"kind":"return","value":Book.read(code).name})
-			return
+			return true
+	return false
 
 
 func blocked_reason(index: int) -> String:
@@ -182,7 +188,7 @@ func preview(index: int) -> Dictionary:
 			repeated += 1
 	var after: Dictionary = trial.s
 	var foe: Dictionary = trial.foe_at(s.target)
-	return {"reason":"", "damage":after.total - s.total, "energy":after.energy,
+	return {"reason":"", "damage":after.total - s.total, "absorbed":after.absorbed - s.absorbed, "energy":after.energy,
 		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
 		"return":returns, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
 		"lamps":after.lamps, "chime":after.chime, "echoes":repeated}
@@ -215,8 +221,8 @@ func play(index: int) -> bool:
 		if i > 0:
 			events.append({"kind":"repeat","value":card.name})
 		var hits := _resolve(card)
-		if card.attack and hits >= 3 and has("shuttle"):
-			_retrieve(false)
+		if card.attack and hits >= 3 and has("shuttle") and s.recovered < 2 and _retrieve(false):
+			s.recovered += 1
 	if card.id in Book.EXHAUST:
 		s.gone.append(code)
 	else:
@@ -297,8 +303,8 @@ func _resolve(card: Dictionary) -> int:
 		"prism":
 			s.lamps *= 2
 		"brace":
-			_block(13 if up else 9)
-			s.chime += 6 if up else 4
+			_block(11 if up else 7)
+			s.chime += 5 if up else 3
 		"slam":
 			return _attack(s.armor + (11 if up else 8))
 		"chime":
@@ -309,7 +315,7 @@ func _resolve(card: Dictionary) -> int:
 			_block(8 if up else 5)
 			return _attack(11 if up else 8,1,0,true)
 		"parry":
-			_block(15 if up else 10)
+			_block(12 if up else 8)
 			s.parry += 1
 		"toll":
 			s.chime += s.armor * (2 if up else 1)
@@ -345,16 +351,23 @@ func _resolve(card: Dictionary) -> int:
 			if not foe.intent.is_empty() and not foe.intent.done:
 				foe.intent.done = true
 				foe.intent.cancelled = true
-				s.stopped += 1
-				events.append({"kind":"stop","pos":foe.pos})
+				_interrupt(foe)
 			return _attack(24 if up else 14)
 	return 0
+
+
+func _interrupt(foe: Dictionary) -> void:
+	s.stopped += 1
+	if has("horn"): _block(8)
+	events.append({"kind":"stop","pos":foe.pos})
 
 
 func _block(amount: int) -> void:
 	s.armor += amount
 	if has("clapper"):
-		s.chime += amount
+		var converted := mini(amount / 2, 10 - s.converted)
+		s.chime += converted
+		s.converted += converted
 	if amount > 0:
 		events.append({"kind":"block","value":amount,"pos":s.pos})
 
@@ -365,7 +378,9 @@ func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> i
 	for foe in victims:
 		if not active(): break
 		var power: int = damage + s.bonus + (2 if has("fire") else 0)
-		var landed := mini(hits, ceili(float(foe.hp) / power))
+		if all and has("fan"): power += 3
+		if foe.armor > 0 and has("fang"): power += 3
+		var landed := mini(hits, ceili(float(foe.hp + foe.armor) / power))
 		foe.lines += landed * lines
 		_hit(foe,power,landed,"attack")
 		count += landed
@@ -373,18 +388,20 @@ func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> i
 
 
 func _hit(foe: Dictionary, damage: int, hits: int, source: String) -> void:
-	var amount := damage * hits
+	var blocked := mini(damage * hits,foe.armor)
+	foe.armor -= blocked
+	s.absorbed += blocked
+	var amount := damage * hits - blocked
 	foe.hp -= amount
 	s.total += amount
 	s.round_hit += amount
 	s.best = maxi(s.best, s.round_hit)
-	events.append({"kind":"hit","pos":foe.pos,"slot":foe.slot,"value":damage,"hits":hits,"source":source,
+	events.append({"kind":"hit","pos":foe.pos,"slot":foe.slot,"value":damage,"hits":hits,"source":source,"blocked":blocked,
 		"lethal":foe.hp <= 0, "id":foe.id, "boss":foe.boss})
 	if foe.hp > 0:
 		return
 	if not foe.intent.is_empty() and foe.intent.id == "call" and not foe.intent.done:
-		events.append({"kind":"stop","pos":foe.pos})
-		s.stopped += 1
+		_interrupt(foe)
 	s.foes.erase(foe)
 	if foe.boss or s.foes.is_empty():
 		s.foes.clear()
@@ -401,7 +418,7 @@ func dodge(direction: Vector2) -> bool:
 	s.dashes += 1
 	s.evading = s.dashes == 1 or has("leaf") or rng.randf() < 0.8
 	s.dash_left = STEP_TIME
-	s.cooldown = 0.42
+	s.cooldown = 0.28 if has("glass") else 0.42
 	events.append({"kind":"dodge","pos":s.pos,"success":s.evading})
 	if s.dashes == 1 and s.friends.has("fei"):
 		_hit(target(),8,1,"friend")
@@ -411,6 +428,7 @@ func dodge(direction: Vector2) -> bool:
 func tick(delta: float, direction: Vector2) -> void:
 	if s.phase != "live":
 		return
+	var previous_pos: Vector2 = s.pos
 	s.elapsed += delta
 	s.cooldown = maxf(0.0, s.cooldown - delta)
 	s.stun = maxf(0.0, s.stun - delta)
@@ -426,7 +444,7 @@ func tick(delta: float, direction: Vector2) -> void:
 		var victims: Array = s.foes.duplicate() if has("jade_eye") else [target()]
 		for foe in victims:
 			if not active(): return
-			_hit(foe,6 if has("jade_eye") else 4,1,"auto")
+			_hit(foe,(6 if has("jade_eye") else 4) + (4 if has("arrow") else 0),1,"auto")
 	# 反伤和召唤会改变队列。新成员没有本轮意图。
 	for foe in s.foes.duplicate():
 		if not active(): return
@@ -434,7 +452,9 @@ func tick(delta: float, direction: Vector2) -> void:
 		if move.is_empty() or move.done:
 			continue
 		if move.tracking and s.elapsed < move.time - move.lock:
-			move.aim = s.pos
+			# 截击预测直行落点。速度受走速限制，闪避不会把预警圈甩出场地。
+			var velocity: Vector2 = ((s.pos - previous_pos) / Foes.SCALE / maxf(delta,0.0001)).limit_length(WALK)
+			move.aim = Foes.floor_point(s.pos + velocity * Foes.SCALE * move.lead)
 		if s.elapsed >= move.time:
 			_execute(foe)
 			if move.done and move.has("follow") and foe.hp > 0 and active():
@@ -462,6 +482,15 @@ func _execute(foe: Dictionary) -> void:
 			s.spawned += 1
 			events.append({"kind":"summon","pos":chick.pos})
 			return
+		"shell","vault","rally":
+			for other in s.foes:
+				if move.id == "vault" and other != foe: continue
+				var key := "rage" if move.id == "rally" else "armor"
+				var limit := Foes.MAX_RAGE if key == "rage" else Foes.MAX_ARMOR
+				var added := mini(move.damage,limit-other[key])
+				other[key] += added
+				events.append({"kind":key,"pos":other.pos,"value":added})
+			return
 		"heal":
 			for other in s.foes:
 				var healed := mini(other.max_hp - other.hp, move.damage)
@@ -472,6 +501,9 @@ func _execute(foe: Dictionary) -> void:
 	if not inside or (move.id != "hook" and s.dash_left > 0 and s.evading):
 		s.avoided += 1
 		events.append({"kind":"miss","pos":s.pos})
+		if has("trap") and not s.snared:
+			s.snared = true
+			_hit(foe,7,1,"counter")
 		return
 	if move.id == "hook":
 		s.dash_left = 0.0

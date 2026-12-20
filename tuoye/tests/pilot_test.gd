@@ -5,7 +5,7 @@ const Book := preload("res://core/catalog.gd")
 const Battle := preload("res://core/battle.gd")
 const Foes := preload("res://core/foes.gd")
 const PICKS := ["speed","step","tangle","needle","stitch","light","spark","moth","anvil","quake","brace","still"]
-const PRIORITY := ["shuttle","mirror","clapper","sun","lotus","fire","ring","scarab","jade_eye","jade","thorn","leaf"]
+const PRIORITY := ["shuttle","mirror","clapper","sun","lotus","fire","ring","scarab","jade_eye","jade","thorn","leaf","trap","pin","fan","crane","arrow","seed","horn","fang","glass","drum","gourd","dice"]
 var failures := 0
 var routes := 0
 var period := 12
@@ -49,12 +49,7 @@ func _play(j: Journey, variant: int) -> void:
 		var s := j.s
 		match s.phase:
 			"map":
-				var option := 0
-				if s.step == 1: option = int((variant + s.act) % 3 != 0)
-				if s.step == 2 and j.choices().size() > 1: option = 1
-				if s.step == 4: option = int(s.hp < s.max_hp * 0.52)
-				if s.step == 5: option = int(s.hp > 32)
-				j.travel(option)
+				j.travel(route_option(j,variant))
 			"battle":
 				_fight(j.fight)
 				if j.fight.active():
@@ -99,6 +94,18 @@ func _play(j: Journey, variant: int) -> void:
 				routes += 1
 				return
 	failures += 1
+
+
+static func route_option(j: Journey, variant: int) -> int:
+	var s := j.s
+	if j.choice_index("nest") >= 0:
+		var shop := j.choice_index("shop")
+		return shop if shop >= 0 and (variant+s.act)%3 != 0 else j.choice_index("nest")
+	if j.choice_index("camp") >= 0: return j.choice_index("camp" if s.hp < s.max_hp*0.52 else "shrine")
+	if j.choice_index("risk") >= 0: return j.choice_index("risk" if s.hp > 32 else "gate")
+	for id in ["forge","cross","start","boss"]:
+		if j.choice_index(id) >= 0: return j.choice_index(id)
+	return -1
 
 
 static func best_card(b: Battle) -> int:
@@ -146,7 +153,7 @@ static func avoid(b: Battle) -> Vector2:
 		var score := 0.0
 		for foe in b.s.foes:
 			var move: Dictionary = foe.intent
-			if move.is_empty() or move.done or move.id in ["call","heal"]: continue
+			if move.is_empty() or move.done or move.id in Foes.SUPPORT: continue
 			var left: float = move.time - b.s.elapsed
 			var pos := Foes.floor_point(b.s.pos + d.normalized() * Foes.SCALE * Battle.WALK * minf(0.8,left))
 			if Foes.contains(move,pos): score += move.damage / (left + 0.2)
