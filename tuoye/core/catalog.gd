@@ -1,0 +1,119 @@
+extends RefCounted
+## 牌库只存短 ID。强化牌以 + 结尾，同名牌也各自占一个位置。
+
+const HEROES := {
+	"fei": {
+		"name": "绯", "title": "引线人", "hp": 72, "color": "f45645", "weapon": "赤梭针",
+		"voice": "别眨眼。线头在我手上。",
+		"rule": "穿针缠线，收线引爆。拆线还能回能、拿回攻击牌。",
+		"style": "连击   /   爆发", "gift": "飞针", "effect": "每轮首次闪避成功，对目标造成 8 伤害。",
+		"starter": ["needle","needle","cut","unwind","sweep","sew","guard","guard","step","read"],
+		"pool": ["needle","cut","unwind","sweep","sew","seam","stitch","ribbon","tangle","bobbin"],
+		"signature": "shuttle",
+	},
+	"qing": {
+		"name": "青檀", "title": "引灯师", "hp": 66, "color": "37d9c8", "weapon": "梦蝶灯",
+		"voice": "长夜里，每只飞蛾都认得路。",
+		"rule": "点灯让流萤多次命中。灯会留在场上，直到你让它们一起爆开。",
+		"style": "蓄灯   /   回响", "gift": "借灯", "effect": "每战首张 1 费攻击牌免费再打一次。",
+		"starter": ["light","light","spark","spark","burst","swarm","guard","veil","step","read"],
+		"pool": ["light","spark","burst","swarm","veil","echo","wick","night","moth","prism"],
+		"signature": "mirror",
+	},
+	"duo": {
+		"name": "老铎", "title": "铸钟匠", "hp": 84, "color": "ffb23c", "weapon": "破晓锤",
+		"voice": "这钟，我来敲个响的。",
+		"rule": "每挡住 1 点伤害就存 1 点钟鸣。用盾击主动进攻，或敲钟反击。",
+		"style": "格挡   /   反震", "gift": "铸甲", "effect": "每轮首次完全挡下攻击，向攻击者反弹等量伤害。",
+		"starter": ["brace","brace","slam","slam","chime","clang","guard","parry","step","read"],
+		"pool": ["brace","slam","chime","clang","parry","toll","forge","quake","anvil","temper"],
+		"signature": "clapper",
+	},
+}
+
+const COMMON := ["guard","step","read","speed","flurry","focus","wave","still","bracelet"]
+# 名称、类型、基础费用、强化费用、基础效果、强化效果、插画编号。
+const CARDS := {
+	"needle": ["穿针","攻",1,1,"4 伤害 × 3\n每击缠 1 根线","4 伤害 × 3\n每击缠 2 根线",0],
+	"cut": ["收线","攻",2,2,"引爆全部线\n每根 10 伤害","引爆全部线\n每根 15 伤害",1],
+	"unwind": ["拆线","技",0,0,"拆 3 线，回 1 能\n取回上张攻击牌","拆 2 线，回 1 能\n取回上张攻击牌",2],
+	"sweep": ["横剪","攻",1,1,"全体 7 伤害\n各缠 1 根线","全体 10 伤害\n各缠 2 根线",3],
+	"sew": ["缝影","攻",1,1,"9 伤害，缠 2 线\n有线时抽 1 张","13 伤害，缠 3 线\n有线时抽 1 张",4],
+	"seam": ["绣骨","技",1,1,"每根线得 2 护甲\n再缠 2 线","每根线得 3 护甲\n再缠 3 线",5],
+	"stitch": ["回针","攻",0,0,"5 伤害，缠 1 线","8 伤害，缠 2 线",6],
+	"ribbon": ["叠红","技",1,0,"目标缠线翻倍\n本场移除","目标缠线翻倍\n本场移除",7],
+	"tangle": ["百结","攻",2,2,"全体 3 伤害 × 3\n每击缠 1 线","全体 5 伤害 × 3\n每击缠 2 线",8],
+	"bobbin": ["飞梭","技",1,1,"本轮每出一张牌\n先给目标缠 2 线","本轮每出一张牌\n先给目标缠 3 线",9],
+	"light": ["点灯","技",1,1,"点 2 盏灯\n抽 1 张","点 3 盏灯\n抽 1 张",10],
+	"spark": ["流萤","攻",1,1,"4 伤害\n每盏灯追加 1 击","6 伤害\n每盏灯追加 1 击",11],
+	"burst": ["万灯落","攻",2,2,"熄灭全部灯\n每盏 13 全体伤害","熄灭全部灯\n每盏 18 全体伤害",12],
+	"swarm": ["蝶群","攻",1,1,"全体 7 伤害\n点 1 盏灯","全体 10 伤害\n点 2 盏灯",13],
+	"veil": ["灯罩","技",1,1,"得 6 护甲\n每盏灯多 2 点","得 9 护甲\n每盏灯多 3 点",14],
+	"echo": ["回光","技",1,0,"本轮下张攻击牌\n免费再打一次","本轮下张攻击牌\n免费再打一次",15],
+	"wick": ["借火","技",0,0,"熄 1 盏灯\n回 1 能，抽 1 张","熄 1 盏灯\n回 1 能，抽 2 张",16],
+	"night": ["长明","技",2,1,"每轮开始点 2 灯\n本场移除","每轮开始点 2 灯\n本场移除",17],
+	"moth": ["逐光","攻",0,0,"6 伤害\n点 1 盏灯","10 伤害\n点 1 盏灯",18],
+	"prism": ["琉璃镜","技",1,0,"现有灯数翻倍\n本场移除","现有灯数翻倍\n本场移除",19],
+	"brace": ["架锤","技",1,1,"得 9 护甲\n存 4 钟鸣","得 13 护甲\n存 6 钟鸣",20],
+	"slam": ["盾击","攻",1,1,"8 伤害\n加上当前护甲值","11 伤害\n加上当前护甲值",21],
+	"chime": ["震钟","攻",1,1,"10 伤害，耗尽钟鸣\n每点再加 2 伤害","14 伤害，耗尽钟鸣\n每点再加 3 伤害",22],
+	"clang": ["撞铃","攻",1,1,"全体 8 伤害\n得 5 护甲","全体 11 伤害\n得 8 护甲",23],
+	"parry": ["还手","技",1,1,"得 10 护甲\n本轮反弹所挡伤害","得 15 护甲\n本轮反弹所挡伤害",24],
+	"toll": ["共鸣","技",0,0,"存入等量护甲的钟鸣\n本场移除","护甲转存双倍钟鸣\n本场移除",25],
+	"forge": ["留火","技",1,0,"本轮剩余护甲\n保留到下一轮","本轮剩余护甲\n保留到下一轮",26],
+	"quake": ["地动","攻",2,2,"全体 12 伤害\n加上当前钟鸣值","全体 18 伤害\n加上当前钟鸣值",27],
+	"anvil": ["砧火","攻",0,0,"6 伤害\n存 3 钟鸣","9 伤害\n存 5 钟鸣",28],
+	"temper": ["淬火","技",1,1,"护甲翻倍\n本场移除","护甲翻倍，抽 1 张\n本场移除",29],
+	"guard": ["护身","技",1,1,"得 10 护甲","得 15 护甲",30],
+	"step": ["侧身","技",0,0,"得 4 护甲\n抽 1 张","得 7 护甲\n抽 1 张",31],
+	"read": ["看破","技",1,0,"抽 2 张","抽 2 张",32],
+	"speed": ["抢拍","技",0,0,"回 1 能，抽 1 张\n本场移除","回 2 能，抽 1 张\n本场移除",33],
+	"flurry": ["追锋","攻",1,1,"5 伤害 × 3","6 伤害 × 4",34],
+	"focus": ["聚锋","技",1,1,"本轮每击伤害 +3","本轮每击伤害 +5",35],
+	"wave": ["风切","攻",1,1,"全体 10 伤害","全体 15 伤害",36],
+	"still": ["定神","技",0,0,"下一轮多 1 能","下一轮多 2 能",37],
+	"bracelet": ["断招","攻",2,2,"14 伤害\n取消目标本轮行动","24 伤害\n取消目标本轮行动",38],
+}
+
+const RELICS := {
+	"shuttle": ["燕尾梭","一张攻击牌命中至少 3 次，取回最近打出的技能牌。"],
+	"mirror": ["引魂镜","每轮打出的第一张攻击牌免费再打一次。"],
+	"clapper": ["金钟舌","每次获得护甲，同时存入等量钟鸣。"],
+	"jade": ["长生扣","每次战斗胜利，恢复 5 点生命。"],
+	"fire": ["燎原芯","每次出牌的每一击伤害 +2。"],
+	"ring": ["小满环","每轮多抽 1 张牌。"],
+	"sun": ["旭日珀","每轮开始多 1 点能量。"],
+	"leaf": ["回风叶","第二次闪避成功率提升至 100%，仍会被紫色招式打断。"],
+	"scarab": ["甲虫扣","每轮开始获得 6 护甲。"],
+	"thorn": ["荆棘铠","每次挡住伤害，向攻击者反弹所挡伤害。"],
+	"jade_eye": ["鸦眼","普攻改为同时命中所有敌人，各造成 6 伤害。"],
+	"lotus": ["并蒂莲","每轮第 3 张牌打出后，回 1 能并抽 1 张。"],
+}
+const UNIVERSAL := ["jade","fire","ring","sun","leaf","scarab","thorn","jade_eye","lotus"]
+const EXHAUST := ["ribbon","night","prism","toll","temper","speed"]
+
+
+static func base(code: String) -> String:
+	return code.trim_suffix("+")
+
+
+static func read(code: String) -> Dictionary:
+	var key := base(code)
+	var card: Array = CARDS[key]
+	var up := code.ends_with("+")
+	return {"id":key, "up":up, "name":card[0] + ("+" if up else ""), "attack":card[1]=="攻",
+		"cost":card[3 if up else 2], "text":card[5 if up else 4], "art":card[6]}
+
+
+static func pool(hero: String) -> Array:
+	return HEROES[hero].pool + COMMON
+
+
+static func shuffled(items: Array, rng: RandomNumberGenerator) -> Array:
+	var out := items.duplicate()
+	for i in range(out.size() - 1, 0, -1):
+		var other := rng.randi_range(0, i)
+		var tmp = out[i]
+		out[i] = out[other]
+		out[other] = tmp
+	return out

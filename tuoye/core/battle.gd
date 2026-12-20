@@ -1,0 +1,476 @@
+extends RefCounted
+## 动态回合。暂停只冻结敌方时钟和位移，手牌、能量和本轮的触发记录保持不变。
+const Book := preload("res://core/catalog.gd")
+const Foes := preload("res://core/foes.gd")
+const HAND_LIMIT := 9
+const ROUND_TIME := 4.0
+const STEP_TIME := 0.22
+const WALK := 338.0
+
+var s: Dictionary
+var events: Array = []
+var rng := RandomNumberGenerator.new()
+
+
+func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_seed: int) -> void:
+	rng.seed = battle_seed
+	events.clear()
+	s = {
+		"hero":player.hero, "hp":player.hp, "relics":player.relics.duplicate(),
+		"friends":player.friends.duplicate(), "act":act, "tier":tier, "round":0,
+		"phase":"plan", "elapsed":0.0, "pos":Vector2(415, 489), "dir":Vector2.UP,
+		"deck":Book.shuffled(player.deck, rng), "hand":[], "discard":[], "gone":[],
+		"armor":0, "lamps":0, "chime":0, "oil":0, "bank":0, "carry":false,
+		"foes":[], "target":0, "spawned":0, "loan_used":false, "total":0,
+		"played":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
+	}
+	for i in enemies.size():
+		s.foes.append(Foes.make(enemies[i], i, act, tier))
+	_next_round()
+
+
+func _next_round() -> void:
+	s.best = maxi(s.best, s.round_hit)
+	s.round_hit = 0
+	s.round += 1
+	s.discard.append_array(s.hand)
+	s.hand.clear()
+	s.elapsed = 0.0
+	s.phase = "plan"
+	s.energy = 3 + int(has("sun")) + s.bank
+	s.bank = 0
+	s.acted = 0
+	s.auto = false
+	s.first_attack = true
+	s.parry = 0
+	s.replied = false
+	s.dashes = 0
+	s.dash_left = 0.0
+	s.cooldown = 0.0
+	s.evading = false
+	s.stun = 0.0
+	s.echo = 0
+	s.bonus = 0
+	s.bobbin = 0
+	s.lamps += s.oil
+	if not s.carry:
+		s.armor = 0
+	s.carry = false
+	if has("scarab"):
+		_block(6)
+	_draw(5 + int(has("ring")))
+	var spawn := _free_slot()
+	var count: int = s.foes.size()
+	for i in count:
+		var foe: Dictionary = s.foes[i]
+		var at: float = 1.55 + (1.83 * i / maxf(count - 1, 1))
+		if count == 1:
+			at = 2.18
+		foe.intent = Foes.form(foe, s.pos, s.act, at, spawn)
+		if foe.intent.id == "call":
+			spawn = -1
+	events.append({"kind":"round","value":s.round})
+
+
+func _free_slot() -> int:
+	var bounds: Array = Foes.LIMITS[s.tier]
+	if s.foes.size() >= bounds[0] or s.spawned >= bounds[1]:
+		return -1
+	for i in bounds[0]:
+		if foe_at(i).is_empty():
+			return i
+	return -1
+
+
+func has(id: String) -> bool:
+	return s.relics.has(id)
+
+
+func active() -> bool:
+	return s.phase == "plan" or s.phase == "live"
+
+
+func foe_at(slot: int) -> Dictionary:
+	for foe in s.foes:
+		if foe.slot == slot:
+			return foe
+	return {}
+
+
+func target() -> Dictionary:
+	return foe_at(s.target)
+
+
+func select(slot: int) -> void:
+	if not foe_at(slot).is_empty():
+		s.target = slot
+
+
+func cycle() -> void:
+	if not s.foes.is_empty():
+		var i: int = s.foes.find(target())
+		select(s.foes[(i + 1) % s.foes.size()].slot)
+
+
+func toggle() -> void:
+	if active():
+		s.phase = "live" if s.phase == "plan" else "plan"
+
+
+func _draw(count: int) -> void:
+	for i in count:
+		if s.hand.size() >= HAND_LIMIT:
+			return
+		if s.deck.is_empty():
+			s.deck = Book.shuffled(s.discard, rng)
+			s.discard.clear()
+		if s.deck.is_empty():
+			return
+		s.hand.append(s.deck.pop_back())
+
+
+func _retrieve(attack: bool) -> void:
+	if s.hand.size() == HAND_LIMIT:
+		return
+	for i in range(s.discard.size() - 1, -1, -1):
+		if Book.read(s.discard[i]).attack == attack:
+			var code: String = s.discard.pop_at(i)
+			s.hand.append(code)
+			events.append({"kind":"return","value":Book.read(code).name})
+			return
+
+
+func blocked_reason(index: int) -> String:
+	if not active() or index < 0 or index >= s.hand.size():
+		return "没有这张牌"
+	var card := Book.read(s.hand[index])
+	if s.energy < card.cost:
+		return "还差 %d 能量" % (card.cost - s.energy)
+	var foe := target()
+	if foe.is_empty():
+		return "请选择目标"
+	match card.id:
+		"cut","ribbon":
+			if foe.lines == 0: return "先给目标缠线"
+		"unwind":
+			var need := 2 if card.up else 3
+			if foe.lines < need: return "需要 %d 根线" % need
+		"burst","wick","prism":
+			if s.lamps == 0: return "需要先点灯"
+		"toll","temper":
+			if s.armor == 0: return "需要先获得护甲"
+	return ""
+
+
+## 在完全独立的状态和同一个随机序列上试出一张牌，不推进实战的随机流。
+func preview(index: int) -> Dictionary:
+	var reason := blocked_reason(index)
+	if not reason.is_empty():
+		return {"reason":reason}
+	var trial = get_script().new()
+	trial.s = s.duplicate(true)
+	trial.rng.state = rng.state
+	trial.play(index)
+	var returns := ""
+	var repeated := 0
+	for event in trial.events:
+		if event.kind == "return":
+			returns = event.value
+		if event.kind == "repeat":
+			repeated += 1
+	var after: Dictionary = trial.s
+	var foe: Dictionary = trial.foe_at(s.target)
+	return {"reason":"", "damage":after.total - s.total, "energy":after.energy,
+		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
+		"return":returns, "lines":foe.get("lines", 0), "dead":foe.is_empty(),
+		"lamps":after.lamps, "chime":after.chime, "echoes":repeated}
+
+
+func play(index: int) -> bool:
+	if not blocked_reason(index).is_empty():
+		return false
+	var code: String = s.hand.pop_at(index)
+	var card := Book.read(code)
+	var prev: int = s.total
+	s.energy -= card.cost
+	s.acted += 1
+	s.played += 1
+	target().lines += s.bobbin
+	var repeats := 0
+	if card.attack:
+		repeats = s.echo + int(s.first_attack and has("mirror"))
+		s.first_attack = false
+		s.echo = 0
+		if card.cost == 1 and not s.loan_used and s.friends.has("qing"):
+			s.loan_used = true
+			repeats += 1
+	events.append({"kind":"card","id":card.id,"name":card.name,"attack":card.attack})
+	for i in repeats + 1:
+		if not active():
+			break
+		if i > 0:
+			events.append({"kind":"repeat","value":card.name})
+		var hits := _resolve(card)
+		if card.attack and hits >= 3 and has("shuttle"):
+			_retrieve(false)
+	if card.id in Book.EXHAUST:
+		s.gone.append(code)
+	else:
+		s.discard.append(code)
+	if s.acted == 3 and has("lotus"):
+		s.energy += 1
+		_draw(1)
+	events.append({"kind":"end_card","name":card.name,"value":s.total - prev})
+	return true
+
+
+func _resolve(card: Dictionary) -> int:
+	var up: bool = card.up
+	var foe := target()
+	var lines: int = foe.lines
+	match card.id:
+		"needle":
+			return _attack(4,3,2 if up else 1)
+		"cut":
+			foe.lines = 0
+			if lines > 0: return _attack(lines * (15 if up else 10))
+		"unwind":
+			foe.lines -= 2 if up else 3
+			s.energy += 1
+			_retrieve(true)
+		"sweep":
+			return _attack(10 if up else 7,1,2 if up else 1,true)
+		"sew":
+			if lines > 0: _draw(1)
+			return _attack(13 if up else 9,1,3 if up else 2)
+		"seam":
+			_block(lines * (3 if up else 2))
+			foe.lines += 3 if up else 2
+		"stitch":
+			return _attack(8 if up else 5,1,2 if up else 1)
+		"ribbon":
+			foe.lines *= 2
+		"tangle":
+			return _attack(5 if up else 3,3,2 if up else 1,true)
+		"bobbin":
+			s.bobbin += 3 if up else 2
+		"light":
+			s.lamps += 3 if up else 2
+			_draw(1)
+		"spark":
+			return _attack(6 if up else 4,1 + s.lamps)
+		"burst":
+			var lamps: int = s.lamps
+			s.lamps = 0
+			if lamps > 0: return _attack(lamps * (18 if up else 13),1,0,true)
+		"swarm":
+			s.lamps += 2 if up else 1
+			return _attack(10 if up else 7,1,0,true)
+		"veil":
+			_block(9 + s.lamps * 3 if up else 6 + s.lamps * 2)
+		"echo":
+			s.echo += 1
+		"wick":
+			s.lamps -= 1
+			s.energy += 1
+			_draw(2 if up else 1)
+		"night":
+			s.oil += 2
+		"moth":
+			s.lamps += 1
+			return _attack(10 if up else 6)
+		"prism":
+			s.lamps *= 2
+		"brace":
+			_block(13 if up else 9)
+			s.chime += 6 if up else 4
+		"slam":
+			return _attack(s.armor + (11 if up else 8))
+		"chime":
+			var power: int = s.chime
+			s.chime = 0
+			return _attack(14 + power * 3 if up else 10 + power * 2)
+		"clang":
+			_block(8 if up else 5)
+			return _attack(11 if up else 8,1,0,true)
+		"parry":
+			_block(15 if up else 10)
+			s.parry += 1
+		"toll":
+			s.chime += s.armor * (2 if up else 1)
+		"forge":
+			s.carry = true
+		"quake":
+			return _attack(s.chime + (18 if up else 12),1,0,true)
+		"anvil":
+			s.chime += 5 if up else 3
+			return _attack(9 if up else 6)
+		"temper":
+			_block(s.armor)
+			if up: _draw(1)
+		"guard":
+			_block(15 if up else 10)
+		"step":
+			_block(7 if up else 4)
+			_draw(1)
+		"read":
+			_draw(2)
+		"speed":
+			s.energy += 2 if up else 1
+			_draw(1)
+		"flurry":
+			return _attack(6 if up else 5,4 if up else 3)
+		"focus":
+			s.bonus += 5 if up else 3
+		"wave":
+			return _attack(15 if up else 10,1,0,true)
+		"still":
+			s.bank += 2 if up else 1
+		"bracelet":
+			if not foe.intent.is_empty() and not foe.intent.done:
+				foe.intent.done = true
+				foe.intent.cancelled = true
+				s.stopped += 1
+				events.append({"kind":"stop","pos":foe.pos})
+			return _attack(24 if up else 14)
+	return 0
+
+
+func _block(amount: int) -> void:
+	s.armor += amount
+	if has("clapper"):
+		s.chime += amount
+	if amount > 0:
+		events.append({"kind":"block","value":amount,"pos":s.pos})
+
+
+func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> int:
+	var victims: Array = s.foes.duplicate() if all else [target()]
+	var count := 0
+	for foe in victims:
+		if not active(): break
+		var power: int = damage + s.bonus + (2 if has("fire") else 0)
+		var landed := mini(hits, ceili(float(foe.hp) / power))
+		foe.lines += landed * lines
+		_hit(foe,power,landed,"attack")
+		count += landed
+	return count
+
+
+func _hit(foe: Dictionary, damage: int, hits: int, source: String) -> void:
+	var amount := damage * hits
+	foe.hp -= amount
+	s.total += amount
+	s.round_hit += amount
+	s.best = maxi(s.best, s.round_hit)
+	events.append({"kind":"hit","pos":foe.pos,"slot":foe.slot,"value":damage,"hits":hits,"source":source,
+		"lethal":foe.hp <= 0, "id":foe.id, "boss":foe.boss})
+	if foe.hp > 0:
+		return
+	if not foe.intent.is_empty() and foe.intent.id == "call" and not foe.intent.done:
+		events.append({"kind":"stop","pos":foe.pos})
+		s.stopped += 1
+	s.foes.erase(foe)
+	if foe.boss or s.foes.is_empty():
+		s.foes.clear()
+		s.phase = "win"
+	elif s.target == foe.slot:
+		select(s.foes[0].slot)
+
+
+func dodge(direction: Vector2) -> bool:
+	if s.phase != "live" or s.dashes >= 2 or s.cooldown > 0.0 or s.stun > 0.0:
+		return false
+	if not direction.is_zero_approx():
+		s.dir = direction.normalized()
+	s.dashes += 1
+	s.evading = s.dashes == 1 or has("leaf") or rng.randf() < 0.8
+	s.dash_left = STEP_TIME
+	s.cooldown = 0.42
+	events.append({"kind":"dodge","pos":s.pos,"success":s.evading})
+	if s.dashes == 1 and s.friends.has("fei"):
+		_hit(target(),8,1,"friend")
+	return true
+
+
+func tick(delta: float, direction: Vector2) -> void:
+	if s.phase != "live":
+		return
+	s.elapsed += delta
+	s.cooldown = maxf(0.0, s.cooldown - delta)
+	s.stun = maxf(0.0, s.stun - delta)
+	if s.dash_left > 0:
+		var speed := (191.0 if s.evading else 95.5) / STEP_TIME
+		s.pos = Foes.floor_point(s.pos + s.dir * Foes.SCALE * speed * minf(s.dash_left,delta))
+		s.dash_left = maxf(s.dash_left - delta, 0.0)
+	elif s.stun <= 0.0 and not direction.is_zero_approx():
+		s.dir = direction.normalized()
+		s.pos = Foes.floor_point(s.pos + s.dir * Foes.SCALE * WALK * delta)
+	if not s.auto and s.elapsed >= 0.25:
+		s.auto = true
+		var victims: Array = s.foes.duplicate() if has("jade_eye") else [target()]
+		for foe in victims:
+			if not active(): return
+			_hit(foe,6 if has("jade_eye") else 4,1,"auto")
+	# 反伤和召唤会改变队列。新成员没有本轮意图。
+	for foe in s.foes.duplicate():
+		if not active(): return
+		var move: Dictionary = foe.intent
+		if move.is_empty() or move.done:
+			continue
+		if move.tracking and s.elapsed < move.time - 0.72:
+			move.aim = s.pos
+		if s.elapsed >= move.time:
+			_execute(foe)
+	if s.phase == "live" and s.elapsed >= ROUND_TIME - 0.00001:
+		_next_round()
+
+
+func _execute(foe: Dictionary) -> void:
+	var move: Dictionary = foe.intent
+	var inside := Foes.contains(move, s.pos)
+	events.append({"kind":"action","pos":foe.pos,"zone":Foes.zone(move),"id":move.id,"slot":foe.slot})
+	move.hits -= 1
+	move.done = move.hits <= 0
+	if not move.done:
+		move.time += 0.21
+	match move.id:
+		"call":
+			if _free_slot() < 0 or not foe_at(move.spawn).is_empty():
+				return
+			var chick := Foes.make("chick",move.spawn,s.act,s.tier)
+			s.foes.append(chick)
+			s.spawned += 1
+			events.append({"kind":"summon","pos":chick.pos})
+			return
+		"heal":
+			for other in s.foes:
+				var healed := mini(other.max_hp - other.hp, move.damage)
+				other.hp += healed
+				if healed > 0:
+					events.append({"kind":"heal","pos":other.pos,"value":healed})
+			return
+	if not inside or (move.id != "hook" and s.dash_left > 0 and s.evading):
+		s.avoided += 1
+		events.append({"kind":"miss","pos":s.pos})
+		return
+	if move.id == "hook":
+		s.dash_left = 0.0
+		s.stun = 0.29
+		events.append({"kind":"hook","pos":s.pos})
+	var shielded := mini(s.armor, move.damage)
+	var lost: int = move.damage - shielded
+	s.armor -= shielded
+	s.hp = maxi(0, s.hp - lost)
+	if s.hero == "duo":
+		s.chime += shielded
+	events.append({"kind":"hurt","pos":s.pos,"value":lost,"blocked":shielded})
+	if s.hp <= 0:
+		s.phase = "lose"
+		return
+	var replies: int = s.parry + int(has("thorn"))
+	if lost == 0 and s.friends.has("duo") and not s.replied:
+		s.replied = true
+		replies += 1
+	if replies > 0 and shielded > 0:
+		_hit(foe,shielded * replies,1,"counter")
