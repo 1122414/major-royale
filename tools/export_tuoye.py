@@ -83,18 +83,19 @@ def web() -> None:
 
 
 def split_resources(target: Path) -> None:
-    """分片用于本机浏览器入口，原始包保留给标准托管环境。"""
+    """让浏览器逐片复用压缩资源，同时保留原始包供标准托管回退。"""
     names = {}
-    chunk_size = 12 * 1024 * 1024
+    chunk_size = 4 * 1024 * 1024
     for name in ["index.wasm", "index.pck"]:
         data = (target / name).read_bytes()
         compressed = gzip.compress(data, compresslevel=6, mtime=0)
-        names[name] = []
+        parts = []
         for start in range(0, len(compressed), chunk_size):
             part = name + "." + str(start // chunk_size) + ".bin"
             (target / part).write_bytes(compressed[start:start+chunk_size])
-            names[name].append(part)
-        combined = b"".join((target / item).read_bytes() for item in names[name])
+            parts.append(part)
+        names[name] = {"parts": parts, "size": len(compressed)}
+        combined = b"".join((target / item).read_bytes() for item in parts)
         if gzip.decompress(combined) != data:
             raise SystemExit("分片还原失败 " + name)
     page = target / "index.html"

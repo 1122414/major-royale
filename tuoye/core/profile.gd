@@ -9,7 +9,8 @@ var web_storage: Variant = null
 
 func read() -> void:
 	if OS.has_feature("web"):
-		web_storage = JavaScriptBridge.get_interface("tuoyeProgress")
+		# 普通网站没有宿主存档接口，读取可选属性后沿用浏览器的 user://。
+		web_storage = JavaScriptBridge.get_interface("window").tuoyeProgress
 	if web_storage != null:
 		for value in [web_storage.current,web_storage.previous]:
 			if value is String and value.length()>0 and value.length()<524288:

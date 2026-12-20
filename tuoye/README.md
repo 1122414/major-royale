@@ -62,7 +62,15 @@ python3 tools/export_tuoye.py web
 
 - `battle_test.gd` 核对牌库、预览、回收、闪避与召唤。`journey_test.gd` 隔离验证 48 条路线的奖励和存档。它直接触发战斗结束，不作为通关能力的证据。
 - `pilot_test.gd` 通过战斗规则模拟三个角色、八个种子和三种走位策略。`playthrough_test.gd` 以鼠标和键盘在真实界面走完三幕，只加速时间。`interface_test.gd` 另行设置边界战况，检查按钮、目标、状态、回收、续档和画面覆盖。检查记录位于 `build/tuoye/checks`。
-- 桌面游戏可直接导出。Web 在临时副本里导入，若本机已有 `pyftsubset`，只裁取网页所需字形。网页须通过 HTTP 打开，载入页会重组压缩分片。不要直接双击 HTML。
+- 桌面游戏可直接导出。Web 在临时副本里导入，若本机已有 `pyftsubset`，只裁取网页所需字形。通过 HTTP 或 HTTPS 打开网页，直接双击 HTML 无法正常载入。
 - 旧版入口、角色数据和战斗存档保持独立。复用仓库里的霞鹜文楷、Godot 与命令行流程，战斗、旅程及界面分别放在本目录的 `core` 和 `ui`。引擎、字体和素材说明见 [NOTICE](NOTICE.txt) 和 [OFL](fonts/OFL.txt)。
 
 参考 [Godot 开源示例](https://github.com/godotengine/godot-demo-projects) 的独立工程组织方式。战斗按 [固定物理步长](https://docs.godotengine.org/en/4.4/tutorials/scripting/idle_and_physics_processing.html) 结算，镜头和 [画布绘制](https://docs.godotengine.org/en/4.4/tutorials/2d/custom_drawing_in_2d.html) 仅读取演出事件。网页选用 [单线程导出](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html)，避免依赖跨域隔离的额外响应头。
+
+## 在已有网站托管
+
+导出后将 `build/tuoye/web/` 作为独立静态目录，通过以斜杠结尾的 HTTPS 路径访问。首页、脚本、图片和分片应来自同一次导出。发布新版本前先校验完整性，再整体切换目录。引擎和字体许可已打入游戏包。
+
+载入页会按顺序重组不超过 4 MiB 的压缩分片。让服务器原样返回 `.bin`，保留 `ETag` 或 `Last-Modified` 供刷新时校验。保留 `index.wasm` 和 `index.pck` 供缺少流式解压能力的浏览器直接加载，前者使用 `application/wasm`。存档留在浏览器中，切换设备或站点地址后可能看不到原进度。
+
+发布后用同一浏览器完成进入首战、出牌、刷新、继续旅程，并检查控制台及二次加载的实际传输量。见[网页存档与缓存验收](../docs/experience/patterns/godot-web-hosting.md)。
