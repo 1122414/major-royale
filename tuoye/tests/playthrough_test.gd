@@ -82,9 +82,18 @@ func _run() -> void:
 			"clear","lost": break
 			_: check(false,"未覆盖的阶段 "+s.phase)
 	var end := g.run.s
-	check(end.phase == "clear" and end.kills>=15 and end.step==15 and end.past.size()==2 and boss_damage.size()==3,"自然三幕通关")
+	check(end.phase == "clear" and end.kills==15 and end.step==15 and end.past.size()==2 and boss_damage.size()==3,"自然三幕通关")
 	if end.phase=="clear":
 		await snap("actual_ending")
+		await press("recap")
+		var record := g.viewed
+		check(record.result=="clear" and record.played==end.played and record.deck==end.deck and record.level==0 and record.kills==end.kills,"真实通关战绩与结算一致")
+		check(record.legs.size()==3 and record.legs.all(func(leg): return leg.places.size()==16),"真实通关 48 个地点")
+		await snap("actual_record")
+		await press("memory")
+		await snap("actual_memory")
+		await press("back")
+		await press("back")
 		await press("home")
 		check(g.profile.data.wins==["fei"] and g.profile.data.run.is_empty(),"通关后解锁异构并清理途中档")
 		await press("alt")

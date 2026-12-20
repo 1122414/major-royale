@@ -22,6 +22,10 @@ var lead := 0
 var first := 0
 var alt := false
 var choice := 0
+var selected_level := 0
+var viewed: Dictionary = {}
+var autosave := 0.0
+var foreground := true
 var page := 0
 var edit_at := -1
 var clock := 0.0
@@ -71,10 +75,14 @@ func _smoke() -> void:
 func _notification(what: int) -> void:
 	if not is_node_ready(): return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		foreground = false
 		held.clear()
 		repeating = false
+		if not isolated and not in_menu: _store()
 		if not isolated and is_fighting() and run.fight.s.phase == "live":
 			run.fight.toggle()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		foreground = true
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		shutdown()
 
@@ -110,7 +118,10 @@ func _process(dt: float) -> void:
 	arrive = maxf(0,arrive-dt*4.5)
 	message_left = maxf(0,message_left-dt)
 	if not in_menu and panels.is_empty() and run.s.phase not in ["clear","lost"]:
-		run.s.time += minf(dt,0.25)
+		if foreground or isolated:
+			run.s.time += minf(dt,0.25)
+			autosave += dt
+			if autosave>=20 and not isolated: _store()
 		if travel.walking_to >= 0: travel.advance(dt)
 		elif is_fighting():
 			if repeating:
@@ -139,6 +150,7 @@ func movement() -> Vector2:
 
 
 func _store() -> void:
+	autosave = 0.0
 	if not profile.store(null if in_menu else run): notify("存档写入失败，请检查可用空间。")
 
 
@@ -192,6 +204,8 @@ func notify(text: String) -> void:
 func push(mode: String) -> void:
 	repeating = false
 	if mode=="route": overlay.inspected = ""
+	if mode=="history": overlay.open_book()
+	if mode=="ascent": selected_level = profile.data.level if in_menu else run.s.level
 	panels.append(mode)
 	overlay.areas.clear()
 	_clear_focus()
@@ -206,7 +220,7 @@ func back() -> void:
 func _new_game(n: int = -1) -> void:
 	if n < 0: n = randi_range(100000,999999)
 	in_menu = false
-	run.begin(Ink.LEADS[lead],n,first,alt)
+	run.begin(Ink.LEADS[lead],n,first,alt,profile.data.level)
 	sound("open")
 	changed()
 
@@ -352,6 +366,7 @@ func command(key: String) -> void:
 			lead = Ink.LEADS.find(s.hero)
 			first = s.past.front() if not s.past.is_empty() else s.world
 			alt = s.alts
+			profile.data.level = s.level
 			_new_game(s.seed)
 		"resume":
 			if run.restore(profile.data.run):
@@ -364,7 +379,9 @@ func command(key: String) -> void:
 			if profile.data.run.is_empty(): _new_game()
 			else: push("confirm")
 		"yes":
-			if modal()=="confirm": _new_game()
+			if modal()=="confirm":
+				profile.retire()
+				_new_game()
 			elif modal()=="skip_edit" and run.leave(): changed()
 		"raid":
 			if run.can_raid(): push("raid")
@@ -375,6 +392,22 @@ func command(key: String) -> void:
 				sound("gold")
 				changed()
 		"help","pause","deck","starter","draw","discard","remove","skip_edit","status","reserve","route","credits": push(action)
+		"ascent","history","memory": push(action)
+		"level":
+			if modal()=="ascent" and in_menu and Journey.Ascent.valid(i): selected_level = i
+		"apply_level":
+			if modal()=="ascent" and in_menu:
+				profile.data.level = selected_level
+				_store()
+				back()
+		"record":
+			if modal()=="history":
+				viewed = overlay.entry_at(i)
+				if not viewed.is_empty(): push("report")
+		"recap":
+			if s.get("phase") in ["clear","lost"] and not profile.history.is_empty():
+				viewed = profile.history.back()
+				push("report")
 		"station": overlay.inspected = key
 		"select_route":
 			if modal()=="route" and i>=0 and i<run.choices().size():
@@ -394,7 +427,8 @@ func command(key: String) -> void:
 		"full":
 			get_window().mode = Window.MODE_FULLSCREEN if get_window().mode != Window.MODE_FULLSCREEN else Window.MODE_WINDOWED
 		"prev","next":
-			page = maxi(0,page + (1 if action=="next" else -1))
+			if modal()=="history": overlay.book_page = maxi(0,overlay.book_page+(1 if action=="next" else -1))
+			else: page = maxi(0,page + (1 if action=="next" else -1))
 			edit_at = -1
 			hover = ""
 		"choose","point","pin":

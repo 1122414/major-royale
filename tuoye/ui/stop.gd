@@ -330,13 +330,15 @@ func _compare(code: String, confirmed: bool) -> void:
 
 func deck_edit(mode: String) -> void:
 	var titles := {"copy":"复制一张牌","upgrade":"强化一张牌","remove":"移除一张牌","trim":"免费删去一张牌",
-		"deck":"旅途牌组","draw":"抽牌堆  ·  不按顺序显示","discard":"弃牌堆","starter":"起始牌组",
+		"memory":"本局牌组","deck":"旅途牌组","draw":"抽牌堆  ·  不按顺序显示","discard":"弃牌堆","starter":"起始牌组",
 		"reserve":"指定一张首领战起手牌  ·  %d 金" % Journey.RESERVE_COST}
 	var cards: Array
 	if mode == "starter":
 		var sample := Journey.new()
 		sample.begin(LEADS[g.lead],0,0,g.alt)
 		cards = sample.s.deck
+	elif mode=="memory":
+		cards = g.viewed.deck
 	elif mode in ["draw","discard"]:
 		cards = j.fight.s.deck.duplicate() if mode == "draw" else j.fight.s.discard.duplicate()
 		if mode == "draw": cards.sort()
@@ -403,6 +405,8 @@ func deck_edit(mode: String) -> void:
 		var modal_edit := mode in ["remove","reserve"]
 		btn("back" if modal_edit else "skip_edit","返回" if modal_edit else "跳过",Rect2(1082,737,160,57))
 	else:
+		if mode=="memory":
+			txt("%s    ·    进阶 %d    ·    打出 %d 张牌    ·    旅程编号 %d" % [Book.HEROES[g.viewed.hero].name,g.viewed.level,g.viewed.played,g.viewed.seed],93,742,23,GOLD,1087)
 		if mode == "deck":
 			var effects := PackedStringArray([Book.HEROES[s.hero].weapon])
 			for friend in s.friends: effects.append(Book.HEROES[friend].name+" · "+Book.HEROES[friend].gift)
@@ -424,7 +428,7 @@ func _finale() -> void:
 	fireflies(44)
 	emblem(Vector2(122,131),1.23)
 	txt("风停了，天亮了。" if won else "夜路未尽",173,92,58,MILK,690,LEFT,true)
-	txt("%s    /    %s    /    %s" % [hero.name,j.place()[0],CHAPTERS[s.act]],101,208,27,GOLD,695)
+	txt("%s    /    %s    /    %s    /    进阶 %d" % [hero.name,j.place()[0],CHAPTERS[s.act],s.level],101,208,27,GOLD,695)
 	var summary := ["战斗胜利", "打出卡牌", "单轮最高伤害", "避开攻击", "打断行动", "旅程用时"]
 	var stats := [str(s.kills),str(s.played),str(s.best),str(s.avoided),str(s.stops),"%02d 分 %02d 秒" % [int(s.time)/60,int(s.time)%60]]
 	for i in summary.size():
@@ -439,4 +443,5 @@ func _finale() -> void:
 		txt("败在了「%s」。下一局可以换一位旅人再试。" % s.choice.title,99,628,24,SILVER,740)
 	btn("home","回到选角    〉",Rect2(95,738,278,74),"gold",true,27)
 	btn("again","同一旅程重试",Rect2(399,745,232,60))
+	if not g.profile.history.is_empty(): btn("recap","本局战绩",Rect2(655,745,163,60))
 	txt("旅程编号  %d" % s.seed,103,845,18,SILVER)

@@ -2,6 +2,7 @@ extends RefCounted
 ## 一局的路线、交易和奖励。按地点及种子生成内容，不因开关面板或读档改变。
 const Book := preload("res://core/catalog.gd")
 const Battle := preload("res://core/battle.gd")
+const Ascent := preload("res://core/ascent.gd")
 const Foes := preload("res://core/foes.gd")
 const WORLDS := ["deer","centipede","tortoise","whale","snake","butterfly"]
 const PLACES := {
@@ -43,16 +44,17 @@ const Tales := preload("res://core/tales.gd")
 const CLASSIC := Itinerary.CLASSIC
 const STOPS := Itinerary.STOPS
 const RESERVE_COST := 25
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 var s: Dictionary = {}
 var fight: Battle
 
 
-func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = false) -> void:
+func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = false, level: int = 0) -> void:
+	level = clampi(level,Ascent.BASE,Ascent.STORM)
 	var data: Dictionary = Book.HEROES[hero]
 	s = {"version":SAVE_VERSION,"seed":seed_number,"hero":hero,"hp":data.hp,"max_hp":data.hp,
-		"gold":42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
-		"world":clampi(world,0,1),"route":[],"past":[],"phase":"map","choice":{},"offers":[],
+		"level":level,"gold":26 if level>=Ascent.TOLL else 42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
+		"world":clampi(world,0,1),"route":[],"past":[],"legs":[],"phase":"map","choice":{},"offers":[],
 		"found":false,"shop":{},"removed":0,"last":"","kills":0,"best":0,"played":0,"stops":0,
 		"avoided":0,"turns":0,"time":0.0,"alts":alternate,"reward":0,"merchant":"open","plan":[],"boon":{},"missed":[],"reserved":""}
 	_make_plan()
@@ -119,7 +121,7 @@ func _stop(id: String, title: String, type: String, gain: String, cost: String,
 
 
 func rest_value() -> int:
-	return 28 if "gourd" in s.relics else 18
+	return (28 if "gourd" in s.relics else 18) - (6 if s.level>=Ascent.ASHES else 0)
 
 
 func node(id: String) -> Dictionary:
@@ -227,10 +229,34 @@ func _start_fight() -> void:
 		var wanted: Array = {"fei":["needle","needle","unwind","cut","guard"],
 			"qing":["light","spark","swarm","guard","burst"],
 			"duo":["brace","slam","clang","guard","chime"]}[s.hero]
+		wanted = wanted.slice(0,fight.s.hand.size())
 		var stack: Array = fight.s.deck + fight.s.hand
 		for code in wanted: stack.erase(code)
 		fight.s.deck = stack
 		fight.s.hand = wanted.duplicate()
+
+
+func _tally(target: Dictionary, end: Dictionary) -> void:
+	target.best = maxi(target.best,end.best)
+	target.avoided += end.avoided
+	target.played += end.played
+	target.stops += end.stopped
+	target.turns += end.round
+
+
+func checkpoint() -> Dictionary:
+	# 同一场保存多次都从未结算的旅程重算。读档会重打本场，已出的牌继续计入实绩。
+	var copy := s.duplicate(true)
+	if fight!=null and s.phase=="battle" and (fight.s.played>0 or fight.s.elapsed>0 or fight.s.round>1):
+		_tally(copy,fight.s)
+	return copy
+
+
+func leg() -> Dictionary:
+	var places := []
+	for id in s.route: places.append(node(id).title)
+	if not s.choice.is_empty() and s.step<total_steps(): places.append(s.choice.title)
+	return {"world":s.world,"size":total_steps(),"places":places}
 
 
 func resolve() -> bool:
@@ -239,16 +265,13 @@ func resolve() -> bool:
 	s.reserved = ""
 	s.boon = {}
 	s.hp = end.hp
-	s.best = maxi(s.best,end.best)
-	s.avoided += end.avoided
-	s.played += end.played
-	s.stops += end.stopped
-	s.turns += end.round
+	_tally(s,end)
 	fight = null
 	if s.choice.tier == "duel":
 		_settle_raid(end.phase == "win")
 		return true
 	if end.phase == "lose":
+		s.cause = end.get("cause",s.choice.title)
 		s.phase = "lost"
 		return true
 	s.kills += 1
@@ -371,7 +394,7 @@ func _stock() -> void:
 		var code := Book.offer(pool,weights,rng)
 		pool.erase(code)
 		cards.append(code + ("+" if i==2 else ""))
-		prices.append([14,18,25,34][Book.grade(code)] + (9 if i==2 else 0))
+		prices.append(Ascent.price([14,18,25,34][Book.grade(code)] + (9 if i==2 else 0),s.level))
 	s.shop.stock = cards.duplicate()
 	s.shop.cards = cards
 	s.shop.costs = prices
@@ -380,7 +403,7 @@ func _stock() -> void:
 		relics.erase(s.shop.get("relic",""))
 		relics = Book.shuffled(relics,rng)
 	s.shop.relic = relics[0]
-	s.shop.price = 45 if s.shop.relic == Book.HEROES[s.hero].signature else 36
+	s.shop.price = Ascent.price(45 if s.shop.relic == Book.HEROES[s.hero].signature else 36,s.level)
 
 
 func refresh_cost() -> int:
@@ -599,6 +622,7 @@ func souvenir(index: int, take: bool = false) -> String:
 
 func sail(world: int) -> bool:
 	if s.phase != "passage" or world / 2 != s.act + 1 or world >= WORLDS.size(): return false
+	s.legs.append(leg())
 	s.act += 1
 	s.world = world
 	s.route = []
@@ -611,17 +635,23 @@ func sail(world: int) -> bool:
 
 
 func restore(state: Variant) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,2,SAVE_VERSION]: return false
+	if not state is Dictionary or state.get("version") not in [1,2,3,SAVE_VERSION]: return false
 	if state.version<SAVE_VERSION:
 		state = state.duplicate(true)
-		state.boon = {}
+		state.level = 0
+		state.legs = []
+		if state.version<3: state.boon = {}
 	if state.version == 1:
 		# 旧档保留所在幕的路线和已售商品，下一次换乘才启用新路网。
 		state.plan = CLASSIC.duplicate(true)
 		state.merchant = "open"
 	if state.version<SAVE_VERSION:
-		if not state.get("plan") is Array or state.plan.size()!=CLASSIC.size(): return false
+		if state.version<3 and (not state.get("plan") is Array or state.plan.size()!=CLASSIC.size()): return false
+		if not state.get("past") is Array or state.get("act") not in [0,1,2] or not state.act is int: return false
+		for previous in state.past.slice(0,state.act):
+			state.legs.append({"world":previous,"size":CLASSIC.size(),"places":[]})
 		state.version = SAVE_VERSION
+	if not Ascent.valid(state.get("level")): return false
 	if not state.get("boon") is Dictionary: return false
 	for key in state.boon:
 		if key not in ["energy","armor","draw"] or not state.boon[key] is int: return false
@@ -632,7 +662,7 @@ func restore(state: Variant) -> bool:
 		if not state.get(key) is Array: return false
 	for key in ["choice","shop"]:
 		if not state.get(key) is Dictionary: return false
-	if not state.get("last") is String or not state.get("time") is float: return false
+	if not state.get("last") is String or not state.get("time") is float or not is_finite(state.time) or state.time<0: return false
 	if not state.get("found") is bool or not state.get("alts") is bool: return false
 	if not Book.HEROES.has(state.get("hero")) or state.world not in range(6) or state.act != state.world / 2: return false
 	if state.hp<=0 or state.max_hp!=Book.HEROES[state.hero].hp or state.hp>state.max_hp: return false
@@ -640,6 +670,9 @@ func restore(state: Variant) -> bool:
 	if state.deck.size()<5 or state.relics.size()>3 or state.friends.size()>2: return false
 	if state.get("merchant") not in ["open","duel","won","lost"]: return false
 	if not Itinerary.valid(state): return false
+	if not state.get("legs") is Array or state.legs.size()>state.act: return false
+	for saved_leg in state.legs:
+		if not valid_leg(saved_leg): return false
 	for world in state.past:
 		if world not in range(6): return false
 	for hero in state.friends:
@@ -655,6 +688,15 @@ func restore(state: Variant) -> bool:
 	s.reserved = kept
 	fight = null
 	if s.phase == "battle": _start_fight()
+	return true
+
+
+static func valid_leg(value: Variant) -> bool:
+	if not value is Dictionary or not value.get("world") is int or value.world not in range(6): return false
+	if value.get("size") not in [CLASSIC.size(),STOPS] or not value.get("places") is Array: return false
+	if value.places.size()>value.size: return false
+	for title in value.places:
+		if not title is String or title.is_empty() or title.length()>64: return false
 	return true
 
 

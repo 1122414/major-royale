@@ -1,4 +1,4 @@
-extends "res://ui/stop.gd"
+extends "res://ui/logbook.gd"
 ## 有弹窗时，主界面的按键与战斗时钟都冻结。关闭后返回原来的面板。
 var inspected := ""
 
@@ -8,6 +8,9 @@ func paint() -> void:
 	if not mode.is_empty():
 		draw_rect(FULL,Color("020812ce"))
 		match mode:
+			"ascent": ascent()
+			"history": history()
+			"report": report()
 			"help": _help()
 			"status": _status()
 			"route": _route()
@@ -17,7 +20,7 @@ func paint() -> void:
 			"replace": _replace()
 			"confirm","skip_edit": _confirm(mode)
 			"gear": _gear()
-			"deck","starter","remove","draw","discard","reserve":
+			"deck","starter","remove","draw","discard","reserve","memory":
 				picture("spoils",FULL)
 				plaque(Rect2(53,83,1494,749),Color("0b1625bf"),HAIR,21)
 				deck_edit(mode)
@@ -45,7 +48,7 @@ func _settings() -> void:
 	if not g.in_menu:
 		btn("home","保存并回选角",Rect2(564,587,242,57))
 		btn("help","玩法说明",Rect2(826,587,204,57))
-		txt("每站自动保存。战斗中离开，回来后从本场开头打。",542,662,19,SILVER,516,MID)
+		btn("ascent","进阶 %d    ·    查看本局规则" % s.level,Rect2(565,652,465,48),"bare",true,20)
 	else:
 		btn("help","玩法说明",Rect2(564,587,218,57))
 		if not OS.has_feature("web"):
@@ -86,7 +89,7 @@ func _help() -> void:
 	var name_text: String = Book.HEROES[hero].name
 	var ability: String = Book.HEROES[hero].rule
 	var tips := [
-		["01   每轮先停下想一想","每轮抽 5 张，得到 3 能量。点敌人或按 Tab 选目标，点手牌或按数字键出牌。移到牌上可预览结果。"],
+		["01   每轮先停下想一想","每轮基础抽 5 张，得 3 能量。点敌人或按 Tab 选目标，点手牌或按数字键出牌。移到牌上可预览结果。"],
 		["02   右键开始行动","每轮有 4 秒行动时间，敌人会在中途出手。自动普攻一次。WASD 走位，右键暂停补牌。敌方行动完后可按 F 换轮。"],
 		["03   走出红区，留意紫区","脚下亮点决定是否被击中。虚线会追踪，金色还会预判走向。等实线锁定后转向。紫色锁链能打断闪避。"],
 		["04   空格闪避，每轮两次","第一次稳定，第二次有 80% 成功率。失手只滑出半程且不免伤。护甲先抵消伤害，通常到下一轮清空。"],
@@ -106,7 +109,7 @@ func _confirm(mode: String) -> void:
 	plaque(Rect2(478,269,644,358),PANEL,GOLD,17)
 	var fresh := mode == "confirm"
 	txt("开始新旅程？" if fresh else "放弃这次机会？",535,322,38,MILK,530,MID,true)
-	var desc := "上次未完成的旅程会被替换，通关记录保留。" if fresh else "离开后，本幕无法回到这个地点。"
+	var desc := "当前旅程会记为「放弃」并存入旅程记录。" if fresh else "离开后，本幕无法回到这个地点。"
 	txt(desc,526,410,23,SILVER,548,MID)
 	btn("back","返回",Rect2(547,507,223,63))
 	btn("yes","启 程" if fresh else "离 开",Rect2(819,506,225,65),"gold")

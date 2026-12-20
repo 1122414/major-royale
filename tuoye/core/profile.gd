@@ -2,9 +2,12 @@ extends RefCounted
 ## 每站自动保存。战斗只保存进入时的牌组和种子，读档回到同一场的开头。
 const Journey := preload("res://core/journey.gd")
 const Book := preload("res://core/catalog.gd")
+const Record := preload("res://core/record.gd")
 var path := "user://tuoye.save"
-var data := {"run":{}, "wins":[], "sound":true, "motion":true, "music":true, "best":0, "slow":false}
+var data := {"run":{}, "wins":[], "sound":true, "motion":true, "music":true, "best":0, "slow":false, "level":0, "blocks":[]}
 var web_storage: Variant = null
+var history: Array = []
+var last_closed: Dictionary = {}
 
 
 func read() -> void:
@@ -31,15 +34,42 @@ func read() -> void:
 
 func _load_data(state: Variant) -> bool:
 	if not state is Dictionary or not state.get("run") is Dictionary: return false
-	if not state.run.is_empty() and not Journey.new().restore(state.run): return false
+	var current := Journey.new()
+	if not state.run.is_empty() and not current.restore(state.run): return false
 	if not state.get("wins") is Array: return false
 	for hero in state.wins:
 		if not Book.HEROES.has(hero): return false
 	for key in ["sound","motion","music","slow"]:
 		if not state.get(key,data[key]) is bool: return false
 	if not state.get("best",0) is int: return false
+	if not Journey.Ascent.valid(state.get("level",0)): return false
+	var entries = Record.unpack(state.get("blocks",[]))
+	if entries==null: return false
+	history = entries
 	data.merge(state,true)
+	data.run = current.s
 	return true
+
+
+func current_entry() -> Dictionary:
+	var current := Journey.new()
+	if data.run.is_empty() or not current.restore(data.run): return {}
+	return Record.capture(current,"active")
+
+
+func retire() -> void:
+	var entry := current_entry()
+	if entry.is_empty(): return
+	entry.result = "retired"
+	Record.append(history,data.blocks,entry)
+	data.run = {}
+
+
+func best_level(hero: String) -> int:
+	var highest := 0 if hero in data.wins else -1
+	for row in history:
+		if row.hero==hero and row.result=="clear": highest = maxi(row.level,highest)
+	return highest
 
 
 func store(run: Journey = null) -> bool:
@@ -47,10 +77,18 @@ func store(run: Journey = null) -> bool:
 		data.best = maxi(data.best, run.s.best)
 		if run.s.phase == "clear" and run.s.hero not in data.wins:
 			data.wins.append(run.s.hero)
-		data.run = {} if run.s.phase in ["lost","clear"] else run.s.duplicate(true)
+		if run.s.phase in ["lost","clear"]:
+			# 结算、回到首页、保存设置可多次抵达这里，同种子重开仍算新的一局。
+			if not is_same(last_closed,run.s):
+				Record.append(history,data.blocks,Record.capture(run,run.s.phase))
+				last_closed = run.s
+			data.run = {}
+		else:
+			data.run = run.checkpoint()
 	if path.is_empty(): return true
 	if web_storage != null:
-		return web_storage.write(Marshalls.variant_to_base64(data,false))
+		var encoded := Marshalls.variant_to_base64(data,false)
+		return encoded.length()<524288 and web_storage.write(encoded)
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if file == null: return false
 	file.store_var(data,false)

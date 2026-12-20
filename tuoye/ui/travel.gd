@@ -58,7 +58,9 @@ func _title() -> void:
 	heart(Vector2(hp_x,511),13)
 	txt(str(hero.hp),hp_x+23,492,27,MILK,80,LEFT,true)
 	txt(hero.style,75,554,22,accent.lightened(0.36),230,LEFT,true)
-	lines(hero.rule,Rect2(75,599,519,72),24,MILK,10)
+	var rank: int = g.profile.data.level
+	btn("ascent","进阶  %02d    ·    %s    〉" % [rank,Journey.Ascent.RULES[rank][0]],Rect2(358,531,254,53),"mint" if rank>0 else "ink")
+	lines(hero.rule,Rect2(75,594,548,72),24,MILK,10)
 	btn("first","首站   " + Journey.PLACES[Journey.WORLDS[g.first]][0] + "    〉",Rect2(75,710,265,56),"ink")
 	var starter := "起始牌组"
 	if id in g.profile.data.wins: starter = "起始牌组  " + ("二" if g.alt else "一")
@@ -69,9 +71,13 @@ func _title() -> void:
 		btn("new","启    程     〉",Rect2(70,789,314,76),"gold",true,31)
 		btn("help","玩法说明",Rect2(399,800,144,55),"bare")
 	else:
+		var saved: Dictionary = g.profile.data.run
+		var destination: String = Journey.PLACES[Journey.WORLDS[saved.world]][0]
+		txt("存档   %s    ·    进阶 %d    ·    %s   %02d / %02d" % [Book.HEROES[saved.hero].name,saved.level,destination,mini(saved.step+1,saved.plan.size()),saved.plan.size()],76,668,20,MINT,537,LEFT,true,3)
 		btn("resume","继续旅程   〉",Rect2(69,789,242,76),"gold",true,28)
 		btn("new","新旅程",Rect2(326,800,125,55))
 		btn("help","说明",Rect2(465,800,94,55),"bare")
+	btn("history","旅程记录",Rect2(1302,30,153,50))
 	btn("pause","设置",Rect2(1471,30,91,50))
 	txt("v"+str(ProjectSettings.get_setting("application/config/version")),1397,843,18,SILVER,158,END,true,3)
 
@@ -280,6 +286,7 @@ func _map() -> void:
 		var x: float = x0+i*interval
 		diamond(Vector2(x,78),8 if i==s.step else 5,INK)
 		diamond(Vector2(x,78),6 if i==s.step else 3,MINT if i<=s.step else HONEY)
+	btn("ascent","进阶 %d" % s.level,Rect2(524,24,106,48))
 	btn("route","行程   %02d / %02d" % [s.step+1,count],Rect2(1030,24,182,48))
 	if not s.last.is_empty():
 		txt(s.last,42,101,21,MILK,468,LEFT,true,4)

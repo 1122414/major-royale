@@ -1,5 +1,6 @@
 extends RefCounted
 ## 动态回合。暂停只冻结敌方时钟和位移，手牌、能量和本轮的触发记录保持不变。
+const Ascent := preload("res://core/ascent.gd")
 const Book := preload("res://core/catalog.gd")
 const Foes := preload("res://core/foes.gd")
 const HAND_LIMIT := 9
@@ -19,7 +20,7 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 	events.clear()
 	s = {
 		"hero":player.hero, "hp":player.hp, "relics":player.relics.duplicate(),
-		"friends":player.friends.duplicate(), "act":act, "tier":tier, "round":0,
+		"friends":player.friends.duplicate(), "level":player.get("level",0), "act":act, "tier":tier, "round":0,
 		"phase":"plan", "elapsed":0.0, "pos":Vector2(415, 489), "dir":Vector2.UP,
 		"deck":Book.shuffled(player.deck, rng), "hand":[], "discard":[], "gone":[],
 		"armor":0, "lamps":0, "chime":0, "oil":0, "bank":0, "carry":false,
@@ -27,7 +28,9 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 		"played":0, "absorbed":0, "best":0, "round_hit":0, "avoided":0, "stopped":0,
 	}
 	for i in enemies.size():
-		s.foes.append(Foes.make(enemies[i], i, act, tier))
+		var foe := Foes.make(enemies[i], i, act, tier)
+		Ascent.opening(s.level,foe,tier,false)
+		s.foes.append(foe)
 	_next_round()
 	# 奇遇的补给只作用于这场的首轮。旅程在结算时清空，战斗重载不会吞掉奖励。
 	var boon: Dictionary = player.get("boon",{})
@@ -74,13 +77,19 @@ func _next_round() -> void:
 	if has("pin") and s.round % 2 == 0: _block(9)
 	# 起手补牌不占用主动抽牌的重洗机会。
 	s.can_shuffle = true
-	_draw(5 + int(has("ring")))
+	_draw(5 + int(has("ring")) - int(s.level>=Ascent.FOG and s.round==1))
 	s.can_shuffle = true
 	var spawn := _free_slot()
 	var times := Foes.schedule(s.foes,timing)
 	for i in s.foes.size():
 		var foe: Dictionary = s.foes[i]
+		if s.level>=Ascent.STORM and s.tier=="boss" and foe.boss and s.round%2==0:
+			_buff(foe,"armor",12)
+			_buff(foe,"rage",2)
 		foe.intent = Foes.form(foe, s.pos, s.act, times[i], spawn, timing.randf_range(2.82,3.70))
+		if s.level>=Ascent.FANGS:
+			if foe.intent.id not in Foes.SUPPORT: foe.intent.damage += 1
+			if foe.intent.has("follow"): foe.intent.follow.damage += 1
 		if foe.intent.id == "call":
 			spawn = -1
 	events.append({"kind":"round","value":s.round})
@@ -444,7 +453,7 @@ func dodge(direction: Vector2) -> bool:
 	s.dashes += 1
 	s.evading = s.dashes == 1 or has("leaf") or rng.randf() < 0.8
 	s.dash_left = STEP_TIME
-	s.cooldown = 0.28 if has("glass") else 0.42
+	s.cooldown = (0.28 if has("glass") else 0.42) + (0.26 if s.level>=Ascent.SAND else 0.0)
 	events.append({"kind":"dodge","pos":s.pos,"success":s.evading})
 	if s.dashes == 1 and s.friends.has("fei"):
 		_hit(target(),8,1,"friend")
@@ -491,6 +500,13 @@ func tick(delta: float, direction: Vector2) -> void:
 		_next_round()
 
 
+func _buff(foe: Dictionary, key: String, value: int) -> void:
+	var limit := Foes.MAX_RAGE if key=="rage" else Foes.MAX_ARMOR
+	var added := mini(value,limit-foe[key])
+	foe[key] += added
+	if added>0: events.append({"kind":key,"pos":foe.pos,"value":added})
+
+
 func _execute(foe: Dictionary) -> void:
 	var move: Dictionary = foe.intent
 	var inside := Foes.contains(move, s.pos)
@@ -504,6 +520,7 @@ func _execute(foe: Dictionary) -> void:
 			if _free_slot() < 0 or not foe_at(move.spawn).is_empty():
 				return
 			var chick := Foes.make("chick",move.spawn,s.act,s.tier)
+			Ascent.opening(s.level,chick,s.tier,true)
 			s.foes.append(chick)
 			s.spawned += 1
 			events.append({"kind":"summon","pos":chick.pos})
@@ -512,10 +529,7 @@ func _execute(foe: Dictionary) -> void:
 			for other in s.foes:
 				if move.id == "vault" and other != foe: continue
 				var key := "rage" if move.id == "rally" else "armor"
-				var limit := Foes.MAX_RAGE if key == "rage" else Foes.MAX_ARMOR
-				var added := mini(move.damage,limit-other[key])
-				other[key] += added
-				events.append({"kind":key,"pos":other.pos,"value":added})
+				_buff(other,key,move.damage)
 			return
 		"heal":
 			for other in s.foes:
@@ -544,6 +558,7 @@ func _execute(foe: Dictionary) -> void:
 	events.append({"kind":"hurt","pos":s.pos,"value":lost,"blocked":shielded})
 	if s.hp <= 0:
 		s.phase = "lose"
+		s.cause = foe.name+" · "+move.name
 		return
 	var replies: int = s.parry + int(has("thorn"))
 	if lost == 0 and s.friends.has("duo") and not s.replied:
