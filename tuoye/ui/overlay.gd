@@ -170,6 +170,7 @@ func _status() -> void:
 		buffs.append("%s  %s" % [info[1],info[2]])
 	if j.fight.has("shuttle"): buffs.append("燕尾梭已触发" if fight.shuttled else "燕尾梭可用")
 	if fight.unwound: buffs.append("本轮已拆线")
+	if j.fight.has("mirror") and fight.round % 2 == 1: buffs.append("引魂镜可用" if fight.first_attack else "引魂镜已触发")
 	if j.fight.has("clapper"): buffs.append("金钟舌存入  %d / 10" % fight.converted)
 	txt("已打出 %d 张牌    ·    累计 %d 伤害" % [fight.acted,fight.round_hit],257,329,24,HONEY,487)
 	for i in buffs.size():
@@ -185,7 +186,8 @@ func _status() -> void:
 	draw_line(Vector2(257,618),Vector2(1341,618),HAIR)
 	var caps: Array = Foes.LIMITS[fight.tier]
 	txt("同场最多 %d 个敌人    ·    本场已召唤 %d / %d 次    ·    每轮最多 1 次" % [caps[0],fight.spawned,caps[1]],253,653,24,GOLD,1087,MID)
-	txt("鼠标指向角色脚下的图标可查看数值和持续时间。点击左上角遗物查看效果。",250,716,20,SILVER,1098,MID)
+	var counter := "破招本场已用" if fight.broke else "破招本场可用 1 次"
+	txt("%s    ·    角色脚下看状态，点左上角遗物看效果。" % counter,250,716,20,SILVER,1098,MID)
 
 
 func _station(i: int, k: int) -> Vector2:

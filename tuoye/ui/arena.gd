@@ -630,7 +630,7 @@ func _hand() -> void:
 			if state.played == 0:
 				text = {"fei":"对提铃鸦使连打两张穿针。还剩的 4 点血，普攻可以补掉。" if s.level<5 else "提铃鸦使开场有护甲。连打穿针破甲，再用拆线取回穿针。",
 					"qing":"试试先点灯，再出流萤。每盏灯让流萤多打一次。",
-					"duo":"试试先架锤，再盾击。护甲越高，盾击越重。"}[state.hero]
+					"duo":"先架锤，再用盾击。每 2 点护甲让盾击多打 1 点。"}[state.hero]
 				if state.hero == "fei" and state.target != 0:
 					text = "提铃鸦使会召唤增援。按 Tab 切回它，或先击败鸦卫。"
 			elif state.energy == 0 or (state.hero == "fei" and b.target().hp <= 4):
@@ -670,6 +670,7 @@ func _preview_line() -> void:
 		if preview.lamps != state.lamps: parts.append("灯 %d" % preview.lamps)
 		if preview.chime != state.chime: parts.append("钟鸣 %d" % preview.chime)
 		if preview.armor > 0: parts.append("护甲 +%d" % preview.armor)
+		if preview.armor < 0: parts.append("消耗 %d 护甲" % -preview.armor)
 		if not preview["return"].is_empty(): parts.append("取回 " + preview["return"])
 		var drawn: int = preview.drawn - int(not preview["return"].is_empty())
 		if preview.lotus:

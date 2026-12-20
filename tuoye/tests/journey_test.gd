@@ -27,6 +27,13 @@ func _initialize() -> void:
 		j.fight.s.phase = "lose"
 		j.fight.s.hp = 0
 		check(j.resolve() and j.s.phase == "lost" and j.s.gold == 42,"战败没有奖励")
+	j.begin("fei",43)
+	check(j.s.deck.count("guard")==1 and j.s.deck.count("seam")==1,"绯的新旅程可用绣骨防守")
+	var old_fei := j.s.duplicate(true)
+	old_fei.deck[6] = "guard"
+	check(j.restore(old_fei) and j.travel(0),"绯的双护身旧档能继续首战")
+	var old_deck: Array = j.fight.s.hand+j.fight.s.deck
+	check(old_deck.size()==10 and old_deck.count("guard")==2 and not old_deck.has("seam"),"不改旧局里已持有的卡牌")
 	j.begin("duo",43)
 	check(j.s.deck.count("brace")==1 and j.s.deck.count("chime")==2,"老铎起手一张架锤、两张震钟")
 	var prior := j.s.duplicate(true)

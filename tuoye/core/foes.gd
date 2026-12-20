@@ -96,9 +96,9 @@ static func form(foe: Dictionary, aim: Vector2, act: int, at: float, spawn: int,
 		kind = "hunt"
 	var amount: int = MOVES[kind][1]
 	if shock:
-		amount += 3 * act + foe.rage + (2 if foe.boss else 0)
+		amount += 6 * act + foe.rage + (2 if foe.boss else 0)
 	elif kind not in SUPPORT:
-		amount += foe.rage + act * (2 if kind in ["feather","coin"] else 3)
+		amount += foe.rage + 2 * act
 		if foe.boss and kind not in ["feather","quake","coin"]: amount += 4
 	elif kind in ["heal","vault","shell"]: amount += 2 * act
 	var intent := {"id":kind, "name":MOVES[kind][0], "damage":amount, "origin":foe.pos,

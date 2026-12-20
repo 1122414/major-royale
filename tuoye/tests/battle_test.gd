@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_test_chain()
 	_test_timing()
 	_test_guests()
+	_test_defense()
 	_test_movement()
 	_test_shock()
 	_test_no_cards()
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	_test_catalog()
 	_test_attacks()
 	_test_cycle()
+	_test_recycling_paths()
 	_test_relics()
 	print("BATTLE checks=%d failures=%d" % [checks, failures])
 	quit(int(failures > 0))
@@ -173,7 +175,7 @@ func _test_guests() -> void:
 	b.play(0)
 	b.toggle()
 	advance(b,240)
-	check(b.s.hp == 84 and b.s.chime == 20 and b.s.total == 14,"实际格挡、铸钟、反伤")
+	check(b.s.hp == 84 and b.s.chime == 18 and b.s.total == 14,"实际格挡、铸钟、反伤")
 	b = game("qing",["guard"],[],["duo"],"normal")
 	b.s.hand = ["guard","guard"]
 	b.play(0)
@@ -182,7 +184,7 @@ func _test_guests() -> void:
 	advance(b,240)
 	check(b.s.total == 14,"两张护身挡满 10 点，铸甲反弹")
 	b = game("duo",["crow"],["jade_eye","ring","sun","scarab"],["fei"])
-	check(b.s.hand.size() == 6 and b.s.energy == 4 and b.s.armor == 6,"抽牌、护甲与能量装备")
+	check(b.s.hand.size() == 6 and b.s.energy == 4 and b.s.armor == 4,"抽牌、护甲与能量装备")
 	b.toggle()
 	b.dodge(Vector2.LEFT)
 	advance(b,20)
@@ -204,6 +206,37 @@ func _test_guests() -> void:
 	b.toggle()
 	advance(b,240)
 	check(b.s.hand.size()==5,"闪避奖励不延续到第三轮")
+
+
+func _test_defense() -> void:
+	var b := game("fei")
+	b.s.hand=["seam","seam+"]
+	b.target().lines=8
+	check(b.preview(0).armor==12 and b.play(0) and b.target().lines==10,"绣骨先算旧线，最多按六根叠甲")
+	check(b.preview(0).armor==18 and b.play(0) and b.target().lines==13,"强化绣骨叠甲有上限，缠线仍能为收线累积")
+	b = game("qing",["queen"],["mirror"])
+	b.s.hand=["light+","light+","prism+","spark+"]
+	for i in 4: check(b.play(0),"点灯、琉璃镜、流萤")
+	check(b.s.lamps==10 and b.s.total==132,"琉璃镜最多新增四灯，奇数轮引魂镜重放")
+	b._next_round()
+	b.s.hand=["veil","veil+","spark"]
+	check(b.play(0) and b.s.armor==12 and b.play(0) and b.s.armor==27,"灯罩只算前四盏灯")
+	check(b.preview(0).echoes==0,"偶数轮引魂镜不重放")
+	b._next_round()
+	b.s.hand=["spark"]
+	check(b.preview(0).echoes==1,"第三轮引魂镜再次可用")
+	b=game("duo")
+	b.s.hand=["guard","slam","slam"]
+	for i in 3: b.play(0)
+	check(b.s.total==20 and b.s.armor==5,"两次盾击各加 2 伤害，余下的护甲能挡伤害")
+	b=game("duo")
+	b.s.hand=["guard+","temper","toll+","chime+"]
+	b.play(0)
+	b.play(0)
+	var before := b.s.duplicate(true)
+	var p := b.preview(0)
+	check(p.armor==-16 and p.chime==32 and before==b.s,"共鸣明确预告失去的护甲")
+	check(b.play(0) and b.s.armor==0 and b.s.chime==32 and b.play(0) and b.s.total==110,"用尽护甲爆发后要另想办法防守")
 
 
 func _test_movement() -> void:
@@ -268,6 +301,12 @@ func _test_movement() -> void:
 
 
 func _test_shock() -> void:
+	for act in 3:
+		var guard := Foes.make("guard",0,act,"normal")
+		var boss := Foes.make("crow",0,act,"boss")
+		check(Foes.form(guard,Foes.CENTER,act,1.0,-1).damage==[10,12,14][act],"横扫每幕加 2 点")
+		check(Foes.form(guard,Foes.CENTER,act,1.0,-1,3.0,true).damage==[8,14,20][act],"普通震场分幕伤害")
+		check(Foes.form(boss,Foes.CENTER,act,1.0,-1,3.0,true).damage==[10,16,22][act],"首领震场分幕伤害")
 	for tier in ["normal","elite","boss","duel"]:
 		var foes := ["ajiu"] if tier=="duel" else (["crow"] if tier=="boss" else ["guard","ranger"])
 		var trial := game("fei",foes,[],[],tier)
@@ -304,7 +343,7 @@ func _test_shock() -> void:
 		advance(b,239)
 		check(b.s.hp==Book.HEROES[hero].hp and b.s.armor==0,"护甲足够不掉血")
 	var b := game("fei",["crow","guard"],["shuttle","lotus","mirror"])
-	b._next_round()
+	for i in 4: b._next_round()
 	b.s.hand = ["needle","guard","cut+","unwind"]
 	check(b.play(0) and b.play(0),"打出两张用于测试回手与触发顺序")
 	b.s.energy = 2
@@ -337,6 +376,28 @@ func _test_shock() -> void:
 	b.target().hp=12
 	b.s.hand=["needle"]
 	check(b.preview(0).stops_shock and b.play(0) and b.s.phase=="win" and b.shock_source().is_empty(),"提前击杀阻止震场")
+
+	# 第六课同一手牌的斩杀线。敌人仅多一滴血，进攻就从无伤取胜变成致死。
+	for enemy_hp in [14,15]:
+		for use_break in [false,true]:
+			b = game("fei",["crow"])
+			b._next_round()
+			b.s.hand = ["guard","wave"]
+			b.s.energy = 2
+			b.s.hp = 5
+			b.target().hp = enemy_hp
+			if use_break:
+				check(b.break_shock(1),"弃风切打断震场")
+			else:
+				check(b.play(0) and b.play(0),"护身、风切用完两点能量")
+			b.toggle()
+			advance(b,239)
+			if use_break:
+				check(b.s.hp==5 and b.s.broke and b.s.total==0 and b.target().hp==enemy_hp,"保命也付出本轮的斩杀机会")
+			elif enemy_hp==14:
+				check(b.s.phase=="win" and b.s.hp==5 and not b.s.broke,"风切加普攻及时击杀")
+			else:
+				check(b.s.phase=="lose" and b.target().hp==1,"未能击杀时震场穿过护身扣掉最后五血")
 
 
 func _test_no_cards() -> void:
@@ -486,7 +547,7 @@ func _test_relics() -> void:
 	check(b.s.energy == 4 and b.s.armor == 0,"首轮催阵鼓")
 	b.toggle()
 	advance(b,240)
-	check(b.s.energy == 4 and b.s.armor == 9,"余能触发折纸鹤，偶数轮触发月白簪")
+	check(b.s.energy == 4 and b.s.armor == 7,"余能触发折纸鹤，偶数轮触发月白簪")
 	b.s.energy = 0
 	b.toggle()
 	advance(b,240)
@@ -510,6 +571,45 @@ func _test_relics() -> void:
 	advance(b,150)
 	check(b.s.total == 11 and b.s.avoided == 3,"三段羽刃都避开，捕风夹只反击一次")
 	check(Book.RELICS.size()==24 and Book.UNIVERSAL.size()==21,"专属和通用遗物数量")
+
+
+# 在五张手牌中穷举每一步合法出法，包括抢在拆线前重洗和两张拆线争用同一次回手。
+func _fei_paths(b: Battle, cards: Array) -> int:
+	var piles: Array = b.s.hand+b.s.deck+b.s.discard+b.s.gone
+	piles.sort()
+	check(piles==cards,"回收和抽牌都不增删牌")
+	var paths := 0
+	for i in b.s.hand.size():
+		if not b.blocked_reason(i).is_empty(): continue
+		# 每张牌最多随原始牌堆和一次重洗各打一次，额外回手最多再打一次。
+		if b.s.played>=2*cards.size()+1:
+			check(false,"五张牌不能无限出牌")
+			return 0
+		var child := Battle.new()
+		child.s = b.s.duplicate(true)
+		child.rng.state = b.rng.state
+		if not child.play(i):
+			check(false,"合法出牌应成功")
+			return 0
+		for e in child.events:
+			if e.kind=="return":
+				check(not b.s.unwound and child.s.unwound and e.value in ["穿针+","回针"],"每条路径只回手一次攻击牌")
+		paths += _fei_paths(child,cards)
+	return maxi(1,paths)
+
+
+func _test_recycling_paths() -> void:
+	var count := 0
+	for draw in ["step","read+"]:
+		var cards := ["needle+","unwind","unwind+","stitch",draw]
+		cards.sort()
+		var b := Battle.new()
+		b.start({"hero":"fei","deck":cards,"hp":72,"relics":["shuttle","lotus"],"friends":["qing"]},["crow"],"boss",0,303)
+		b.target().hp = 2000
+		var paths := _fei_paths(b,cards)
+		check(paths>1,"同一副手牌应能走出多种出法 "+draw)
+		count += paths
+	print("FEI paths=%d" % count)
 
 
 func _test_cycle() -> void:

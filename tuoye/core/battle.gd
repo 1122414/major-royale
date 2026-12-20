@@ -75,8 +75,8 @@ func _next_round() -> void:
 		s.armor = 0
 	s.carry = false
 	if has("scarab"):
-		_block(6)
-	if has("pin") and s.round % 2 == 0: _block(9)
+		_block(4)
+	if has("pin") and s.round % 2 == 0: _block(7)
 	# 起手补牌不占用主动抽牌的重洗机会。
 	s.can_shuffle = true
 	_draw(5 + int(has("ring")) + extra_draw - int(s.level>=Ascent.FOG and s.round==1))
@@ -241,7 +241,7 @@ func play(index: int) -> bool:
 	target().lines += s.bobbin
 	var repeats := 0
 	if card.attack:
-		repeats = s.echo + int(s.first_attack and has("mirror"))
+		repeats = s.echo + int(s.first_attack and s.round % 2 == 1 and has("mirror"))
 		s.first_attack = false
 		s.echo = 0
 		if card.cost == 1 and not s.loan_used and s.friends.has("qing"):
@@ -294,7 +294,7 @@ func _resolve(card: Dictionary) -> int:
 			if lines > 0: _draw(1)
 			return _attack(13 if up else 9,1,3 if up else 2)
 		"seam":
-			_block(lines * (3 if up else 2))
+			_block(mini(6,lines) * (3 if up else 2))
 			foe.lines += 3 if up else 2
 		"stitch":
 			return _attack(8 if up else 5,1,2 if up else 1)
@@ -317,7 +317,7 @@ func _resolve(card: Dictionary) -> int:
 			s.lamps += 2 if up else 1
 			return _attack(10 if up else 7,1,0,true)
 		"veil":
-			_block(9 + s.lamps * 3 if up else 6 + s.lamps * 2)
+			_block((7 if up else 4) + mini(4,s.lamps) * 2)
 		"echo":
 			s.echo += 1
 		"wick":
@@ -330,24 +330,25 @@ func _resolve(card: Dictionary) -> int:
 			s.lamps += 1
 			return _attack(10 if up else 6)
 		"prism":
-			s.lamps *= 2
+			s.lamps += mini(4,s.lamps)
 		"brace":
-			_block(11 if up else 7)
+			_block(9 if up else 6)
 			s.chime += 5 if up else 3
 		"slam":
-			return _attack(s.armor + (11 if up else 8))
+			return _attack(floori(s.armor * 0.5) + (11 if up else 8))
 		"chime":
 			var power: int = s.chime
 			s.chime = 0
 			return _attack(14 + power * 3 if up else 10 + power * 2)
 		"clang":
-			_block(8 if up else 5)
+			_block(5 if up else 3)
 			return _attack(11 if up else 8,1,0,true)
 		"parry":
-			_block(12 if up else 8)
+			_block(8 if up else 5)
 			s.parry += 1
 		"toll":
 			s.chime += s.armor * (2 if up else 1)
+			s.armor = 0
 		"forge":
 			s.carry = true
 		"quake":
