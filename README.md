@@ -1,6 +1,6 @@
 # 驮夜行 · 动作卡牌肉鸽试玩版
 
-从 [启动驮夜行.command](启动驮夜行.command) 或独立 Godot 工程 [tuoye/project.godot](tuoye/project.godot) 开始。新游戏可离线游玩，无需后端或密钥。选绯和鹿背夜市，连出两张穿针后还剩 1 能量。可以用护身拿 5 甲，或留给行动中的闪避。按右键开始行动。更多操作、构筑和打包方法见 [试玩说明](tuoye/README.md)。
+从 [启动驮夜行.command](启动驮夜行.command) 或独立 Godot 工程 [tuoye/project.godot](tuoye/project.godot) 开始。新游戏可离线游玩，无需后端或密钥。选绯和鹿背夜市，连出两张穿针后还剩 1 能量。可以用护身拿 5 甲，留给行动中的闪避，或按 **Q** 赌一次旅人求援。按右键开始行动。更多操作、构筑和打包方法见 [试玩说明](tuoye/README.md)。
 
 仓库根目录的 `project.godot` 保留原版入口和原存档。以下是原版文档。
 

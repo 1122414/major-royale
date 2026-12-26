@@ -1,5 +1,11 @@
 # Godot 网页存档与缓存验收
 
+## 2026-12-26　战前重开和战后扣次
+
+核对限次能力时，分别在战内和战后刷新。[旅程](../../../tuoye/core/journey.gd)的途中档重开本场，战斗先用独立的次数副本，结算后才写回。若只恢复能量却保留已扣的次数，会在读档时无故丢掉求援。若重新抽签，又能靠反复刷新改结果。参见[规则测试](../../../tuoye/tests/aid_test.gd)的 `_checkpoints` 和[界面测试](../../../tuoye/tests/aid_ui_test.gd)的 `_meeting`。
+
+隔离 Chrome 在同一回环地址从 0.4.2 升到 0.4.3，旅程 160209，绯，鹿背夜市首战。旧档恢复后有 1 次随机求援。两张穿针后按 Q 再按 Esc，余额和 1 能量保留。确认后青檀的蝶群打两名敌人各 5 点，花 1 能量。战内保存、刷新、重走同一操作，结果相同。战胜后在选牌页刷新，牌组仍显示随机余 0 次。该例已在本机复核，未涉及线上站点。
+
 ## 宿主提供的存档对象可选
 
 普通网站上能进入战斗，同时控制台出现 `No interface 'tuoyeProgress' registered`。原实现直接查询只有预览宿主才提供的全局对象，缺失时 Godot 会报错。按 [Godot JavaScriptBridge 文档](https://docs.godotengine.org/en/stable/tutorials/platform/web/javascript_bridge.html) 先取得 `window`，再读取可选属性。[profile.gd](../../../tuoye/core/profile.gd) 在属性为空时继续从浏览器的 `user://` 读档。
