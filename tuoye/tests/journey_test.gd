@@ -288,6 +288,10 @@ func _test_maps() -> void:
 	j.s.hp = 10
 	var before := j.s.duplicate(true)
 	check(not j.accept(0) and j.s==before,"拒绝致命血契")
+	check(j.node("local").gain.contains("删牌") and j.local_deals()[1].edit=="trim","血契预告可删牌")
+	j.s.deck.resize(5)
+	check(j.node("local").gain.contains("恢复 6 生命") and j.local_deals()[1].life==6,"五张牌时血契预告随恢复选项变化")
+	check(j.accept(1) and j.s.hp==16 and j.s.deck.size()==5,"小牌组领取预告的回复")
 	j = _at_node(0,"local")
 	j.s.gold = 5
 	before = j.s.duplicate(true)

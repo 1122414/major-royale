@@ -26,11 +26,10 @@ func ascent() -> void:
 	txt("进阶  %02d" % level,93,605,45,accent,220,LEFT,true,4)
 	txt(Ascent.RULES[level][0],314,600,51,MILK,176,END,true,5)
 	draw_line(Vector2(99,684),Vector2(489,684),Color(accent,0.7),1.4)
-	var text := "适合首次启程，暂不附加挑战。" if level==0 else "累计生效 %d 项，含此前各层规则。" % level
+	var text := "无附加规则" if level==0 else "累计生效 %d 项" % level
 	txt(text,99,705,22,accent,391,LEFT,true)
-	txt("选择只影响新旅程，继续时保留原进阶。" if g.in_menu else "此行进阶已确定，下一局可重新选择。",99,755,20,SILVER,395)
+	txt("仅对新旅程生效" if g.in_menu else "本局已锁定",99,755,20,SILVER,395)
 	txt("选择进阶" if g.in_menu else "本局进阶",592,82,38,MILK,299,LEFT,true)
-	txt("0–10 全部开放    /    点击任一层查看累积效果" if g.in_menu else "亮起的规则已生效",875,99,21,SILVER,595,END)
 	for i in Ascent.RULES.size():
 		var key := "level/"+str(i)
 		var active: bool = i<=level and i>0
@@ -79,17 +78,15 @@ func history() -> void:
 	book_page = clampi(book_page,0,pages-1)
 	plaque(Rect2(50,47,1500,808),Color("071522fc"),GOLD,16)
 	emblem(Vector2(130,116),1.2)
-	txt("旅 程 记 录",173,84,41,MILK,371,LEFT,true)
+	txt("旅程记录",173,84,41,MILK,371,LEFT,true)
 	txt("已结束  %d 局       通关  %d 局" % [count,cleared],646,105,23,GOLD,571,END,true)
 	btn("back","返回    Esc",Rect2(1284,87,184,57))
 	if total==0:
 		var base := Rect2(102,199,1396,490)
 		poly_image("map_deer",Rect2(102,113,1396,785),clipped(base,16),Color("9898ab"))
 		shade(base,Color("05111b22"),Color("041121fc"))
-		emblem(Vector2(800,431),1.46)
-		txt("还没有旅程记录",216,507,40,MILK,1168,MID,true)
-		txt("启程后可在这里查看进度。旅程结束时会留下战绩和牌组。",214,589,24,HONEY,1172,MID)
-		txt("旧版只保存通关角色和最高伤害，早期对局没有逐局记录。",212,748,21,SILVER,1176,MID)
+		emblem(Vector2(800,390),1.46)
+		txt("暂无记录",216,458,38,MILK,1168,MID,true)
 		return
 	for item in [["旅人",179,118],["结果",309,107],["进阶",443,94],["到达地点",573,287],
 			["打出牌数",878,122],["牌组张数",1014,113],["用时",1151,111],["结束时间",1275,190]]:
@@ -115,10 +112,9 @@ func history() -> void:
 		txt(str(entry.played),878,y+19,24,HONEY,122,MID,true)
 		txt(str(entry.deck.size()),1014,y+19,24,MILK,113,MID)
 		txt(Record.duration(entry.seconds),1151,y+20,22,MILK,111,MID,true)
-		txt(entry.date if entry.result!="active" else "仍可继续",1275,y+23,18,MINT if entry.result=="active" else SILVER,190,MID)
+		txt(entry.date if entry.result!="active" else "进行中",1275,y+23,18,MINT if entry.result=="active" else SILVER,190,MID)
 		center("〉",Rect2(1468,y+3,34,70),22,GOLD if over else SILVER,true)
 		area(key,box)
-	txt("选择一局查看实际路线、遗物和牌组。",107,777,21,SILVER,780)
 	if pages>1:
 		btn("prev","上一页",Rect2(1039,757,153,59),"ink",book_page>0)
 		txt("%d / %d" % [book_page+1,pages],1205,771,23,HONEY,118,MID,true)
@@ -139,15 +135,11 @@ func report() -> void:
 	txt("%s   /   进阶 %d" % [Book.HEROES[e.hero].name,e.level],95,556,29,MILK,337,LEFT,true,5)
 	var stop_text := "待出发" if last.places.is_empty() else "%02d / %02d" % [last.places.size(),last.size]
 	txt("%s    ·    %s" % [title,stop_text],95,616,24,HONEY,351,LEFT,true)
-	var text := "已穿过三座兽城。"
-	if e.result=="lost": text = "败于 "+e.cause
-	elif e.result=="retired": text = "开始新旅程时放弃。"
-	elif e.result=="active": text = "可从首页继续。"
-	txt(text,95,667,22,SILVER,354)
+	if e.result=="lost": txt("死因    "+e.cause,95,667,22,SILVER,354)
 	txt("旅程编号   %d" % e.seed,95,745,20,SILVER,359)
-	txt(e.date if e.result!="active" else "旅程进行中",95,785,20,SILVER,359)
+	if e.result!="active": txt(e.date,95,785,20,SILVER,359)
 	plaque(Rect2(492,47,1057,806),Color("081727fd"),HAIR,15)
-	txt("本 局 战 绩",548,83,36,MILK,390,LEFT,true)
+	txt("本局战绩",548,83,36,MILK,390,LEFT,true)
 	btn("back","返回    Esc",Rect2(1292,81,189,58))
 	var metrics := [["打出牌数",e.played],["牌组张数",e.deck.size()],["旅程用时",Record.duration(e.seconds)],["战斗胜利",e.kills],
 		["经历回合",e.turns],["单轮最高伤害",e.best],["避开攻击",e.avoided],["打断行动",e.stops]]
@@ -157,7 +149,7 @@ func report() -> void:
 		txt(metrics[i][0],x,y,19,SILVER,207)
 		txt(str(metrics[i][1]),x,y+26,31,HONEY if i<3 else MILK,216,LEFT,true)
 	draw_line(Vector2(548,353),Vector2(1481,353),HAIR,1.2)
-	txt("实际路线",548,369,24,MINT,217,LEFT,true)
+	txt("路线",548,369,24,MINT,217,LEFT,true)
 	txt("余 %d 金     ·     生命 %d / %d" % [e.gold,e.hp,Book.HEROES[e.hero].hp],901,375,20,SILVER,579,END)
 	for i in e.legs.size():
 		var leg: Dictionary = e.legs[i]
@@ -172,7 +164,7 @@ func report() -> void:
 			txt(" · ".join(stations),722,y+k*29,19,SILVER,759)
 	draw_line(Vector2(548,657),Vector2(1481,657),Color("685842"))
 	txt("遗物",548,686,21,GOLD,90,LEFT,true)
-	if e.relics.is_empty(): txt("本局没有装备遗物",639,686,20,SILVER,508)
+	if e.relics.is_empty(): txt("无",639,686,20,SILVER,508)
 	for i in e.relics.size():
 		var r := Rect2(630+i*245,670,53,53)
 		relic(e.relics[i],r)
@@ -181,7 +173,7 @@ func report() -> void:
 	for hero in e.friends: companions.append(Book.HEROES[hero].name+"·"+Book.HEROES[hero].gift)
 	for hero in e.get("aid",{}):
 		if hero!="random": companions.append("%s·承诺余%d" % [Book.HEROES[hero].name,e.aid[hero]])
-	var label := "同行    "+("独行" if companions.is_empty() else "、".join(companions))
+	var label := "独行" if companions.is_empty() else "、".join(companions)
 	if e.has("aid") and e.aid.random==0: label += "    /    已用随机求援"
 	if e.merchant in ["won","lost"]: label += "     /     "+("击败阿玖" if e.merchant=="won" else "败给阿玖")
 	txt(label,548,770,21,SILVER,567)

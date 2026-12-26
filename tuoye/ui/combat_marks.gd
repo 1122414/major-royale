@@ -6,21 +6,21 @@ var tooltip_id := ""
 
 func marks(fight: Battle) -> Array:
 	var p := fight.s
-	var items := [["armor","护甲",p.armor,MINT,"先抵消等量伤害。未保留的护甲换轮时清空。"]]
+	var items := [["armor","护甲",p.armor,MINT,"抵消等量伤害。换轮时清空，留火除外。"]]
 	match p.hero:
 		"fei":
 			items.append(["lines","缠线",fight.target().get("lines",0),Color("ff887c"),
 				"收线引爆全部线，每根打 6，强化打 9。\n满 6 根时，每根额外打 3。"])
-		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯让流萤多打一次。灯火跨轮保留，万灯落会消耗所有灯。"])
-		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每挡住 1 点伤害就存入 1 点钟鸣。跨轮保留，震钟消耗全部钟鸣。"])
-	if p.bonus: items.append(["bonus","聚锋",p.bonus,BRICK,"本轮的攻击牌每一击都额外造成 %d 点伤害。" % p.bonus])
-	if p.echo: items.append(["echo","回光",p.echo,LILAC,"本轮下一张攻击牌免费再出 %d 次，用完即消失。" % p.echo])
-	if p.bobbin: items.append(["bobbin","飞梭",p.bobbin,BRICK,"本轮每次出牌前，给当前目标追加 %d 根线。" % p.bobbin])
-	if p.parry: items.append(["parry","还手",p.parry,MINT,"本轮每次挡下伤害，向攻击者反弹所挡数值的 %d 倍。" % p.parry])
-	if p.carry: items.append(["carry","留火",1,MINT,"本轮结束时剩下的护甲会保留到下一轮。"])
-	if p.oil: items.append(["oil","长明",p.oil,GOLD,"这场战斗中，之后每轮开始自动点亮 %d 盏灯。" % p.oil])
-	if p.bank: items.append(["bank","定神",p.bank,HONEY,"下轮开始时额外获得 %d 点能量。只生效一次。" % p.bank])
-	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"倒计时结束前，无法移动或闪避。"])
+		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯使流萤多打一次。灯火跨轮保留，万灯落耗尽灯火。"])
+		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每格挡 1 点伤害，积累 1 点钟鸣。钟鸣跨轮保留，震钟耗尽钟鸣。"])
+	if p.bonus: items.append(["bonus","聚锋",p.bonus,BRICK,"本轮攻击牌每击增加 %d 伤害。" % p.bonus])
+	if p.echo: items.append(["echo","回光",p.echo,LILAC,"本轮下张攻击牌免费再打 %d 次。" % p.echo])
+	if p.bobbin: items.append(["bobbin","飞梭",p.bobbin,BRICK,"本轮出牌前，给当前目标缠 %d 根线。" % p.bobbin])
+	if p.parry: items.append(["parry","还手",p.parry,MINT,"本轮每次格挡，反弹所挡伤害的 %d 倍。" % p.parry])
+	if p.carry: items.append(["carry","留火",1,MINT,"剩余护甲保留到下轮。"])
+	if p.oil: items.append(["oil","长明",p.oil,GOLD,"本场战斗每轮开始时点 %d 盏灯。" % p.oil])
+	if p.bank: items.append(["bank","定神",p.bank,HONEY,"下轮开始时多 %d 能量。" % p.bank])
+	if p.stun > 0: items.append(["stun","锁链","%.1f" % p.stun,LILAC,"禁锢期间无法移动或闪避。"])
 	elif p.dash_left > 0:
 		items.append(["dash","闪避","%.1f" % p.dash_left,MINT,"暂时躲过普通攻击。锁链能打断闪避，震场无法闪避。"])
 	if p.dashes>0 or p.fatigued:

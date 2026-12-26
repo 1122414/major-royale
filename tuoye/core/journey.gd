@@ -6,18 +6,12 @@ const Ascent := preload("res://core/ascent.gd")
 const Foes := preload("res://core/foes.gd")
 const WORLDS := ["deer","centipede","tortoise","whale","snake","butterfly"]
 const PLACES := {
-	"deer":["鹿背夜市","鹿尾渡口","鸦巢","百足戏台","长桥口","蝶灯亭","鹿角巨钟",
-		"有人把黎明锁进了铜钟。鹿角上的鸦，已经守了整整七夜。"],
-	"centipede":["百足长街","落枫关","面具哨","鹿背小戏台","百足戏廊","戏神龛","千面戏楼",
-		"末班戏开场时，每个观众都戴着同一张脸。"],
-	"tortoise":["龟甲王庭","霜关渡","烽火台","巡天行宫","淬火桥","祈铁殿","不落王座",
-		"雪在落到城头以前就化了。铁王还在等一柄能杀死自己的剑。"],
-	"whale":["鲸腹灯都","鲸尾湾","守灯塔","海蜇剧场","琉璃廊","回音亭","沉潮灯塔",
-		"海面在头顶。循着鲸歌往前，别让最后一盏灯熄灭。"],
-	"snake":["蛇骨黑市","蜕鳞口","蛇牙哨","浮空宝船","契约桥","碧火祠","吞金宝殿",
-		"这里什么都能买到，除了你昨天卖出去的名字。"],
-	"butterfly":["梦蝶花园","入梦渡","花枝哨","流萤花舫","蝶翼花径","月下亭","织梦天台",
-		"梦里天就快亮了。要带走真正的太阳，得先叫醒她。"],
+	"deer":["鹿背夜市","鹿尾渡口","鸦巢","百足戏台","长桥口","蝶灯亭","鹿角巨钟"],
+	"centipede":["百足长街","落枫关","面具哨","鹿背小戏台","百足戏廊","戏神龛","千面戏楼"],
+	"tortoise":["龟甲王庭","霜关渡","烽火台","巡天行宫","淬火桥","祈铁殿","不落王座"],
+	"whale":["鲸腹灯都","鲸尾湾","守灯塔","海蜇剧场","琉璃廊","回音亭","沉潮灯塔"],
+	"snake":["蛇骨黑市","蜕鳞口","蛇牙哨","浮空宝船","契约桥","碧火祠","吞金宝殿"],
+	"butterfly":["梦蝶花园","入梦渡","花枝哨","流萤花舫","蝶翼花径","月下亭","织梦天台"],
 }
 const FIGHTS := [
 	[["caller","guard"],["ranger","crane"],["drum","guard","chick"],["ranger","caller","crane"]],
@@ -32,12 +26,12 @@ const ELITES := [
 	["ray","crane","ranger"],["viper","caller","drum"],["crane","viper","spider"],
 ]
 const LOCAL := [
-	["鹿灯彩铺","用小钱换紫卡，或直接拿彩金。"],
-	["替身戏台","复制一张牌，或免费删一张牌。"],
-	["地心熔炉","用生命连锻两张牌，或取走炉金。"],
-	["回声泉","回复生命，或带走一份回响。"],
-	["血契当铺","用生命换金，或免费删一张牌。"],
-	["蜕梦花池","将一张白卡化为金卡，或取走花露。"],
+	["鹿灯彩铺","6 金换紫卡，或得 14 金"],
+	["替身戏台","复制或免费删牌"],
+	["地心熔炉","8 生命强化至多 2 张牌，或得 20 金"],
+	["回声泉","恢复 18 生命，或获得强化紫卡"],
+	["血契当铺","10 生命换 45 金，或免费删牌"],
+	["蜕梦花池","白卡换金卡，或恢复 12 生命并得 6 金"],
 ]
 const Itinerary := preload("res://core/itinerary.gd")
 const Tales := preload("res://core/tales.gd")
@@ -132,38 +126,40 @@ func node(id: String) -> Dictionary:
 	var p := place()
 	if Tales.DATA.has(id):
 		var tale: Array = Tales.DATA[id]
-		return _stop(id,tale[1],"event",tale[2],"旅途奇遇，二选一。")
+		return _stop(id,tale[1],"event",tale[2],"")
 	match id:
-		"start": return _stop(id,p[1],"battle","清出落脚点，得 10 金和一次选牌。","点击敌人可切换攻击目标。",_matchup(0))
+		"start": return _stop(id,p[1],"battle","10 金、卡牌奖励","",_matchup(0))
 		"nest":
-			var cost := "去市集的路会关闭。" if s.merchant == "open" else "赶路会错过运金队。"
-			return _stop(id,p[2],"battle","击败守卫，开启后续的复制岔路。",cost,_matchup(1))
-		"shop": return _stop(id,"阿玖市集","shop","买牌、换货、删牌或挑战阿玖。","逛市集会错过本幕的复制岔路。")
-		"flank": return _stop(id,"运金队","battle","拦下车队，得 22 金和一次选牌。","走此路将错过复制。",_matchup(3))
-		"theatre": return _stop(id,p[3],"copy","复制一张牌，保留强化。","只有打赢守卫才会开放。")
-		"forge": return _stop(id,"铁匠铺","upgrade","免费强化一张牌。","选择前可以对比强化效果。")
-		"cross": return _stop(id,p[4],"battle","冲过伏击，得 10 金和一次选牌。","优先解决会为同伴加护甲的敌人。",_matchup(2))
-		"cache": return _stop(id,"封印宝匣","battle","得 16 金，必出紫阶以上的选项。","宝匣守卫开场各有 8 护甲。",ELITES[s.world])
+			var cost := "本幕无法前往市集" if s.merchant == "open" else "本幕无法拦截运金队"
+			return _stop(id,p[2],"battle","10 金、卡牌奖励，开启复制路线",cost,_matchup(1))
+		"shop": return _stop(id,"阿玖市集","shop","买牌、遗物、删牌、抢店","本幕复制路线关闭")
+		"flank": return _stop(id,"运金队","battle","22 金、卡牌奖励","本幕复制路线关闭",_matchup(3))
+		"theatre": return _stop(id,p[3],"copy","复制 1 张牌，保留强化","")
+		"forge": return _stop(id,"铁匠铺","upgrade","免费强化 1 张牌","")
+		"cross": return _stop(id,p[4],"battle","10 金、卡牌奖励","",_matchup(2))
+		"cache": return _stop(id,"封印宝匣","battle","16 金、卡牌奖励，至少 1 张紫卡或金卡","敌人开场各加 8 护甲",ELITES[s.world])
 		"shrine":
 			var guest := _friend()
 			var aid := _stop(id,p[5],"guest","","")
 			aid.guest = guest
 			if guest.is_empty():
-				aid.gain = "两位旅人留下礼物，可再强化一张。"
+				aid.gain = "免费强化 1 张牌"
 				aid.type = "upgrade"
 			else:
-				aid.gain = "遇见%s。学会「%s」或换 %d 次指定求援。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift,PROMISE_USES]
-				aid.cost = "技艺持续到旅程结束。求援随机出牌，可能用光能量。"
+				aid.gain = "%s    ·    被动「%s」或指定求援 × %d" % [Book.HEROES[guest].name,Book.HEROES[guest].gift,PROMISE_USES]
 			return aid
-		"camp": return _stop(id,"篝火营地","rest","恢复 %d 生命，或免费删牌。" % rest_value(),"删牌和恢复只能选一项。")
-		"gate": return _stop(id,"巡夜队","battle","得 10 金和一次选牌。","普通遭遇不会掉落遗物。",_matchup(3))
-		"risk": return _stop(id,"挑战精英","battle","得 18 金、一次选牌和一件遗物。","血量更高，选牌至少出现一张紫或金。",ELITES[s.world],"elite")
-		"boss": return _stop(id,p[6],"battle","击败%s，结束本幕。" % Foes.MONSTERS[boss_id()][0],Foes.TIPS[boss_id()],[boss_id()],"boss")
-		"patrol": return _stop(id,"落单哨兵","battle","得 7 金和一次选牌。","哨兵独自迎战，开场有 12 护甲。",[FIGHTS[s.world][1][0]])
-		"convoy": return _stop(id,"押镖队","battle","得 15 金和一次选牌。","镖师们开场各有 4 护甲。",_matchup(3))
-		"coins": return _stop(id,"失物匣","pickup","直接拾取 6 金。","不触发战斗。")
-		"spring": return _stop(id,"小茶摊","pickup","直接恢复 5 生命。","不触发战斗。")
-		"local": return _stop(id,LOCAL[s.world][0],"event",LOCAL[s.world][1],"本地奇遇，二选一。")
+		"camp": return _stop(id,"篝火营地","rest","恢复至多 %d 生命，或免费删牌" % rest_value(),"")
+		"gate": return _stop(id,"巡夜队","battle","10 金、卡牌奖励","",_matchup(3))
+		"risk": return _stop(id,"挑战精英","battle","18 金、卡牌奖励、遗物","至少 1 张紫卡或金卡",ELITES[s.world],"elite")
+		"boss": return _stop(id,p[6],"battle","25 金、强化金卡奖励、遗物" if s.act<2 else "最终首领",Foes.TIPS[boss_id()],[boss_id()],"boss")
+		"patrol": return _stop(id,"落单哨兵","battle","7 金、卡牌奖励","哨兵开场加 12 护甲",[FIGHTS[s.world][1][0]])
+		"convoy": return _stop(id,"押镖队","battle","15 金、卡牌奖励","敌人开场各加 4 护甲",_matchup(3))
+		"coins": return _stop(id,"失物匣","pickup","获得 6 金","")
+		"spring": return _stop(id,"小茶摊","pickup","恢复 5 生命","")
+		"local":
+			var gain: String = LOCAL[s.world][1]
+			if s.world==4 and s.deck.size()<=5: gain = "10 生命换 45 金，或恢复 6 生命"
+			return _stop(id,LOCAL[s.world][0],"event",gain,"")
 	return {}
 
 
@@ -199,9 +195,9 @@ func travel(index: int) -> bool:
 		"pickup":
 			if s.choice.id=="coins":
 				s.gold += 6
-				s.last = "打开失物匣，得 6 金。"
+				s.last = "获得 6 金"
 			else:
-				s.last = "喝了杯热茶，恢复 %d 生命。" % heal(5)
+				s.last = "恢复 %d 生命" % heal(5)
 			_finish()
 		"shop":
 			s.shop = {"refresh":0,"cut":false}
@@ -214,7 +210,7 @@ func reserve(index: int) -> bool:
 	if index < 0 or index >= s.deck.size() or s.gold < RESERVE_COST: return false
 	s.gold -= RESERVE_COST
 	s.reserved = s.deck[index]
-	s.last = "「%s」会出现在这场首领战的起手里。" % Book.read(s.reserved).name
+	s.last = "首领战起手牌    %s" % Book.read(s.reserved).name
 	return true
 
 
@@ -326,7 +322,7 @@ func _settle_raid(won: bool) -> void:
 	s.reward = 0
 	if not won:
 		s.hp = 1
-		s.last = "阿玖放你一马，只剩 1 生命。市集不再营业。"
+		s.last = ""
 		return
 	s.kills += 1
 	_victory_relics()
@@ -335,18 +331,18 @@ func _settle_raid(won: bool) -> void:
 	var relic: String = s.shop.relic
 	if relic != "" and s.relics.size() < 3:
 		s.relics.append(relic)
-	s.last = "剩余商品归你了。阿玖收了摊。"
+	s.last = ""
 
 
 func draft(index: int) -> bool:
 	if s.phase != "draft" or index < -1 or index >= s.offers.size(): return false
 	if index == -1:
 		s.gold += 5
-		s.last = "跳过选牌，额外获得 5 金。"
+		s.last = "跳过选牌    +5 金"
 	else:
 		var code: String = s.offers[index]
 		s.deck.append(code)
-		s.last = "「%s」加入了牌组。" % Book.read(code).name
+		s.last = "获得「%s」" % Book.read(code).name
 	s.offers = []
 	if s.choice.tier in ["elite","boss"]:
 		s.phase = "relic"
@@ -383,7 +379,7 @@ func equip(id: String, replace: int = -1) -> bool:
 		s.relics[replace] = id
 	else:
 		s.relics.append(id)
-	s.last = "装备了「%s」。" % Book.RELICS[id][0]
+	s.last = "装备「%s」" % Book.RELICS[id][0]
 	if s.phase == "relic": _finish()
 	return true
 
@@ -452,7 +448,7 @@ func buy(index: int) -> bool:
 	s.gold -= price
 	s.deck.append(code)
 	s.shop.cards[index] = ""
-	s.last = "购入「%s」。" % Book.read(code).name
+	s.last = "购入「%s」" % Book.read(code).name
 	return true
 
 
@@ -468,10 +464,10 @@ func edit(index: int) -> bool:
 		"upgrade":
 			if code.ends_with("+"): return false
 			s.deck[index] = code + "+"
-			s.last = "强化了「%s」。" % title
+			s.last = "强化「%s」" % title
 		"copy":
 			s.deck.append(code)
-			s.last = "戏台多留了一张「%s」。" % title
+			s.last = "复制「%s」" % title
 		"shop","rest","trim":
 			if s.deck.size() <= 5: return false
 			if s.phase == "shop":
@@ -480,7 +476,7 @@ func edit(index: int) -> bool:
 				s.shop.cut = true
 				s.removed += 1
 			s.deck.remove_at(index)
-			s.last = "从牌组中删去了「%s」。" % title
+			s.last = "移除「%s」" % title
 			if s.phase == "shop": return true
 		_:
 			return false
@@ -573,9 +569,9 @@ func _guest_reward(guest: String, promise: bool, take: bool) -> String:
 	var hero: Dictionary = Book.HEROES[guest]
 	if promise:
 		if take: s.aid[guest] = PROMISE_USES
-		return "%s许下承诺，可指定求援 %d 次。" % [hero.name,PROMISE_USES]
+		return "%s的承诺    ·    求援 × %d" % [hero.name,PROMISE_USES]
 	if take: s.friends.append(guest)
-	return "%s传授了「%s」。" % [hero.name,hero.gift]
+	return "%s    ·    获得「%s」" % [hero.name,hero.gift]
 
 
 func choose_guest(promise: bool) -> bool:
@@ -590,16 +586,15 @@ func choose_guest(promise: bool) -> bool:
 func leave() -> bool:
 	match s.phase:
 		"rest":
-			s.last = "篝火旁休息，恢复 %d 生命。" % heal(rest_value())
+			var healed := heal(rest_value())
+			s.last = "恢复 %d 生命" % healed if healed>0 else ""
 		"guest":
 			return choose_guest(false)
-		"shop":
-			s.last = "告别阿玖，带着 %d 金上路。" % s.gold
 		"spoils":
 			if pending_loot():
-				s.last = "拿走剩余卡牌，留下「%s」。" % Book.RELICS[s.shop.relic][0]
-		"trim","copy","upgrade","relic":
-			s.last = "把这次机会留给下一个旅人。"
+				s.last = "放弃「%s」" % Book.RELICS[s.shop.relic][0]
+		"shop","trim","copy","upgrade","relic":
+			s.last = ""
 		_:
 			return false
 	_finish()
@@ -634,7 +629,7 @@ func souvenir(index: int, take: bool = false, promise: bool = false) -> String:
 	var id: String = s.offers[index].id
 	var guest := souvenir_guest(index)
 	if promise and guest.is_empty(): return ""
-	var result := "拾回 25 金"
+	var result := "获得 25 金"
 	if id == "camp" and s.hp < s.max_hp:
 		result = "恢复 18 点生命"
 		if take: heal(18)

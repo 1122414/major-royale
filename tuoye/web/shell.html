@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07101c">
   <meta name="application-version" content="TUOYE_VERSION">
-  <title>驮夜行 · 巨兽之旅</title>
+  <title>驮夜行</title>
   <link rel="icon" href="data:,">
   <style>
     html,body,canvas,#load{width:100%;height:100%;margin:0;overflow:hidden;background:#060d18}
@@ -34,9 +34,9 @@
     <main>
       <img src="title.webp" alt="驮夜行">
       <progress id="progress" max="100"></progress>
-      <p id="message">正在搭起鹿背栈道…</p>
-      <small>vTUOYE_VERSION　·　推荐横屏使用键盘和鼠标</small>
-      <button hidden id="retry">重新出发</button>
+      <p id="message">加载中</p>
+      <small>vTUOYE_VERSION</small>
+      <button hidden id="retry">重新加载</button>
     </main>
   </div>
   <script src="$GODOT_URL"></script>
@@ -53,7 +53,7 @@
       const value = Math.floor(current * 100 / total)
       if (value <= progress.value || !document.querySelector("#retry").hidden) return
       progress.value = value
-      document.querySelector("#message").textContent = value < 100 ? "正在搭起鹿背栈道   " + value + "%" : "正在点亮第一盏灯…"
+      document.querySelector("#message").textContent = value < 100 ? "加载中 " + value + "%" : "启动中"
     }
     async function downloadPart(name) {
       const response = await nativeFetch.call(window, name)

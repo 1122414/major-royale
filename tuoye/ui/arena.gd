@@ -142,7 +142,7 @@ func consume() -> void:
 					if state.fatigued:
 						_notify("休整中 · 回风叶补回 1 张" if state.leaf_saved else "闪避后休整 · 少抽 1 张",1.8)
 					else:
-						_notify("第 %d 轮    ·    时间暂停" % e.value)
+						notice_left = 0.0
 			"block":
 				_fx("ring",e.pos,0,MINT,0.45)
 				_fx("text",e.pos-Vector2(0,90),"护甲 +%d" % e.value,MINT,0.76)
@@ -205,8 +205,8 @@ func consume() -> void:
 				g.sound("step")
 				_notify("闪避 −%d 能量 · 下轮休整" % Battle.DODGE_COST,1.4)
 			"leaf": _notify("回风叶补回 1 张 · 下轮仍禁闪",1.6)
-			"empty": _notify("本轮已重洗过，下一轮恢复抽牌。")
-			"hook": _notify("锁链打断了闪避" if e.interrupted else "被锁链缠住了，暂时不能动")
+			"empty": _notify("本轮已重洗")
+			"hook": _notify("锁链打断了闪避" if e.interrupted else "锁链禁锢")
 			"heal": _fx("text",e.pos-Vector2(0,112),"+%d" % e.value,MINT,0.65)
 			"summon":
 				_fx("ring",e.pos,0,GOLD,0.46)
@@ -564,7 +564,7 @@ func _hud() -> void:
 			diamond(Vector2(bar.end.x-bar.size.x*aim.follow.time/Battle.ROUND_TIME,bar.get_center().y),4,BRICK)
 		if aim.id not in Foes.SUPPORT and (imminent.is_empty() or aim.time<imminent.time): imminent = aim
 	txt("%.1f 秒" % (Battle.ROUND_TIME-state.elapsed),1003,52,20,MILK,90,LEFT,true,3)
-	var warning := "暂无攻击   ·   可继续行动"
+	var warning := "暂无攻击"
 	var tone := MINT
 	if not imminent.is_empty():
 		var left: float = maxf(0.0,imminent.time-state.elapsed)
@@ -578,15 +578,13 @@ func _hud() -> void:
 		_shock_warning(source.intent)
 		if imminent.id != "shock":
 			txt(warning,42,219,21,tone,330,LEFT,true,4)
-		elif notice_left > 0 and not toast.begins_with("第 "):
+		elif notice_left > 0:
 			txt(toast,40,220,22,HONEY,368,LEFT,true,4)
 	else:
 		plaque(Rect2(39,113,297,44),Color("081320ec"),Color(tone,0.71),6)
 		center(warning,Rect2(39,113,297,44),21,tone,true)
 		if notice_left > 0:
 			txt(toast,40,168,22,HONEY,400,LEFT,true,4)
-		elif state.foes.size() > 1 and not live:
-			txt("点击敌人或按 Tab 切换目标",40,168,20,MILK,316,LEFT,true,4)
 	if combo_time > 0 and source.is_empty():
 		var summary := combo
 		if damage_total > 0: summary += "    " + str(damage_total) + " 伤害"
@@ -612,13 +610,10 @@ func _controls(live: bool, source: Dictionary, drill := false) -> void:
 	draw_arc(energy,64,-2.9,0.1,36,Color("a57850"),1.3,true)
 	draw_arc(energy,64,0.23,3.13,36,Color("a57850"),1.3,true)
 	center(str(state.energy),Rect2(61,688,110,66),49,HONEY,true)
-	center("能 量",Rect2(61,751,110,32),18,GOLD,true)
+	center("能量",Rect2(61,751,110,32),18,GOLD,true)
 	if not drill:
 		var limit := b.aid_limit()
-		var label := "求援   Q   × %d" % b.aid_left()
-		if not state.aid_result.is_empty(): label = "本场已求援"
-		elif b.aid_left()==0: label = "求援已用尽"
-		elif state.energy<1: label = "求援需留 1 能量"
+		var label := "求援   Q   × %d" % b.aid_left() if limit.is_empty() else limit
 		var lethal: bool = not source.is_empty() and source.intent.damage>=state.hp+state.armor
 		btn("aid",label,AID_BUTTON,"gold" if lethal else "mint",limit.is_empty() and not breaking,21)
 		var cycle_label := "本轮可重洗 1 次" if state.can_shuffle else "本轮重洗已用"
@@ -633,28 +628,28 @@ func _controls(live: bool, source: Dictionary, drill := false) -> void:
 		btn("end_round","结束本轮    F",Rect2(1368,627,205,48),"ink",true,20)
 	var control := "暂停出牌" if live else ("继续行动" if state.elapsed > 0.0 else "开始行动")
 	if breaking:
-		center("选一张攻击牌",Rect2(1358,690,221,54),25,HONEY,true)
+		center("弃 1 张攻击牌",Rect2(1358,690,221,54),25,HONEY,true)
 		center("右键或 Esc 取消",Rect2(1358,744,221,42),20,MILK)
 		return
 	btn("playtime",control,Rect2(1368,690,205,68),"mint" if live else "gold",true,26)
 	center("右键  /  回车",Rect2(1360,759,216,36),20,MILK)
 	var limit := b.dodge_limit()
 	var dodge := "空格闪避   −%d 能量" % Battle.DODGE_COST if limit.is_empty() else limit
-	var cost := "用后下轮禁闪，少抽 1 张"
+	var cost := "下轮禁闪，少抽 1 张"
 	var color := MINT if limit.is_empty() else SILVER
 	if state.fatigued:
 		color = BRICK
 		cost = "回风叶已补牌 · 下轮恢复" if state.leaf_saved else "少抽 1 张 · 下轮恢复"
 	elif state.dashes>0:
 		color = BRICK
-		cost = "下轮禁闪 · 回风叶补牌" if state.leaf_saved else "下轮禁闪，少抽 1 张"
+		if state.leaf_saved: cost = "下轮禁闪 · 回风叶补牌"
 	elif not limit.is_empty():
-		cost = "震场无法闪避" if not source.is_empty() else "WASD 走位不耗能"
+		cost = "震场无法闪避" if not source.is_empty() else ""
 	center(dodge,Rect2(1350,795,234,32),21,color,true)
 	center(cost,Rect2(1350,826,234,30),18,HONEY if color!=SILVER else SILVER)
 	var auto_power := (6 if b.has("jade_eye") else 4) + (4 if b.has("arrow") else 0)
 	var auto := "普攻已出手" if state.auto else ("普攻全体 %d" if b.has("jade_eye") else "行动后普攻 %d") % auto_power
-	if state.acted == 0: auto = "出牌后才会普攻"
+	if state.acted == 0: auto = "普攻未激活"
 	center(auto,Rect2(1352,858,230,30),18,SILVER)
 
 
@@ -684,32 +679,10 @@ func _hand() -> void:
 		if count == 0: center("手牌已用完",Rect2(375,722,850,90),26,SILVER)
 		if aid_time>0 and state.phase=="plan" and not breaking and tooltip_id.is_empty():
 			_aid_banner()
-			return
-		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
-		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    右键暂停出牌"
-		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
-			if state.played == 0:
-				text = {"fei":"穿针后用拆线取回穿针。再打穿针和收线，能截住召唤。",
-					"qing":"试试先点灯，再出流萤。每盏灯让流萤多打一次。",
-					"duo":"先架锤，再用盾击。每 2 点护甲让盾击多打 1 点。"}[state.hero]
-				if state.hero == "fei" and state.target != 0:
-					text = "提铃鸦使会召唤增援。按 Tab 切回它，或先击败鸦卫。"
-			elif state.energy == 0:
-				text = "能量用完了。右键开始行动，红区变实线后用 WASD 走开。"
-		for enemy in state.foes:
-			if enemy.intent.is_empty() or enemy.intent.done: continue
-			if enemy.intent.id in ["pin","coin"]:
-				text = "金色虚线会预判走向，变红后用 WASD 转向。别一直直走。"
-			if enemy.intent.id == "hook":
-				text = "紫色锁链会打断闪避，提前走出紫区，或用护甲抵挡。"
-				break
-		if not b.shock_source().is_empty():
-			if breaking: text = "弃一张攻击牌打断震场。这张牌不生效。按 Esc 取消。"
-			elif state.broke: text = "破招已经用过。叠甲、击杀或打出「断招」应对震场。"
-			elif b.break_reason()!="": text = "震场无法躲开。用护甲抵挡，或先击杀施招的敌人。"
-			else: text = "叠甲或先击杀。X 破招每战一次，花 %d 能量并弃 1 张攻击牌。" % Battle.BREAK_COST
-			_card_cue(text,BRICK if breaking else HONEY)
-		elif state.pos.y < 540 and tooltip_id.is_empty(): txt(text,330,608,22,MILK,940,MID,true,4)
+		elif breaking:
+			_card_cue("弃牌不生效    ·    消耗 %d 能量" % Battle.BREAK_COST,BRICK)
+		elif not b.shock_source().is_empty() and b.break_reason().is_empty():
+			_card_cue("破招需弃 1 张攻击牌    ·    每战限 1 次",HONEY)
 
 
 func _card_reason(index: int) -> String:
@@ -816,7 +789,7 @@ func _closing(special: bool) -> void:
 		draw_rect(Rect2(596,274,1020,h),INK)
 		for y in [273,508]:
 			draw_line(Vector2(0,y),Vector2(1600,y),GOLD,3)
-		var title := "一 击 终 幕"
+		var title := "战斗胜利"
 		var summary := "本轮  %d  伤害" % state.round_hit
 		if assisted:
 			title = "%s来援  ·  %s" % [Book.HEROES[actor].name,Book.read(state.aid_result.card).name]
@@ -825,7 +798,7 @@ func _closing(special: bool) -> void:
 		txt(summary,680,400,38,MILK,743,LEFT,true)
 		emblem(Vector2(1453,387),3.1,GOLD)
 	elif not special:
-		txt("战 斗 胜 利" if won else "灯 火 熄 灭",300,527,61,HONEY if won else BRICK,1000,MID,true,7)
+		txt("战斗胜利" if won else "战败",300,527,61,HONEY if won else BRICK,1000,MID,true,7)
 		if won and assisted:
 			var a: Dictionary = state.aid_result
 			txt("%s来援  ·  %s    消耗 %d 能量" % [Book.HEROES[a.hero].name,Book.read(a.card).name,a.cost],300,636,28,MILK,1000,MID,true,4)

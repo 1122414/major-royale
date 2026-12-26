@@ -33,7 +33,7 @@ func _heading(title: String, subtitle: String) -> void:
 
 
 func _draft() -> void:
-	_heading("择 一 入 组","战斗胜利    ·    获得 %d 金" % s.reward)
+	_heading("卡牌奖励","+%d 金" % s.reward)
 	var selected := -1
 	for i in s.offers.size():
 		var id := "draft/"+str(i)
@@ -55,7 +55,6 @@ func _draft() -> void:
 		for owned in s.deck:
 			if Book.base(code)==Book.base(owned): copies += 1
 		var label := "新牌" if copies==0 else "已有 %d 张" % copies
-		if over: label = "收下「%s」" % Book.read(code).name
 		var footer := Rect2(x+40,709-rise,266,44)
 		for sign_dir in [-1,1]:
 			diamond(footer.get_center()+Vector2(111*sign_dir,0),3.8,color)
@@ -66,13 +65,11 @@ func _draft() -> void:
 		var data := Book.read(s.offers[selected])
 		var hint := "已强化" if data.up else "强化后    %d 费    %s" % [Book.read(data.id+"+").cost,Book.read(data.id+"+").text.replace("\n","，")]
 		txt(hint,302,765,21,MINT,996,MID,true)
-	else:
-		txt("鼠标移到牌上查看强化效果",302,765,20,SILVER,996,MID)
-	btn("skip","跳过选牌    +5 金",Rect2(667,809,266,60),"ink",true,23)
+	btn("skip","跳过    +5 金",Rect2(667,809,266,60),"ink",true,23)
 
 
 func _relic() -> void:
-	_heading("挑 一 件 遗 物","已装备 %d / 3    ·    %s" % [s.relics.size(),"选择后可替换原有遗物" if s.relics.size()==3 else "随身携带，本局生效"])
+	_heading("遗物奖励","已装备 %d / 3" % s.relics.size()+("    ·    需替换 1 件" if s.relics.size()==3 else ""))
 	for i in s.offers.size():
 		var id: String = s.offers[i]
 		var key := "equip/"+id
@@ -142,19 +139,14 @@ func _shop() -> void:
 	btn("remove",remove,Rect2(690,777,257,67),"ink",allowed)
 	btn("raid","抢店   ·   挑战阿玖",Rect2(965,777,269,67),"danger",j.can_raid(),22)
 	btn("leave","离开市集   〉",Rect2(1252,776,248,68),"gold")
-	txt("阿玖",76,690,51,HONEY,432,LEFT,true,4)
-	var words := "“挑好了再给钱，出了摊可不退。”" if s.shop.refresh==0 else "“开了新箱，看看这批合不合眼？”"
-	txt(words,77,770,24,MILK,546,LEFT,false,3)
-	txt("动手后，无论胜负，本局永久停业。",78,823,20,Color("ffb998"),540,LEFT,true,4)
+	txt("抢店后，本局所有市集关闭。",78,799,23,Color("ffb998"),540,LEFT,true,4)
 
 
 func _spoils() -> void:
 	_portrait("",0)
 	var won: bool = s.merchant=="won"
-	txt("阿玖",76,690,51,HONEY,432,LEFT,true,4)
-	txt("“你赢了。以后见面，别再跟我提生意。”" if won else "“留你一口气，下回别惦记我的货。”",76,772,24,MILK,555,LEFT,false,3)
-	txt("货归你了" if won else "阿玖收了手",715,170,52,HONEY,703,LEFT,true)
-	txt("本局市集已全部关闭。",720,253,24,SILVER,675)
+	txt("抢店成功" if won else "抢店失败",715,170,52,HONEY,703,LEFT,true)
+	txt("本局所有市集已关闭",720,253,24,SILVER,675)
 	if won:
 		var names := PackedStringArray()
 		for code in s.shop.cards:
@@ -166,22 +158,21 @@ func _spoils() -> void:
 			relic(id,Rect2(721,486,117,117))
 			txt(Book.RELICS[id][0],866,486,34,GOLD,609,LEFT,true)
 			lines(Book.RELICS[id][1],Rect2(866,545,583,72),23,MILK,8)
-			txt("已满 3 件，选择替换才能带走这件遗物。" if j.pending_loot() else "已领取遗物。",721,644,22,MINT,745)
+			txt("遗物已满" if j.pending_loot() else "已装备",721,644,22,MINT,745)
 	else:
-		txt("剩余 1 生命。没有获得商品。",717,410,32,MILK,746)
-		txt("阿玖让开了路，下个营地见。",717,485,24,SILVER,746)
+		txt("剩余 1 生命，未获得商品",717,410,32,MILK,746)
 	if j.pending_loot():
 		btn("equip/"+s.shop.relic,"免费替换遗物",Rect2(718,727,296,69),"gold",true,25)
 		btn("leave","放弃这件遗物",Rect2(1053,728,281,67))
 	else:
-		btn("leave","继续上路    〉",Rect2(718,727,296,69),"gold",true,25)
+		btn("leave","继续    〉",Rect2(718,727,296,69),"gold",true,25)
 
 
 const STORY := [
-	"摊主把纸鹿推到你面前。鹿腹里叮当一响。\n“领走彩金，还是拆开瞧瞧？”",
-	"帘子上多了一个你。你还没抬手，影子先拔了剑。\n“这出戏，想添一笔，还是删一笔？”",
+	"摊主把纸鹿推到你面前。鹿腹里叮当一响。",
+	"帘子上多了一个你。你还没抬手，影子先拔了剑。",
 	"铁匠用指节敲了敲炉壁。\n“火快熄了。你肯添点血，还够我再敲两下。”",
-	"泉水涌上来，一枚珠子在贝壳里轻轻发亮。\n你俯身的时候，听见了下一招的名字。",
+	"泉水涌上来，一枚珠子在贝壳里轻轻发亮。",
 	"墨还没干，青蛇已衔着印泥探出头来。\n“咬一下就好。整箱都归你。”",
 	"有只蝴蝶从你的牌上飞走了。\n它在花心停了停，翅膀上一片金光。",
 ]
@@ -200,9 +191,8 @@ func _event() -> void:
 	stroke(clipped(art.grow(7),29),Color("b28d576e"),1.6)
 	for p in [Vector2(art.position.x,art.end.y),Vector2(art.end.x,art.position.y)]: diamond(p,7,GOLD,1.4)
 	band(j.place()[0])
-	txt("当 地 奇 遇" if tale.is_empty() else "旅 途 奇 遇",793,184,22,MINT,500,LEFT,true)
-	txt(s.choice.title,786,225,56,HONEY,693,LEFT,true)
-	lines(STORY[s.world] if tale.is_empty() else tale[3],Rect2(790,328,715,115),25,MILK,15)
+	txt(s.choice.title,786,209,56,HONEY,693,LEFT,true)
+	lines(STORY[s.world] if tale.is_empty() else tale[3],Rect2(790,317,715,122),25,MILK,15)
 	var deals := j.local_deals()
 	for i in deals.size():
 		var d: Dictionary = deals[i]
@@ -216,7 +206,7 @@ func _event() -> void:
 		txt(d.detail,r.position.x+47,r.position.y+61,22,MILK if enabled else SILVER,515)
 		if enabled:
 			area(key,r)
-			txt("选择   〉",r.end.x-152,r.position.y+41,23,col,129,END,true)
+			txt("〉",r.end.x-152,r.position.y+41,23,col,129,END,true)
 		else:
 			var reason := "生命不足" if d.get("life",0)<0 else "金币不足"
 			if not d.get("valid",true): reason = "没有可用的牌"
@@ -253,7 +243,7 @@ func _portrait(id: String, index: int) -> void:
 	else:
 		picture(id,Rect2(-25,0,720,900))
 	shade(Rect2(493,0,211,900),Color("070d1800"),Color("080f1cf0"),true)
-	shade(Rect2(0,562,701,338),Color("050b1500"),Color("040a15fa"))
+	shade(Rect2(0,669,701,231),Color("050b1500"),Color("040a15a0"))
 	shade(Rect2(0,0,700,139),Color("08111ede"),Color("08111e00"))
 	band()
 
@@ -261,49 +251,49 @@ func _portrait(id: String, index: int) -> void:
 func _encounter() -> void:
 	if s.phase == "wanderer":
 		_portrait("",1)
-		txt("拾途者",79,727,48,HONEY,430,LEFT,true,4)
-		txt("“错过的路上，总会剩下些什么。”",80,800,23,MILK,508)
-		txt("未走的那条路",762,225,48,MILK,704,LEFT,true)
-		txt("他带来了两份礼物。你能留下一件。",765,321,23,SILVER,678)
+		txt("拾途者",755,238,52,HONEY,696,LEFT,true)
 		for i in s.offers.size():
 			var id := "souvenir/"+str(i)
-			var r := Rect2(765,433+i*119,654,92)
+			var r := Rect2(758,365+i*148,703,116)
 			plaque(r,PANEL,MINT if hot(id) else HAIR)
-			txt(s.offers[i].title,792,r.position.y+27,26,HONEY,228,LEFT,true)
+			txt(s.offers[i].title,792,r.position.y+40,26,HONEY,228,LEFT,true)
 			var guest := j.souvenir_guest(i)
-			var caption := j.souvenir(i) if guest.is_empty() else "遇见%s · 技艺或承诺  〉" % Book.HEROES[guest].name
-			txt(caption,1026,r.position.y+29,23,MINT,352,END)
+			var caption := j.souvenir(i) if guest.is_empty() else "%s    〉" % Book.HEROES[guest].name
+			txt(caption,1026,r.position.y+42,23,MINT,397,END)
 			area(id,r)
 		return
 	_guest_choice(s.choice.guest)
 
 
+func aid_cost(pool: Array) -> String:
+	var maximum := 0
+	for code in pool: maximum = maxi(maximum,Book.read(code).cost)
+	return "0–%d 能量" % maximum
+
+
 func _guest_choice(guest: String, reunion := false) -> void:
 	var hero: Dictionary = Book.HEROES[guest]
 	_portrait(guest,0)
-	txt(hero.name,75,727,50,HONEY,454,LEFT,true,4)
-	txt("“"+hero.promise+"”",76,801,25,MILK,563)
-	txt("拾 途 者   /   重 逢" if reunion else "路 上 相 逢",756,137,23,MINT,552,LEFT,true)
-	txt("只带走一样",750,183,52,MILK,696,LEFT,true)
+	txt(hero.name,750,158,52,HONEY,201,LEFT,true)
+	txt(hero.title,773+bold.get_string_size(hero.name,LEFT,-1,52).x,183,24,MILK,420)
 	for i in 2:
 		var passive := i==0
 		var key := "learn" if passive else "promise"
 		var tint := GOLD if passive else MINT
-		var r := Rect2(751,296+i*223,707,196)
+		var r := Rect2(751,275+i*224,707,196)
 		var y := r.position.y
 		plaque(r,Color("0a1524f5"),tint if hot(key) else Color(tint,0.57),15,2.5 if hot(key) else 1.4)
 		shade(r.grow(-6),Color(tint,0.19 if hot(key) else 0.08),Color(tint,0),true)
 		diamond(Vector2(786,y+46),8,tint,1.4)
-		var title: String = "传授技艺   ·   "+hero.gift if passive else "许下承诺   ·   "+hero.name+"来援"
+		var title: String = hero.gift if passive else hero.name+"的承诺"
 		txt(title,813,y+24,30,tint,435,LEFT,true)
-		txt("本局被动" if passive else "主动  × %d" % Journey.PROMISE_USES,1253,y+31,22,tint,135,END,true)
+		txt("本局被动" if passive else "求援 × %d" % Journey.PROMISE_USES,1253,y+31,22,tint,135,END,true)
 		draw_line(Vector2(785,y+78),Vector2(1420,y+78),Color(tint,0.31))
-		var detail: String = hero.effect if passive else "擅长%s。按 Q 求援，每战限一次。\n随机出一张牌，费用从你的能量中扣除。" % hero.specialty
+		var detail: String = hero.effect if passive else "随机打出 1 张牌，消耗 %s。\n%s    ·    每战限 1 次" % [aid_cost(hero.aid),hero.specialty]
 		lines(detail,Rect2(786,y+99,588,86),24,MILK,10)
 		txt("〉",1393,y+94,34,tint,52,MID,true)
 		area(key,r)
-	txt("选定后无法改选。承诺可留到后面几幕，用完就没有了。",755,754,22,SILVER,708)
-	if reunion: btn("back","返回拾途者",Rect2(753,803,214,54),"ink",true,21)
+	if reunion: btn("back","返回拾途者",Rect2(753,750,214,54),"ink",true,21)
 
 
 func _camp() -> void:
@@ -315,17 +305,14 @@ func _camp() -> void:
 		shade(Rect2(848,0,181,900),Color("08121aff"),Color("08121a00"),true)
 		shade(Rect2(890,578,710,322),Color("060c1800"),Color("060c18fc"))
 		txt("阿玖   ·   已收摊",991,688,31,GOLD,544,LEFT,true,3)
-		txt("“借个火而已。别看了，没货卖给你。”",991,758,23,MILK,556,LEFT,true,3)
 	band()
-	txt("篝 火 营 地",119,235,53,MILK,610,LEFT,true)
-	txt("离天亮还有一段路。",122,332,27,HONEY,522)
+	txt("篝火营地",119,273,53,MILK,610,LEFT,true)
 	var n := mini(s.max_hp - s.hp,j.rest_value())
-	btn("leave","休息    恢复 %d 生命" % n,Rect2(121,458,409,78),"gold",true,28)
-	btn("remove","整理行装    免费删牌",Rect2(121,564,409,78),"ink",s.deck.size()>5,26)
-	txt("只够做一件事。",126,697,22,SILVER,451)
+	btn("leave","休息    恢复 %d 生命" % n if n>0 else "离开营地",Rect2(121,410,409,78),"gold",true,28)
+	btn("remove","免费删牌" if s.deck.size()>5 else "至少保留 5 张牌",Rect2(121,516,409,78),"ink",s.deck.size()>5,26)
 
 
-func _compare(code: String, confirmed: bool) -> void:
+func _compare(code: String) -> void:
 	var before := Book.read(code)
 	var after := Book.read(code+"+")
 	var panel := Rect2(960,197,575,506)
@@ -344,13 +331,12 @@ func _compare(code: String, confirmed: bool) -> void:
 	if changes.is_empty(): changes.append("效果不变")
 	for i in changes.size():
 		txt(changes[i],980,615+i*34,22,MINT if after.text!=before.text else SILVER,530,MID,true)
-	if not confirmed: txt("先选左侧的牌，再确认强化。",92,749,23,HONEY,824)
 
 
 func deck_edit(mode: String) -> void:
-	var titles := {"copy":"复制一张牌","upgrade":"强化一张牌","remove":"移除一张牌","trim":"免费删去一张牌",
+	var titles := {"copy":"复制","upgrade":"强化","remove":"删牌","trim":"免费删牌",
 		"memory":"本局牌组","deck":"旅途牌组","draw":"抽牌堆  ·  不按顺序显示","discard":"弃牌堆","starter":"起始牌组",
-		"reserve":"指定一张首领战起手牌  ·  %d 金" % Journey.RESERVE_COST}
+		"reserve":"首领战起手牌  ·  %d 金" % Journey.RESERVE_COST}
 	var cards: Array
 	if mode == "starter":
 		var sample := Journey.new()
@@ -402,23 +388,20 @@ func deck_edit(mode: String) -> void:
 			var marker := Rect2(r.end.x-62,r.position.y+6,56,28)
 			plaque(marker,MINT,INK,4)
 			center("已选",marker,17,INK,true)
-	if cards.is_empty(): center("这里还没有牌。",Rect2(140,368,1320,140),29,SILVER)
+	if cards.is_empty(): center("空牌堆",Rect2(140,368,1320,140),29,SILVER)
 	if can_choose:
 		var valid := index>=page*per_page and index<mini(cards.size(),(page+1)*per_page)
 		if upgrade:
 			if valid: preview_index = index
 			if preview_index>=0:
-				_compare(cards[preview_index],valid)
-				if valid: txt("已选「%s」    ·    强化永久保留到本局结束" % Book.read(cards[index]).name,91,749,23,HONEY,815)
+				_compare(cards[preview_index])
 			else: txt("本页的牌均已强化",962,350,27,HONEY,516,MID)
 		elif valid:
-			var line := "已选「%s」" % Book.read(cards[index]).name
-			if mode in ["remove","trim"]: line += "    将从本局牌组移除。"
-			if mode == "reserve": line += "    仅限这场首领战，起手张数不变。"
-			if mode == "copy": line += "    保留原牌的强化效果。"
+			var line := "「%s」" % Book.read(cards[index]).name
+			if mode in ["remove","trim"]: line += "    从本局牌组移除"
+			if mode == "reserve": line += "    仅本场有效，起手张数不变"
+			if mode == "copy": line += "    保留强化效果"
 			txt(line,94,749,23,HONEY,832,LEFT,true)
-		else:
-			txt("点一张牌查看结果，再确认。",94,750,23,SILVER,770)
 		var confirm := {"copy":"复制","upgrade":"确认强化","trim":"移除","remove":"移除","reserve":"支付 %d 金" % Journey.RESERVE_COST}
 		btn("apply",confirm[mode],Rect2(1280,732,206,67),"gold",valid,25)
 		var modal_edit := mode in ["remove","reserve"]
@@ -438,7 +421,7 @@ func deck_edit(mode: String) -> void:
 			txt("旅程编号  %d" % s.seed,853,778,18,SILVER,243,END)
 		if mode in ["draw","discard"]:
 			var left := "本轮还可重洗一次" if j.fight.s.can_shuffle else "本轮已使用重洗"
-			txt(left+"。出牌期间每轮最多重洗一次，轮首补牌不占次数。",95,744,22,HONEY,1057)
+			txt(left+"    ·    轮首补牌不占次数",95,744,22,HONEY,1057)
 		if mode == "starter": lines(Book.HEROES[LEADS[g.lead]].rule,Rect2(94,722,1080,75),23,GOLD)
 		btn("back","返回",Rect2(1290,735,193,60),"gold")
 
@@ -451,7 +434,7 @@ func _finale() -> void:
 	shade(Rect2(835,0,220,900),Color("07101dbf"),Color("07101d00"),true)
 	fireflies(44)
 	emblem(Vector2(122,131),1.23)
-	txt("风停了，天亮了。" if won else "夜路未尽",173,92,58,MILK,690,LEFT,true)
+	txt("通关" if won else "战败",173,92,58,MILK,690,LEFT,true)
 	txt("%s    /    %s    /    %s    /    进阶 %d" % [hero.name,j.place()[0],CHAPTERS[s.act],s.level],101,208,27,GOLD,695)
 	var summary := ["战斗胜利", "打出卡牌", "单轮最高伤害", "避开攻击", "打断行动", "旅程用时"]
 	var stats := [str(s.kills),str(s.played),str(s.best),str(s.avoided),str(s.stops),"%02d 分 %02d 秒" % [int(s.time)/60,int(s.time)%60]]
@@ -462,9 +445,9 @@ func _finale() -> void:
 		txt(stats[i],x+162,y-7,29,HONEY,143,END,true)
 		draw_line(Vector2(x,y+57),Vector2(x+305,y+57),Color("796c56"))
 	if won:
-		txt("已解锁%s的另一套起始牌组，可在选角时切换。" % hero.name,99,628,24,MINT,719)
+		txt("已解锁%s的第二套起始牌组" % hero.name,99,628,24,MINT,719)
 	else:
-		txt("败在了「%s」。下一局可以换一位旅人再试。" % s.choice.title,99,628,24,SILVER,740)
+		txt("死因    %s" % s.get("cause",s.choice.title),99,628,24,SILVER,740)
 	btn("home","回到选角    〉",Rect2(95,738,278,74),"gold",true,27)
 	btn("again","同一旅程重试",Rect2(399,745,232,60))
 	if not g.profile.history.is_empty(): btn("recap","本局战绩",Rect2(655,745,163,60))

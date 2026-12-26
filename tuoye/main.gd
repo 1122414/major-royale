@@ -321,7 +321,7 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 		elif code>=KEY_1 and code<=KEY_9: command("card/"+str(code-KEY_1))
 		elif code==KEY_TAB or (pad and code in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]): _navigate(shift or code in [KEY_LEFT,KEY_UP])
 		elif code in [KEY_W,KEY_A,KEY_S,KEY_D] and lesson.state.phase=="plan" and lesson.outcome.is_empty():
-			lesson._notify("时间暂停中，右键或 E 继续。",1.1)
+			lesson._notify("右键或 E 继续行动",1.1)
 		return
 	if code == KEY_F1 and panels.is_empty(): push("help")
 	if modal()=="aid":
@@ -342,7 +342,7 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			sound("ui")
 			return
 		if code in [KEY_W,KEY_A,KEY_S,KEY_D] and run.fight.s.phase=="plan":
-			arena._notify("先右键或 E，再按 WASD。上方有教学。",2.4)
+			arena._notify("右键或 E 开始行动    ·    WASD 移动",2.4)
 			return
 		if code == KEY_X:
 			command("break")
@@ -401,6 +401,8 @@ func command(key: String) -> void:
 			_new_game(s.seed)
 		"resume":
 			if run.restore(profile.data.run):
+				# 地图回执只在刚完成操作时展示，续档不重放旧版提示。
+				run.s.last = ""
 				in_menu = false
 				lead = Ink.LEADS.find(run.s.hero)
 				changed()
@@ -474,7 +476,7 @@ func command(key: String) -> void:
 		"aid":
 			if not is_fighting() or not panels.is_empty(): return
 			if arena.breaking:
-				arena._notify("先按 X 取消破招。")
+				arena._notify("X 取消破招")
 				return
 			var limit := run.fight.aid_limit()
 			if not limit.is_empty():

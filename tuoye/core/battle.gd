@@ -198,16 +198,16 @@ func _card_limit(card: Dictionary) -> String:
 		return "请选择目标"
 	match card.id:
 		"cut","ribbon":
-			if foe.lines == 0: return "先给目标缠线"
+			if foe.lines == 0: return "目标未缠线"
 		"unwind":
-			if s.unwound: return "本轮已经用过拆线"
-			if not _can_recover(): return "弃牌堆里没有本轮打过的攻击牌"
+			if s.unwound: return "本轮已拆线"
+			if not _can_recover(): return "本轮没有可取回的攻击牌"
 			var need := 2 if card.up else 3
 			if foe.lines < need: return "需要 %d 根线" % need
 		"burst","wick","prism":
-			if s.lamps == 0: return "需要先点灯"
+			if s.lamps == 0: return "需要灯火"
 		"toll","temper":
-			if s.armor == 0: return "需要先获得护甲"
+			if s.armor == 0: return "需要护甲"
 	return ""
 
 
@@ -221,7 +221,7 @@ func aid_limit() -> String:
 	if not active(): return "战斗已结束"
 	if not s.aid_result.is_empty(): return "本场已求援"
 	if aid_left()==0: return "求援已用尽"
-	if s.energy<1: return "求援至少留 1 能量"
+	if s.energy<1: return "求援需 1 能量"
 	if target().is_empty(): return "请选择目标"
 	return ""
 
@@ -554,7 +554,7 @@ func dodge_limit() -> String:
 
 
 func dodge_reason() -> String:
-	if s.phase != "live": return "先按右键或 E 开始行动"
+	if s.phase != "live": return "右键或 E 开始行动"
 	return dodge_limit()
 
 

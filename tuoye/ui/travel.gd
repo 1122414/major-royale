@@ -36,8 +36,8 @@ func _title() -> void:
 	shade(Rect2(0,734,1600,166),Color("050e1b00"),Color("050e1b7d"))
 	fireflies(32)
 	picture("title",Rect2(66,35,498,195))
-	txt("挑 选 旅 人",78,258,22,GOLD,172,LEFT,true)
-	draw_line(Vector2(239,275),Vector2(628,275),Color("917c5f"),1.4)
+	diamond(Vector2(78,275),4,GOLD)
+	draw_line(Vector2(78,275),Vector2(628,275),Color("917c5f"),1.4)
 	diamond(Vector2(630,275),4,GOLD)
 	for i in LEADS.size():
 		var selected: bool = g.lead == i
@@ -68,7 +68,7 @@ func _title() -> void:
 	if id in g.profile.data.wins:
 		btn("alt","切换",Rect2(526,710,83,56),"mint" if g.alt else "ink")
 	if g.profile.data.run.is_empty():
-		btn("new","启    程     〉",Rect2(70,789,314,76),"gold",true,31)
+		btn("new","启程    〉",Rect2(70,789,314,76),"gold",true,31)
 		btn("help","玩法说明",Rect2(399,800,144,55),"bare")
 	else:
 		var saved: Dictionary = g.profile.data.run
@@ -77,7 +77,7 @@ func _title() -> void:
 		btn("resume","继续旅程   〉",Rect2(69,789,242,76),"gold",true,28)
 		btn("new","新旅程",Rect2(326,800,125,55))
 		btn("help","说明",Rect2(465,800,94,55),"bare")
-	btn("lesson","战斗教学  ·  WASD",Rect2(1099,30,188,50),"mint",true,21)
+	btn("lesson","战斗教学",Rect2(1134,30,153,50),"mint",true,21)
 	btn("history","旅程记录",Rect2(1302,30,153,50))
 	btn("pause","设置",Rect2(1471,30,91,50))
 	txt("v"+str(ProjectSettings.get_setting("application/config/version")),1397,843,18,SILVER,158,END,true,3)
@@ -307,8 +307,8 @@ func _map() -> void:
 		var enemies := PackedStringArray()
 		for enemy in route.enemies: enemies.append(Foes.MONSTERS[enemy][0])
 		txt("  ·  ".join(enemies),353,771,20,HONEY,355,LEFT,true,4)
-	txt(route.gain,44,812,22,MILK,658,LEFT,true,4)
-	txt(route.cost,44,849,20,accent,685,LEFT,true,3)
+	txt(route.gain,44,829 if route.cost.is_empty() else 812,22,MILK,658,LEFT,true,4)
+	if not route.cost.is_empty(): txt(route.cost,44,849,20,accent,685,LEFT,true,3)
 	if s.step == count-1:
 		if s.reserved.is_empty():
 			btn("reserve","指定起手牌   %d 金" % Journey.RESERVE_COST,Rect2(802,805,298,61),"ink",s.gold>=Journey.RESERVE_COST)
@@ -317,7 +317,7 @@ func _map() -> void:
 	var x := 1332-layout.size()*183
 	for i in layout.size():
 		btn("choose/"+str(i),layout[i].title,Rect2(x+i*183,804,168,62),"mint" if selected == i else "ink")
-	btn("travel","前 往    〉" if route.type != "battle" else "迎 战    〉",Rect2(1341,800,212,70),"gold",true,26)
+	btn("travel","前往    〉" if route.type != "battle" else "迎战    〉",Rect2(1341,800,212,70),"gold",true,26)
 
 
 func _passage() -> void:
@@ -326,8 +326,8 @@ func _passage() -> void:
 	shade(FULL,Color("070c1cc7"),Color("07101bf2"))
 	band()
 	fireflies(44)
-	txt("下一程，搭哪一只巨兽？",300,96,50,MILK,1000,MID,true)
-	txt("换乘时已恢复最多 15 生命。牌组、装备和金币一起带走。",260,176,23,HONEY,1080,MID)
+	txt(CHAPTERS[s.act+1],300,96,50,MILK,1000,MID,true)
+	txt("换乘时最多恢复 15 生命",260,176,23,HONEY,1080,MID)
 	for i in 2:
 		var id := "sail/"+str(first+i)
 		var world: String = Journey.WORLDS[first+i]
@@ -342,7 +342,7 @@ func _passage() -> void:
 		txt(event[0]+"   ·   "+event[1],r.position.x+26,r.position.y+398,21,SILVER,634)
 		txt(Foes.TIPS[Foes.BOSSES[first+i]],r.position.x+26,r.position.y+442,23,MINT,634,LEFT,true)
 		area(id,r)
-		btn("board/"+str(first+i),"登 乘    〉",Rect2(r.get_center().x-103,r.end.y-19,206,65),"gold",true,25)
+		btn("board/"+str(first+i),"登乘    〉",Rect2(r.get_center().x-103,r.end.y-19,206,65),"gold",true,25)
 
 
 # 近处的纸叶、雪和气泡掠过栈道，远处的粒子移动得更慢。
