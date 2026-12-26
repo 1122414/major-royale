@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-07-30",
+  "generator": "ChatGPT web image generation",
+  "runtime_ready": false,
+  "assets": [
+    {
+      "id": "mimo_character_style_bible",
+      "file": "mimo_character_style_bible_source_v2.png",
+      "dimensions": [1672, 941],
+      "color_mode": "RGB",
+      "prompt_version": "character-v2",
+      "status": "approved",
+      "sha256": "29fc62a4326afc6d46b8c62b4c0f259822de8906db7793e6465cd86cc2de07a9",
+      "session": "https://chatgpt.com/c/6a69a403-8e74-83ea-974a-f49024f34a95",
+      "references": [
+        "../../design_refs/ui/ui_battle_decision_final.png",
+        "../../design_refs/ui/ui_map_node_detail_archive_v8.png"
+      ]
+    },
+    {
+      "id": "enemy_family_style_bible",
+      "file": "enemy_family_style_bible_source_v1.png",
+      "dimensions": [1672, 941],
+      "color_mode": "RGB",
+      "prompt_version": "enemy-family-v1",
+      "status": "approved",
+      "sha256": "fda9a7b42e565288a597ab54a2269740a36ecafbbb7bf6f29b63c9e114415a69",
+      "session": "https://chatgpt.com/c/6a69780b-b8ec-83ea-82ec-adbea3f364bc",
+      "references": [
+        "../../../docs/7.27版本docs/image2生成素材/enemy_family_silhouettes_v1.png",
+        "../../design_refs/ui/ui_battle_decision_final.png",
+        "../../design_refs/ui/ui_map_node_detail_archive_v8.png"
+      ]
+    },
+    {
+      "id": "card_composition_triptych",
+      "file": "card_composition_triptych_source_v1.png",
+      "dimensions": [1672, 941],
+      "color_mode": "RGB",
+      "prompt_version": "card-triptych-v1",
+      "status": "approved",
+      "sha256": "269e984744f8b58cfc406471672b3c1a97b425201ae0173553431e480126cd73",
+      "session": "https://chatgpt.com/c/6a69872a-a994-83ea-b3d1-d0addb7b19db",
+      "references": [
+        "../../design_refs/ui/ui_battle_decision_final.png",
+        "../../design_refs/ui/ui_map_node_detail_archive_v8.png"
+      ]
+    },
+    {
+      "id": "color_material_style_bible",
+      "file": "color_material_style_bible_source_v1.png",
+      "dimensions": [1672, 941],
+      "color_mode": "RGB",
+      "prompt_version": "material-v1",
+      "status": "approved",
+      "sha256": "ada060c8586a7a0cc8a37164679b2de135ea0ec863cf2a6402e1778a63be84ed",
+      "session": "https://chatgpt.com/c/6a69780b-b8ec-83ea-82ec-adbea3f364bc",
+      "references": [
+        "mimo_character_style_bible_source_v2.png",
+        "enemy_family_style_bible_source_v1.png",
+        "../../design_refs/ui/ui_battle_decision_final.png",
+        "../../design_refs/ui/ui_map_node_detail_archive_v8.png"
+      ]
+    }
+  ]
+}

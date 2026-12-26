@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模因远征 · 纸上回响</title>
+<style>
+@font-face{font-family:Wenkai;src:url('../../../assets/fonts/LXGWWenKai-Regular.ttf')}
+*{box-sizing:border-box}body{margin:0;background:#e8e1d5;color:#302b35;font-family:Wenkai,serif}main{max-width:1440px;margin:auto;padding:24px 36px}header{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:20px}.eyebrow{font:11px/1.6 system-ui;letter-spacing:3px;color:#777078}h1{font-size:29px;font-weight:400;margin:5px 0}.intro{font-size:13px;color:#766d74;margin:0}nav{display:flex;gap:8px}button{font:inherit;font-size:14px;background:transparent;border:1px solid #b9b0ac;border-radius:3px;padding:10px 19px;cursor:pointer;color:inherit}button:hover{background:#d9d0cf}button[aria-pressed=true],#play{background:#413849;color:#fff9ed;border-color:#413849}button:focus-visible,input:focus-visible{outline:3px solid #957bbb;outline-offset:4px}.stage{background:#e9ddc9;position:relative;box-shadow:0 14px 35px #45384a20;border:1px solid #bbae99;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:16/9}.controls{display:flex;align-items:center;gap:15px;margin-top:18px}input[type=range]{flex:1;accent-color:#6f568e;min-width:60px}#clock{font:12px monospace;white-space:nowrap;color:#716374}label{font-size:13px;white-space:nowrap}.notes{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;margin-top:22px;border-top:1px solid #c7bfb5;padding-top:18px}h2{font-size:20px;margin:0 0 7px;font-weight:400}p{font-size:14px;line-height:1.8;margin:0}.muted{color:#7b7279}.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.steps button{font-size:12px;padding:7px 12px}footer{font-size:11px;line-height:1.6;color:#8c7e82;margin-top:20px}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#e8e1d5;font-size:20px}.stage.ready #loading{display:none}@media(max-width:750px){main{padding:16px}header{align-items:flex-start;flex-direction:column;gap:13px}h1{font-size:24px}.notes{grid-template-columns:1fr;gap:15px}.controls{flex-wrap:wrap;gap:10px}nav{width:100%}nav button{flex:1}#motion-label{width:100%}}
+</style>
+<main>
+<header><div><div class="eyebrow">MEME EXPEDITION / MOTION STUDY 01</div><h1>纸上回响</h1><p class="intro">探索的呼吸，落笔的重量。</p></div><nav aria-label="动画场景"><button id="map" aria-pressed="true">01　地图探索</button><button id="battle" aria-pressed="false">02　录制与复演</button></nav></header>
+<div class="stage"><canvas id="scene" width="1440" height="810" aria-label="地图与战斗动画概念样例"></canvas><div id="loading" role="status">正在展开纸页…</div></div>
+<div class="controls"><button id="play">暂停</button><button id="restart">重播</button><input id="timeline" aria-label="动画进度" type="range" min="0" max="14" step="0.01" value="0"><output id="clock">0.0 / 14.0 s</output><label id="motion-label"><input id="reduced" type="checkbox"> 减少动态</label><button id="export">导出本段视频</button></div>
+<div class="notes"><section><div class="eyebrow" id="phase">01 / 路线落笔</div><h2 id="caption">目的地先于移动变得清楚</h2><p id="description"></p><div class="steps" id="steps"></div></section><section><div class="eyebrow">WHAT TO LOOK FOR</div><p id="intent"></p><p class="muted" style="margin-top:7px">可拖动时间轴、暂停和重复观看。此样例无音轨。</p></section></div>
+<footer>方向验证样片 · 非当前实机录像 · 数值与路线为演示编排，未接入游戏规则。地图插画：本次 imagegen 生成；角色：项目既有素材；动效：原创 Canvas 时间轴。</footer>
+</main><script src="showcase.js"></script>
+</html>

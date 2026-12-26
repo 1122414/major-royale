@@ -1,30 +1,67 @@
 {
   "schema_version": 1,
   "world_id": "meme_extraction",
-  "source_policy": "源图只读保留；运行时资产由 tools/standardize_meme_assets.py 生成。",
+  "source_policy": "原始源图只读保留；透明审核源与运行时资产的派生关系由 generated_sources 和各 source README 记录。",
   "backgrounds": {
-    "map": "res://assets/sprites/bg/meme_extraction_map.png",
-    "battle_corridor": "res://assets/sprites/bg/meme_extraction_battle_corridor.png",
-    "battle_treasure": "res://assets/sprites/bg/meme_extraction_battle_treasure.png",
-    "battle_extraction": "res://assets/sprites/bg/meme_extraction_battle_extraction.png"
+    "map": "res://assets/sprites/paper/paper_map.png",
+    "battle_corridor": "res://assets/sprites/paper/paper_courtyard.png",
+    "battle_version_garden": "res://assets/sprites/paper/paper_courtyard.png",
+    "battle_treasure": "res://assets/sprites/paper/paper_courtyard.png",
+    "battle_extraction": "res://assets/sprites/paper/paper_courtyard.png",
+    "battle_nest_courtyard": "res://assets/sprites/paper/paper_courtyard.png",
+    "battle_zero_maintenance": "res://assets/sprites/paper/paper_courtyard.png",
+    "archive_hall": "res://assets/sprites/paper/paper_courtyard.png"
   },
   "card_art": {
-    "mx_emergency_ration": "res://assets/sprites/cards/mx_emergency_ration.png",
-    "mx_version_adaptation": "res://assets/sprites/cards/mx_version_adaptation.png",
-    "mx_compensation_mail": "res://assets/sprites/cards/mx_compensation_mail.png",
+    "mx_barrage": "res://assets/sprites/paper/mx_barrage.tres",
+    "mx_defense": "res://assets/sprites/paper/mx_defense.tres",
+    "mx_memo": "res://assets/sprites/paper/mx_memo.tres",
+    "mx_emergency_ration": "res://assets/sprites/paper/mx_emergency_ration.tres",
+    "mx_clear_cache": "res://assets/sprites/paper/mx_clear_cache.tres",
+    "mx_temporary_overtime": "res://assets/sprites/paper/mx_temporary_overtime.tres",
+    "mx_coffee_lifeline": "res://assets/sprites/paper/mx_coffee_lifeline.tres",
+    "mx_version_adaptation": "res://assets/sprites/paper/mx_version_adaptation.tres",
+    "mx_compensation_mail": "res://assets/sprites/paper/mx_compensation_mail.tres",
+    "mx_single_pull": "res://assets/sprites/cards/mx_single_pull.png",
     "mx_ten_pull": "res://assets/sprites/cards/mx_ten_pull.png",
+    "mx_missed": "res://assets/sprites/cards/mx_missed.png",
+    "mx_small_pity": "res://assets/sprites/cards/mx_small_pity.png",
+    "mx_test_pull": "res://assets/sprites/cards/mx_test_pull.png",
     "mx_reverse_track": "res://assets/sprites/cards/mx_reverse_track.png",
+    "mx_pity_echo": "res://assets/sprites/cards/mx_pity_echo.png",
+    "mx_double_gold": "res://assets/sprites/cards/mx_double_gold.png",
+    "mx_bottom_fish": "res://assets/sprites/cards/mx_bottom_fish.png",
+    "mx_grand_pity": "res://assets/sprites/cards/mx_grand_pity.png",
+    "mx_luck_balance": "res://assets/sprites/cards/mx_luck_balance.png",
     "mx_soul_hit": "res://assets/sprites/cards/mx_soul_hit.png",
+    "mx_copy_homework": "res://assets/sprites/cards/mx_copy_homework.png",
+    "mx_axis_probe": "res://assets/sprites/cards/mx_axis_probe.png",
+    "mx_repeat": "res://assets/sprites/cards/mx_repeat.png",
+    "mx_grid_step": "res://assets/sprites/cards/mx_grid_step.png",
+    "mx_save": "res://assets/sprites/cards/mx_save.png",
     "mx_record": "res://assets/sprites/cards/mx_record.png",
+    "mx_axis_stall": "res://assets/sprites/cards/mx_axis_stall.png",
+    "mx_merge_cards": "res://assets/sprites/cards/mx_merge_cards.png",
+    "mx_repeater": "res://assets/sprites/cards/mx_repeater.png",
+    "mx_perfect_axis": "res://assets/sprites/cards/mx_perfect_axis.png",
     "mx_storm_rollback": "res://assets/sprites/cards/mx_storm_rollback.png",
     "mx_one_click_clear": "res://assets/sprites/cards/mx_one_click_clear.png",
+    "mx_like": "res://assets/sprites/cards/mx_like.png",
+    "mx_forward": "res://assets/sprites/cards/mx_forward.png",
+    "mx_break_defense": "res://assets/sprites/cards/mx_break_defense.png",
+    "mx_launch": "res://assets/sprites/cards/mx_launch.png",
+    "mx_black_red": "res://assets/sprites/cards/mx_black_red.png",
     "mx_en_ne": "res://assets/sprites/cards/mx_en_ne.png",
+    "mx_hot_search": "res://assets/sprites/cards/mx_hot_search.png",
+    "mx_ten_pull_silence": "res://assets/sprites/cards/mx_ten_pull_silence.png",
+    "mx_fan_discharge": "res://assets/sprites/cards/mx_fan_discharge.png",
+    "mx_nine_flavors": "res://assets/sprites/cards/mx_nine_flavors.png",
     "mx_flame_marketing": "res://assets/sprites/cards/mx_flame_marketing.png",
     "mx_global_comeback": "res://assets/sprites/cards/mx_global_comeback.png"
   },
   "mimo": {
-    "battle": "res://assets/sprites/chars/player_mimo_extraction.png",
-    "portrait": "res://assets/sprites/chars/mimo/portrait_neutral.png",
+    "battle": "res://assets/sprites/paper/paper_mimo.png",
+    "portrait": "res://assets/sprites/paper/mimo_portrait.tres",
     "directions": {
       "south": "res://assets/sprites/map/mimo/mimo_south.png",
       "west": "res://assets/sprites/map/mimo/mimo_west.png",
@@ -32,10 +69,10 @@
       "east": "res://assets/sprites/map/mimo/mimo_east.png"
     },
     "expressions": {
-      "neutral": "res://assets/sprites/chars/mimo/portrait_neutral.png",
-      "alert": "res://assets/sprites/chars/mimo/portrait_alert.png",
-      "determined": "res://assets/sprites/chars/mimo/portrait_determined.png",
-      "relieved": "res://assets/sprites/chars/mimo/portrait_relieved.png"
+      "neutral": "res://assets/sprites/paper/mimo_portrait.tres",
+      "alert": "res://assets/sprites/paper/mimo_portrait.tres",
+      "determined": "res://assets/sprites/paper/mimo_portrait.tres",
+      "relieved": "res://assets/sprites/paper/mimo_portrait.tres"
     },
     "poses": {
       "ready": "res://assets/sprites/chars/mimo/pose_ready.png",
@@ -44,45 +81,124 @@
       "defend": "res://assets/sprites/chars/mimo/pose_defend.png",
       "recover": "res://assets/sprites/chars/mimo/pose_recover.png",
       "extract": "res://assets/sprites/chars/mimo/pose_extract.png"
+    },
+    "protocol_beacons": {
+      "pity": "res://assets/sprites/paper/icons/loot.svg",
+      "record": "res://assets/sprites/paper/icons/event.svg",
+      "trending": "res://assets/sprites/paper/icons/battle.svg"
     }
   },
   "enemies": {
     "mx_vault_guardian": {
-      "battle": "res://assets/sprites/chars/enemies/mx_vault_guardian.png",
-      "map": "res://assets/sprites/map/enemies/mx_vault_guardian.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_vault_guardian_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_vault_guardian_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_vault_guardian_hit_v1.png"
     },
     "mx_cache_hound": {
-      "battle": "res://assets/sprites/chars/enemies/mx_cache_hound.png",
-      "map": "res://assets/sprites/map/enemies/mx_cache_hound.png"
+      "battle": "res://assets/sprites/paper/paper_hound.png",
+      "map": "res://assets/sprites/map/enemies/mx_cache_hound_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_cache_hound_hit_v1.png"
     },
     "mx_jump_hunter": {
-      "battle": "res://assets/sprites/chars/enemies/mx_jump_hunter.png",
-      "map": "res://assets/sprites/map/enemies/mx_jump_hunter.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_jump_hunter_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_jump_hunter_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_jump_hunter_hit_v1.png"
     },
     "mx_patrol_orbit": {
-      "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit.png",
-      "map": "res://assets/sprites/map/enemies/mx_patrol_orbit.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_patrol_orbit_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_patrol_orbit_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_patrol_orbit_hit_v1.png"
     },
     "mx_ambush_barrage": {
-      "battle": "res://assets/sprites/chars/enemies/mx_ambush_barrage.png",
-      "map": "res://assets/sprites/map/enemies/mx_ambush_barrage.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_ambush_barrage_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_ambush_barrage_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_ambush_barrage_hit_v1.png"
     },
     "mx_resource_scavenger": {
-      "battle": "res://assets/sprites/chars/enemies/mx_resource_scavenger.png",
-      "map": "res://assets/sprites/map/enemies/mx_resource_scavenger.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_resource_scavenger_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_resource_scavenger_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_resource_scavenger_hit_v1.png"
     },
     "mx_nest_master": {
-      "battle": "res://assets/sprites/chars/enemies/mx_nest_master.png",
-      "map": "res://assets/sprites/map/enemies/mx_nest_master.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_nest_master_hd_v1.png",
+      "map": "res://assets/sprites/map/enemies/mx_nest_master_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_nest_master_hit_v1.png",
+      "phase_layers": {
+        "summon": "res://assets/sprites/effects/enemies/mx_nest_master_summon_overlay_hd_v1.png"
+      }
     },
     "mx_red_executor": {
-      "battle": "res://assets/sprites/chars/enemies/mx_red_executor.png",
-      "map": "res://assets/sprites/map/enemies/mx_red_executor.png"
+      "battle": "res://assets/sprites/paper/paper_executor.png",
+      "map": "res://assets/sprites/map/enemies/mx_red_executor_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_red_executor_hit_v1.png",
+      "phase_layers": {}
     },
     "mx_zero_maintainer": {
-      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer.png",
-      "map": "res://assets/sprites/map/enemies/mx_zero_maintainer.png"
+      "battle": "res://assets/sprites/chars/enemies/mx_zero_maintainer_hd_v2.png",
+      "map": "res://assets/sprites/map/enemies/mx_zero_maintainer_hd_v1.png",
+      "hit_mask": "res://assets/sprites/masks/enemies/mx_zero_maintainer_hit_v1.png",
+      "phase_layers": {
+        "repair": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase1_repair_overlay_hd_v2.png",
+        "inflation": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase2_inflation_overlay_hd_v2.png",
+        "rollback": "res://assets/sprites/effects/enemies/mx_zero_maintainer_phase3_rollback_overlay_hd_v2.png"
+      }
     }
+  },
+  "items": {
+    "mx_acceleration_ticket": "res://assets/sprites/items/mx_acceleration_ticket.png",
+    "mx_phase_key": "res://assets/sprites/items/mx_phase_key.png",
+    "mx_teleport_beacon": "res://assets/sprites/items/mx_teleport_beacon.png",
+    "mx_route_scanner": "res://assets/sprites/items/mx_route_scanner.png",
+    "mx_coffee_cell": "res://assets/sprites/items/mx_coffee_cell.png",
+    "mx_emergency_beacon": "res://assets/sprites/items/mx_emergency_beacon.png"
+  },
+  "equipment": {
+    "mx_calibration_lens": "res://assets/sprites/equipment/mx_calibration_lens.png",
+    "mx_recording_core": "res://assets/sprites/equipment/mx_recording_core.png",
+    "mx_topic_amplifier": "res://assets/sprites/equipment/mx_topic_amplifier.png",
+    "mx_translation_bus": "res://assets/sprites/equipment/mx_translation_bus.png",
+    "mx_buffer_vest": "res://assets/sprites/equipment/mx_buffer_vest.png",
+    "mx_emergency_shell": "res://assets/sprites/equipment/mx_emergency_shell.png",
+    "mx_trace_dampener": "res://assets/sprites/equipment/mx_trace_dampener.png",
+    "mx_contest_plating": "res://assets/sprites/equipment/mx_contest_plating.png",
+    "mx_scanner_array": "res://assets/sprites/equipment/mx_scanner_array.png",
+    "mx_route_compressor": "res://assets/sprites/equipment/mx_route_compressor.png",
+    "mx_cargo_harness": "res://assets/sprites/equipment/mx_cargo_harness.png",
+    "mx_deployment_scrambler": "res://assets/sprites/equipment/mx_deployment_scrambler.png"
+  },
+  "pets": {
+    "mx_pet_path_moth": {
+      "main": "res://assets/sprites/pets/mx_pet_path_moth_main.png",
+      "map": "res://assets/sprites/pets/mx_pet_path_moth_map.png"
+    },
+    "mx_pet_cache_fox": {
+      "main": "res://assets/sprites/pets/mx_pet_cache_fox_main.png",
+      "map": "res://assets/sprites/pets/mx_pet_cache_fox_map.png"
+    },
+    "mx_pet_echo_jelly": {
+      "main": "res://assets/sprites/pets/mx_pet_echo_jelly_main.png",
+      "map": "res://assets/sprites/pets/mx_pet_echo_jelly_map.png"
+    }
+  },
+  "events": {
+    "mx_event_broken_index": "res://assets/sprites/events/mx_event_broken_index.png",
+    "mx_event_gray_site": "res://assets/sprites/events/mx_event_gray_site.png",
+    "mx_event_trend_sink": "res://assets/sprites/events/mx_event_trend_sink.png",
+    "mx_event_bug_bounty": "res://assets/sprites/events/mx_event_bug_bounty.png",
+    "mx_event_abandoned_cache": "res://assets/sprites/events/mx_event_abandoned_cache.png",
+    "mx_event_false_extraction": "res://assets/sprites/events/mx_event_false_extraction.png",
+    "mx_event_protocol_fork": "res://assets/sprites/events/mx_event_protocol_fork.png",
+    "mx_event_ownerless_vault": "res://assets/sprites/events/mx_event_ownerless_vault.png",
+    "mx_event_maintenance_broadcast": "res://assets/sprites/events/mx_event_maintenance_broadcast.png",
+    "mx_event_core_echo": "res://assets/sprites/events/mx_event_core_echo.png"
+  },
+  "contracts": {
+    "mx_contract_samples": "res://assets/sprites/contracts/mx_contract_samples.png",
+    "mx_contract_elite_core": "res://assets/sprites/contracts/mx_contract_elite_core.png",
+    "mx_contract_reveal": "res://assets/sprites/contracts/mx_contract_reveal.png",
+    "mx_contract_treasure": "res://assets/sprites/contracts/mx_contract_treasure.png",
+    "mx_contract_core_event": "res://assets/sprites/contracts/mx_contract_core_event.png",
+    "mx_contract_boss": "res://assets/sprites/contracts/mx_contract_boss.png"
   },
   "procedural_ui": [
     "board_nodes",
@@ -93,8 +209,63 @@
     "protocol_badges"
   ],
   "generated_sources": {
-    "mimo_expressions": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_expressions_source_v1.png",
+    "mimo_expressions": "res://assets/source/characters/mimo_expression_sheet_source_v2.png",
     "mimo_key_poses": "res://docs/7.27版本docs/image2生成素材/generated_phase7/mimo_key_poses_source_v1.png",
-    "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png"
+    "mimo_map_directions": "res://assets/source/characters/mimo_map_directions_sheet_source_v2.png",
+    "mimo_protocol_pity": "res://assets/source/characters/mimo_protocol_pity_source_v1.png",
+    "mimo_protocol_record": "res://assets/source/characters/mimo_protocol_record_source_v1.png",
+    "mimo_protocol_trending": "res://assets/source/characters/mimo_protocol_trending_source_v1.png",
+    "enemy_battle_atlas": "res://docs/7.27版本docs/image2生成素材/generated_phase7/enemy_battle_atlas_source_v1.png",
+    "mx_acceleration_ticket_cutout": "res://assets/source/props/mx_acceleration_ticket_cutout_source_v1.png",
+    "mx_phase_key_cutout": "res://assets/source/props/mx_phase_key_cutout_source_v1.png",
+    "mx_teleport_beacon_cutout": "res://assets/source/props/mx_teleport_beacon_cutout_source_v1.png",
+    "mx_route_scanner_cutout": "res://assets/source/props/mx_route_scanner_cutout_source_v1.png",
+    "mx_coffee_cell_cutout": "res://assets/source/props/mx_coffee_cell_cutout_source_v1.png",
+    "mx_emergency_beacon_cutout": "res://assets/source/props/mx_emergency_beacon_cutout_source_v1.png",
+    "mx_calibration_lens_cutout": "res://assets/source/props/mx_calibration_lens_cutout_source_v1.png",
+    "mx_recording_core_cutout": "res://assets/source/props/mx_recording_core_cutout_source_v1.png",
+    "mx_topic_amplifier_cutout": "res://assets/source/props/mx_topic_amplifier_cutout_source_v1.png",
+    "mx_translation_bus_cutout": "res://assets/source/props/mx_translation_bus_cutout_source_v1.png",
+    "mx_buffer_vest_cutout": "res://assets/source/props/mx_buffer_vest_cutout_source_v1.png",
+    "mx_emergency_shell_cutout": "res://assets/source/props/mx_emergency_shell_cutout_source_v1.png",
+    "mx_trace_dampener_cutout": "res://assets/source/props/mx_trace_dampener_cutout_source_v1.png",
+    "mx_contest_plating_cutout": "res://assets/source/props/mx_contest_plating_cutout_source_v1.png",
+    "mx_scanner_array_cutout": "res://assets/source/props/mx_scanner_array_cutout_source_v1.png",
+    "mx_route_compressor_cutout": "res://assets/source/props/mx_route_compressor_cutout_source_v1.png",
+    "mx_cargo_harness_cutout": "res://assets/source/props/mx_cargo_harness_cutout_source_v1.png",
+    "mx_deployment_scrambler_cutout": "res://assets/source/props/mx_deployment_scrambler_cutout_source_v1.png",
+    "mx_pet_path_moth_main_cutout": "res://assets/source/pets/mx_pet_path_moth_main_cutout_source_v1.png",
+    "mx_pet_path_moth_icon_cutout": "res://assets/source/pets/mx_pet_path_moth_icon_cutout_source_v1.png",
+    "mx_pet_cache_fox_main_cutout": "res://assets/source/pets/mx_pet_cache_fox_main_cutout_source_v1.png",
+    "mx_pet_cache_fox_icon_cutout": "res://assets/source/pets/mx_pet_cache_fox_icon_cutout_source_v1.png",
+    "mx_pet_echo_jelly_main_cutout": "res://assets/source/pets/mx_pet_echo_jelly_main_cutout_source_v1.png",
+    "mx_pet_echo_jelly_icon_cutout": "res://assets/source/pets/mx_pet_echo_jelly_icon_cutout_source_v1.png",
+    "mx_contract_samples_cutout": "res://assets/source/contracts/mx_contract_samples_cutout_source_v1.png",
+    "mx_contract_elite_core_cutout": "res://assets/source/contracts/mx_contract_elite_core_cutout_source_v1.png",
+    "mx_contract_reveal_cutout": "res://assets/source/contracts/mx_contract_reveal_cutout_source_v1.png",
+    "mx_contract_treasure_cutout": "res://assets/source/contracts/mx_contract_treasure_cutout_source_v1.png",
+    "mx_contract_core_event_cutout": "res://assets/source/contracts/mx_contract_core_event_cutout_source_v1.png",
+    "mx_contract_boss_cutout": "res://assets/source/contracts/mx_contract_boss_cutout_source_v1.png",
+    "mx_nest_master_summon_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_nest_master_summon_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase1_repair_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase1_repair_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase2_inflation_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase2_inflation_overlay_source_hd_v1.png",
+    "mx_zero_maintainer_phase3_rollback_overlay_source_hd": "res://assets/source/enemies/phase_layers/cutouts/mx_zero_maintainer_phase3_rollback_overlay_source_hd_v1.png",
+    "meme_extraction_map_source_v2": "res://assets/source/backgrounds/meme_extraction_map_source_v2.png",
+    "meme_extraction_battle_corridor_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_corridor_source_v2.png",
+    "meme_extraction_battle_treasure_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_treasure_source_v2.png",
+    "meme_extraction_battle_extraction_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_extraction_source_v2.png",
+    "meme_extraction_battle_version_garden_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_version_garden_source_v2.png",
+    "meme_extraction_battle_nest_courtyard_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_nest_courtyard_source_v2.png",
+    "meme_extraction_battle_zero_maintenance_source_v2": "res://assets/source/backgrounds/meme_extraction_battle_zero_maintenance_source_v2.png",
+    "meme_extraction_archive_hall_source_v2": "res://assets/source/backgrounds/meme_extraction_archive_hall_source_v2.png",
+    "meme_extraction_map_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_map_source_hd_v2.png",
+    "meme_extraction_battle_corridor_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_corridor_source_hd_v2.png",
+    "meme_extraction_battle_treasure_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_treasure_source_hd_v2.png",
+    "meme_extraction_battle_extraction_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_extraction_source_hd_v2.png",
+    "meme_extraction_battle_version_garden_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_version_garden_source_hd_v2.png",
+    "meme_extraction_battle_nest_courtyard_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_nest_courtyard_source_hd_v2.png",
+    "meme_extraction_battle_zero_maintenance_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_battle_zero_maintenance_source_hd_v2.png",
+    "meme_extraction_archive_hall_source_hd_v2": "res://assets/source/backgrounds/meme_extraction_archive_hall_source_hd_v2.png",
+    "mx_zero_maintainer_source_hd_v2": "res://assets/source/enemies/mx_zero_maintainer_source_hd_v2.png"
   }
 }

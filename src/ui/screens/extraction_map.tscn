@@ -1,9 +1,67 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/extraction_map.gd" id="1_script"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/widgets/extraction_board_view.gd" id="3_board"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_map.png" id="4_bg"]
+
+[sub_resource type="StyleBoxFlat" id="MapBoardPanel"]
+bg_color = Color(0.004, 0.016, 0.027, 0.14)
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="MapSidePanel"]
+bg_color = Color(0.86, 0.88, 0.86, 0.99)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.58, 0.67, 0.67, 0.92)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxFlat" id="ObjectiveRibbonPanel"]
+bg_color = Color(0.018, 0.055, 0.072, 0.94)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.76, 0.73, 0.78)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="MissionRailPanel"]
+bg_color = Color(0.008, 0.027, 0.039, 0.94)
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.53, 0.55, 0.58)
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="UpgradePanelStyle"]
+bg_color = Color(0.007, 0.025, 0.035, 0.99)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 4
+border_color = Color(0.72, 0.55, 0.22, 0.94)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.72)
+shadow_size = 18
 
 [node name="ExtractionMapScreen" type="Control"]
 layout_mode = 3
@@ -25,7 +83,7 @@ grow_vertical = 2
 color = Color(0.006, 0.018, 0.031, 1)
 
 [node name="WorldTexture" type="TextureRect" parent="."]
-modulate = Color(0.55, 0.72, 0.82, 0.42)
+modulate = Color(0.42, 0.56, 0.63, 0.3)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -33,9 +91,30 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("4_bg")
 expand_mode = 1
 stretch_mode = 6
+texture_filter = 2
+
+[node name="HeaderBand" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 58.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.002, 0.01, 0.017, 0.95)
+
+[node name="FooterBand" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -62.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.002, 0.011, 0.018, 0.92)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -44,57 +123,285 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 5
 
 [node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 theme_override_constants/separation = 18
 
 [node name="Title" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "模因远征"
+theme_override_colors/font_color = Color(0.86, 0.92, 0.91, 1)
+theme_override_font_sizes/font_size = 22
+text = "模因远征 // 漂移数据海"
+vertical_alignment = 1
 
 [node name="RunState" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.42, 0.83, 0.92, 1)
-theme_override_font_sizes/font_size = 18
-text = "Tick 0 · AP 18/18"
+theme_override_colors/font_color = Color(0.54, 0.86, 0.88, 0.96)
+theme_override_font_sizes/font_size = 14
+text = "TICK 00　　生命 72/72　　AP 18/18　　追猎 0% · 潜伏"
 vertical_alignment = 1
+clip_text = true
 
 [node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(130, 44)
+custom_minimum_size = Vector2(116, 34)
 layout_mode = 2
-text = "返回中枢"
+tooltip_text = "保存当前远征检查点并返回中枢；不算撤离、战败，也不会推进 Tick。"
+text = "保存并返回"
 
 [node name="Content" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
 
-[node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(770, 0)
+[node name="LeftColumn" type="VBoxContainer" parent="Margin/VBox/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+size_flags_stretch_ratio = 3.2
+theme_override_constants/separation = 5
 
-[node name="BoardView" type="Control" parent="Margin/VBox/Content/BoardPanel"]
-custom_minimum_size = Vector2(720, 510)
+[node name="MissionRail" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("MissionRailPanel")
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="Stages" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Kicker" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.47, 0.88, 0.88, 1)
+theme_override_font_sizes/font_size = 13
+text = "远征主线\nRUN PLAN"
+vertical_alignment = 1
+
+[node name="Stage1" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 4
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Number" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row"]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "● 01"
+vertical_alignment = 1
+
+[node name="Copy" type="VBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "探索至出口开放"
+clip_text = true
+
+[node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage1/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Tick 0/8 · 合同可选"
+clip_text = true
+
+[node name="Arrow1" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+custom_minimum_size = Vector2(12, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.58, 0.61, 0.8)
+theme_override_font_sizes/font_size = 18
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Stage2" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 4
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Number" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row"]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "○ 02"
+vertical_alignment = 1
+
+[node name="Copy" type="VBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "抵达撤离点"
+clip_text = true
+
+[node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage2/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "出口尚未开放"
+clip_text = true
+
+[node name="Arrow2" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+custom_minimum_size = Vector2(12, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.58, 0.61, 0.8)
+theme_override_font_sizes/font_size = 18
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Stage3" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 4
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Number" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row"]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "○ 03"
+vertical_alignment = 1
+
+[node name="Copy" type="VBoxContainer" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "坚守并确认带出"
+clip_text = true
+
+[node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/MissionRail/Margin/Stages/Stage3/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "启动后坚守 2 Tick"
+clip_text = true
+
+[node name="BoardPanel" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn"]
+custom_minimum_size = Vector2(760, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("MapBoardPanel")
+
+[node name="BoardView" type="Control" parent="Margin/VBox/Content/LeftColumn/BoardPanel"]
+custom_minimum_size = Vector2(820, 530)
 layout_mode = 2
 mouse_filter = 0
 script = ExtResource("3_board")
 
-[node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
-custom_minimum_size = Vector2(360, 0)
+[node name="ObjectiveRibbon" type="PanelContainer" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView"]
+z_index = 8
+layout_mode = 1
+anchors_preset = 0
+anchor_left = 0.02
+anchor_top = 1.0
+anchor_right = 0.72
+anchor_bottom = 1.0
+offset_top = -58.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ObjectiveRibbonPanel")
+
+[node name="Margin" type="MarginContainer" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon"]
 layout_mode = 2
+theme_override_constants/margin_left = 11
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 5
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Step" type="Label" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49, 0.95, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+text = "下一步"
+vertical_alignment = 1
+
+[node name="Copy" type="VBoxContainer" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.98, 0.98, 1)
+theme_override_font_sizes/font_size = 14
+text = "选择一个发光节点"
+clip_text = true
+
+[node name="Detail" type="Label" parent="Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.61, 0.76, 0.79, 1)
+theme_override_font_sizes/font_size = 12
+text = "查看风险与代价，然后在右侧确认进入"
+clip_text = true
+
+[node name="SidePanel" type="PanelContainer" parent="Margin/VBox/Content"]
+custom_minimum_size = Vector2(350, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("MapSidePanel")
 
 [node name="SideScroll" type="ScrollContainer" parent="Margin/VBox/Content/SidePanel"]
 layout_mode = 2
@@ -104,20 +411,23 @@ horizontal_scroll_mode = 0
 [node name="SideMargin" type="MarginContainer" parent="Margin/VBox/Content/SidePanel/SideScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
+size_flags_vertical = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 18
 
 [node name="SideVBox" type="VBoxContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+size_flags_vertical = 3
+theme_override_constants/separation = 16
 
 [node name="Template" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.91, 0.68, 0.29, 1)
-theme_override_font_sizes/font_size = 20
-text = "地图模板"
+theme_override_colors/font_color = Color(0.96, 0.72, 0.31, 1)
+theme_override_font_sizes/font_size = 15
+text = "当前疆域"
+autowrap_mode = 2
 
 [node name="ProtocolBadge" type="PanelContainer" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 custom_minimum_size = Vector2(0, 36)
@@ -139,29 +449,30 @@ autowrap_mode = 2
 
 [node name="MovementTitle" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "移动方式"
+theme_override_colors/font_color = Color(0.69, 0.88, 0.92, 1)
+theme_override_font_sizes/font_size = 16
+text = "行动协议"
 
 [node name="WalkButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 toggle_mode = true
 text = "1  八邻步行"
 
 [node name="DashButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 toggle_mode = true
 text = "2  直线推进"
 
 [node name="JumpButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 toggle_mode = true
 text = "3  相位跳跃"
 
 [node name="TeleportButton" type="Button" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 toggle_mode = true
 text = "4  锚点传送"
@@ -186,60 +497,65 @@ autowrap_mode = 2
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.95, 0.81, 0.39, 1)
-text = "鼠标悬停预览，单击行动。"
+text = "单击节点切换右侧档案，再按进入执行行动。"
 autowrap_mode = 2
 
 [node name="Help" type="Label" parent="Margin/VBox/Content/SidePanel/SideScroll/SideMargin/SideVBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.65, 0.72, 1)
 theme_override_font_sizes/font_size = 13
-text = "键盘/手柄：方向键移动游标，确认键行动\n数字 1—4 切换移动；Esc 返回"
+text = "键盘/手柄：方向键移动游标，确认键预览／再次确认进入\n数字 1—4 切换移动；Shift+WASD 平移；Esc 返回"
 autowrap_mode = 2
 
-[node name="Footer" type="HBoxContainer" parent="Margin/VBox"]
-custom_minimum_size = Vector2(0, 54)
+[node name="Footer" type="HBoxContainer" parent="Margin/VBox/Content/LeftColumn"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 
-[node name="EconomyState" type="Label" parent="Margin/VBox/Footer"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.47, 0.88, 0.94, 1)
-text = "货物 0/6 · 估值 0 · 局内金币 0"
-vertical_alignment = 1
-
-[node name="ContractState" type="Label" parent="Margin/VBox/Footer"]
+[node name="EconomyState" type="Label" parent="Margin/VBox/Content/LeftColumn/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.82, 0.72, 0.98, 1)
-text = "合同：样本回收 0/3"
+theme_override_colors/font_color = Color(0.55, 0.88, 0.84, 1)
+text = "▣ 携带 0/6　◇ 估值 0　◎ 金币 0"
 vertical_alignment = 1
 
-[node name="SupportButton" type="Button" parent="Margin/VBox/Footer"]
-custom_minimum_size = Vector2(175, 48)
+[node name="ContractState" type="Label" parent="Margin/VBox/Content/LeftColumn/Footer"]
+custom_minimum_size = Vector2(320, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.7, 0.9, 1)
+theme_override_font_sizes/font_size = 12
+text = "主线 1/3　解锁出口 · Tick 0/8\n捷径合同：样本回收 0/3"
+vertical_alignment = 1
+clip_text = true
+
+[node name="SupportButton" type="Button" parent="Margin/VBox/Content/LeftColumn/Footer"]
+custom_minimum_size = Vector2(160, 46)
 layout_mode = 2
 text = "支援 0 · 无元精"
 
-[node name="NodeActionButton" type="Button" parent="Margin/VBox/Footer"]
-custom_minimum_size = Vector2(205, 48)
+[node name="NodeActionButton" type="Button" parent="Margin/VBox/Content/LeftColumn/Footer"]
+visible = false
+custom_minimum_size = Vector2(185, 46)
 layout_mode = 2
 text = "当前节点"
 
 [node name="UpgradePanel" type="PanelContainer" parent="."]
 visible = false
-z_index = 20
+z_index = 30
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -470.0
-offset_top = -170.0
-offset_right = 470.0
-offset_bottom = 170.0
+offset_left = -480.0
+offset_top = -225.0
+offset_right = 480.0
+offset_bottom = 225.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("UpgradePanelStyle")
 
 [node name="Margin" type="MarginContainer" parent="UpgradePanel"]
 layout_mode = 2
@@ -250,41 +566,326 @@ theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="UpgradePanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
+
+[node name="HeaderMeta" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Context" type="Label" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.87, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = "局内成长 / 强制三选一"
+
+[node name="Spacer" type="Control" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Timing" type="Label" parent="UpgradePanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "剩余 1 次 · 选择 +0 Tick"
+horizontal_alignment = 2
+
+[node name="JourneyRail" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Step1" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.4, 0.84, 0.82, 1)
+text = "01 等级提升 ✓"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step2" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.94, 0.75, 0.33, 1)
+text = "02 选择 1 项（必选）"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step3" type="Label" parent="UpgradePanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.53, 0.55, 1)
+text = "03 自动回图"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Title" type="Label" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.77, 0.3, 1)
 theme_override_font_sizes/font_size = 25
-text = "局内升级 · 三选一"
+text = "等级 2 · 选择本次成长"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.7, 0.76, 1)
-text = "每次至少出现一个显式卡牌升级；同一张牌不能重复升级。"
+theme_override_font_sizes/font_size = 12
+text = "至少一项为真实卡牌强化；所有选择仅在本次远征生效。"
 horizontal_alignment = 1
 
 [node name="Choices" type="HBoxContainer" parent="UpgradePanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="Choice1" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项一"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.75, 0.33, 1)
+theme_override_font_sizes/font_size = 12
+text = "▤ 卡牌强化"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "◇"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice1"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
 
 [node name="Choice2" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项二"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.9, 0.87, 1)
+theme_override_font_sizes/font_size = 12
+text = "◇ 本局成长"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "♥"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice2"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
 
 [node name="Choice3" type="Button" parent="UpgradePanel/Margin/VBox/Choices"]
-custom_minimum_size = Vector2(270, 160)
+custom_minimum_size = Vector2(288, 184)
 layout_mode = 2
-text = "选项三"
+text = ""
+
+[node name="Type" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 274.0
+offset_bottom = 31.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.57, 0.9, 0.87, 1)
+theme_override_font_sizes/font_size = 12
+text = "◇ 本局成长"
+
+[node name="Art" type="TextureRect" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+visible = false
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Glyph" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 39.0
+offset_right = 96.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.58, 0.91, 0.88, 1)
+theme_override_font_sizes/font_size = 46
+text = "◇"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 39.0
+offset_right = 274.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 0.93, 1)
+theme_override_font_sizes/font_size = 16
+text = "成长名称"
+text_overrun_behavior = 3
+
+[node name="Effect" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 70.0
+offset_right = 274.0
+offset_bottom = 133.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "成长效果"
+autowrap_mode = 2
+
+[node name="State" type="Label" parent="UpgradePanel/Margin/VBox/Choices/Choice3"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 149.0
+offset_right = 274.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.43, 0.8, 0.78, 1)
+theme_override_font_sizes/font_size = 11
+text = "确认即生效"
+horizontal_alignment = 2
+
+[node name="QueueStatus" type="Label" parent="UpgradePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.76, 0.77, 1)
+theme_override_font_sizes/font_size = 12
+text = "待处理 1 次 · 确认后立即生效"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="InteractionScrim" type="ColorRect" parent="."]
+visible = false
+z_index = 29
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.003, 0.018, 0.023, 0.66)
 
 [node name="InteractionPanel" type="PanelContainer" parent="."]
 visible = false
@@ -296,29 +897,107 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -460.0
-offset_top = -250.0
+offset_top = -300.0
 offset_right = 460.0
-offset_bottom = 250.0
+offset_bottom = 300.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Margin" type="MarginContainer" parent="InteractionPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
+theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_bottom = 20
 
 [node name="VBox" type="VBoxContainer" parent="InteractionPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 8
+
+[node name="HeaderMeta" type="HBoxContainer" parent="InteractionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Context" type="Label" parent="InteractionPanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.86, 0.87, 1)
+theme_override_font_sizes/font_size = 12
+text = "节点行动 / 数据海"
+
+[node name="Timing" type="Label" parent="InteractionPanel/Margin/VBox/HeaderMeta"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.72, 0.3, 1)
+theme_override_font_sizes/font_size = 12
+text = "不推进 Tick"
+horizontal_alignment = 2
+
+[node name="JourneyRail" type="HBoxContainer" parent="InteractionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Step1" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "01 抵达节点 ✓"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Arrow1" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37, 0.52, 0.56, 1)
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step2" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "02 选择行动"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Arrow2" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.37, 0.52, 0.56, 1)
+text = "›"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Step3" type="Label" parent="InteractionPanel/Margin/VBox/JourneyRail"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "03 返回路线"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Title" type="Label" parent="InteractionPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.77, 0.3, 1)
-theme_override_font_sizes/font_size = 27
+theme_override_colors/font_color = Color(0.92, 0.96, 0.97, 1)
+theme_override_font_sizes/font_size = 26
 text = "节点交互"
-horizontal_alignment = 1
+horizontal_alignment = 0
+
+[node name="AccentRule" type="ColorRect" parent="InteractionPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.19, 0.67, 0.68, 0.58)
+
+[node name="EventArt" type="TextureRect" parent="InteractionPanel/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 170)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
 [node name="Detail" type="Label" parent="InteractionPanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 76)
@@ -384,20 +1063,21 @@ text = "暂不处理"
 visible = false
 z_index = 40
 layout_mode = 1
-anchors_preset = 10
+anchors_preset = 1
+anchor_left = 1.0
 anchor_right = 1.0
-offset_left = 300.0
-offset_top = 24.0
-offset_right = -300.0
-offset_bottom = 210.0
-grow_horizontal = 2
+offset_left = -320.0
+offset_top = 78.0
+offset_right = -28.0
+offset_bottom = 354.0
+grow_horizontal = 0
 
 [node name="Margin" type="MarginContainer" parent="TutorialPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="TutorialPanel/Margin"]
 layout_mode = 2
@@ -406,27 +1086,27 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="TutorialPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.77, 0.3, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 19
 text = "远征提示"
 
 [node name="Body" type="Label" parent="TutorialPanel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_colors/font_color = Color(0.76, 0.84, 0.9, 1)
+theme_override_font_sizes/font_size = 13
 text = "教学正文"
 autowrap_mode = 2
 
-[node name="Actions" type="HBoxContainer" parent="TutorialPanel/Margin/VBox"]
+[node name="Actions" type="VBoxContainer" parent="TutorialPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
-alignment = 2
+theme_override_constants/separation = 6
 
 [node name="SkipButton" type="Button" parent="TutorialPanel/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(150, 38)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 text = "跳过本局教学"
 
 [node name="AckButton" type="Button" parent="TutorialPanel/Margin/VBox/Actions"]
-custom_minimum_size = Vector2(150, 38)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 text = "知道了"

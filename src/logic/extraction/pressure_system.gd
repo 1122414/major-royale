@@ -99,6 +99,9 @@ static func advance_combo_decay(state: Variant) -> Dictionary:
 static func register_effective_kill(state: Variant, enemy: Resource) -> Dictionary:
 	if state == null or enemy == null:
 		return {}
+	if state.gameplay_version == 2:
+		state.hunt.combo = 0
+		return {"combo_before":0,"combo_after":0,"hunt_gain":0,"global_hunt":int(state.hunt.global)}
 	var enemy_id := str(enemy.id)
 	var enemy_type := str(enemy.enemy_type)
 	var grants_combo := enemy_id != "mx_nest_spawn" and enemy_type != "summon"

@@ -61,10 +61,17 @@ func _ready() -> void:
 	assert(Config.enemies.has("gpa_anxiety"), "缺少普通敌人")
 
 	assert(not Config.events.is_empty(), "事件数据未加载")
+	assert(
+		AudioManager._sfx_placeholders.has("world_response")
+		and AudioManager._sfx_placeholders.has("extraction_tick"),
+		"地图世界响应与撤离计时阶段必须具有独立音效，不能只靠视觉轨迹"
+	)
+	_test_art_catalog_contract()
 	_test_world_package_contract()
 	_test_extraction_catalog_contract()
 	_test_extraction_run_state_contract()
 	_test_extraction_save_store_contract()
+	_test_extraction_resume_migration()
 	_test_extraction_board_generation()
 	_test_extraction_movement_semantics()
 	_test_extraction_enemy_contract()
@@ -74,6 +81,7 @@ func _ready() -> void:
 	_test_extraction_node_economy_and_escape()
 	_test_extraction_meta_growth_and_support()
 	_test_extraction_delivery_content()
+	await _test_main_menu_entry()
 	await _test_extraction_map_scene()
 	_test_campus_route_coverage()
 
@@ -93,6 +101,7 @@ func _ready() -> void:
 	print("TEST: 开始战斗逻辑测试")
 	_test_battle_core()
 	_test_battle_presentation()
+	await _test_battle_feedback_timing()
 	_test_professional_asset_coverage()
 	_test_card_effect_and_cost_feedback()
 	_test_specialization_rules()
@@ -140,6 +149,157 @@ func _ready() -> void:
 	AudioManager.prepare_shutdown()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0)
+
+
+func _test_art_catalog_contract() -> void:
+	assert(ArtCatalog.schema_version() >= 1, "美术目录必须成功加载")
+	assert(ArtCatalog.last_error().is_empty(), "美术目录不应带加载错误")
+	for card in Config.cards.values():
+		if str(card.world_id) != "meme_extraction":
+			continue
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["card_art", str(card.id)])
+			).is_empty(),
+			"远征卡牌必须预留美术路径: %s" % card.id
+		)
+	for item_id in Config.items:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["items", str(item_id)])
+			).is_empty(),
+			"远征物资必须预留美术路径: %s" % item_id
+		)
+	for equipment_id in Config.equipment:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["equipment", str(equipment_id)])
+			).is_empty(),
+			"远征装备必须预留美术路径: %s" % equipment_id
+		)
+	for pet_id in Config.pets:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["pets", str(pet_id), "main"])
+			).is_empty(),
+			"元精必须预留主图路径: %s" % pet_id
+		)
+	for contract_id in Config.contracts:
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["contracts", str(contract_id)])
+			).is_empty(),
+			"契约必须预留徽章路径: %s" % contract_id
+		)
+	for event in Config.events.values():
+		if str(event.area) != "meme_extraction":
+			continue
+		assert(
+			not ArtCatalog.declared_path(
+				PackedStringArray(["events", str(event.id)])
+			).is_empty(),
+			"远征事件必须预留档案图路径: %s" % event.id
+		)
+	var card_art := ArtCatalog.card_texture("mx_emergency_ration", "heal", "mimo_extraction")
+	assert(card_art != null, "已接入的远征卡牌必须可通过美术目录加载")
+	assert(
+		card_art.resource_path == "res://assets/sprites/paper/mx_emergency_ration.tres",
+		"美术目录必须优先返回 ID 对应卡图"
+	)
+	for item_id in Config.items:
+		assert(
+			ArtCatalog.item_texture(str(item_id)) != null,
+			"远征物资图片必须可加载: %s" % item_id
+		)
+	for equipment_id in Config.equipment:
+		assert(
+			ArtCatalog.equipment_texture(str(equipment_id)) != null,
+			"远征装备图片必须可加载: %s" % equipment_id
+		)
+	for pet_id in Config.pets:
+		assert(
+			ArtCatalog.pet_texture(str(pet_id), "main") != null,
+			"元精主图必须可加载: %s" % pet_id
+		)
+		assert(
+			ArtCatalog.pet_texture(str(pet_id), "map") != null,
+			"元精地图图必须可加载: %s" % pet_id
+		)
+	for contract_id in Config.contracts:
+		assert(
+			ArtCatalog.contract_texture(str(contract_id)) != null,
+			"契约徽章必须可加载: %s" % contract_id
+		)
+	for protocol_id in ["pity", "record", "trending"]:
+		assert(
+			ArtCatalog.mimo_protocol_texture(protocol_id) != null,
+			"行前整备协议徽记必须可加载: %s" % protocol_id
+		)
+	for event in Config.events.values():
+		if str(event.area) == "meme_extraction":
+			assert(
+				ArtCatalog.event_texture(str(event.id)) != null,
+				"远征事件档案图必须可加载: %s" % event.id
+			)
+	assert(
+		ArtCatalog.enemy_phase_texture("mx_nest_master", "summon") != null,
+		"巢主召唤阶段层必须可加载"
+	)
+	for phase_id in ["repair", "inflation", "rollback"]:
+		assert(
+			ArtCatalog.enemy_phase_texture("mx_zero_maintainer", phase_id) != null,
+			"零号维护者阶段层必须可加载: %s" % phase_id
+		)
+	assert(
+		ArtCatalog.enemy_phase_texture("mx_red_executor", "missing") == null,
+		"未交付的阶段层必须安全返回空纹理"
+	)
+	var ui_theme := load("res://src/ui/theme.tres") as Theme
+	assert(ui_theme != null, "全局 UI 主题必须可加载")
+	for scrollbar_type in [&"HScrollBar", &"VScrollBar"]:
+		for style_name in [&"scroll", &"scroll_focus", &"grabber", &"grabber_highlight", &"grabber_pressed"]:
+			assert(
+				ui_theme.has_stylebox(style_name, scrollbar_type),
+				"%s 必须覆盖 %s，不能泄露引擎默认灰色控件" % [scrollbar_type, style_name]
+			)
+	var prep_scene := load("res://src/ui/screens/extraction_prep.tscn") as PackedScene
+	var prep_view := prep_scene.instantiate()
+	assert(
+		prep_view.get_node_or_null("Center/Margin/VBox/ProtocolStep") != null
+		and prep_view.get_node_or_null("Center/Margin/VBox/ConfigStep") != null,
+		"行前整备必须把玩法选择与难度合同分成清晰两步"
+	)
+	assert(
+		prep_view.get_node_or_null("Center/Margin/VBox/ContractConfig/ContractArt") != null,
+		"行前整备必须保留合同徽章图片槽"
+	)
+	var prep_armory_button := prep_view.get_node_or_null(
+		"Center/Margin/VBox/Actions/ArmoryButton"
+	) as Button
+	assert(
+		prep_armory_button != null
+		and "可选" in prep_armory_button.text
+		and "直接开始" in prep_armory_button.tooltip_text,
+		"行前整备必须明确仓库不是开始远征的前置步骤"
+	)
+	prep_view.free()
+	var map_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var map_view := map_scene.instantiate()
+	assert(
+		map_view.get_node_or_null("InteractionPanel/Margin/VBox/EventArt") != null,
+		"地图交互必须保留事件档案图片槽"
+	)
+	map_view.free()
+	var fallback_art := ArtCatalog.texture_from_path(
+		"res://assets/sprites/cards/not_yet_connected.png",
+		PackedStringArray(["res://assets/sprites/cards/skill.png"])
+	)
+	assert(fallback_art != null, "尚未接入的图片必须安全回退")
+	assert(
+		fallback_art.resource_path == "res://assets/sprites/cards/skill.png",
+		"缺图回退必须返回明确的类型占位图"
+	)
+	print("TEST: 美术目录与待接入图片契约通过")
 
 
 func _test_world_package_contract() -> void:
@@ -240,6 +400,45 @@ func _test_extraction_save_store_contract() -> void:
 	assert(not store.has_valid_save(), "清理后不得残留测试存档")
 
 
+func _test_extraction_resume_migration() -> void:
+	var previous_store: Variant = GameState._extraction_save_store
+	var previous_state: Variant = GameState.extraction_run_state
+	var previous_save_enabled := GameState.extraction_save_enabled
+	var store := ExtractionSaveStoreScript.new(
+		"user://test_meme_extraction_legacy_resume.json",
+		"user://test_meme_extraction_legacy_resume.backup.json",
+		"user://test_meme_extraction_legacy_resume.tmp.json"
+	)
+	store.clear()
+	var legacy: Variant = ExtractionRunStateScript.create(778800, 0, "pity", "", "legacy-resume")
+	ExtractionBoardGeneratorScript.generate_into_state(legacy, Config.map_templates, "mx_double_ring")
+	var legacy_cells: Array[Dictionary] = []
+	for index in range(28):
+		legacy_cells.append((legacy.board.cells[index] as Dictionary).duplicate(true))
+	var legacy_coord: Array = legacy_cells[0].coord.duplicate()
+	legacy.board.cells = legacy_cells
+	legacy.player["coord"] = legacy_coord.duplicate()
+	legacy.player["last_safe_coord"] = legacy_coord.duplicate()
+	legacy.board.entities.clear()
+	legacy.extraction["sites"] = []
+	assert(legacy.validate(), "迁移测试的旧版存档必须先通过基础状态校验")
+	assert(store.save_state(legacy), "迁移测试旧版存档写入失败")
+	GameState._extraction_save_store = store
+	GameState.extraction_save_enabled = true
+	GameState.extraction_run_state = null
+	assert(GameState.resume_extraction_run(), "主菜单恢复路径必须接受旧版搜打撤存档")
+	assert(
+		GameState.extraction_run_state.board.cells.size() == 81
+		and GameState.extraction_run_state.board.get_active_coords().size() == 81,
+		"主菜单恢复后必须得到81点真实地图"
+	)
+	assert(GameState.extraction_run_state.validate(), "迁移后的恢复状态必须通过完整校验")
+	GameState._extraction_save_store = previous_store
+	GameState.extraction_run_state = previous_state
+	GameState.extraction_save_enabled = previous_save_enabled
+	store.clear()
+
+
 func _test_extraction_board_generation() -> void:
 	var template_counts := {}
 	var started_at := Time.get_ticks_msec()
@@ -251,15 +450,46 @@ func _test_extraction_board_generation() -> void:
 		)
 		assert(bool(generated.get("valid", false)), "种子%d生成了非法棋盘：%s" % [seed, generated.get("reason", "")])
 		assert(state.board.width == 11 and state.board.height == 11, "模因远征底层棋盘必须为11×11")
-		assert(state.board.cells.size() == 28, "每张竖切地图必须稳定生成28个活跃节点")
+		assert(state.board.cells.size() == 81, "每张正式地图必须稳定生成81个活跃节点")
+		assert(state.board.get_active_coords().size() == 81, "81点拓扑必须全部接入真实移动")
 		assert(int(generated.get("core_entrances", 0)) >= 2, "种子%d的核心入口不足两条" % seed)
 		assert(state.board.get_coords_by_node_type("start").size() == 1, "每张地图必须只有一个起点")
 		assert(state.board.get_coords_by_node_type("exit_candidate").size() >= 2, "每张地图至少要有两个撤离候选")
+		var start_coord: Array = state.board.get_coords_by_node_type("start")[0]
+		assert(
+			"macro_route" in state.board.get_cell(start_coord).get("terrain_tags", []),
+			"种子%d的起点必须落在宏观航路" % seed
+		)
+		for site in state.extraction.get("sites", []):
+			assert(
+				"macro_route" in state.board.get_cell(site.get("coord", [])).get("terrain_tags", []),
+				"种子%d的撤离点必须落在宏观航路" % seed
+			)
+		var opening_types := {}
+		for opening_coord in state.board.get_neighbor_coords(start_coord, true):
+			var opening_cell: Dictionary = state.board.get_cell(opening_coord)
+			if bool(opening_cell.get("revealed", false)):
+				opening_types[str(opening_cell.get("node_type", "empty"))] = true
+		assert(
+			opening_types.has("loot") and opening_types.has("event"),
+			"种子%d的首步必须同时提供已知物资与事件路线" % seed
+		)
 		for required_node_type in ["merchant", "safe_house", "upgrade", "loot", "treasure", "event", "teleport", "elite", "boss"]:
 			assert(
 				not state.board.get_coords_by_node_type(required_node_type).is_empty(),
 				"种子%d缺少必需节点：%s" % [seed, required_node_type]
 			)
+		var routed_content := 0
+		for cell in state.board.cells:
+			if (
+				str(cell.get("node_type", "")) in [
+					"merchant", "safe_house", "upgrade", "event", "teleport",
+					"treasure", "loot", "elite", "battle",
+				]
+				and "macro_route" in cell.get("terrain_tags", [])
+			):
+				routed_content += 1
+		assert(routed_content >= 14, "种子%d的大部分内容必须回到宏观航路" % seed)
 		assert(state.extraction.get("sites", []).size() == 3, "每张地图必须预选三个持久化撤离候选")
 		assert(state.validate(), "生成后的根状态必须通过完整校验")
 		var template_id := str(state.board.template_id)
@@ -279,6 +509,27 @@ func _test_extraction_board_generation() -> void:
 	assert(first_snapshot == second_snapshot, "同一种子必须生成相同棋盘、迷雾、起点与撤离候选")
 	var restored: Variant = ExtractionRunStateScript.from_dict(first.to_dict())
 	assert(restored != null and restored.to_dict() == first.to_dict(), "生成后的棋盘状态必须无损保存与恢复")
+
+	var legacy: Variant = ExtractionRunStateScript.create(20260729, 0, "pity", "", "legacy-map")
+	ExtractionBoardGeneratorScript.generate_into_state(legacy, Config.map_templates, "mx_double_ring")
+	var legacy_cells: Array[Dictionary] = []
+	for index in range(28):
+		legacy_cells.append((legacy.board.cells[index] as Dictionary).duplicate(true))
+	var legacy_coord: Array = legacy_cells[0].coord.duplicate()
+	legacy_cells[0]["node_type"] = "merchant"
+	legacy_cells[0]["reward_state"] = "claimed"
+	legacy.board.cells = legacy_cells
+	legacy.player["coord"] = legacy_coord.duplicate()
+	legacy.player["last_safe_coord"] = legacy_coord.duplicate()
+	var legacy_entities: Array[Dictionary] = [{"id": "legacy-entity", "enemy_id": "mx_cache_hound", "coord": legacy_coord.duplicate()}]
+	legacy.board.entities = legacy_entities
+	var migrated: Dictionary = ExtractionBoardGeneratorScript.ensure_full_topology(legacy)
+	assert(bool(migrated.get("valid", false)) and bool(migrated.get("migrated", false)), "旧版稀疏存档必须可迁移")
+	assert(legacy.board.cells.size() == 81 and legacy.board.get_active_coords().size() == 81, "迁移后必须补齐81个真实节点")
+	assert(legacy.board.get_cell(legacy_coord).get("node_type") == "merchant", "迁移必须保留旧节点类型")
+	assert(legacy.board.get_cell(legacy_coord).get("reward_state") == "claimed", "迁移必须保留旧节点状态")
+	assert(legacy.board.get_entity_at(legacy_coord).get("id") == "legacy-entity", "迁移必须保留旧敌人位置")
+	assert(legacy.player.coord == legacy_coord and legacy.validate(), "迁移后的玩家坐标与根状态必须有效")
 
 
 func _test_extraction_movement_semantics() -> void:
@@ -321,6 +572,18 @@ func _test_extraction_movement_semantics() -> void:
 	assert(bool(dash_result.get("success", false)), "直线推进应可执行")
 	assert(state.world_tick == 1 and int(dash_result.get("tick_advanced", 0)) == 1, "多格移动只能推进一次世界Tick")
 	assert(bool(state.board.get_cell([2, 1]).get("revealed", false)), "trace必须揭示沿途节点")
+	var hp_before_insufficient_ap := int(state.player.hp)
+	var tick_before_insufficient_ap := int(state.world_tick)
+	state.player["action_points"] = 0
+	var rejected_walk: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		state,
+		walk,
+		[3, 1]
+	)
+	assert(not bool(rejected_walk.get("success", false)), "行动力不足时地图移动必须拒绝执行")
+	assert(int(state.player.hp) == hp_before_insufficient_ap, "行动力不足不得再通过移动扣除生命")
+	assert(int(state.world_tick) == tick_before_insufficient_ap, "被拒绝的移动不得推进世界Tick")
+	state.player["action_points"] = 18
 
 	var jump: Dictionary = Config.get_catalog_entry("movement", "mx_phase_jump")
 	var jump_preview: Dictionary = ExtractionMovementResolverScript.preview(state.board, [4, 1], [3, 3], jump)
@@ -361,25 +624,1545 @@ func _test_extraction_map_scene() -> void:
 	var previous_state: Variant = GameState.extraction_run_state
 	var previous_save_enabled := GameState.extraction_save_enabled
 	GameState.extraction_save_enabled = false
-	GameState.extraction_run_state = null
+	GameState.start_extraction_run(9272701, 0, "pity", "", "", 1)
 	var packed_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
 	var scene: Node = packed_scene.instantiate()
 	add_child(scene)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert(GameState.extraction_run_state != null, "地图场景应自动建立独立一局状态")
-	assert(GameState.extraction_run_state.board.cells.size() == 28, "地图场景应展示完整稀疏棋盘")
-	var board_view: Variant = scene.get_node("Margin/VBox/Content/BoardPanel/BoardView")
+	var state: Variant = GameState.extraction_run_state
+	assert(state.board.cells.size() == 81, "地图场景应展示完整81点棋盘")
+	var mission_rail := scene.get_node_or_null("Margin/VBox/Content/LeftColumn/MissionRail") as PanelContainer
+	assert(mission_rail != null and mission_rail.visible, "地图首帧必须常驻显示三段远征主线")
+	assert(
+		scene.mission_stage_numbers.size() == 3
+		and scene.mission_stage_numbers[0].text.begins_with("●")
+		and scene.mission_stage_numbers[1].text.begins_with("○")
+		and scene.mission_stage_numbers[2].text.begins_with("○"),
+		"三段主线必须用形状同时区分当前、完成与未开始状态"
+	)
+	assert(
+		scene.mission_stage_titles[0].text.contains("探索至出口开放")
+		and scene.mission_stage_details[0].text.contains("Tick 0/8")
+		and scene.contract_state.text.contains("可选合同")
+		and scene.contract_state.text.contains("额外奖励"),
+		"地图首帧必须分开公开当前主线、稳定出口时点与可选合同"
+	)
+	for stage_detail in scene.mission_stage_details:
+		assert(
+			stage_detail.get_theme_font_size("font_size") >= 12,
+			"主线阶段的Tick、距离与倒计时细节不得低于720p HUD最小字号"
+		)
+	assert(
+		scene.contract_state.tooltip_text.contains("不是撤离硬条件"),
+		"宏观目标说明不得把可选合同误写成强制胜利条件"
+	)
+	assert(
+		not scene.dossier_known
+		and scene.route_shortlist_panel.visible
+		and scene.dossier_image.is_visible_in_tree(),
+		"地图首帧等待选路时必须用区域扫描影像填充档案，不得留下大块空白纸面"
+	)
+	assert(
+		scene.dossier_image_title.text.contains("当前区域")
+		and scene.dossier_image.texture.resource_path == ArtCatalog.declared_path(
+			PackedStringArray(["backgrounds", "map"])
+		),
+		"等待选路档案必须明确显示地图实时扫描，而不是伪装成某个节点影像"
+	)
+	var world_texture := scene.get_node("WorldTexture") as TextureRect
+	assert(world_texture.texture != null, "地图底图必须通过美术目录加载")
+	assert(
+		world_texture.texture.resource_path == ArtCatalog.declared_path(
+			PackedStringArray(["backgrounds", "map"])
+		),
+		"地图场景不得绕过美术目录绑定底图"
+	)
+	var board_view: Variant = scene.get_node("Margin/VBox/Content/LeftColumn/BoardPanel/BoardView")
 	assert(board_view.board == GameState.extraction_run_state.board, "棋盘表现必须读取纯数据快照")
 	assert(board_view.focus_mode == Control.FOCUS_ALL, "棋盘必须支持键盘与手柄焦点")
+	assert(
+		board_view._coord_at_position(Vector2(32, 32)).is_empty(),
+		"区域深度标题必须是被动信息，不得误选顶部地图节点"
+	)
+	var region_segments: Array[Rect2] = board_view._region_segment_rects()
+	assert(region_segments.size() == 3, "地图顶部必须保留三段区域深度信息")
+	for region_index in region_segments.size():
+		assert(
+			region_segments[region_index].position.x >= 0.0
+				and region_segments[region_index].end.x <= board_view.size.x,
+			"区域深度信息必须保持在棋盘安全宽度内"
+		)
+		if region_index > 0:
+			assert(
+				region_segments[region_index - 1].end.x
+					<= region_segments[region_index].position.x,
+				"区域深度信息不得互相覆盖"
+			)
+	var initial_objective_detail := scene.get_node(
+		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon/Margin/Row/Copy/Detail"
+	) as Label
+	assert(scene.objective_step.text == "步骤 1/2", "地图首帧必须从玩家主动选择开始")
+	assert(scene.current_preview.is_empty(), "地图首帧不得替玩家自动完成节点预览")
+	assert(not scene.dossier_known, "地图首帧档案必须等待玩家选择目标")
+	assert(scene.dossier_enter_button.disabled, "玩家选择目标前不得提前开放进入按钮")
+	assert(scene.dossier_enter_button.text == "先选择橙色节点", "等待态主按钮必须说明第一步")
+	var loot_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"loot",
+		{"node_type": "loot", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	var loot_reward_labels: Array[String] = []
+	for entry in loot_reward_preview.get("entries", []):
+		loot_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		loot_reward_labels == ["加速券", "路线探针", "咖啡电池", "样本+金币"],
+		"普通物资档案必须只展示真实掉落池与固定样本金币"
+	)
+	assert("相位钥匙" not in loot_reward_labels and "应急撤离信标" not in loot_reward_labels, "物资档案不得继续展示不属于掉落池的占位图标")
+	var safe_house_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"safe_house",
+		{"node_type": "safe_house", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	var safe_house_reward_labels: Array[String] = []
+	for entry in safe_house_reward_preview.get("entries", []):
+		safe_house_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		safe_house_reward_labels == ["修复生命", "恢复AP", "延缓部署", "不推进Tick"],
+		"安全屋档案必须在进入前显示真实三项服务和 Tick 规则"
+	)
+	var event_reward_preview: Dictionary = scene._dossier_reward_preview(
+		"event",
+		{
+			"node_type": "event",
+			"revealed": true,
+			"reward_state": "available",
+			"payload_id": "mx_event_ownerless_vault",
+		},
+		true,
+		{},
+		false
+	)
+	var event_reward_labels: Array[String] = []
+	for entry in event_reward_preview.get("entries", []):
+		event_reward_labels.append(str(entry.get("label", "")))
+	assert(
+		"修复生命" in event_reward_labels
+		and "金币变化" in event_reward_labels
+		and "追猎变化" in event_reward_labels
+		and "获得遗物" in event_reward_labels,
+		"事件档案必须从真实选项效果生成可能结果"
+	)
+	scene._refresh_dossier_rewards(
+		"loot",
+		{"node_type": "loot", "revealed": true, "reward_state": "available"},
+		true,
+		{},
+		false
+	)
+	assert(scene.dossier_reward_title.text == "随机1件 + 样本 + 金币", "产出栏标题必须说明随机与固定收益的关系")
+	for reward_slot_index in scene.dossier_loot_frames.size():
+		assert(scene.dossier_loot_frames[reward_slot_index].visible, "普通物资必须显示四个真实产出槽")
+		assert(scene.dossier_loot_labels[reward_slot_index].get_theme_font_size("font_size") >= 11, "节点产出标签不得退回微缩字")
+	assert(scene.dossier_loot_icons[0].visible and scene.dossier_loot_icons[1].visible and scene.dossier_loot_icons[2].visible, "确定物品必须使用对应实物图而不是抽象占位符")
+	scene._refresh_empty_dossier()
+	assert(
+		"鼠标" in initial_objective_detail.text and "方向键" in initial_objective_detail.text,
+		"地图首帧必须同时说明鼠标与键盘选择入口"
+	)
+	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
+		assert(scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT, "复杂选路必须收束为三个重点候选")
+		assert(
+			scene.objective_title.text.begins_with("选择路线：")
+			and "A" in scene.objective_title.text
+			and "B" in scene.objective_title.text
+			and "C" in scene.objective_title.text,
+			"中央步骤必须直接概括三个重点候选的取舍角色"
+		)
+		assert(
+			"候选A—C" in scene.dossier_route_comparison.text,
+			"右侧档案必须使用与地图相同的重点候选标签"
+		)
+		var original_focus_routes: Array[Array] = scene.focus_route_coords.duplicate(true)
+		scene.focus_route_coords.assign([original_focus_routes[0]])
+		assert(scene._focus_candidate_range_text() == "候选A", "单一路线不得显示不存在的B、C候选")
+		scene.focus_route_coords.assign([original_focus_routes[0], original_focus_routes[1]])
+		assert(scene._focus_candidate_range_text() == "候选A—B", "双路线只能显示A—B候选")
+		scene.focus_route_coords.assign(original_focus_routes)
+		assert(scene._focus_candidate_range_text() == "候选A—C", "三条重点路线必须显示A—C候选")
+		var decision_role_probe: Array = scene.focus_route_coords[0]
+		var decision_role_index: int = state.board.get_cell_index(decision_role_probe)
+		var original_role_type := str(state.board.cells[decision_role_index].get("node_type", "empty"))
+		var original_role_revealed := bool(state.board.cells[decision_role_index].get("revealed", false))
+		state.board.cells[decision_role_index]["revealed"] = true
+		state.board.cells[decision_role_index]["node_type"] = "teleport"
+		assert(scene._route_candidate_decision_role(decision_role_probe) == "跃迁", "跃迁节点不得被泛化为事件")
+		state.board.cells[decision_role_index]["node_type"] = "upgrade"
+		assert(scene._route_candidate_decision_role(decision_role_probe) == "强化", "升格节点不得被泛化为补给")
+		state.board.cells[decision_role_index]["node_type"] = original_role_type
+		state.board.cells[decision_role_index]["revealed"] = original_role_revealed
+		assert(scene.route_shortlist_panel.visible, "等待选择时右侧必须直接显示A—C路线比较")
+		assert(
+			scene.route_shortlist_heading.text.begins_with("候选取舍：")
+			and "A" in scene.route_shortlist_heading.text
+			and "B" in scene.route_shortlist_heading.text
+			and "C" in scene.route_shortlist_heading.text,
+			"路线比较标题必须概括A—C各自的决策角色"
+		)
+		assert(scene.route_shortlist_buttons.size() == scene.FOCUS_ROUTE_LIMIT, "路线比较必须一行对应一个重点候选")
+		for shortlist_index in scene.FOCUS_ROUTE_LIMIT:
+			assert(
+				scene.route_shortlist_badges[shortlist_index].text
+					== ["A", "B", "C"][shortlist_index],
+				"路线比较行必须沿用地图A—C标签"
+			)
+			assert(
+				"AP" in scene.route_shortlist_details[shortlist_index].text
+				and "Tick" in scene.route_shortlist_details[shortlist_index].text,
+				"每条重点路线必须同屏公开AP与Tick成本"
+			)
+			assert(
+				scene.route_shortlist_details[shortlist_index].get_theme_font_size("font_size") >= 12
+				and scene.route_shortlist_risks[shortlist_index].get_theme_font_size("font_size") >= 12,
+				"720p路线比较中的成本与风险不得低于12px"
+			)
+			assert(
+				not scene.route_shortlist_risks[shortlist_index].text.is_empty(),
+				"每条重点路线必须同屏公开敌方后果等级"
+			)
+			assert(
+				scene.route_shortlist_risks[shortlist_index].text.left(1)
+					in ["○", "△", "◇", "✣", "?"],
+				"路线风险必须同时使用形状和文字编码"
+			)
+			assert(
+				"\n" in scene.route_shortlist_risks[shortlist_index].text,
+				"每条重点路线必须把风险等级与具体原因拆成两行"
+			)
+		assert(
+			scene._route_shortlist_risk_text({"nearest_distance": 3}, "watch")
+				== "△注意\n敌距3步",
+			"注意路线必须直接公开最近敌距"
+		)
+		assert(
+			scene._route_shortlist_risk_text({"stolen_count": 2}, "danger")
+				== "◇危险\n失去2份",
+			"危险路线必须优先公开物资损失"
+		)
+		assert(
+			scene._route_shortlist_risk_text({}, "contact") == "✣接战\n本步",
+			"接战路线必须明确本步就会进入战斗"
+		)
+		assert(
+			scene._route_shortlist_risk_text({}, "unknown") == "?未知\n需侦察",
+			"未知路线必须说明需要侦察"
+		)
+		var player_before_shortlist: Array = state.player.get("coord", []).duplicate()
+		var shortlist_target: Array = scene.focus_route_coords[1].duplicate()
+		scene.route_shortlist_buttons[1].pressed.emit()
+		assert(scene.dossier_known and scene.dossier_coord == shortlist_target, "点击候选行必须打开对应节点档案")
+		assert(state.player.get("coord", []) == player_before_shortlist, "候选行只能预览，不得跳过二次确认直接移动")
+		assert(
+			scene.route_reselect_button != null
+			and scene.route_reselect_button.visible
+			and "重选 A—C" in scene.route_reselect_button.text,
+			"选中重点路线后必须保留一键返回A—C比较的入口"
+		)
+		var ap_before_reselect := int(state.player.get("action_points", 0))
+		var tick_before_reselect := int(state.world_tick)
+		scene.route_reselect_button.pressed.emit()
+		assert(not scene.dossier_known and scene.route_shortlist_panel.visible, "重选路线必须恢复A—C比较表")
+		assert(
+			int(state.player.get("action_points", 0)) == ap_before_reselect
+			and int(state.world_tick) == tick_before_reselect,
+			"重选路线只能恢复比较，不得消耗AP或推进Tick"
+		)
+		scene._preview_target([])
+	assert(scene._is_first_move_guided(), "新局首帧必须进入单一基础移动教学阶段")
+	assert(scene.movement_buttons[0].visible, "新局首帧必须保留八邻步行")
+	for index in range(1, scene.movement_buttons.size()):
+		assert(not scene.movement_buttons[index].visible, "新局首帧不得同时展示全部高级移动协议")
+	scene._select_movement("mx_line_dash")
+	assert(scene.selected_movement_id == "mx_walk", "首次移动完成前不得通过快捷键绕过基础教学")
+	assert("行动力" in scene.state_label.text and "追猎" in scene.state_label.text, "地图核心风险资源必须常驻顶栏")
+	assert(not scene.support_button.visible, "空支援入口不得占用首帧底栏")
+	assert(board_view.visual_point_count() == 81, "档案图谱必须保留81个可视节点")
+	assert(
+		board_view._player_icon.resource_path.ends_with("mimo_south.png"),
+		"地图角色必须使用正面朝向素材"
+	)
+	var visible_entity: Dictionary = {}
+	for entity in state.board.entities:
+		var entity_cell: Dictionary = state.board.get_cell(entity.get("coord", []))
+		if not bool(entity.get("hidden", false)) or bool(entity_cell.get("revealed", false)):
+			visible_entity = entity
+			break
+	assert(not visible_entity.is_empty(), "默认地图必须提供至少一个可识别的敌方棋子")
+	var entity_coord: Array = visible_entity.get("coord", [])
+	assert(
+		board_view._coord_at_position(board_view._entity_token_position(entity_coord)) == entity_coord,
+		"可见敌方棋子本体必须可点击，不得只允许点击脚下固定节点"
+	)
+	assert(
+		board_view._focus_label_text(entity_coord).begins_with("敌方 · "),
+		"选中敌方棋子时地图标签必须显示敌方名称，而不是脚下节点名称"
+	)
+	assert(
+		board_view._entity_token_position(entity_coord).distance_to(
+			board_view._coord_to_position(entity_coord)
+		) >= 30.0,
+		"敌方棋子必须悬浮在脚下固定节点之外"
+	)
+	assert(
+		board_view.ENTITY_TOKEN_RADIUS >= board_view.NODE_RADIUS_UNKNOWN - 0.5,
+		"邻近敌方棋子主体不得明显小于普通未知节点，否则危险目标会退成图钉"
+	)
+	assert(
+		board_view.ENTITY_COMPACT_RADIUS >= 12.0,
+		"远端已知敌方棋子不得低于24px无标签图标下限"
+	)
+	var original_entity_cursor: Array = board_view.cursor_coord.duplicate()
+	var primary_entity_coord: Array = state.board.entities[0].get("coord", []).duplicate()
+	var hover_entity_coord: Array = state.board.entities[1].get("coord", []).duplicate()
+	board_view.set_cursor_coord(primary_entity_coord)
+	board_view._hovered_coord.clear()
+	assert(
+		board_view._entity_forecast_visual_mode(primary_entity_coord) == "detail",
+		"当前敌方必须独占完整移动预告"
+	)
+	assert(
+		board_view._entity_forecast_visual_mode(hover_entity_coord) == "summary",
+		"未选中敌方必须只保留主体与倒计时摘要"
+	)
+	var stable_primary_token: Vector2 = board_view._entity_token_position(primary_entity_coord)
+	var stable_hover_token: Vector2 = board_view._entity_token_position(hover_entity_coord)
+	board_view._hovered_coord = hover_entity_coord.duplicate()
+	assert(
+		board_view._entity_forecast_visual_mode(primary_entity_coord) == "summary"
+		and board_view._entity_forecast_visual_mode(hover_entity_coord) == "detail",
+		"悬停另一敌人时完整预告必须转移，不能同时展开两套"
+	)
+	assert(
+		board_view._entity_token_position(primary_entity_coord).is_equal_approx(stable_primary_token)
+		and board_view._entity_token_position(hover_entity_coord).is_equal_approx(stable_hover_token),
+		"敌方预告切换不得移动棋子或重排地图"
+	)
+	board_view._hovered_coord.clear()
+	board_view.set_cursor_coord(original_entity_cursor)
+	assert(
+		board_view.FOCUS_CANDIDATE_BADGE_FONT_SIZE >= 12
+		and board_view.FOCUS_CANDIDATE_BADGE_RADIUS >= 10.0,
+		"A—C候选标签必须达到PC地图可扫读尺寸"
+	)
+	board_view._refresh_displayed_coord_keys()
+	var remote_unknown_count := 0
+	var remote_route_landmark_count := 0
+	var remote_unknown_probe: Array = []
+	for cell in state.board.cells:
+		var remote_coord: Array = cell.get("coord", [])
+		if (
+			bool(cell.get("revealed", false))
+			or not board_view.displayed_coord_keys.has(state.board.coord_key(remote_coord))
+			or board_view._unknown_node_attention_tier(remote_coord) != "remote"
+		):
+			continue
+		remote_unknown_count += 1
+		if remote_unknown_probe.is_empty():
+			remote_unknown_probe = remote_coord.duplicate()
+		var remote_route_landmark: bool = "macro_route" in cell.get("terrain_tags", [])
+		if remote_route_landmark:
+			remote_route_landmark_count += 1
+			assert(
+				board_view._node_visual_radius(remote_coord) >= 10.0
+				and board_view._node_visual_radius(remote_coord) <= 12.0,
+				"远端主路线地标必须保留弱于近域节点的小号轮廓"
+			)
+			assert(
+				board_view._unknown_node_visual_alpha(remote_coord) >= 0.34
+				and board_view._unknown_node_visual_alpha(remote_coord) <= 0.46,
+				"远端主路线地标必须可辨识但不得抢过当前候选"
+			)
+			assert(board_view._unknown_node_glyph(remote_coord) == "?", "远端主路线必须保持未知节点语义")
+		else:
+			assert(board_view._node_visual_radius(remote_coord) <= 9.0, "普通远端未知节点不得继续使用主节点尺寸")
+			assert(board_view._unknown_node_visual_alpha(remote_coord) <= 0.3, "普通远端未知节点必须退到环境层")
+			assert(board_view._unknown_node_glyph(remote_coord) == "·", "普通远端未知节点必须使用点状环境信号")
+		assert(board_view._node_hit_radius(remote_coord) <= 15.0, "远端小节点不得保留覆盖大片空白的隐形热区")
+	assert(remote_unknown_count >= 6, "默认地图必须存在足够远端未知节点验证层级降噪")
+	assert(remote_route_landmark_count >= 3, "默认地图必须存在足够远端主路线问号形成可读骨架")
+	var remote_probe_position: Vector2 = board_view._coord_to_position(remote_unknown_probe)
+	board_view._hovered_coord = remote_unknown_probe.duplicate()
+	assert(board_view._unknown_node_attention_tier(remote_unknown_probe) == "primary", "悬停远端信号必须恢复完整交互层")
+	assert(board_view._node_visual_radius(remote_unknown_probe) >= board_view.NODE_RADIUS_UNKNOWN, "悬停远端信号必须原地放大为可读节点")
+	assert(board_view._unknown_node_glyph(remote_unknown_probe) == "?", "悬停远端信号必须恢复完整问号语义")
+	assert(board_view._coord_to_position(remote_unknown_probe).is_equal_approx(remote_probe_position), "悬停强调不得重新排布或移动地图节点")
+	assert(board_view._coord_at_position(remote_probe_position) == remote_unknown_probe, "远端信号中心仍必须可点击")
+	board_view._hovered_coord.clear()
+	if not scene.focus_route_coords.is_empty():
+		var focus_probe: Array = scene.focus_route_coords[0]
+		var focus_probe_index: int = state.board.get_cell_index(focus_probe)
+		var focus_probe_revealed := bool(state.board.cells[focus_probe_index].get("revealed", false))
+		state.board.cells[focus_probe_index]["revealed"] = false
+		assert(board_view._unknown_node_attention_tier(focus_probe) == "primary", "可执行未知节点必须保留主操作层")
+		assert(board_view._node_visual_radius(focus_probe) >= board_view.NODE_RADIUS_UNKNOWN, "可执行未知节点不得随远端信号一起缩小")
+		assert(board_view._unknown_node_glyph(focus_probe) == "?", "可执行未知节点必须保留完整未知语义")
+		state.board.cells[focus_probe_index]["revealed"] = focus_probe_revealed
+	if scene.focus_route_coords.size() == scene.FOCUS_ROUTE_LIMIT:
+		assert(
+			board_view.focus_reachable_coord_order == scene.focus_route_coords,
+			"棋盘候选标签顺序必须与路线评分顺序一致"
+		)
+		for focus_index in scene.focus_route_coords.size():
+			assert(
+				board_view.focus_candidate_label(scene.focus_route_coords[focus_index])
+					== ["A", "B", "C"][focus_index],
+				"重点候选必须稳定映射为A、B、C"
+			)
+	var idle_tick_before := int(state.world_tick)
+	var idle_dossier_before: Array = scene.dossier_coord.duplicate()
+	var idle_focus_before := get_viewport().gui_get_focus_owner()
+	scene._on_idle_hint_timeout()
+	assert(board_view.is_selection_feedback_active(), "五秒无输入后必须脉冲当前可执行目标")
+	assert(scene.objective_step.text == "下一步", "五秒无输入后必须重新说明下一步")
+	assert(int(state.world_tick) == idle_tick_before, "空闲提示不得推进世界Tick")
+	assert(scene.dossier_coord == idle_dossier_before, "空闲提示不得改变节点选择")
+	assert(get_viewport().gui_get_focus_owner() == idle_focus_before, "空闲提示不得抢走键盘或手柄焦点")
+	scene._cancel_objective_feedback()
+	var first_target: Array = scene._initial_dossier_coord()
+	scene._preview_target_from_input(first_target)
+	await get_tree().process_frame
+	assert(bool(scene.current_preview.get("valid", false)), "首局推荐节点必须可执行")
+	assert(scene.objective_step.text == "步骤 2/2", "玩家主动选择节点后才可进入确认步骤")
+	assert(
+		"→" in scene.objective_title.text
+		and scene.dossier_reward_title.text in scene.objective_title.text,
+		"选中路线后中央确认标题必须把目标直接对应到预计结果"
+	)
+	assert(
+		scene.dossier_decision_outcome.visible
+		and scene.dossier_decision_outcome.text == "预计结果：%s" % scene.dossier_reward_title.text,
+		"右侧档案顶部必须在大图之前直接显示预计结果"
+	)
+	assert(
+		scene.dossier_decision_outcome.get_global_rect().end.y
+			<= scene.dossier_image.get_global_rect().position.y,
+		"预计结果必须位于档案影像之前，避免玩家先扫过大图"
+	)
+	assert(not scene.dossier_enter_button.disabled, "玩家主动选择合法节点后必须开放进入按钮")
+	var dossier_button_rect: Rect2 = scene.dossier_enter_button.get_global_rect()
+	var visible_dossier_button: Rect2 = dossier_button_rect.intersection(
+		scene.side_panel.get_global_rect()
+	)
+	assert(
+		visible_dossier_button.size.y >= dossier_button_rect.size.y - 1.0,
+		"720p节点主按钮必须完整可见：可见 %.1f / 按钮 %.1f" % [
+			visible_dossier_button.size.y,
+			dossier_button_rect.size.y,
+		]
+	)
+	assert(
+		not scene.side_scroll.is_ancestor_of(scene.dossier_enter_button),
+		"节点主按钮必须固定在滚动档案之外"
+	)
+	scene._preview_target(entity_coord)
+	assert(scene.dossier_category.text.contains("敌方棋子"), "选中敌人时档案必须明确这是会行动的棋子")
+	assert(
+		scene.dossier_section.text.contains("脚下六边形路线节点始终固定"),
+		"敌方档案必须解释棋子移动与节点固定的区别"
+	)
+	assert(
+		"距你" in scene.dossier_section.text
+		and "地图已标记" in scene.dossier_section.text
+		and "[" not in scene.dossier_section.text
+		and "]" not in scene.dossier_section.text,
+		"敌方预告必须使用相对距离和地图标记，不得把数组坐标暴露给玩家"
+	)
+	if not bool(scene.current_preview.get("valid", false)):
+		assert(scene.dossier_meta.text.contains("不可达"), "远处敌方棋子不得伪装成距离0的可达节点")
+		assert(not scene.dossier_enter_button.disabled, "存在可达路线时，不可达档案底栏不得留下禁用死按钮")
+		assert(
+			"可达路线" in scene.dossier_enter_button.text
+			and str(scene.reachable_route_count) in scene.dossier_enter_button.text,
+			"不可达档案底栏必须直接说明可恢复的路线数量"
+		)
+		assert(
+			scene.dossier_decision_outcome.text.begins_with("可达后结果："),
+			"不可达敌方的收益只能标为可达后的预期，不能伪装成本步可得"
+		)
+		var player_before_recovery: Array = state.player.get("coord", []).duplicate()
+		var ap_before_recovery := int(state.player.get("action_points", 0))
+		var tick_before_recovery := int(state.world_tick)
+		scene.dossier_enter_button.pressed.emit()
+		assert(not scene.dossier_known and scene.current_preview.is_empty(), "不可达恢复操作必须返回路线比较")
+		assert(scene.route_shortlist_panel.visible, "不可达恢复后必须立即显示A—C路线比较")
+		assert(state.player.get("coord", []) == player_before_recovery, "查看可达路线不得移动玩家")
+		assert(
+			int(state.player.get("action_points", 0)) == ap_before_recovery
+			and int(state.world_tick) == tick_before_recovery,
+			"查看可达路线不得消耗AP或推进世界"
+		)
+		assert(
+			scene.get_viewport().gui_get_focus_owner() == scene.route_shortlist_buttons[0],
+			"键盘确认不可达恢复后必须聚焦第一条路线候选"
+		)
+	var base_zoom: float = board_view.get_zoom_factor()
+	board_view.zoom_in()
+	assert(board_view.get_zoom_factor() > base_zoom, "地图应支持滚轮/键盘放大")
+	board_view.zoom_out()
+	board_view.reset_view()
+	assert(is_equal_approx(board_view.get_zoom_factor(), 1.0), "地图应支持一键复位视野")
+	var stable_layout_positions := {}
+	for coord in state.board.get_active_coords():
+		stable_layout_positions[state.board.coord_key(coord)] = board_view._coord_to_position(coord)
 	var initial_cursor: Array = board_view.cursor_coord.duplicate()
+	var initial_cursor_position: Vector2 = board_view._coord_to_position(initial_cursor)
 	var moved_cursor: Array = board_view.move_cursor(Vector2i.RIGHT)
 	assert(not moved_cursor.is_empty(), "方向输入必须能移动棋盘游标")
 	assert(moved_cursor != initial_cursor or GameState.extraction_run_state.board.cells.size() > 0, "游标移动不得破坏节点选择")
+	if moved_cursor != initial_cursor:
+		assert(
+			board_view._coord_to_position(moved_cursor).x > initial_cursor_position.x,
+			"视觉重投影后，向右输入仍必须选择画面右侧节点"
+		)
+	board_view.set_reachable_coords(state.board.get_neighbor_coords(state.player.get("coord", []), true))
+	for coord in state.board.get_active_coords():
+		assert(
+			board_view._coord_to_position(coord).distance_to(
+				stable_layout_positions[state.board.coord_key(coord)]
+			) <= 0.01,
+			"切换游标或可达高亮不得移动地图节点"
+		)
+	var simulated_player_coord: Array = moved_cursor if moved_cursor != initial_cursor else [5, 5]
+	board_view.set_snapshot(state.board, simulated_player_coord, state.world_tick + 1)
+	for coord in state.board.get_active_coords():
+		assert(
+			board_view._coord_to_position(coord).distance_to(
+				stable_layout_positions[state.board.coord_key(coord)]
+			) <= 0.01,
+			"玩家移动或世界 Tick 推进不得重排地图节点"
+		)
+	board_view.set_snapshot(state.board, state.player.get("coord", []), state.world_tick)
+	var stale_navigation_coord: Array = (
+		moved_cursor
+		if moved_cursor != initial_cursor
+		else state.board.get_active_coords()[0]
+	)
+	board_view.set_cursor_coord(stale_navigation_coord)
+	board_view._hovered_coord = stale_navigation_coord.duplicate()
+	board_view.pulse_selection(stale_navigation_coord)
+	board_view.reset_navigation_focus(state.player.get("coord", []))
+	assert(
+		board_view.cursor_coord == state.player.get("coord", [])
+		and board_view._hovered_coord.is_empty()
+		and not board_view.is_selection_feedback_active(),
+		"重选移动协议时必须清除旧节点游标、悬停与选中脉冲"
+	)
+	var projected_positions: Array[Vector2] = []
+	for coord in GameState.extraction_run_state.board.get_active_coords():
+		projected_positions.append(board_view._coord_to_position(coord))
+	var projected_bounds := Rect2(projected_positions[0], Vector2.ZERO)
+	for position in projected_positions:
+		projected_bounds = projected_bounds.expand(position)
+	var projection_center: Vector2 = board_view._projection_metrics().get("rect", Rect2()).get_center()
+	var player_position: Vector2 = board_view._coord_to_position(state.player.get("coord", []))
+	assert(
+		absf(player_position.x - projection_center.x) <= board_view.size.x * 0.08
+		and absf(player_position.y - projection_center.y) <= board_view.size.y * 0.1,
+		"地图视觉投影必须把玩家行动簇稳定放在主画布中央"
+	)
+	assert(
+		projected_bounds.size.x >= board_view.size.x * 0.78,
+		"活跃路线必须铺满地图主画布宽度：路线%.1f / 画布%.1f" % [
+			projected_bounds.size.x,
+			board_view.size.x,
+		]
+	)
+	assert(
+		projected_bounds.size.y >= board_view.size.y * 0.68,
+		"活跃路线必须铺满地图主画布高度：路线%.1f / 画布%.1f" % [
+			projected_bounds.size.y,
+			board_view.size.y,
+		]
+	)
+	assert(
+		projected_bounds.position.y >= board_view.REGION_RAIL_HEIGHT + 20.0,
+		"地图顶部必须为分区标签保留独立信息轨，节点不得覆盖文字"
+	)
+	var route_columns := {}
+	var has_organic_offset := false
+	for coord in GameState.extraction_run_state.board.get_active_coords():
+		var column := int(coord[0])
+		var position: Vector2 = board_view._coord_to_position(coord)
+		if route_columns.has(column) and absf(float(route_columns[column]) - position.x) > 1.0:
+			has_organic_offset = true
+			break
+		route_columns[column] = position.x
+	assert(has_organic_offset, "81点路线投影必须打破僵硬方格排列")
+	board_view._refresh_displayed_coord_keys()
+	var displayed_positions: Array[Vector2] = []
+	for coord in state.board.get_active_coords():
+		if board_view.displayed_coord_keys.has(state.board.coord_key(coord)):
+			displayed_positions.append(board_view._coord_to_position(coord))
+	var minimum_node_spacing := INF
+	var displayed_coords: Array[Array] = []
+	for coord in state.board.get_active_coords():
+		if board_view.displayed_coord_keys.has(state.board.coord_key(coord)):
+			displayed_coords.append(coord.duplicate())
+	for first_index in displayed_positions.size():
+		for second_index in range(first_index + 1, displayed_positions.size()):
+			var center_spacing := displayed_positions[first_index].distance_to(
+				displayed_positions[second_index]
+			)
+			minimum_node_spacing = minf(minimum_node_spacing, center_spacing)
+			var required_clearance: float = (
+				board_view._visual_clearance(displayed_coords[first_index])
+				+ board_view._visual_clearance(displayed_coords[second_index])
+			)
+			assert(
+				center_spacing >= required_clearance - 0.25,
+				"可见地图节点外框不得相交：%s / %s，间距 %.2f < %.2f" % [
+					str(displayed_coords[first_index]),
+					str(displayed_coords[second_index]),
+					center_spacing,
+					required_clearance,
+				]
+			)
+	assert(minimum_node_spacing >= 24.0, "可见地图节点不得堆叠，最小间距 %.2f" % minimum_node_spacing)
+	for _zoom_step in 8:
+		board_view.zoom_out()
+	assert(is_equal_approx(board_view.get_zoom_factor(), 1.0), "完整地图视野不得缩到100%以下")
+	var minimum_zoom_clearance := INF
+	var nearest_zoom_pair := ""
+	for first_index in displayed_coords.size():
+		for second_index in range(first_index + 1, displayed_coords.size()):
+			var zoom_clearance: float = (
+				board_view._coord_to_position(displayed_coords[first_index]).distance_to(
+					board_view._coord_to_position(displayed_coords[second_index])
+				)
+				- board_view._visual_clearance(displayed_coords[first_index])
+				- board_view._visual_clearance(displayed_coords[second_index])
+			)
+			if zoom_clearance < minimum_zoom_clearance:
+				minimum_zoom_clearance = zoom_clearance
+				nearest_zoom_pair = "%s / %s" % [
+					str(displayed_coords[first_index]),
+					str(displayed_coords[second_index]),
+				]
+	assert(
+		minimum_zoom_clearance >= -0.25,
+		"滚轮缩小后固定节点外框不得堆叠：净距 %.2f，最近 %s" % [
+			minimum_zoom_clearance,
+			nearest_zoom_pair,
+		]
+	)
+	print("TEST: 地图最小视野固定节点净距 %.2f" % minimum_zoom_clearance)
+	board_view.reset_view()
+	_test_extraction_layout_seed_coverage(board_view.size)
+	var objective_ribbon := scene.get_node(
+		"Margin/VBox/Content/LeftColumn/BoardPanel/BoardView/ObjectiveRibbon"
+	) as Control
+	var objective_title := objective_ribbon.get_node("Margin/Row/Copy/Title") as Label
+	assert(objective_ribbon.visible and not objective_title.text.is_empty(), "地图首帧必须显示唯一的下一步行动")
+	var tutorial_panel := scene.tutorial_panel as Control
+	assert(tutorial_panel.get_parent().name == "SideVBox", "教学卡必须收进右侧滚动栏，不得覆盖地图")
+	var board_rect: Rect2 = board_view.get_global_rect()
+	var tutorial_overlap: Rect2 = board_rect.intersection(tutorial_panel.get_global_rect())
+	assert(tutorial_overlap.size.x <= 4.0, "教学卡不得遮挡主地图路线")
+	board_view.grab_focus()
+	var cursor_before_pan: Array = board_view.cursor_coord.duplicate()
+	var pan_before: Vector2 = board_view.pan_offset
+	var shifted_pan := InputEventKey.new()
+	shifted_pan.keycode = KEY_D
+	shifted_pan.physical_keycode = KEY_D
+	shifted_pan.shift_pressed = true
+	shifted_pan.pressed = true
+	scene._unhandled_input(shifted_pan)
+	assert(board_view.pan_offset != pan_before, "100%默认视野必须保留小范围平移响应")
+	board_view.zoom_in()
+	scene._unhandled_input(shifted_pan)
+	assert(board_view.pan_offset != pan_before, "放大后 Shift+WASD 必须平移地图")
+	assert(board_view.cursor_coord == cursor_before_pan, "放大后平移地图不得同时移动节点游标")
+	board_view.reset_view()
+	var dragged_targets: Array[Array] = []
+	var record_drag_target := func(coord: Array) -> void:
+		dragged_targets.append(coord.duplicate())
+	board_view.target_selected.connect(record_drag_target)
+	var drag_start: Vector2 = board_view._coord_to_position(state.player.get("coord", []))
+	var drag_press := InputEventMouseButton.new()
+	drag_press.button_index = MOUSE_BUTTON_LEFT
+	drag_press.pressed = true
+	drag_press.position = drag_start
+	board_view._gui_input(drag_press)
+	var drag_motion := InputEventMouseMotion.new()
+	drag_motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag_motion.position = drag_start + Vector2(38, 22)
+	drag_motion.relative = Vector2(38, 22)
+	board_view._gui_input(drag_motion)
+	var drag_release := InputEventMouseButton.new()
+	drag_release.button_index = MOUSE_BUTTON_LEFT
+	drag_release.pressed = false
+	drag_release.position = drag_motion.position
+	board_view._gui_input(drag_release)
+	assert(board_view.pan_offset != Vector2.ZERO, "默认视野必须支持鼠标左键拖动地图")
+	assert(dragged_targets.is_empty(), "超过拖拽阈值后不得误选起点或切换节点档案")
+	assert(
+		board_view.mouse_default_cursor_shape in [
+			Control.CURSOR_MOVE,
+			Control.CURSOR_POINTING_HAND,
+		],
+		"拖拽释放后地图必须退出抓取态并恢复平移或节点指向光标"
+	)
+	board_view.target_selected.disconnect(record_drag_target)
+	board_view.reset_view()
+	var movement_target: Array = []
+	for candidate in state.board.get_neighbor_coords(state.player.get("coord", []), true):
+		if state.board.get_entity_at(candidate).is_empty():
+			movement_target = candidate.duplicate()
+			break
+	assert(not movement_target.is_empty(), "81点地图起点必须至少有一个可行动邻接点")
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	var event_index: int = state.board.get_cell_index(movement_target)
+	state.board.cells[event_index]["node_type"] = "event"
+	state.board.cells[event_index]["payload_id"] = "mx_event_broken_index"
+	state.board.cells[event_index]["reward_state"] = "available"
+	state.board.cells[event_index]["revealed"] = true
+	state.board.cells[event_index]["zone"] = "outer"
+	var contact_spawn: Array = []
+	for candidate in state.board.get_neighbor_coords(movement_target, true):
+		if candidate != state.player.get("coord", []) and state.board.get_entity_at(candidate).is_empty():
+			contact_spawn = candidate.duplicate()
+			break
+	assert(not contact_spawn.is_empty(), "地图场景测试必须存在可预演逼近接战的邻接格")
+	_add_extraction_test_entity(state, "scene-contact-hound", "mx_cache_hound", contact_spawn, 0)
+	state.board.entities[0]["state"] = "chase"
+	state.board.entities[0]["last_known_coord"] = movement_target.duplicate()
+	state.board.entities[0]["next_action_tick"] = int(state.world_tick) + 1
+	scene._preview_target(movement_target)
+	assert(
+		bool(scene.current_preview.get("world_response", {}).get("will_contact", false))
+		and scene.dossier_risk.text.contains("接战预告")
+		and scene.objective_detail.text.contains("接战"),
+		"已知敌人将在移动后追上玩家时，档案与中央步骤必须同时亮出接战预告"
+	)
+	assert(
+		scene.dossier_route.text.contains("本步取舍")
+		and scene.dossier_route.text.contains("可执行"),
+		"合法路线档案必须展示本步选择与当前可执行路线总数"
+	)
+	assert(
+		scene.dossier_route_comparison.text.begins_with("替代路线：")
+		or scene.dossier_route_comparison.text == "没有其他可执行路线",
+		"合法路线档案必须展示真实替代路线风险"
+	)
+	assert(scene.dossier_route_arrow.text == "━━━━", "合法路线必须使用实线连接当前位置与目标")
+	assert(
+		scene.dossier_route_from.get_parent().get_child_count() == 3,
+		"路线档案不得伪造中间节点"
+	)
+	var fixed_positions_before_response: Dictionary = (
+		board_view._active_node_screen_positions().duplicate()
+	)
+	board_view.play_world_response_feedback([{
+		"entity_id": "scene-contact-hound",
+		"from": contact_spawn.duplicate(),
+		"to": movement_target.duplicate(),
+	}], [])
+	assert(
+		board_view.is_world_response_feedback_active()
+		and board_view.world_response_feedback_move_count() == 1,
+		"敌方世界结算必须在固定节点之间播放可见移动回放"
+	)
+	assert(
+		is_zero_approx(float(board_view._world_response_alpha))
+		and is_zero_approx(float(board_view._world_response_progress)),
+		"敌方世界响应必须等玩家抵达后再开始，不得与橙色路线同帧争抢视线"
+	)
+	assert(
+		board_view.world_response_entity_visual_position("scene-contact-hound").distance_to(
+			board_view._entity_token_position(contact_spawn)
+		) <= 0.01,
+		"敌方回放开始前，真实红棋必须停在旧节点，不能提前出现在终点"
+	)
+	board_view._set_world_response_progress(0.5)
+	var fixed_positions_during_response: Dictionary = board_view._active_node_screen_positions()
+	for fixed_coord_key in fixed_positions_before_response:
+		assert(
+			(fixed_positions_before_response[fixed_coord_key] as Vector2).distance_to(
+				fixed_positions_during_response[fixed_coord_key] as Vector2
+			) <= 0.01,
+			"敌方棋子移动过程中，固定地图节点坐标不得变化"
+		)
+	var moving_enemy_midpoint: Vector2 = board_view.world_response_entity_visual_position(
+		"scene-contact-hound"
+	)
+	assert(
+		moving_enemy_midpoint.distance_to(board_view._entity_token_position(contact_spawn)) > 1.0
+		and moving_enemy_midpoint.distance_to(board_view._entity_token_position(movement_target)) > 1.0,
+		"敌方响应回放必须只移动红棋标记，不能用节点重排伪造移动"
+	)
+	var reduced_motion_before := Settings.reduced_motion
+	Settings.reduced_motion = true
+	board_view.play_world_response_feedback([{
+		"entity_id": "scene-contact-hound",
+		"from": contact_spawn.duplicate(),
+		"to": movement_target.duplicate(),
+	}], [])
+	assert(
+		is_equal_approx(float(board_view._world_response_progress), 1.0),
+		"减少动态效果开启后，敌方结算必须改为静态终点提示而非移动补间"
+	)
+	Settings.reduced_motion = reduced_motion_before
+	state.board.entities.clear()
+	for cell in state.board.cells:
+		cell["occupied_entity_id"] = ""
+	var tick_before_click: int = state.world_tick
+	var invalid_target: Array = []
+	for candidate in state.board.get_active_coords():
+		if _extraction_test_distance(candidate, state.player.get("coord", [])) > 1:
+			invalid_target = candidate.duplicate()
+			break
+	assert(not invalid_target.is_empty(), "地图场景测试必须存在基础步行不可达的远端节点")
+	scene._select_target(invalid_target)
+	assert(
+		scene.objective_step.text == "无法行动"
+		and scene.objective_title.text.contains("不可执行")
+		and not scene.objective_detail.text.is_empty(),
+		"确认不可达节点时必须在中央步骤条显示可恢复的失败原因"
+	)
+	assert(scene.dossier_route.text.contains("当前不可达"), "不可达目标的档案必须明确标记当前不可达")
+	assert(scene.dossier_route_arrow.text == "┄┄┄", "不可达目标不得显示实线假连接")
+	assert(
+		scene.dossier_route_comparison.text.begins_with("替代路线：")
+		or scene.dossier_route_comparison.text.contains("恢复 AP"),
+		"不可达目标必须提示替代路线或 AP 恢复方式"
+	)
+	assert(int(state.world_tick) == tick_before_click, "不可达路线的失败回执不得推进世界Tick")
+	scene._cancel_objective_feedback()
+	var selected_before_hover: Array = scene.dossier_coord.duplicate()
+	var hover := InputEventMouseMotion.new()
+	hover.position = board_view._coord_to_position(movement_target)
+	board_view._gui_input(hover)
+	await get_tree().process_frame
+	assert(scene.dossier_coord == selected_before_hover, "鼠标悬停不得切换右侧节点档案")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = board_view._coord_to_position(movement_target)
+	board_view._gui_input(click)
+	var click_release := InputEventMouseButton.new()
+	click_release.button_index = MOUSE_BUTTON_LEFT
+	click_release.pressed = false
+	click_release.position = click.position
+	board_view._gui_input(click_release)
+	await get_tree().process_frame
+	assert(scene.dossier_coord == movement_target, "单击节点必须切换右侧节点档案")
+	assert(board_view.is_selection_feedback_active(), "单击节点必须立即显示选中反馈")
+	assert(
+		scene.dossier_risk.visible
+		and scene.dossier_risk.text.contains("已知敌方暂无行动"),
+		"无敌方行动的外缘首步必须显示具体安全窗口，不得只显示抽象风险格"
+	)
+	assert(
+		scene.objective_detail.text.contains("已知敌方暂无行动"),
+		"地图中央确认步骤必须同步本次移动的敌方世界响应"
+	)
+	assert(state.player.coord != movement_target, "单击节点只选择档案，不得立即移动玩家")
+	assert(state.world_tick == tick_before_click, "单击选择档案不得推进世界Tick")
+	board_view.grab_focus()
+	var confirm := InputEventAction.new()
+	confirm.action = "ui_accept"
+	confirm.pressed = true
+	var player_visual_origin: Vector2 = board_view._coord_to_position(state.player.coord)
+	scene._unhandled_input(confirm)
+	assert(
+		board_view.is_route_feedback_active()
+		and board_view.player_visual_position().distance_to(player_visual_origin) <= 0.01,
+		"确认移动的同步瞬间，真实玩家标记必须严格从起点出发"
+	)
+	await get_tree().process_frame
+	assert(state.player.coord == movement_target, "第二次确认必须让键盘完整执行地图移动")
+	assert(state.world_tick == tick_before_click + 1, "确认进入节点必须只推进一个世界Tick")
+	assert(
+		scene.objective_step.text == "行动中"
+		and scene.objective_title.text.contains("正在抵达")
+		and scene.objective_detail.text.contains("固定节点不动"),
+		"地图确认后必须先展示玩家路线阶段，不得在同一帧提前宣告世界已结算"
+	)
+	assert(
+		board_view.reachable_coord_keys.is_empty(),
+		"行动反馈期间必须暂隐下一回合候选，避免橙线与红棋响应同时铺满地图"
+	)
+	await get_tree().create_timer(0.3).timeout
+	assert(
+		scene.objective_step.text == "刚才结算"
+		and scene.objective_title.text.contains("世界已结算")
+		and scene.objective_detail.text.contains("已知敌方暂无行动"),
+		"没有敌方行动时，玩家抵达后必须再展示真实世界结算回执"
+	)
+	assert(
+		board_view.player_visual_position().distance_to(
+			board_view._coord_to_position(movement_target)
+		) <= 0.01,
+		"玩家抵达反馈结束后，真实玩家标记必须稳定落在新节点"
+	)
+	assert(not scene._is_first_move_guided(), "首次移动完成后必须结束基础移动教学阶段")
+	assert(scene.movement_buttons[0].visible, "首次移动完成后必须保留基础步行")
+	assert(scene.movement_buttons[1].visible, "首次移动后只应解锁已携带加速券的直线推进")
+	assert(not scene.movement_buttons[2].visible and not scene.movement_buttons[3].visible, "未持有道具的高级协议不得抢占首局界面")
+	assert("当前可用" in scene.movement_title_label.text, "移动栏必须说明只显示可用协议")
+	assert("2–3格" in scene.movement_buttons[1].text and "噪+1" in scene.movement_buttons[1].text, "直线推进按钮必须常驻展示距离与噪声差异")
+	assert("1 AP" in scene.movement_buttons[1].tooltip_text and "+1 Tick" in scene.movement_buttons[1].tooltip_text, "移动协议说明必须展示完整行动成本")
+	assert("消耗加速券" in scene.movement_buttons[1].tooltip_text, "高级移动协议说明必须公开消耗道具")
+	scene._select_movement("mx_line_dash")
+	assert(scene.selected_movement_id == "mx_line_dash", "持有道具时必须能选中直线推进")
+	assert(scene.objective_step.text == "移动协议" and "已选：直线推进" in scene.objective_title.text, "切换协议后中央引导必须确认当前选择")
+	assert("2–3格" in scene.objective_detail.text and "噪声+1" in scene.objective_detail.text, "协议选择反馈必须重复关键规则")
+	scene._select_movement("mx_walk")
+	assert(str(scene.action_feedback.text).contains("世界只推进"), "地图点击后必须给出行动结果反馈")
+	assert(
+		scene._node_name(str(state.board.get_cell(movement_target).get("node_type", "empty")))
+			in scene.action_feedback.text
+		and "%d,%d" % [int(movement_target[0]), int(movement_target[1])]
+			not in scene.action_feedback.text,
+		"移动回执必须报告玩家可识别的节点名称，不得退回数字坐标"
+	)
+	scene._select_movement("mx_phase_jump")
+	assert(scene.selected_movement_id == "mx_walk", "数字快捷键不得选中未持有道具的隐藏协议")
+	assert(scene.objective_step.text == "协议未就绪", "误按隐藏协议必须说明如何解锁")
+	state.inventory.movement_items.append("mx_phase_key")
+	scene._refresh_movement_buttons()
+	assert(scene.movement_buttons[2].visible, "获得相位钥匙后必须自动显示相位跳跃")
+	assert(not scene.movement_buttons[3].visible, "获得相位钥匙不得顺带暴露锚点传送")
+	state.inventory.movement_items.erase("mx_phase_key")
+	scene._refresh_movement_buttons()
+	assert(board_view.is_route_feedback_active(), "地图移动必须显示起点到终点的抵达反馈")
+	assert(scene.interaction_panel.visible, "抵达事件节点后必须立即打开事件选择，不得要求无效的二次移动")
+	assert(
+		"选择方案" in scene.interaction_journey_steps[1].text
+		and "返回路线" in scene.interaction_journey_steps[2].text,
+		"事件节点必须通过三步轨解释当前决策与返回路线"
+	)
+	assert(not scene.dossier_enter_button.disabled, "当前事件节点的档案按钮必须保持可操作")
+	assert(scene.dossier_enter_button.text.contains("处理当前事件"), "当前事件节点必须显示明确的处理入口")
+	scene.interaction_panel.visible = false
+	state.board.cells[event_index]["reward_state"] = "claimed"
+	scene._refresh_all()
+	assert(
+		scene.reachable_route_count == board_view.reachable_coord_keys.size(),
+		"地图可执行路线总数必须与棋盘可点击节点一致"
+	)
+	assert(
+		scene.focus_route_coords.size() == mini(scene.FOCUS_ROUTE_LIMIT, scene.reachable_route_count),
+		"地图必须把可执行路线压缩为最多三个重点候选"
+	)
+	assert(
+		board_view.focus_reachable_coord_keys.size() == scene.focus_route_coords.size(),
+		"棋盘重点高亮必须与流程层候选清单一致"
+	)
+	if scene.reachable_route_count > scene.FOCUS_ROUTE_LIMIT:
+		assert(
+			scene.objective_title.text.begins_with("选择路线：")
+			and "A" in scene.objective_title.text
+			and "B" in scene.objective_title.text
+			and "C" in scene.objective_title.text,
+			"首次移动后必须先说明地图A—C候选的取舍角色"
+		)
+		assert(
+			scene.objective_detail.text.contains("细橙仍可选"),
+			"降级显示的合法节点必须明确保持可选，不能伪装成禁用"
+		)
+		assert(
+			scene.dossier_route_comparison.text.contains("其余%d条仍可选" % (
+				scene.reachable_route_count - scene.FOCUS_ROUTE_LIMIT
+			)),
+			"等待态档案必须公开重点候选与完整选择的数量关系"
+		)
+	scene._preview_target(movement_target)
+	assert(scene.dossier_enter_button.text == "查看事件记录", "已处理事件必须切换为记录语义")
+	assert("已经处理并归档" in scene.dossier_section.text, "已处理事件档案不得继续声称尚未处理")
+	assert(not scene.node_action_button.visible, "已处理事件不得继续占用当前主任务入口")
+	assert(scene.objective_step.text == "步骤 1/2", "已处理事件后必须重新引导下一段路线")
+	state.board.cells[event_index]["node_type"] = "loot"
+	state.board.cells[event_index]["reward_state"] = "claimed"
+	scene._refresh_all()
+	scene._preview_target(movement_target)
+	assert(
+		scene.dossier_enter_button.text == "查看回收记录",
+		"已结算物资节点必须明确这是可选记录，不得伪装成未完成行动"
+	)
+	assert(not scene.node_action_button.visible, "已结算物资节点不得继续占用当前主任务入口")
+	assert(scene.objective_step.text == "步骤 1/2", "查看回收记录不得阻止下一段路线指引")
+	state.board.cells[event_index]["node_type"] = "safe_house"
+	state.board.cells[event_index]["reward_state"] = "available"
+	state.player["coord"] = movement_target.duplicate()
+	state.player["hp"] = 40
+	state.player["action_points"] = int(state.player.get("max_action_points", 18))
+	state.player["overload_stacks"] = 0
+	state.hunt["deployment_progress"] = 0
+	state.inventory["cargo_items"] = []
+	scene._refresh_all()
+	var safe_house_tick_before := int(state.world_tick)
+	scene._show_safe_house_actions(state.board.cells[event_index])
+	# 容器在下一帧结算主题边框与三列按钮的最小尺寸。
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var safe_house_heal_index := -1
+	for interaction_index in scene.interaction_actions.size():
+		if str(scene.interaction_actions[interaction_index].get("action", "")) == "heal":
+			safe_house_heal_index = interaction_index
+			break
+	assert(safe_house_heal_index >= 0, "可用安全屋必须提供修复生命选项")
+	assert(scene.interaction_context.text == "节点服务 / 安全屋", "安全屋行动档案必须固定显示节点类别")
+	assert("不推进 Tick" in scene.interaction_timing.text, "安全屋行动档案首屏必须公开 Tick 规则")
+	assert(scene.interaction_actions_grid.columns == 3, "安全屋三项互斥服务必须同屏横向比较")
+	assert(scene.interaction_panel.size.y <= 450.0, "安全屋三步轨高度不得超过450px，实际：%s" % scene.interaction_panel.size.y)
+	assert(
+		"选择服务" in scene.interaction_journey_steps[1].text
+		and "返回路线" in scene.interaction_journey_steps[2].text,
+		"安全屋必须通过三步轨解释互斥服务与返回路线"
+	)
+	assert("40 → 58 / 72" in scene.interaction_buttons[safe_house_heal_index].text, "安全屋服务必须预览生命结算前后值")
+	assert(scene.interaction_buttons[1].disabled, "满 AP 且无过载时不得允许浪费安全屋充能")
+	assert(scene.interaction_buttons[2].disabled, "部署进度为0时不得允许浪费安全屋干扰")
+	scene._select_interaction(safe_house_heal_index)
+	assert(int(state.player.get("hp", 0)) == 58, "安全屋修复生命必须立即生效")
+	assert(int(state.world_tick) == safe_house_tick_before, "安全屋服务回执不得额外推进地图 Tick")
+	assert(
+		scene.objective_step.text == "节点回执"
+		and "修复生命 18" in scene.objective_title.text
+		and "地图 Tick 未推进" in scene.objective_detail.text
+		and "选择一个橙色发光节点" in scene.objective_detail.text,
+		"安全屋服务完成后必须确认收益、Tick 规则与下一步"
+	)
+	assert(not scene.node_action_button.visible, "无装备可管理的已耗尽安全屋必须退出当前主任务")
+	if scene.tutorial_panel.visible:
+		scene._close_tutorial()
+	scene._cancel_objective_feedback()
+	state.board.cells[event_index]["node_type"] = "merchant"
+	state.inventory["local_gold"] = 20
+	scene._show_shop()
+	assert(scene.interaction_context.text == "物资交易 / 游商终端", "商店行动档案必须固定显示交易类别")
+	assert(scene.interaction_timing.text == "金币 20 · 不推进 Tick", "商店首屏必须同时显示余额与 Tick 规则")
+	assert(scene.interaction_actions_grid.columns == 3, "六项商店库存必须形成三列两行")
+	assert(
+		"浏览购买" in scene.interaction_journey_steps[1].text
+		and "离开终端" in scene.interaction_journey_steps[2].text,
+		"商店必须通过三步轨解释连续购买与离开动作"
+	)
+	var affordable_shop_actions := 0
+	var unaffordable_shop_actions := 0
+	for shop_button in scene.interaction_buttons:
+		if not shop_button.visible:
+			continue
+		if shop_button.disabled:
+			unaffordable_shop_actions += 1
+			assert("还差" in shop_button.text, "金币不足商品必须直接显示差额")
+		else:
+			affordable_shop_actions += 1
+	assert(affordable_shop_actions > 0 and unaffordable_shop_actions > 0, "低余额商店必须区分可买与不可买商品")
+	scene._close_interaction()
+	state.inventory["pending_reward_choices"] = {
+		"source_id": "focus-trap-reward",
+		"source_kind": "battle",
+		"coord": state.player.get("coord", []).duplicate(),
+		"choices": [
+			{"id": "focus-gold-1", "kind": "gold", "name": "代币一", "value": 4},
+			{"id": "focus-gold-2", "kind": "gold", "name": "代币二", "value": 5},
+			{"id": "focus-gold-3", "kind": "gold", "name": "代币三", "value": 6},
+		],
+	}
+	scene._show_reward_choices()
+	assert(
+		"必选" in scene.interaction_journey_steps[1].text
+		and "自动回图" in scene.interaction_journey_steps[2].text,
+		"强制奖励必须通过三步轨解释必选规则与完成去向"
+	)
+	for raw_reward_button in scene.interaction_buttons.slice(0, 3):
+		var reward_button := raw_reward_button as Button
+		assert(
+			reward_button.focus_neighbor_bottom != scene.interaction_close_button.get_path(),
+			"强制奖励焦点不得落入不可见关闭按钮"
+		)
+	scene._close_interaction()
+	state.inventory["pending_reward_choices"] = {}
+	var start_coords: Array[Array] = state.board.get_coords_by_node_type("start")
+	assert(start_coords.size() == 1, "地图状态必须保留唯一投放点")
+	var start_coord: Array = start_coords[0].duplicate()
+	state.player["coord"] = start_coord
+	scene._refresh_all()
+	scene._preview_target(start_coord)
+	assert(scene.dossier_enter_button.disabled, "已完成投放点不得伪装成可重复操作")
+	assert(scene.dossier_enter_button.text == "投放完成 · 选择下一步", "当前位置不得错误显示为当前不可达")
+	assert(
+		scene._current_node_action_text("teleport", {"reward_state": "available"})
+		== "使用跃迁（+1 Tick）",
+		"跃迁主操作必须直接公开世界推进成本"
+	)
+	assert(
+		"不推进 Tick" in scene._current_node_action_text("merchant", {"reward_state": "available"}),
+		"商店主操作必须直接公开浏览不推进世界"
+	)
+	assert(
+		scene._current_node_action_text("safe_house", {"reward_state": "claimed"}) == "管理安全屋",
+		"已使用安全屋仍可管理装备，不得伪装成待领取服务"
+	)
+	state.player["coord"] = movement_target.duplicate()
+	state.inventory["pending_node_reward"] = {
+		"coord": movement_target.duplicate(),
+		"reward": {"name": "溢出样本", "value": 18, "slots": 1},
+	}
+	scene._refresh_all()
+	scene._preview_target(movement_target)
+	assert(scene.dossier_enter_button.text == "处理待装货物", "待装货物必须恢复强制动作语义")
+	assert(scene.node_action_button.visible, "待装货物必须占用当前主任务入口")
+	assert(scene.objective_step.text == "必须处理", "待装货物必须阻止玩家误以为可以继续移动")
+	state.inventory["pending_node_reward"] = {}
+	state.world_tick = 8
+	var revealed_sites: Dictionary = ExtractionSystemScript.refresh_sites(state)
+	assert(not revealed_sites.get("revealed", []).is_empty(), "Tick 8必须开放稳定撤离点")
+	scene._refresh_all()
+	assert(
+		scene.mission_stage_numbers[0].text.begins_with("✓")
+		and scene.mission_stage_numbers[1].text.begins_with("●")
+		and scene.mission_stage_titles[1].text.contains("抵达撤离点")
+		and scene.mission_stage_details[1].text.contains("最近")
+		and scene._last_macro_goal_stage == 2,
+		"出口开放后阶段轨必须把第一段标为完成，并把当前目标推进到撤离点"
+	)
+	var revealed_site: Dictionary = {}
+	for site in state.extraction.get("sites", []):
+		if str(site.get("status", "hidden")) == "revealed":
+			revealed_site = (site as Dictionary).duplicate(true)
+			break
+	assert(not revealed_site.is_empty(), "宏观目标测试必须找到已开放撤离点")
+	state.player["coord"] = (revealed_site.get("coord", []) as Array).duplicate()
+	scene._refresh_all()
+	assert(scene.dossier_enter_button.text == "启动稳定撤离", "抵达出口后右侧主按钮必须直接说明启动撤离")
+	assert(not scene.node_action_button.visible, "撤离节点不得在底栏复制第二个主按钮")
+	assert(
+		scene.objective_step.text == "主线 2/3"
+		and scene.objective_detail.text.contains("右侧主按钮"),
+		"抵达出口后中央目标必须指向唯一的右侧操作"
+	)
+	var started_extraction: Dictionary = ExtractionSystemScript.begin(
+		state,
+		str(revealed_site.get("id", ""))
+	)
+	assert(bool(started_extraction.get("started", false)), "抵达撤离点后必须能启动撤离")
+	scene._refresh_all()
+	assert(
+		scene.mission_stage_numbers[1].text.begins_with("✓")
+		and scene.mission_stage_numbers[2].text.begins_with("●")
+		and scene.mission_stage_titles[2].text.contains("坚守并确认带出")
+		and scene.mission_stage_details[2].text.contains("剩2 Tick"),
+		"撤离启动后阶段轨必须进入最后阶段并显示剩余等待Tick"
+	)
+	assert(scene.dossier_enter_button.text == "继续撤离（剩2 Tick）", "坚守阶段右侧主按钮必须显示当前等待成本")
+	assert(not scene.node_action_button.visible, "坚守阶段底栏不得出现重复撤离按钮")
+	assert(
+		scene.objective_title.text == "继续撤离（剩2 Tick）"
+		and scene.objective_detail.text.contains("敌方棋子也会行动"),
+		"坚守阶段必须在确认前公开世界推进后果"
+	)
+	state.extraction["status"] = "awaiting_confirmation"
+	state.extraction["remaining_ticks"] = 0
+	for site_index in state.extraction.get("sites", []).size():
+		if str(state.extraction.sites[site_index].get("id", "")) == str(revealed_site.get("id", "")):
+			state.extraction.sites[site_index]["status"] = "awaiting_confirmation"
+	scene._refresh_all()
+	assert(
+		scene.mission_stage_details[2].text.contains("倒计时完成")
+		and scene.mission_stage_details[2].text.contains("右侧确认"),
+		"撤离倒计时完成后宏观目标必须明确最后一次确认，而不是自动结束"
+	)
+	assert(scene.dossier_enter_button.text == "确认带出货物", "倒计时结束后右侧主按钮必须切换为最终确认")
+	assert(not scene.node_action_button.visible, "最终确认阶段底栏不得重复主操作")
+	assert(
+		scene.objective_step.text == "最后确认"
+		and scene.objective_detail.text.contains("结束本局"),
+		"最终确认必须明确退出后果，并保留继续深入选项"
+	)
+	var upgrade_deck: Array = state.inventory.get("deck", [])
+	assert(not upgrade_deck.is_empty(), "局内成长界面测试必须存在可强化卡牌")
+	state.player["run_level"] = 2
+	state.progression["queued_level_ups"] = 1
+	state.progression["pending_choices"] = [
+		{
+			"id": "card:0:ui_flow",
+			"type": "card_upgrade",
+			"deck_index": 0,
+			"name": "升级测试卡牌",
+			"description": "卡牌效果获得显式强化。",
+		},
+		{
+			"id": "growth:max_hp:ui_flow",
+			"type": "growth",
+			"growth_id": "max_hp",
+			"name": "缓存扩容",
+			"description": "最大生命+3并回复3点。",
+		},
+		{
+			"id": "growth:reveal:ui_flow",
+			"type": "growth",
+			"growth_id": "reveal",
+			"name": "拓扑扫描",
+			"description": "揭示当前位置周围2格。",
+		},
+	]
+	var upgrade_tick_before := int(state.world_tick)
+	var max_hp_before_upgrade := int(state.player.get("max_hp", 0))
+	scene._show_pending_upgrade()
+	assert(scene.upgrade_panel.visible and scene.interaction_scrim.visible, "强制成长必须以遮罩模态显示")
+	assert(scene.upgrade_context.text.contains("强制三选一"), "成长面板必须解释当前强制规则")
+	assert(scene.upgrade_timing.text.contains("+0 Tick"), "成长面板必须预先公开时间成本")
+	assert(
+		get_viewport().gui_get_focus_owner() == scene.upgrade_buttons[0]
+		and scene.upgrade_buttons[2].focus_neighbor_bottom == scene.upgrade_buttons[2].get_path(),
+		"强制成长焦点必须落在选项内且不能逃到背景地图"
+	)
+	var cancel_upgrade := InputEventAction.new()
+	cancel_upgrade.action = "ui_cancel"
+	cancel_upgrade.pressed = true
+	scene._unhandled_input(cancel_upgrade)
+	assert(scene.upgrade_panel.visible, "强制成长不得用取消键跳过")
+	scene._select_upgrade(1)
+	assert(int(state.player.get("max_hp", 0)) == max_hp_before_upgrade + 3, "选择成长后必须立即应用真实效果")
+	assert(int(state.world_tick) == upgrade_tick_before, "选择局内成长不得推进世界Tick")
+	assert(not scene.upgrade_panel.visible and not scene.interaction_scrim.visible, "成长结算后必须关闭模态并恢复地图")
+	assert(
+		scene.objective_step.text == "升级回执"
+		and scene.objective_title.text.contains("缓存扩容")
+		and scene.objective_detail.text.contains("选择橙色发光节点"),
+		"成长结算后必须明确已获得内容和下一步地图行动"
+	)
+	assert(get_viewport().gui_get_focus_owner() == board_view, "成长结算后键盘焦点必须返回固定地图节点")
 	scene.queue_free()
 	await get_tree().process_frame
 	GameState.extraction_run_state = previous_state
 	GameState.extraction_save_enabled = previous_save_enabled
+
+
+func _test_extraction_layout_seed_coverage(reference_size: Vector2) -> void:
+	var probe := ExtractionBoardView.new()
+	var layout_sizes: Array[Vector2] = [
+		reference_size,
+		Vector2(
+			clampf(reference_size.x, 720.0, 900.0),
+			clampf(reference_size.y, 480.0, 560.0)
+		),
+	]
+	var layout_seeds := [
+		11, 29, 47, 83, 131, 197, 257, 389, 521, 677, 811, 977,
+		1201, 1597, 2027, 4093, 8191, 12289, 32749, 65521, 92727, 190081, 524287, 9272701,
+	]
+	var minimum_entity_token_spacing := INF
+	var nearest_entity_pair := ""
+	for layout_size in layout_sizes:
+		probe.size = layout_size
+		for layout_seed in layout_seeds:
+			var layout_state: Variant = ExtractionRunStateScript.create(
+				int(layout_seed),
+				0,
+				"pity",
+				"mx_contract_samples",
+				"layout-%d" % int(layout_seed)
+			)
+			var generation: Dictionary = ExtractionBoardGeneratorScript.generate_into_state(
+				layout_state,
+				Config.map_templates
+			)
+			assert(bool(generation.get("valid", false)), "布局覆盖种子生成失败：%d" % int(layout_seed))
+			var initial_deployment: Dictionary = ExtractionDeploymentDirectorScript.seed_initial_entities(
+				layout_state,
+				Config.enemies
+			)
+			assert(int(initial_deployment.get("spawned", 0)) == 5, "布局种子必须真实部署5只敌方棋子")
+			probe.set_snapshot(layout_state.board, layout_state.player.get("coord", []), 0)
+			probe._refresh_displayed_coord_keys()
+			assert(
+				probe.displayed_coord_keys.size() >= 24
+				and probe.displayed_coord_keys.size() <= 44,
+				"布局种子%d必须保持24—44个首屏决策节点" % int(layout_seed)
+			)
+			for entity in layout_state.board.entities:
+				var entity_coord: Array = entity.get("coord", [])
+				var entity_position: Vector2 = probe._entity_token_position(entity_coord)
+				assert(
+					entity_position.distance_to(probe._coord_to_position(entity_coord)) >= 30.0,
+					"布局种子%d的敌方棋子不得压住脚下固定节点" % int(layout_seed)
+				)
+				assert(
+					entity_position.distance_to(
+						probe._coord_to_position(layout_state.player.get("coord", []))
+					) >= ExtractionBoardView.ENTITY_PLAYER_MIN_SPACING,
+					"布局种子%d的敌方棋子不得贴住玩家标记" % int(layout_seed)
+				)
+				for other_coord in layout_state.board.get_active_coords():
+					if other_coord == entity_coord:
+						continue
+					var node_clearance := (
+						entity_position.distance_to(probe._coord_to_position(other_coord))
+						- probe._node_visual_radius(other_coord)
+						- ExtractionBoardView.ENTITY_TOKEN_RADIUS
+					)
+					assert(
+						node_clearance >= -0.25,
+						"布局种子%d的敌方棋子%s外框不得覆盖其他固定节点：%s / %s，净距 %.2f" % [
+							int(layout_seed),
+							str(entity.get("id", "")),
+							str(entity_coord),
+							str(other_coord),
+							node_clearance,
+						]
+					)
+			for first_entity_index in layout_state.board.entities.size():
+				for second_entity_index in range(first_entity_index + 1, layout_state.board.entities.size()):
+					var first_entity_coord: Array = layout_state.board.entities[first_entity_index].get("coord", [])
+					var second_entity_coord: Array = layout_state.board.entities[second_entity_index].get("coord", [])
+					var token_spacing: float = probe._entity_token_position(first_entity_coord).distance_to(
+						probe._entity_token_position(second_entity_coord)
+					)
+					if token_spacing < minimum_entity_token_spacing:
+						minimum_entity_token_spacing = token_spacing
+						nearest_entity_pair = "seed%d %.0fx%.0f %s / %s" % [
+							int(layout_seed),
+							layout_size.x,
+							layout_size.y,
+							str(first_entity_coord),
+							str(second_entity_coord),
+						]
+			var positions: Array[Vector2] = []
+			var active_coords: Array[Array] = layout_state.board.get_active_coords()
+			for coord in active_coords:
+				positions.append(probe._coord_to_position(coord))
+			var bounds := Rect2(positions[0], Vector2.ZERO)
+			for position in positions:
+				bounds = bounds.expand(position)
+			assert(
+				bounds.size.x >= layout_size.x * 0.78,
+				"布局种子%d在%.0fx%.0f下未铺满横向画布：%.1f" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					bounds.size.x,
+				]
+			)
+			assert(
+				bounds.size.y >= layout_size.y * 0.68,
+				"布局种子%d在%.0fx%.0f下未铺满纵向画布：%.1f" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					bounds.size.y,
+				]
+			)
+			var projection_center: Vector2 = probe._projection_metrics().get(
+				"rect", Rect2()
+			).get_center()
+			var start_position: Vector2 = probe._coord_to_position(
+				layout_state.player.get("coord", [])
+			)
+			assert(
+				absf(start_position.x - projection_center.x) <= layout_size.x * 0.08
+					and absf(start_position.y - projection_center.y) <= layout_size.y * 0.1,
+				"布局种子%d必须把投放点稳定放在行动画布中央" % int(layout_seed)
+			)
+			var visual_edges: Array[Dictionary] = []
+			var visual_edge_keys := {}
+			for coord in active_coords:
+				var coord_key: String = layout_state.board.coord_key(coord)
+				if not probe.displayed_coord_keys.has(coord_key):
+					continue
+				var visual_neighbors: Array[Array] = probe._visual_neighbor_coords(coord)
+				assert(
+					not visual_neighbors.is_empty(),
+					"布局种子%d的可见节点%s不得成为视觉孤岛" % [
+						int(layout_seed),
+						str(coord),
+					]
+				)
+				for neighbor in visual_neighbors:
+					var pair := [coord_key, layout_state.board.coord_key(neighbor)]
+					pair.sort()
+					var edge_key := "%s>%s" % pair
+					if visual_edge_keys.has(edge_key):
+						continue
+					visual_edge_keys[edge_key] = true
+					var edge_start: Vector2 = probe._coord_to_position(coord)
+					var edge_finish: Vector2 = probe._coord_to_position(neighbor)
+					assert(
+						edge_start.distance_to(edge_finish) <= layout_size.length() * 0.34,
+						"布局种子%d出现跨越半张地图的视觉链路：%s" % [
+							int(layout_seed),
+							edge_key,
+						]
+					)
+					visual_edges.append({
+						"keys": pair,
+						"start": edge_start,
+						"finish": edge_finish,
+					})
+			var crossing_count := 0
+			for first_edge_index in visual_edges.size():
+				for second_edge_index in range(first_edge_index + 1, visual_edges.size()):
+					var first_edge: Dictionary = visual_edges[first_edge_index]
+					var second_edge: Dictionary = visual_edges[second_edge_index]
+					var first_keys: Array = first_edge.get("keys", [])
+					var second_keys: Array = second_edge.get("keys", [])
+					if first_keys.any(func(key): return key in second_keys):
+						continue
+					if _segments_cross_strict(
+						first_edge.get("start", Vector2.ZERO),
+						first_edge.get("finish", Vector2.ZERO),
+						second_edge.get("start", Vector2.ZERO),
+						second_edge.get("finish", Vector2.ZERO)
+					):
+						crossing_count += 1
+			assert(
+				crossing_count <= 6,
+				"布局种子%d的视觉链路交叉过多：%d" % [int(layout_seed), crossing_count]
+			)
+			var minimum_spacing := INF
+			var nearest_pair := ""
+			for first_index in positions.size():
+				for second_index in range(first_index + 1, positions.size()):
+					var spacing := positions[first_index].distance_to(positions[second_index])
+					if spacing < minimum_spacing:
+						minimum_spacing = spacing
+						nearest_pair = "%s@%s / %s@%s" % [
+							str(active_coords[first_index]),
+							str(positions[first_index]),
+							str(active_coords[second_index]),
+							str(positions[second_index]),
+						]
+			assert(
+				minimum_spacing >= 23.8,
+				"布局种子%d在%.0fx%.0f下节点堆叠，最小间距%.2f，最近%s" % [
+					int(layout_seed),
+					layout_size.x,
+					layout_size.y,
+					minimum_spacing,
+					nearest_pair,
+				]
+			)
+	var motion_state: Variant = ExtractionRunStateScript.create(
+		524287,
+		0,
+		"pity",
+		"mx_contract_samples",
+		"token-motion"
+	)
+	ExtractionBoardGeneratorScript.generate_into_state(motion_state, Config.map_templates)
+	ExtractionDeploymentDirectorScript.seed_initial_entities(motion_state, Config.enemies)
+	probe.size = reference_size
+	probe.set_snapshot(motion_state.board, motion_state.player.get("coord", []), 0)
+	var entity_coords_before := {}
+	for entity in motion_state.board.entities:
+		var entity_id := str(entity.get("id", ""))
+		entity_coords_before[entity_id] = (entity.get("coord", []) as Array).duplicate()
+		probe._entity_token_position(entity.get("coord", []))
+	var entity_slots_before: Dictionary = probe._entity_token_slot_memory.duplicate()
+	motion_state.world_tick = 1
+	ExtractionMapAIControllerScript.resolve_world_tick(
+		motion_state,
+		Config.enemies,
+		Config.movement_patterns
+	)
+	probe.set_snapshot(motion_state.board, motion_state.player.get("coord", []), 1)
+	for entity in motion_state.board.entities:
+		probe._entity_token_position(entity.get("coord", []))
+	var stationary_entities := 0
+	for entity in motion_state.board.entities:
+		var entity_id := str(entity.get("id", ""))
+		if entity_coords_before.get(entity_id, []) != entity.get("coord", []):
+			continue
+		stationary_entities += 1
+		assert(
+			int(probe._entity_token_slot_memory.get(entity_id, -1))
+				== int(entity_slots_before.get(entity_id, -2)),
+			"未行动的敌方棋子不得在世界 Tick 后绕着固定节点跳位：%s" % entity_id
+		)
+	assert(stationary_entities >= 1, "棋子稳定性测试必须覆盖至少一只未行动敌人")
+	var spacing_benchmark_started := Time.get_ticks_usec()
+	var benchmark_coord: Array = motion_state.board.entities[0].get("coord", [])
+	for _benchmark_index in 200:
+		probe._entity_token_position_cache.clear()
+		probe._entity_token_position(benchmark_coord)
+	var spacing_benchmark_ms := float(
+		Time.get_ticks_usec() - spacing_benchmark_started
+	) / 1000.0
+	assert(
+		spacing_benchmark_ms < 500.0,
+		"敌方棋子协同排布200次必须低于500ms，实际 %.2fms" % spacing_benchmark_ms
+	)
+	print("TEST: 地图敌方棋子最小中心间距 %.2f，最近 %s" % [minimum_entity_token_spacing, nearest_entity_pair])
+	print("TEST: 敌方棋子协同排布200次 %.2fms" % spacing_benchmark_ms)
+	assert(
+		minimum_entity_token_spacing >= ExtractionBoardView.ENTITY_TOKEN_MIN_SPACING,
+		"多种子敌方棋子标记不得堆叠，最小间距 %.2f，最近 %s" % [
+			minimum_entity_token_spacing,
+			nearest_entity_pair,
+		]
+	)
+	probe.free()
+
+
+func _segments_cross_strict(
+	first_start: Vector2,
+	first_finish: Vector2,
+	second_start: Vector2,
+	second_finish: Vector2
+) -> bool:
+	var first_side_a := (first_finish - first_start).cross(second_start - first_start)
+	var first_side_b := (first_finish - first_start).cross(second_finish - first_start)
+	var second_side_a := (second_finish - second_start).cross(first_start - second_start)
+	var second_side_b := (second_finish - second_start).cross(first_finish - second_start)
+	return first_side_a * first_side_b < -0.01 and second_side_a * second_side_b < -0.01
+
+
+func _test_main_menu_entry() -> void:
+	var previous_extraction_save_enabled := GameState.extraction_save_enabled
+	var previous_run_save_enabled := GameState.run_save_enabled
+	GameState.extraction_save_enabled = false
+	GameState.run_save_enabled = false
+	var packed_scene := load("res://src/ui/screens/menu.tscn") as PackedScene
+	var scene := packed_scene.instantiate()
+	add_child(scene)
+	await get_tree().process_frame
+	var start_button := scene.get_node("MenuSidebar/Margin/VBox/StartButton") as Button
+	var resume_button := scene.get_node("MenuSidebar/Margin/VBox/ResumeButton") as Button
+	var background := scene.get_node("PixelBackground") as SceneBackground
+	var mimo_figure := scene.get_node("MimoFigure") as TextureRect
+	assert(ProjectSettings.get_setting("application/config/name") == "模因远征", "桌面窗口标题不得继续使用旧校园游戏名")
+	assert(
+		ProjectSettings.get_setting("display/window/stretch/mode") == "canvas_items"
+		and ProjectSettings.get_setting("display/window/stretch/aspect") == "expand",
+		"PC界面必须扩展到16:10、4:3与超宽视口，不得继续缩成带黑边的16:9画布"
+	)
+	assert(background.use_linear_filter, "高清首页背景必须使用线性采样")
+	assert(mimo_figure.texture.resource_path.ends_with("paper/paper_mimo.png"), "首页必须使用高清完整角色立绘")
+	assert(mimo_figure.texture.get_height() >= 1500, "首页角色立绘高度必须达到高清源规格")
+	assert(mimo_figure.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR, "首页角色立绘不得使用最近邻放大")
+	assert(start_button.text.contains("开始模因远征"), "主入口必须始终开启新远征整备")
+	assert(
+		str(scene.get_node("MenuSidebar/Margin/VBox/MetaGoldLabel").tooltip_text).contains("回收信用"),
+		"主页资源栏必须展示模因远征信用与样本"
+	)
+	assert(not resume_button.visible, "没有远征存档时不得显示继续入口")
+	assert(start_button.pressed.get_connections().size() == 1, "新远征入口必须只绑定一次")
+	assert(resume_button.pressed.get_connections().size() == 1, "继续入口必须与新远征入口分离")
+	scene.queue_free()
+	await get_tree().process_frame
+	GameState.extraction_save_enabled = previous_extraction_save_enabled
+	GameState.run_save_enabled = previous_run_save_enabled
 
 
 func _test_extraction_enemy_contract() -> void:
@@ -417,10 +2200,89 @@ func _test_extraction_map_ai_and_deployment() -> void:
 		)
 		var cell: Dictionary = generated.board.get_cell(entity.get("coord", []))
 		assert(str(cell.get("node_type", "")) not in ["start", "exit_candidate", "boss"], "初始怪不得封死关键锚点")
+		assert("macro_route" in cell.get("terrain_tags", []), "初始敌人必须落在可读宏观航路上")
 	assert(turn_orders.size() == 5, "每个地图实体必须拥有唯一持久化turn_order")
 	ExtractionMapAIControllerScript.refresh_ghost_previews(generated, Config.enemies, Config.movement_patterns)
 	var restored: Variant = ExtractionRunStateScript.from_dict(generated.to_dict())
 	assert(restored != null and restored.board.entities == generated.board.entities, "保存恢复后敌人位置、顺序和预告必须一致")
+
+	var forecast_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(forecast_state, "forecast-hound", "mx_cache_hound", [4, 2], 0)
+	var forecast_snapshot: Dictionary = forecast_state.to_dict()
+	var forecast_walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
+	var forecast: Dictionary = ExtractionWorldTurnResolverScript.preview_action_consequences(
+		forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(forecast.get("valid", false)), "合法移动必须能预演完整世界响应")
+	assert(
+		int(forecast.get("acted_count", 0)) == 1
+		and int(forecast.get("moved_count", 0)) == 1
+		and int(forecast.get("approaching_count", 0)) == 1
+		and int(forecast.get("nearest_distance", -1)) == 1,
+		"移动前必须准确公开已知敌人的行动、逼近与最近距离"
+	)
+	assert(forecast_state.to_dict() == forecast_snapshot, "世界响应预演不得改动真实一局状态")
+	var forecast_actual: Dictionary = ExtractionWorldTurnResolverScript.resolve_action(
+		forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(
+		forecast.get("known_moves", []) == forecast_actual.get("ai", {}).get("moved", []),
+		"移动预演必须复用真实AI结算并与实际落点完全一致"
+	)
+	var forecast_benchmark_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(
+		forecast_benchmark_state,
+		"benchmark-hound",
+		"mx_cache_hound",
+		[4, 2],
+		0
+	)
+	var forecast_started := Time.get_ticks_usec()
+	for _iteration in 100:
+		ExtractionWorldTurnResolverScript.preview_action_consequences(
+			forecast_benchmark_state,
+			forecast_walk,
+			[2, 2],
+			"",
+			Config.enemies,
+			Config.movement_patterns
+		)
+	var forecast_elapsed_msec := (Time.get_ticks_usec() - forecast_started) / 1000.0
+	assert(
+		forecast_elapsed_msec < 1500.0,
+		"100次世界响应预演必须在1500ms内完成，实际 %.2fms" % forecast_elapsed_msec
+	)
+	print("TEST: 地图世界响应预演100次 %.2fms" % forecast_elapsed_msec)
+
+	var contact_forecast_state: Variant = _make_extraction_ai_state([1, 1])
+	_add_extraction_test_entity(contact_forecast_state, "contact-hound", "mx_cache_hound", [3, 2], 0)
+	var contact_snapshot: Dictionary = contact_forecast_state.to_dict()
+	var contact_forecast: Dictionary = ExtractionWorldTurnResolverScript.preview_action_consequences(
+		contact_forecast_state,
+		forecast_walk,
+		[2, 2],
+		"",
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(
+		bool(contact_forecast.get("will_contact", false))
+		and bool(contact_forecast.get("contact_known", false))
+		and str(contact_forecast.get("contact_entity_id", "")) == "contact-hound"
+		and str(contact_forecast.get("threat_level", "")) == "contact",
+		"移动后将被已知敌人接触时，确认前必须给出明确接战预告"
+	)
+	assert(contact_forecast_state.to_dict() == contact_snapshot, "接战预演同样不得污染真实状态")
 
 	var chase_state: Variant = _make_extraction_ai_state([1, 1])
 	_add_extraction_test_entity(chase_state, "hound", "mx_cache_hound", [3, 1], 4)
@@ -498,6 +2360,10 @@ func _test_extraction_map_ai_and_deployment() -> void:
 
 func _test_extraction_encounter_roundtrip() -> void:
 	var active_state: Variant = _make_extraction_ai_state([1, 1])
+	var contested_safe_house_index: int = active_state.board.get_cell_index([2, 1])
+	assert(contested_safe_house_index >= 0, "追猎接战测试必须存在目标安全屋节点")
+	active_state.board.cells[contested_safe_house_index]["node_type"] = "safe_house"
+	active_state.board.cells[contested_safe_house_index]["reward_state"] = "available"
 	_add_extraction_test_entity(active_state, "active-target", "mx_cache_hound", [2, 1], 0)
 	active_state.inventory["movement_items"] = []
 	var walk: Dictionary = Config.get_catalog_entry("movement", "mx_walk")
@@ -527,10 +2393,25 @@ func _test_extraction_encounter_roundtrip() -> void:
 	assert(active_state.board.entities.is_empty(), "胜利后必须移除对应地图实体")
 	assert(active_state.defeated_entity_ids == ["active-target"], "击败实体只能登记一次")
 	assert(int(active_state.player.get("run_xp", 0)) == 12, "胜利应发放敌人的局内经验")
+	assert(not active_state.inventory.pending_reward_choices.is_empty(), "击杀敌人必须生成可选择奖励")
 	assert(active_state.world_tick == tick_before_result, "战斗返回不得重复推进世界Tick")
 	var repeated_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(active_state, battle_result)
 	assert(bool(repeated_apply.get("already_applied", false)), "同一BattleResult必须幂等拒绝重复结算")
 	assert(int(active_state.player.get("run_xp", 0)) == 12 and active_state.inventory.pending_loot.size() == 1, "经验与掉落职责不得重复发放")
+	var battle_choices: Array = active_state.inventory.pending_reward_choices.get("choices", [])
+	assert(battle_choices.size() == 3, "击杀奖励必须提供三选一")
+	var battle_claim := ExtractionNodeEconomyScript.claim_reward_choice(
+		active_state,
+		str(battle_choices[0].get("id", "")),
+		Config.cards,
+		Config.equipment,
+		Config.pets
+	)
+	assert(bool(battle_claim.get("claimed", false)), "击杀奖励选项必须可领取")
+	assert(
+		str(active_state.board.cells[contested_safe_house_index].get("reward_state", "")) == "available",
+		"追猎敌人在功能节点接战时，战后奖励不得顺带消耗安全屋服务"
+	)
 	var settled_restore: Variant = ExtractionRunStateScript.from_dict(active_state.to_dict())
 	assert(settled_restore != null and settled_restore.to_dict() == active_state.to_dict(), "战斗结算后的幂等键必须随存档恢复")
 
@@ -552,6 +2433,7 @@ func _test_extraction_encounter_roundtrip() -> void:
 	var failed_apply: Dictionary = ExtractionEncounterBridgeScript.apply_battle_result(failed_state, failed_result)
 	assert(bool(failed_apply.get("applied", false)) and failed_state.extraction.status == "failed", "战败必须进入带出失败状态")
 	assert(failed_state.board.entities.size() == 1, "战败不得错误移除地图敌人或结算掉落")
+	assert(not GameState.is_extraction_run_resumable(failed_state), "战败存档不得再显示为可继续远征")
 
 	var previous_world_id := GameState.current_world_id
 	var previous_major_id := GameState.player_major_id
@@ -585,6 +2467,31 @@ func _test_extraction_encounter_roundtrip() -> void:
 	var extraction_battle := Battle.new(GameState.create_battle_player(), Config.enemies["mx_cache_hound"])
 	assert(extraction_battle.get_rule_set_id() == "meme_extraction", "搜打撤战斗必须使用独立规则集")
 	assert(not bool(extraction_battle.begin_defense_window().get("enabled", true)), "新模式必须完全排除旧答辩窗口")
+	extraction_battle.player.hand = [Config.cards["mx_barrage"]]
+	extraction_battle.player.shield = 0
+	extraction_battle.set_enemy_intent({"id": "attack", "value": 10, "description": "造成10点伤害。"})
+	var extraction_attack_preview := extraction_battle.get_enemy_intent_preview()
+	assert(
+		is_equal_approx(extraction_battle.get_unanswered_attack_multiplier(), 1.0),
+		"搜打撤纯回合制不得继承旧世界的未应对五倍伤害"
+	)
+	assert(int(extraction_attack_preview.get("hp_loss", -1)) == 10, "搜打撤意图应公开真实的基础生命损失")
+	assert("×5" not in extraction_battle.get_turn_guide(), "搜打撤回合引导不得泄漏旧世界的五倍惩罚")
+	var extraction_hp_before_attack := extraction_battle.player.hp
+	extraction_battle.end_player_turn()
+	assert(
+		extraction_hp_before_attack - extraction_battle.player.hp == 10,
+		"搜打撤未抽到防御牌时只能承受公开伤害，不能被不可解的隐藏倍率击杀"
+	)
+	var extraction_elite := Battle.new(GameState.create_battle_player(), Config.enemies["mx_red_executor"])
+	assert(extraction_elite.get_elite_affix_id().is_empty(), "新模式精英不得继承校园时代词缀")
+	assert(extraction_elite.get_elite_affix_text().is_empty(), "新模式战斗界面不得显示旧精英词缀文案")
+	var extraction_potion_info := PotionCatalog.get_info("defense_notes")
+	assert(extraction_potion_info.name == "信号偏转膜", "新模式必须使用独立药水主题文案")
+	var shield_before_potion := extraction_elite.player.shield
+	var extraction_potion_message := PotionCatalog.apply("defense_notes", extraction_elite)
+	assert(extraction_elite.player.shield == shield_before_potion + 14, "新模式信号偏转膜应提供14点护盾")
+	assert("答辩" not in extraction_potion_message, "新模式药水反馈不得泄漏旧答辩文案")
 	GameState.current_world_id = previous_world_id
 	GameState.player_major_id = previous_major_id
 	GameState.extraction_run_state = previous_extraction_state
@@ -606,19 +2513,29 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 		var started: Variant = GameState.start_extraction_run(
 			20260728,
 			0,
-			str(protocol_id)
+			str(protocol_id), "", "", 1
 		)
 		assert(started.inventory.deck.size() == 10, "三协议起始牌组必须保持10张")
 		assert(started.inventory.deck.count(module_cards[protocol_id]) == 1, "协议模块牌必须且只能替换一张弹幕")
 		assert(started.inventory.deck.count("mx_barrage") == 3, "协议选择不得改变基础牌组规模")
 		assert(started.protocol.get("protocol_id") == protocol_id, "协议状态与一局选择必须一致")
+		assert(
+			started.inventory.movement_items == ["mx_acceleration_ticket"],
+			"首局必须只携带一张加速券，不得同时塞入三种高级位移"
+		)
 
-	GameState.start_extraction_run(81001, 0, "pity")
+	GameState.start_extraction_run(81001, 0, "pity", "", "", 1)
 	var pity_battle := _make_extraction_protocol_battle()
+	assert(not pity_battle.can_use_active_skill(), "1点开局保底不足以执行概率校准")
+	assert(pity_battle.get_active_skill_unavailable_reason() == "还差 1 保底", "概率校准必须返回具体资源缺口")
 	pity_battle.player.hand = [Config.cards["mx_missed"]]
 	pity_battle.energy = 9
 	assert(pity_battle.play_card(0), "垫池协议模块牌应可结算")
 	assert(int(pity_battle.get_world_resource_snapshot().get("pity", -1)) == 3, "垫池应以1点开局并获得2点保底")
+	assert(pity_battle.can_use_active_skill(), "达到2点保底后概率校准应立即变为可用")
+	assert(pity_battle.use_active_skill(), "概率校准可用态必须与真实结算一致")
+	assert(not pity_battle.can_use_active_skill(), "每场主动技能使用后必须立即变为不可用")
+	assert(pity_battle.get_active_skill_unavailable_reason() == "本场战斗已经使用", "使用后必须返回明确的一次性限制原因")
 	GameState.extraction_run_state.protocol["pity"] = 6
 	pity_battle.player.hand = [Config.cards["mx_single_pull"]]
 	pity_battle.energy = 9
@@ -626,26 +2543,33 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 	var pity_snapshot := pity_battle.get_world_resource_snapshot()
 	assert(pity_snapshot.get("last_fate_outcome") == "hit" and int(pity_snapshot.get("pity", -1)) == 0, "6点保底必须强制高档并显式清零")
 
-	GameState.start_extraction_run(81002, 0, "record")
+	GameState.start_extraction_run(81002, 0, "record", "", "", 1)
 	var record_battle := _make_extraction_protocol_battle()
+	assert(not record_battle.can_use_active_skill(), "空脚本槽不得执行脚本")
+	assert("先打出【录制】" in record_battle.get_active_skill_unavailable_reason(), "空脚本槽必须说明如何完成录制")
 	record_battle.player.hand = [Config.cards["mx_record"], Config.cards["mx_barrage"]]
 	record_battle.energy = 9
 	assert(record_battle.play_card(0) and record_battle.play_card(0), "录制协议应先武装再记录直接伤害")
 	var recorded := record_battle.get_world_resource_snapshot()
 	assert(recorded.get("script_label") == "弹幕", "脚本槽必须记录下一张白名单动作")
+	assert(record_battle.can_use_active_skill(), "脚本槽非空后执行脚本应立即变为可用")
 	var hp_before_replay: int = int(record_battle.enemy.hp)
 	assert(record_battle.use_active_skill(), "脚本槽非空时应可执行协议主动")
 	assert(int(record_battle.enemy.hp) < hp_before_replay, "60%复演必须产生实际效果")
 	assert(int(record_battle.get_world_resource_snapshot().get("translation", -1)) <= 2, "自动复演不得形成无限跨流派触发")
 
-	GameState.start_extraction_run(81003, 0, "trending")
+	GameState.start_extraction_run(81003, 0, "trending", "", "", 1)
 	var trending_battle := _make_extraction_protocol_battle()
+	assert(not trending_battle.can_use_active_skill(), "热度不足时不得引爆话题")
+	assert(trending_battle.get_active_skill_unavailable_reason() == "还差 5 热度", "话题引爆必须返回具体热度缺口")
 	trending_battle.player.hand = [Config.cards["mx_en_ne"]]
 	trending_battle.energy = 9
 	assert(trending_battle.play_card(0), "嗯呢协议模块牌应可结算")
 	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 5, "嗯呢应建立5点热度阈值")
+	assert(trending_battle.can_use_active_skill(), "达到5热度后话题引爆应立即变为可用")
 	assert(trending_battle.use_active_skill(), "达到5热度后必须可引爆话题")
 	assert(int(trending_battle.get_world_resource_snapshot().get("heat", -1)) == 0, "话题引爆必须消费5热度")
+	assert(not trending_battle.can_use_active_skill(), "话题引爆使用后必须保持本战不可再次使用")
 
 	var translation_battle := _make_extraction_protocol_battle()
 	translation_battle.player.hand = [
@@ -687,6 +2611,34 @@ func _test_extraction_protocol_pressure_and_growth() -> void:
 			== phase_expectations[hunt_value],
 			"全局追猎阶段边界错误：%s" % hunt_value
 		)
+	var map_scene := load("res://src/ui/screens/extraction_map.tscn") as PackedScene
+	var map_view = map_scene.instantiate()
+	assert(
+		map_view._hunt_escalation_summary(19)
+			== "追猎 19% · 潜伏 · 1%后新敌 6→5 Tick/次",
+		"潜伏末段必须预告下一档真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(39)
+			== "追猎 39% · 警觉 · 1%后新敌 5→4 Tick/次",
+		"警觉末段必须预告搜捕阶段真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(79)
+			== "追猎 79% · 围猎 · 1%后新敌 3→2 Tick/次",
+		"围猎末段必须预告猎杀阶段真实部署频率"
+	)
+	assert(
+		map_view._hunt_escalation_summary(99)
+			== "追猎 99% · 猎杀 · 1%后每Tick出现新敌",
+		"猎杀末段必须明确坍缩会每Tick部署"
+	)
+	assert(
+		map_view._hunt_escalation_summary(100)
+			== "追猎 100% · 坍缩 · 每Tick出现新敌",
+		"坍缩阶段必须直接公开当前部署频率"
+	)
+	map_view.free()
 
 	var combo_state: Variant = ExtractionRunStateScript.create(82002, 0, "pity", "", "combo")
 	var kill_result := ExtractionPressureSystemScript.register_effective_kill(
@@ -903,6 +2855,11 @@ func _test_extraction_node_economy_and_escape() -> void:
 	assert(int(sample_state.inventory.cargo_items[0].quantity) == 3, "三份样本应堆叠在同一货物格")
 	var contract_refresh := ExtractionSystemScript.refresh_sites(sample_state)
 	assert(not contract_refresh.revealed.is_empty(), "完成合同应开放额外撤离点")
+	for relic in ExtractionNodeEconomyScript.MEME_RELICS:
+		assert(
+			not str(relic.get("description", "")).is_empty(),
+			"战后遗物三选一必须公开真实规则效果: %s" % str(relic.get("id", ""))
+		)
 
 	var treasure_state: Variant = ExtractionRunStateScript.create(
 		83004,
@@ -915,7 +2872,7 @@ func _test_extraction_node_economy_and_escape() -> void:
 	ExtractionContractSystemScript.initialize(treasure_state, Config.contracts)
 	ExtractionBoardGeneratorScript.generate_into_state(treasure_state, Config.map_templates)
 	for coord in treasure_state.board.get_coords_by_node_type("treasure"):
-		ExtractionNodeEconomyScript.enter_node(
+		var treasure_result := ExtractionNodeEconomyScript.enter_node(
 			treasure_state,
 			coord,
 			Config.cards,
@@ -923,6 +2880,18 @@ func _test_extraction_node_economy_and_escape() -> void:
 			Config.equipment,
 			Config.pets,
 			Config.loot_tables
+		)
+		var treasure_choices: Array = treasure_result.get("reward_choices", [])
+		assert(treasure_choices.size() == 3, "宝藏房必须弹出三选一奖励")
+		assert(
+			bool(ExtractionNodeEconomyScript.claim_reward_choice(
+				treasure_state,
+				str(treasure_choices[0].get("id", "")),
+				Config.cards,
+				Config.equipment,
+				Config.pets
+			).claimed),
+			"宝藏房奖励必须在选择后结算"
 		)
 	assert(bool(treasure_state.contract.completed), "两个宝藏节点应完成宝藏合同")
 
@@ -986,7 +2955,24 @@ func _test_extraction_node_economy_and_escape() -> void:
 		Config.pets,
 		Config.loot_tables
 	)
-	assert(not bool(pending_result.claimed), "满货物栏的宝藏必须进入待处理状态")
+	assert(not bool(pending_result.claimed), "宝藏必须等待玩家选择奖励")
+	var pending_choices: Array = pending_result.get("reward_choices", [])
+	var pending_pet_choice: Dictionary = {}
+	for raw_choice in pending_choices:
+		if raw_choice is Dictionary and str(raw_choice.get("kind", "")) == "pet":
+			pending_pet_choice = raw_choice
+			break
+	assert(not pending_pet_choice.is_empty(), "宝藏三选一必须包含元精")
+	assert(
+		bool(ExtractionNodeEconomyScript.claim_reward_choice(
+			pending_state,
+			str(pending_pet_choice.get("id", "")),
+			Config.cards,
+			Config.equipment,
+			Config.pets
+		).claimed),
+		"满货舱时仍应先确认宝藏奖励"
+	)
 	assert(not pending_state.inventory.pending_node_reward.is_empty(), "待替换宝藏不得丢失")
 	var replacement_cargo_id := str(pending_state.inventory.cargo_items[0].cargo_id)
 	assert(
@@ -997,7 +2983,7 @@ func _test_extraction_node_economy_and_escape() -> void:
 		).claimed),
 		"待处理宝藏必须支持替换已有货物"
 	)
-	ExtractionNodeEconomyScript.enter_node(
+	var second_pending_result := ExtractionNodeEconomyScript.enter_node(
 		pending_state,
 		pending_treasures[1],
 		Config.cards,
@@ -1005,6 +2991,18 @@ func _test_extraction_node_economy_and_escape() -> void:
 		Config.equipment,
 		Config.pets,
 		Config.loot_tables
+	)
+	var second_pending_pet: Dictionary = {}
+	for raw_choice in second_pending_result.get("reward_choices", []):
+		if raw_choice is Dictionary and str(raw_choice.get("kind", "")) == "pet":
+			second_pending_pet = raw_choice
+			break
+	ExtractionNodeEconomyScript.claim_reward_choice(
+		pending_state,
+		str(second_pending_pet.get("id", "")),
+		Config.cards,
+		Config.equipment,
+		Config.pets
 	)
 	assert(
 		bool(ExtractionNodeEconomyScript.claim_pending_reward(pending_state, "abandon").claimed),
@@ -1089,6 +3087,91 @@ func _test_extraction_node_economy_and_escape() -> void:
 	assert(bool(fast_start.success), "高追猎状态应能使用快速撤离")
 	assert(int(fast_state.hunt.global) == fast_hunt_before + 8, "快速撤离应附加追猎代价")
 	assert(str(fast_state.extraction.status) == "awaiting_confirmation", "快速撤离应在一个Tick后等待确认")
+
+	var emergency_state: Variant = _make_extraction_escape_state(
+		83011,
+		"mx_contract_samples",
+		8
+	)
+	var emergency_site := _find_extraction_site(emergency_state, "tick")
+	emergency_state.player["coord"] = (emergency_site.coord as Array).duplicate()
+	var low_cargo := ExtractionCargoSystemScript.add_reward(emergency_state, {
+		"catalog": "equipment",
+		"content_id": "mx_buffer_vest",
+		"name": "缓冲护衣",
+		"slots": 1,
+		"value": 40,
+	})
+	emergency_state.hunt["global"] = 80
+	assert(
+		not bool(ExtractionSystemScript.get_emergency_preview(
+			emergency_state,
+			str(emergency_site.id)
+		).available),
+		"低价值货物不得支付应急撤离代价"
+	)
+	var high_cargo := ExtractionCargoSystemScript.add_reward(emergency_state, {
+		"catalog": "equipment",
+		"content_id": "mx_translation_bus",
+		"name": "协议转译总线",
+		"slots": 1,
+		"value": 90,
+	})
+	emergency_state.hunt["global"] = 79
+	assert(
+		not bool(ExtractionSystemScript.get_emergency_preview(
+			emergency_state,
+			str(emergency_site.id)
+		).available),
+		"追猎80以下不得使用应急抛载撤离"
+	)
+	emergency_state.hunt["global"] = 80
+	var emergency_preview := ExtractionSystemScript.get_emergency_preview(
+		emergency_state,
+		str(emergency_site.id)
+	)
+	assert(bool(emergency_preview.available), "猎杀阶段且持有货物时应开放应急撤离")
+	assert(
+		str(emergency_preview.cargo.cargo_id) == str(high_cargo.cargo.cargo_id),
+		"应急撤离必须预告并牺牲最高价值货物"
+	)
+	var emergency_tick := int(emergency_state.world_tick)
+	var emergency_result := ExtractionWorldTurnResolverScript.resolve_extraction_action(
+		emergency_state,
+		"emergency",
+		str(emergency_site.id),
+		Config.enemies,
+		Config.movement_patterns
+	)
+	assert(bool(emergency_result.success), "应急抛载撤离应立即完成")
+	assert(int(emergency_result.tick_advanced) == 0, "应急撤离不得推进世界Tick")
+	assert(emergency_state.world_tick == emergency_tick, "应急撤离必须保留当前Tick")
+	assert(str(emergency_state.extraction.method) == "emergency", "结算必须记录应急撤离方式")
+	assert(str(emergency_state.extraction.status) == "complete", "应急撤离必须直接完成")
+	assert(int(emergency_state.extraction.decision_count) == 1, "应急撤离必须计为一次明确判断")
+	assert(
+		str(emergency_result.extraction.sacrificed.cargo_id) == str(high_cargo.cargo.cargo_id),
+		"应急撤离结果必须记录被抛载货物"
+	)
+	assert(
+		str(emergency_state.extraction.emergency_sacrifice.cargo_id)
+		== str(high_cargo.cargo.cargo_id),
+		"应急撤离状态必须持久记录抛载货物供结算展示"
+	)
+	var restored_emergency: Variant = ExtractionRunStateScript.from_dict(
+		emergency_state.to_dict()
+	)
+	assert(restored_emergency != null, "应急撤离完成态必须可从存档恢复")
+	assert(
+		str(restored_emergency.extraction.emergency_sacrifice.cargo_id)
+		== str(high_cargo.cargo.cargo_id),
+		"应急抛载记录必须跨存档恢复"
+	)
+	assert(
+		str(emergency_state.inventory.cargo_items[0].cargo_id) == str(low_cargo.cargo.cargo_id)
+		and emergency_state.inventory.cargo_items.size() == 1,
+		"应急撤离后只能保留未被抛载的低价值货物"
+	)
 
 	var contract_state: Variant = _make_extraction_escape_state(83009, "mx_contract_samples", 0)
 	contract_state.contract["completed"] = true
@@ -1451,6 +3534,21 @@ func _test_extraction_meta_growth_and_support() -> void:
 	var armory_scene := load("res://src/ui/screens/extraction_armory.tscn") as PackedScene
 	var summary_scene := load("res://src/ui/screens/extraction_summary.tscn") as PackedScene
 	assert(armory_scene != null and summary_scene != null, "仓库与独立结算场景必须可加载")
+	var summary_view := summary_scene.instantiate()
+	var summary_gain_tiles := summary_view.get_node_or_null(
+		"Margin/VBox/GainPanel/Margin/VBox/Tiles"
+	) as HBoxContainer
+	assert(
+		summary_gain_tiles != null and summary_gain_tiles.get_child_count() == 3,
+		"结算页必须把信用、样本与经验拆成三张收益卡"
+	)
+	assert(
+		summary_view.get_node_or_null("Margin/VBox/Contract") != null
+		and summary_view.get_node_or_null("Margin/VBox/RunSummary") != null
+		and summary_view.get_node_or_null("Margin/VBox/Notice") != null,
+		"结算页必须保留合同、本局纪要与下一步三段回顾"
+	)
+	summary_view.free()
 	assert(early_no_gear_extraction_is_valid(), "标准难度必须允许无装备完成撤离")
 	print("TEST: 仓库、装备耐久、元精、支援与幂等局外结算通过")
 
@@ -1509,7 +3607,8 @@ func _test_extraction_delivery_content() -> void:
 	)
 	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "首次进入地图应显示渐进教学")
 	assert(ExtractionTutorialSystemScript.claim_step(tutorial_state, "map_enter").is_empty(), "同一教学步骤不得重复弹出")
-	assert(not ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move").is_empty(), "首次移动应解释双层追猎与过载")
+	var first_move_tutorial := ExtractionTutorialSystemScript.claim_step(tutorial_state, "first_move")
+	assert(str(first_move_tutorial.get("id", "")) == "advanced_movement", "首次移动应解锁并解释高级移动协议")
 	var restored_tutorial: Variant = ExtractionRunStateScript.from_dict(tutorial_state.to_dict())
 	assert(restored_tutorial != null, "教学与日志状态必须进入独立存档")
 	assert(ExtractionTutorialSystemScript.claim_step(restored_tutorial, "first_move").is_empty(), "恢复后教学进度不得倒退")
@@ -1531,6 +3630,26 @@ func _test_extraction_delivery_content() -> void:
 	assert(int(summary.route_steps) == 1 and int(summary.unique_nodes) >= 1, "路线摘要必须记录移动与唯一节点")
 	assert(int(summary.battles_started) == 1 and int(summary.battles_won) == 1, "战斗摘要必须区分开战与胜利")
 	assert((summary.deck_ids as Array).is_empty(), "纯状态测试不得发明构筑内容")
+	var failed_summary_state: Variant = ExtractionRunStateScript.create(
+		85003,
+		0,
+		"pity",
+		"",
+		"delivery-failure-summary"
+	)
+	ExtractionBehaviorLogScript.record_battle_started(failed_summary_state, {
+		"enemy_id": "mx_cache_hound",
+		"contact_type": "pursued",
+	})
+	ExtractionBehaviorLogScript.record_battle_result(failed_summary_state, false, {
+		"enemy_id": "mx_cache_hound",
+	})
+	failed_summary_state.encounter.clear()
+	var failed_summary := ExtractionBehaviorLogScript.build_summary(failed_summary_state, false)
+	assert(
+		str(failed_summary.death_enemy_id) == "mx_cache_hound",
+		"战败接战上下文清空后，结算仍必须保留具体失败对象"
+	)
 
 	var required_art_paths := [
 		"res://assets/sprites/bg/meme_extraction_map.png",
@@ -1932,8 +4051,69 @@ func _test_battle_presentation() -> void:
 	var stage := packed.instantiate() as BattleStage
 	add_child(stage)
 	assert(stage.get_node_or_null("PlayerFigure") is TextureRect, "舞台应包含玩家立绘层")
+	stage.apply_extraction_layout(true)
+	var extraction_player := stage.get_node("PlayerFigure") as TextureRect
+	var extraction_enemy := stage.get_node("EnemyFigure") as TextureRect
+	assert(extraction_player.size.y <= 360.0, "模因远征玩家立绘不得挤占卡牌和脚下 HUD")
+	assert(extraction_enemy.size.x <= 340.0, "模因远征敌人立绘不得挤占意图与卡牌区")
 	assert(stage.get_node_or_null("EnemyFigure") is TextureRect, "舞台应包含敌人立绘层")
+	var player_art := ArtCatalog.player_battle_texture("mimo_extraction")
+	var enemy_art := ArtCatalog.enemy_battle_texture("mx_cache_hound")
+	assert(player_art != null and player_art.get_size().y >= 1500.0, "模因远征战斗必须使用高清弥默立绘")
+	stage.setup_art(player_art, enemy_art)
+	assert(stage.player_figure.texture == player_art, "战斗舞台必须接收目录返回的玩家纹理")
+	assert(stage.enemy_figure.texture == enemy_art, "战斗舞台必须接收目录返回的敌人纹理")
 	stage.queue_free()
+	var battle_scene := load("res://src/ui/screens/battle.tscn") as PackedScene
+	var battle_view := battle_scene.instantiate()
+	var decision_ribbon := battle_view.get_node_or_null("DecisionRibbon") as PanelContainer
+	assert(decision_ribbon != null, "战斗画面必须具备卡牌决策反馈条")
+	var decision_state := decision_ribbon.get_node_or_null("VBox/StateLabel") as Label
+	var decision_steps := decision_ribbon.get_node_or_null("VBox/TurnSteps") as HBoxContainer
+	assert(decision_state != null, "战斗决策反馈条必须具备状态文本")
+	assert(decision_state.autowrap_mode != TextServer.AUTOWRAP_OFF, "三步战斗引导必须支持完整换行显示")
+	assert(decision_steps != null and decision_steps.get_child_count() == 5, "战斗决策反馈条必须具备三步动作链")
+	var encounter_context := battle_view.get_node_or_null("EncounterContext") as PanelContainer
+	var encounter_context_title := battle_view.get_node_or_null(
+		"EncounterContext/Margin/VBox/Title"
+	) as Label
+	var encounter_context_body := battle_view.get_node_or_null(
+		"EncounterContext/Margin/VBox/Body"
+	) as Label
+	assert(encounter_context != null and encounter_context.mouse_filter == Control.MOUSE_FILTER_IGNORE, "首次接战规则条必须非阻塞")
+	assert(encounter_context_title != null and "+0 Tick" in encounter_context_title.text, "首次接战必须公开地图时间成本")
+	assert(
+		encounter_context_body != null
+		and "胜利" in encounter_context_body.text
+		and "红色棋子" in encounter_context_body.text,
+		"首次接战必须公开胜利后的地图结果"
+	)
+	var extraction_hud := battle_view.get_node_or_null("ExtractionHUD") as Control
+	assert(extraction_hud != null, "模因远征战斗必须具备独立追猎 HUD")
+	assert(
+		int((extraction_hud.get_node("GlobalHuntBar") as ProgressBar).max_value) == 100,
+		"世界追猎条必须按0—100显示"
+	)
+	assert(
+		int((extraction_hud.get_node("ComboHuntBar") as ProgressBar).max_value) == 5,
+		"连猎条必须按0—5显示"
+	)
+	battle_view.free()
+
+
+func _test_battle_feedback_timing() -> void:
+	var packed := load("res://src/ui/widgets/battle_stage.tscn") as PackedScene
+	var stage := packed.instantiate() as BattleStage
+	add_child(stage)
+	await get_tree().process_frame
+	stage.set_meta("impact_called", false)
+	stage.play_attack(true, func() -> void: stage.set_meta("impact_called", true))
+	await get_tree().create_timer(0.06).timeout
+	assert(not bool(stage.get_meta("impact_called")), "攻击前摇期间不得提前播放命中反馈")
+	await get_tree().create_timer(0.12).timeout
+	assert(bool(stage.get_meta("impact_called")), "伤害数值、受击视觉与音效必须在约140ms接触帧同步触发")
+	stage.queue_free()
+	await get_tree().process_frame
 
 
 func _test_professional_asset_coverage() -> void:
@@ -1996,7 +4176,54 @@ func _test_professional_asset_coverage() -> void:
 	accept_event.pressed = true
 	card_view._on_gui_input(accept_event)
 	assert(controller_activations == [0], "焦点卡牌应响应手柄确认操作")
+	var drag_events: Array[String] = []
+	card_view.drag_started.connect(func(_index: int, _pointer: Vector2) -> void: drag_events.append("start"))
+	card_view.drag_moved.connect(func(_index: int, _pointer: Vector2) -> void: drag_events.append("move"))
+	card_view.drag_ended.connect(func(_index: int, _pointer: Vector2, _committed: bool) -> void: drag_events.append("end"))
+	var press_event := InputEventMouseButton.new()
+	press_event.button_index = MOUSE_BUTTON_LEFT
+	press_event.pressed = true
+	press_event.global_position = Vector2(20, 20)
+	card_view._on_gui_input(press_event)
+	var drag_event := InputEventMouseMotion.new()
+	drag_event.global_position = Vector2(60, 60)
+	card_view._on_gui_input(drag_event)
+	var release_event := InputEventMouseButton.new()
+	release_event.button_index = MOUSE_BUTTON_LEFT
+	release_event.pressed = false
+	release_event.global_position = Vector2(80, 70)
+	card_view._on_gui_input(release_event)
+	assert(drag_events == ["start", "move", "end"], "卡牌拖动必须发出完整的开始、移动与释放事件")
+	card_view.setup(Config.cards["mx_single_pull"], 0)
+	var archetype_label := card_view.get_node("Margin/VBox/MetaRow/MajorLabel") as Label
+	var rarity_label := card_view.get_node("Margin/VBox/MetaRow/RarityLabel") as Label
+	var description_label := card_view.get_node("Margin/VBox/DescLabel") as Label
+	assert(archetype_label.text == "弥默 · 概率校准", "模因远征卡牌必须显示正式流派名，不能泄露内部 fate ID")
+	assert(archetype_label.get_theme_font_size("font_size") >= 12, "卡牌流派元数据不得低于12px")
+	assert(rarity_label.get_theme_font_size("font_size") >= 12, "卡牌稀有度元数据不得低于12px")
+	assert(description_label.get_theme_font_size("font_size") >= 14, "720p卡牌效果正文不得低于14px")
 	card_view.queue_free()
+
+	var stable_card_view := card_packed.instantiate() as PanelContainer
+	stable_card_view.setup(Config.cards["mx_single_pull"], 0, false)
+	add_child(stable_card_view)
+	assert(
+		not stable_card_view.has_started_entrance_animation(),
+		"既有手牌重建时不得重复播放抽牌入场动画"
+	)
+	stable_card_view.queue_free()
+
+	var reduced_motion_before := Settings.reduced_motion
+	Settings.reduced_motion = true
+	var reduced_motion_card := card_packed.instantiate() as PanelContainer
+	reduced_motion_card.setup(Config.cards["mx_single_pull"], 0)
+	add_child(reduced_motion_card)
+	assert(
+		not reduced_motion_card.has_started_entrance_animation(),
+		"减少动态效果开启后，抽牌入场动画必须静态降级"
+	)
+	reduced_motion_card.queue_free()
+	Settings.reduced_motion = reduced_motion_before
 
 	var major_packed := load("res://src/ui/widgets/major_card.tscn") as PackedScene
 	for major_id in ["computer", "law", "medicine", "finance", "arts"]:
@@ -2141,8 +4368,10 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.is_card_recommended(response_player.hand[0]), "防御牌应被标为当前推荐")
 	assert(not response_battle.is_card_recommended(response_player.hand[1]), "未应对攻击意图时不应推荐攻击牌")
 	var response_hp_before := response_player.hp
+	var missed_preview: Dictionary = response_battle.get_enemy_intent_preview()
 	response_battle.end_player_turn()
 	assert(response_hp_before - response_player.hp == 50, "忽略攻击意图应承受五倍伤害")
+	assert(int(missed_preview.get("hp_loss", -1)) == 50, "意图预览必须与忽略应对后的实际生命损失一致")
 
 	GameState.start_run("computer")
 	response_player = GameState.create_battle_player()
@@ -2153,8 +4382,10 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.play_card(0), "防御牌应能完成攻击意图应对")
 	assert(response_battle.is_intent_response_met(), "打出对应类型后应记录本回合应对")
 	response_hp_before = response_player.hp
+	var defended_preview: Dictionary = response_battle.get_enemy_intent_preview()
 	response_battle.end_player_turn()
 	assert(response_hp_before - response_player.hp == 5, "完成应对后只承受原始伤害并由护盾抵消")
+	assert(int(defended_preview.get("hp_loss", -1)) == 5, "完成应对后意图预览必须同步护盾后的实际损失")
 
 	GameState.start_run("computer")
 	response_player = GameState.create_battle_player()
@@ -2165,6 +4396,31 @@ func _test_specialization_rules() -> void:
 	assert(response_battle.play_card(0), "攻击牌应能完成敌方回复意图应对")
 	response_battle.end_player_turn()
 	assert(response_battle.enemy.shield == 5, "攻击应对应将敌方本次护盾减半")
+
+	GameState.start_run("computer")
+	var preview_player := GameState.create_battle_player()
+	var preview_battle := Battle.new(preview_player, Config.enemies["employment_pressure"])
+	preview_player.hand = [Config.cards["strike"]]
+	preview_battle.energy = 3
+	preview_battle.enemy.shield = 8
+	var card_preview := preview_battle.get_card_immediate_preview(0)
+	assert(int(card_preview.energy_after) == 2, "卡牌预演必须显示真实费用后的剩余能量")
+	assert(int(card_preview.enemy_shield_after) < 8, "攻击牌预演必须显示敌方护盾变化")
+	assert(preview_battle.energy == 3 and preview_battle.enemy.shield == 8, "卡牌预演不得提前修改战斗状态")
+	assert(preview_battle.play_card(0), "预演后的攻击牌必须仍可正常打出")
+	assert(preview_battle.energy == int(card_preview.energy_after), "攻击牌真实结算后的能量必须与预演一致")
+	assert(preview_battle.enemy.shield == int(card_preview.enemy_shield_after), "攻击牌真实结算后的护盾必须与预演一致")
+	assert(preview_battle.enemy.hp == int(card_preview.enemy_hp_after), "攻击牌真实结算后的生命必须与预演一致")
+
+	preview_player.hand = [Config.cards["mx_memo"]]
+	preview_player.shield = 2
+	preview_battle.energy = 0
+	card_preview = preview_battle.get_card_immediate_preview(0)
+	assert(not bool(card_preview.can_play), "费用不足的卡牌预演必须明确不可打出")
+	assert(int(card_preview.cost) == 1 and int(card_preview.energy_before) == 0, "不可打出预演必须公开真实费用与当前能量")
+	assert(int(card_preview.player_shield_after) == 5, "复合卡牌预演必须计算通用护盾效果")
+	assert(int(card_preview.draw_count) == 1, "复合卡牌预演必须计算抽牌数量")
+	assert(preview_player.shield == 2, "复合卡牌预演不得提前获得护盾")
 
 	GameState.start_run("computer")
 	var bug_battle := Battle.new(GameState.create_battle_player(), Config.enemies["employment_pressure"])
@@ -3375,23 +5631,42 @@ func _test_delivery_screen_flow() -> void:
 	await get_tree().process_frame
 
 	MetaProgression.reset_profile()
-	MetaProgression.grant_gold(500)
+	var extraction_growth_snapshot := MetaProgression.create_profile_snapshot()
+	var extraction_growth_profile := ExtractionMetaProfileScript.create_profile()
+	extraction_growth_profile["recovery_credits"] = 180
+	extraction_growth_profile["meme_samples"] = 7
+	extraction_growth_profile["account_xp"] = 245
+	extraction_growth_profile["settlements"] = {
+		"delivery-success": {
+			"success": true,
+			"method": "fast",
+			"credits_gain": 80,
+			"samples_gain": 7,
+			"account_xp_gain": 35,
+			"settled_at": 2,
+		},
+		"delivery-failed": {
+			"success": false,
+			"method": "",
+			"credits_gain": 0,
+			"samples_gain": 0,
+			"account_xp_gain": 5,
+			"settled_at": 1,
+		},
+	}
+	extraction_growth_snapshot["extraction_profile"] = extraction_growth_profile
+	assert(MetaProgression.restore_profile_snapshot(extraction_growth_snapshot), "成长界面测试档案必须可恢复")
 	var progression := (load("res://src/ui/screens/meta_progression.tscn") as PackedScene).instantiate()
 	add_child(progression)
 	await get_tree().process_frame
-	assert(progression.talent_list.get_child_count() == MetaProgression.TALENTS.size(), "成长界面应展示全部永久天赋")
-	assert(progression.equipment_list.get_child_count() == MetaProgression.EQUIPMENT.size() + MetaProgression.EQUIPMENT_SLOTS.size(), "成长界面应按三槽展示全部装备")
-	assert(progression.upgrade_list.get_child_count() == MetaProgression.UPGRADES.size(), "成长界面应展示四条永久强化")
-	assert("500" in progression.gold_label.text, "成长界面应展示当前永久金币")
-	progression._on_talent_action("healthy_routine")
-	assert(MetaProgression.is_talent_equipped("healthy_routine"), "成长界面应能购买并自动装配天赋")
-	progression._on_equipment_action("graphing_calculator")
-	assert(MetaProgression.get_equipped_equipment().get("tool") == "graphing_calculator", "成长界面应能购买并装配装备")
-	progression._on_upgrade_action("survival_training")
-	assert(MetaProgression.get_upgrade_level("survival_training") == 1, "成长界面应能购买永久强化")
+	assert(progression.talent_list.get_child_count() == 3, "成长界面应展示账号等级、带出率与下级权限")
+	assert(progression.equipment_list.get_child_count() == 4, "成长界面应展示远征装备、蓝图、元精与三槽整备")
+	assert(progression.upgrade_list.get_child_count() == 2, "成长界面应读取真实的最近远征结算")
+	assert("回收信用 180" in progression.gold_label.text, "成长界面应展示模因远征回收信用")
+	assert("成功带出 1 局" in progression.status_label.text, "成长界面应展示真实带出统计")
+	assert(progression.armory_button is Button, "成长界面应提供远征仓库入口")
 	progression.queue_free()
 	await get_tree().process_frame
-	MetaProgression.reset_profile()
 
 	var major_select := (load("res://src/ui/screens/major_select.tscn") as PackedScene).instantiate()
 	add_child(major_select)
@@ -3432,10 +5707,13 @@ func _test_delivery_screen_flow() -> void:
 	var achievements_screen := (load("res://src/ui/screens/achievements.tscn") as PackedScene).instantiate()
 	add_child(achievements_screen)
 	await get_tree().process_frame
-	assert(achievements_screen.get_node("Tabs").get_child_count() == 4, "成就页应按四个难度分组")
+	assert(achievements_screen.get_node("Tabs").get_child_count() == 3, "成就页应按远征、档案、协议三个模因分类")
 	assert(achievements_screen.get_node("Scroll/List").get_child_count() > 0, "成就页应展示成就项目")
+	assert("成就档案" in achievements_screen.get_node("TitleLabel").text, "成就页不得继续显示校园挑战阶梯")
+	assert(Achievements.is_unlocked("mx_first_extraction"), "真实成功带出记录必须点亮模因远征成就")
 	achievements_screen.queue_free()
 	await get_tree().process_frame
+	MetaProgression.reset_profile()
 
 
 func _test_settings_overlay_preserves_run_scene() -> void:
@@ -3705,6 +5983,10 @@ func _test_accessibility_and_controller_inputs() -> void:
 	add_child(settings_scene)
 	await get_tree().process_frame
 	assert(settings_scene.action_window_option.item_count == 4, "设置应提供四档答辩窗口时长")
+	assert(
+		"答辩" not in settings_scene.get_node("VBoxContainer/ActionWindowLabel").text,
+		"通用设置不得继续显示校园答辩术语"
+	)
 	assert(settings_scene.reduced_motion_check is CheckBox, "设置应提供减少动态效果开关")
 	assert(settings_scene.vibration_check is CheckBox, "设置应提供手柄震动开关")
 	assert(Settings.normalize_ai_server_url(" https://example.com/ ") == "https://example.com", "在线 AI 地址应去除空格与末尾斜杠")

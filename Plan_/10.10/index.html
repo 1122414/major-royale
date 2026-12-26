@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流云遗城 · 四层升级方案预览</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,"PingFang SC",sans-serif;color:#20394b;background:#e5edf0}
+body{margin:0}main{max-width:1380px;margin:auto;padding:24px}
+header{display:flex;align-items:end;justify-content:space-between;gap:20px}h1{font-family:serif;font-weight:500;margin:8px 0}p{line-height:1.65}a{color:#295e75}
+small,.muted{color:#586e7b}nav,.controls,#samples{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+button{font:inherit;background:#f8f7f0;border:1px solid #90a6b1;border-radius:4px;padding:9px 15px;color:#294657;cursor:pointer}
+button.active{background:#294657;color:#fff}button:focus-visible{outline:3px solid #ce9b4f;outline-offset:3px}
+[hidden]{display:none!important}label{display:flex;align-items:center;gap:5px}.map{border:1px solid #718c9c;box-shadow:0 12px 30px #243a4b22;background:#d7e2e8}
+.map svg{display:block;width:100%;height:auto}
+.map.clean svg>image{opacity:.12}.map.open .gate path{stroke-dasharray:none}.map.open .gate path:last-child{stroke:#91ab99}
+.map.open .gate-label{opacity:0}
+.info{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;background:#f7f8f4;padding:18px 22px;border:1px solid #bdcbd0;margin-top:12px}
+.info h2{font-size:18px;margin:0 0 8px}.info p{margin:6px 0}.tag{font-size:12px;letter-spacing:1px}
+#stats{font-variant-numeric:tabular-nums}
+.assets{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.assets img{width:100%;background:#d2dde2;border:1px solid #b3c3cc}
+footer{margin:25px 0;font-size:13px;line-height:1.8}
+@media(max-width:760px){main{padding:12px}header{display:block}.info,.assets{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header><div><div class="tag">副本 01 / 最低难度 / 四层渐进</div><h1>流云遗城</h1><p class="muted">先看懂，随后愿意绕路，最后学会利用路线。</p></div><div><a href="2026-10-10_流云遗城四层升级方案.md">完整升级方案</a> · <a href="2026-10-10_素材制作与验收清单.md">素材与验收</a><p class="muted"><a href="runtime/index.html">查看已接入游戏的实机画面与启动说明</a><br>本页继续保留为路网设计审阅工具，不执行游戏动作。</p></div></header>
+<nav aria-label="选择楼层" id="tabs"></nav>
+<div class="controls"><label><input id="clean" type="checkbox">淡化背景，检查路网</label><label id="gate-control" hidden><input id="gate" type="checkbox">演示：绞盘已开启断桥</label></div>
+<div id="map" class="map"></div>
+<div class="info"><section><h2 id="title">正在读取地图</h2><p id="lesson"></p><p id="stats"></p><div id="samples"></div></section><section aria-live="polite"><h2 id="node-title">选择节点查看设计</h2><p id="detail">可点击节点或使用 Tab 与回车。下方按钮只预览路线，不执行移动。</p><p id="route-status"></p></section></div>
+<section class="assets"><div><h2>路口地点 · 新增原画</h2><img src="assets/junction-props-source.png" alt="桥头旗帜、双向路标、里程碑与石阶四种路口"></div><div><h2>节点与道具图形原画</h2><img src="assets/node-item-source.png" alt="八枚统一风格的节点与道具徽记"></div></section>
+<footer>生成背景负责远景与气氛，桥梁、节点、徽记和标签单独装配。图中桥梁为程序示意线，组件按粗略等分区域引用，尚非最终游戏成图。<br>验证范围：图结构、样例路线、条件捷径、Boss 前整备必经关系。未验证战斗难度、真实玩家体验、游戏存档或端到端奖励结算。</footer>
+</main><script src="viewer.js"></script></body></html>

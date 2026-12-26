@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal card_clicked(card_index: int)
 signal card_rejected(card_index: int)
+signal drag_started(card_index: int, pointer_global: Vector2)
+signal drag_moved(card_index: int, pointer_global: Vector2)
+signal drag_ended(card_index: int, pointer_global: Vector2, committed: bool)
 
 var card_index: int = -1
 var _card: Resource = null
@@ -19,6 +22,15 @@ var _affordable := true
 var _play_cost := -1
 var _hover_tween: Tween
 var _recommended := false
+var _drag_pressed := false
+var _drag_active := false
+var _drag_press_global := Vector2.ZERO
+var _drag_pointer_offset := Vector2.ZERO
+var _drag_origin_global := Vector2.ZERO
+var _animate_entrance := true
+var _entrance_animation_started := false
+
+const DRAG_THRESHOLD := 8.0
 
 var _type_colors := {
 	"attack": UIColors.CARD_ATTACK,
@@ -64,6 +76,13 @@ const MAJOR_COLORS := {
 	"feilan": Color("#FF668C"),
 }
 
+const ARCHETYPE_NAMES := {
+	"common": "基础",
+	"fate": "概率校准",
+	"script": "脚本复演",
+	"trending": "话题热榜",
+}
+
 const RARITY_NAMES := {
 	"common": "普通",
 	"advanced": "进阶",
@@ -82,19 +101,10 @@ const RARITY_COLORS := {
 	"rare": Color("#B67CFF"),
 }
 
-const MAJOR_FALLBACK_ART := {
-	"computer": "bug_generate",
-	"law": "law_search",
-	"medicine": "triage",
-	"finance": "compound",
-	"arts": "muse",
-	"qixu": "qixu_single_draw",
-}
-
-
-func setup(card: Resource, index: int) -> void:
+func setup(card: Resource, index: int, animate_entrance: bool = true) -> void:
 	card_index = index
 	_card = card
+	_animate_entrance = animate_entrance
 	if is_node_ready():
 		_refresh()
 	else:
@@ -110,7 +120,12 @@ func _ready() -> void:
 	focus_exited.connect(_on_unhover)
 	if _card != null:
 		_refresh()
-	_animate_draw()
+	if _animate_entrance and not Settings.reduced_motion:
+		_animate_draw()
+
+
+func has_started_entrance_animation() -> bool:
+	return _entrance_animation_started
 
 
 func set_affordable(value: bool) -> void:
@@ -140,7 +155,10 @@ func _refresh() -> void:
 	desc_label.text = _effective_description(_card)
 	var major_id := str(_card.major_id)
 	var major_name := str(MAJOR_NAMES.get(major_id, "通用"))
-	major_label.text = "%s · %s" % [major_name, _card.archetype] if not str(_card.archetype).is_empty() else major_name
+	var archetype_id := str(_card.archetype)
+	var archetype_name := str(ARCHETYPE_NAMES.get(archetype_id, archetype_id))
+	major_label.text = "%s · %s" % [major_name, archetype_name] if not archetype_name.is_empty() else major_name
+	major_label.tooltip_text = "牌组流派：%s" % archetype_name if not archetype_name.is_empty() else ""
 	major_label.add_theme_color_override("font_color", MAJOR_COLORS.get(major_id, UIColors.TEXT_MUTED))
 	var rarity := str(_card.get_rarity_tier())
 	rarity_label.text = RARITY_NAMES.get(rarity, rarity)
@@ -149,32 +167,30 @@ func _refresh() -> void:
 	_apply_frame(_frame_color(str(_card.type), rarity))
 	_apply_card_icon(str(_card.id), str(_card.type), major_id)
 	_apply_affordability()
+	if str(_card.id).begins_with("mx_"):
+		PaperTheme.schedule(self)
 
 
 func _apply_card_icon(card_id: String, card_type: String, major_id: String) -> void:
-	var path := "res://assets/sprites/cards/%s.png" % card_id
-	if not ResourceLoader.exists(path) and MAJOR_FALLBACK_ART.has(major_id):
-		path = "res://assets/sprites/cards/%s.png" % MAJOR_FALLBACK_ART[major_id]
-	if not ResourceLoader.exists(path):
-		path = "res://assets/sprites/cards/%s.png" % card_type
-	if not ResourceLoader.exists(path):
-		path = "res://assets/sprites/cards/skill.png"
-	if ResourceLoader.exists(path):
-		# Replace label with texture if possible
-		var parent := icon_label.get_parent()
-		var existing := parent.get_node_or_null("IconTex")
+	var texture := ArtCatalog.card_texture(card_id, card_type, major_id)
+	var parent := icon_label.get_parent()
+	var existing := parent.get_node_or_null("IconTex") as TextureRect
+	if texture != null:
 		if existing == null:
 			existing = TextureRect.new()
 			existing.name = "IconTex"
-			existing.custom_minimum_size = Vector2(72, 72)
+			existing.custom_minimum_size = Vector2(64, 64)
 			existing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			existing.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			existing.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			existing.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			parent.add_child(existing)
 			parent.move_child(existing, icon_label.get_index())
-		existing.texture = load(path)
+		existing.texture = texture
+		existing.visible = true
 		icon_label.visible = false
 	else:
+		if existing != null:
+			existing.visible = false
 		icon_label.text = TYPE_ICONS.get(card_type, "●")
 		icon_label.visible = true
 
@@ -190,6 +206,10 @@ func _apply_frame(accent: Color) -> void:
 	style.content_margin_right = 6
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
+	if _card != null and str(_card.id).begins_with("mx_"):
+		style.bg_color = PaperTheme.PAPER
+		style.border_color = PaperTheme.ORANGE if _recommended else PaperTheme.MUTED
+		style.set_meta("paper_style", true)
 	add_theme_stylebox_override("panel", style)
 	type_label.add_theme_color_override("font_color", frame_color)
 	icon_label.add_theme_color_override("font_color", frame_color)
@@ -221,6 +241,7 @@ func _effective_description(card: Resource) -> String:
 			total_base_damage += int(effect.value)
 	if total_base_damage <= 0 or GameState.player_major_id.is_empty():
 		return description
+	if GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2: return description
 	var knowledge_bonus := int(GameState.get_effective_stat("学识") / 3)
 	var hit_count := 0
 	for effect in card.effects:
@@ -242,6 +263,7 @@ func _apply_affordability() -> void:
 
 
 func _animate_draw() -> void:
+	_entrance_animation_started = true
 	modulate.a = 0.0
 	pivot_offset = size * 0.5
 	scale = Vector2(0.94, 0.94)
@@ -260,6 +282,8 @@ func _on_hover() -> void:
 
 
 func _on_unhover() -> void:
+	if _drag_active:
+		return
 	if has_focus():
 		return
 	if _hover_tween and _hover_tween.is_valid():
@@ -281,16 +305,56 @@ func _type_name(card_type: String) -> String:
 
 
 func _on_gui_input(event: InputEvent) -> void:
-	var activated := event.is_action_pressed("ui_accept")
-	if event is InputEventMouseButton:
-		activated = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if activated:
+	if event.is_action_pressed("ui_accept") and event is not InputEventMouseButton:
 		accept_event()
 		if _affordable:
 			card_clicked.emit(card_index)
 		else:
 			_play_rejected_feedback()
 			card_rejected.emit(card_index)
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		if event.pressed:
+			_drag_pressed = true
+			_drag_active = false
+			_drag_press_global = event.global_position
+			_drag_pointer_offset = event.global_position - global_position
+			_drag_origin_global = global_position
+			return
+		var was_dragging := _drag_active
+		_drag_pressed = false
+		_drag_active = false
+		if was_dragging:
+			drag_ended.emit(card_index, event.global_position, _affordable)
+			_restore_drag_position()
+		elif _affordable:
+			card_clicked.emit(card_index)
+		else:
+			_play_rejected_feedback()
+			card_rejected.emit(card_index)
+		return
+	if event is InputEventMouseMotion and _drag_pressed:
+		accept_event()
+		if not _drag_active and event.global_position.distance_to(_drag_press_global) >= DRAG_THRESHOLD:
+			_drag_active = true
+			z_index = 40
+			drag_started.emit(card_index, event.global_position)
+		if _drag_active:
+			global_position = event.global_position - _drag_pointer_offset
+			drag_moved.emit(card_index, event.global_position)
+
+
+func _restore_drag_position() -> void:
+	if _drag_origin_global == Vector2.ZERO:
+		return
+	if Settings.reduced_motion:
+		global_position = _drag_origin_global
+		z_index = 0
+		return
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", _drag_origin_global, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void: z_index = 0)
 
 
 func _play_rejected_feedback() -> void:

@@ -1,8 +1,33 @@
-[gd_scene load_steps=4 format=3 uid="uid://b1qkvnu0jq2qm"]
+[gd_scene load_steps=7 format=3 uid="uid://b1qkvnu0jq2qm"]
 
 [ext_resource type="Script" path="res://src/ui/screens/menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/ui/scene_background.gd" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper/paper_mimo.png" id="4_mimo"]
+
+[sub_resource type="StyleBoxFlat" id="MenuGlass"]
+bg_color = Color(0.012, 0.043, 0.057, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.28, 0.72, 0.74, 0.72)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="ArchiveGlass"]
+bg_color = Color(0.025, 0.04, 0.055, 0.82)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 0.61, 0.3, 0.68)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="MenuScreen" type="Control"]
 layout_mode = 3
@@ -22,41 +47,55 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture_filter = 1
+texture_filter = 2
 script = ExtResource("3_bg")
-texture_path = "res://assets/sprites/bg/menu_campus.png"
-dim = 0.2
+texture_path = "res://assets/sprites/paper/paper_courtyard.png"
+dim = 0.0
+use_linear_filter = true
+
+[node name="MimoFigure" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 350.0
+offset_top = 18.0
+offset_right = 910.0
+offset_bottom = 716.0
+mouse_filter = 2
+texture = ExtResource("4_mimo")
+expand_mode = 1
+stretch_mode = 5
+texture_filter = 2
 
 [node name="MenuSidebar" type="PanelContainer" parent="."]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 24.0
-offset_right = 354.0
-offset_bottom = 696.0
+offset_top = 66.0
+offset_right = 310.0
+offset_bottom = 654.0
+theme_override_styles/panel = SubResource("MenuGlass")
 
 [node name="Margin" type="MarginContainer" parent="MenuSidebar"]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="MenuSidebar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 13
+theme_override_constants/separation = 7
 
 [node name="TitleLabel" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-theme_override_font_sizes/font_size = 40
-text = "专业大逃杀"
+theme_override_font_sizes/font_size = 30
+text = "模因远征"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.878, 0.271, 0.271, 1)
-theme_override_font_sizes/font_size = 15
-text = "活到毕业，成为唯一上岸者"
+theme_override_font_sizes/font_size = 12
+text = "回收  ◇  接战  ◇  撤离"
 horizontal_alignment = 1
 
 [node name="Separator" type="HSeparator" parent="MenuSidebar/Margin/VBox"]
@@ -65,47 +104,53 @@ layout_mode = 2
 [node name="MetaGoldLabel" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
-theme_override_font_sizes/font_size = 16
-text = "◆  永久金币：0"
+theme_override_font_sizes/font_size = 13
+text = "◈ 0　◆ 0"
 horizontal_alignment = 1
 
 [node name="StartButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 62)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
-theme_override_font_sizes/font_size = 24
-text = "▶  开始游戏"
+theme_override_font_sizes/font_size = 19
+text = "▶  开始模因远征"
+
+[node name="ResumeButton" type="Button" parent="MenuSidebar/Margin/VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "↻  继续未完成远征"
 
 [node name="MajorButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "🎓  选择专业"
+text = "◇  世界档案"
 
 [node name="SettingsButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "⚙  设置"
 
 [node name="AchievementsButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "🏅  成就档案"
+text = "✦  成就"
 
 [node name="ProgressionButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "◆  局外成长"
+text = "◆  成长"
 
 [node name="BgmButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "♪  BGM：主页轻律"
+text = "♪  音乐"
 
 [node name="QuitButton" type="Button" parent="MenuSidebar/Margin/VBox"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_type_variation = &"DangerButton"
-text = "✕  退出游戏"
+text = "×  退出"
 
 [node name="Spacer" type="Control" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
@@ -114,73 +159,76 @@ size_flags_vertical = 3
 [node name="FooterTip" type="Label" parent="MenuSidebar/Margin/VBox"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 12
-text = "Enter 开始　M 专业　S 设置\n压力圈将在开局后持续收缩"
+theme_override_font_sizes/font_size = 10
+text = "Enter 远征　M 世界　S 设置"
 horizontal_alignment = 1
 
 [node name="ThreatBanner" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 620.0
-offset_top = 24.0
-offset_right = 1216.0
-offset_bottom = 88.0
+offset_left = 1012.0
+offset_top = 26.0
+offset_right = 1198.0
+offset_bottom = 70.0
 theme_type_variation = &"PanelGold"
+theme_override_styles/panel = SubResource("ArchiveGlass")
 
 [node name="Label" type="Label" parent="ThreatBanner"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.61, 0.24, 1)
-theme_override_font_sizes/font_size = 22
-text = "⚠  生存压力区已覆盖异化校园"
+theme_override_font_sizes/font_size = 13
+text = "◇  档案在线"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="MajorCallout" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_left = 826.0
-offset_top = 470.0
+offset_left = 934.0
+offset_top = 526.0
 offset_right = 1248.0
 offset_bottom = 696.0
+theme_override_styles/panel = SubResource("MenuGlass")
 
 [node name="Margin" type="MarginContainer" parent="MajorCallout"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
 
 [node name="VBox" type="VBoxContainer" parent="MajorCallout/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="Title" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.831, 0.878, 1)
-theme_override_font_sizes/font_size = 20
-text = "中枢档案"
+theme_override_font_sizes/font_size = 18
+text = "模因远征"
 
 [node name="Stats" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 15
-text = "当前入口：校园世界\n通关记录：0　·　规则碎片：0 / 4"
+theme_override_font_sizes/font_size = 13
+text = "模因远征 · Lv.1  ◈0  ◇0"
 autowrap_mode = 3
 
 [node name="Survivors" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
-theme_override_font_sizes/font_size = 18
-text = "未发现其他世界"
+theme_override_font_sizes/font_size = 14
+text = "◇ 旧版档案"
 
 [node name="Countdown" type="Label" parent="MajorCallout/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.878, 0.271, 0.271, 1)
-theme_override_font_sizes/font_size = 25
-text = "校园入口稳定"
+theme_override_font_sizes/font_size = 13
+text = "校园 / 回环 · 独立存档"
 
 [node name="SelectHint" type="Label" parent="MajorCallout/Margin/VBox"]
+visible = false
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 12
-text = "通过终极答辩后，中枢将记录你的第一枚世界规则碎片。"
+text = "进入漂移数据海，规划路线、回收模因，并在追猎升级前完成撤离。"
 
 [node name="SettingsShortcut" type="Button" parent="."]
 layout_mode = 0

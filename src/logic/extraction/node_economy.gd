@@ -1,5 +1,8 @@
 class_name ExtractionNodeEconomy
 extends RefCounted
+
+const CORE_V2 := preload("res://src/logic/extraction/core_v2.gd")
+const V2_REWARDS := preload("res://src/logic/extraction/v2_rewards.gd")
 ## 节点奖励与商店。进入节点的世界 Tick 已由 WorldTurnResolver 支付，本模块不推进时间。
 
 const CargoSystemScript := preload("res://src/logic/extraction/cargo_system.gd")
@@ -9,18 +12,18 @@ const SupportSystemScript := preload("res://src/logic/extraction/support_system.
 const ExtractionSystemScript := preload("res://src/logic/extraction/extraction_system.gd")
 
 const MEME_RELICS := [
-	{"id": "mx_discarded_index", "name": "废弃索引"},
-	{"id": "mx_pity_counter", "name": "保底计数器"},
-	{"id": "mx_backup_script_slot", "name": "备用脚本槽"},
-	{"id": "mx_trending_badge", "name": "热榜徽章"},
-	{"id": "mx_silent_scanner", "name": "静默扫描器"},
-	{"id": "mx_overload_fuse", "name": "过载保险丝"},
-	{"id": "mx_hunter_receipt", "name": "猎手回执"},
-	{"id": "mx_merchant_coupon", "name": "商人折扣券"},
-	{"id": "mx_cargo_seal", "name": "货舱封条"},
-	{"id": "mx_deployment_clock", "name": "部署时钟"},
-	{"id": "mx_protocol_bridge", "name": "跨协议桥"},
-	{"id": "mx_core_fragment", "name": "核心碎片"},
+	{"id": "mx_discarded_index", "name": "废弃索引", "description": "游商商品价格 -4 局内金币。"},
+	{"id": "mx_pity_counter", "name": "保底计数器", "description": "每场战斗开始时获得 1 点保底。"},
+	{"id": "mx_backup_script_slot", "name": "备用脚本槽", "description": "每场战斗首次录制的脚本可保留到下一回合。"},
+	{"id": "mx_trending_badge", "name": "热榜徽章", "description": "每场战斗开始时获得 1 点热度。"},
+	{"id": "mx_silent_scanner", "name": "静默扫描器", "description": "远征开始时额外揭示周围路线。"},
+	{"id": "mx_overload_fuse", "name": "过载保险丝", "description": "本局远征首次过载受到的伤害 -1。"},
+	{"id": "mx_hunter_receipt", "name": "猎手回执", "description": "每次击败敌人获得 3 局内金币。"},
+	{"id": "mx_merchant_coupon", "name": "商人折扣券", "description": "游商商品价格 -8 局内金币。"},
+	{"id": "mx_cargo_seal", "name": "货舱封条", "description": "成功撤离时，结算信用收益 +10%。"},
+	{"id": "mx_deployment_clock", "name": "部署时钟", "description": "本局远征首次敌方部署延后 1 Tick。"},
+	{"id": "mx_protocol_bridge", "name": "跨协议桥", "description": "每回合跨流派转译触发上限 +1。"},
+	{"id": "mx_core_fragment", "name": "核心碎片", "description": "对首领的每段卡牌伤害 +2。"},
 ]
 const EVENT_IDS := [
 	"mx_event_broken_index",
@@ -98,6 +101,8 @@ static func interact_node(
 ) -> Dictionary:
 	if state == null:
 		return {"applied": false, "reason": "缺少一局状态"}
+	if CORE_V2.enabled(state) and (coord != state.player.coord or not state.encounter.is_empty()):
+		return {"applied":false,"reason":"请先抵达地点并完成遭遇"}
 	var index: int = state.board.get_cell_index(coord)
 	if index < 0:
 		return {"applied": false, "reason": "节点不存在"}
@@ -105,6 +110,11 @@ static func interact_node(
 	if str(cell.get("reward_state", "available")) != "available":
 		return {"applied": false, "reason": "节点已经使用"}
 	var node_type := str(cell.get("node_type", ""))
+	if CORE_V2.enabled(state) and node_type == "safe_house":
+		if action_id.begins_with("upgrade:"):
+			node_type = "upgrade"
+		elif action_id != "heal":
+			return {"applied": false, "reason": "请选择回血或升级"}
 	var result := {"applied": false, "kind": node_type}
 	match node_type:
 		"safe_house":
@@ -128,6 +138,7 @@ static func interact_node(
 				var upgraded: Array = state.inventory.get("upgraded_indices", [])
 				var deck: Array = state.inventory.get("deck", [])
 				var card: Resource = card_catalog.get(str(deck[deck_index])) as Resource if deck_index >= 0 and deck_index < deck.size() else null
+				if card != null and CORE_V2.enabled(state): card = CORE_V2.card(card)
 				if card != null and not card.upgrade_data.is_empty() and deck_index not in upgraded:
 					upgraded.append(deck_index)
 					upgraded.sort()
@@ -155,6 +166,11 @@ static func ensure_shop(
 	var inventories: Dictionary = state.inventory.get("shop_inventories", {})
 	if inventories.has(shop_key):
 		return (inventories[shop_key] as Dictionary).duplicate(true)
+	if CORE_V2.enabled(state):
+		var v2_shop := V2_REWARDS.shop(state, coord, card_catalog)
+		inventories[shop_key] = v2_shop
+		state.inventory.shop_inventories = inventories
+		return v2_shop.duplicate(true)
 	var rng: RandomNumberGenerator = state.make_rng("merchant:%s" % shop_key, 0)
 	var offers: Array[Dictionary] = []
 	var card_pool: Array[Resource] = []
@@ -198,7 +214,7 @@ static func ensure_shop(
 		{"id": "reduce_hunt", "name": "追猎清洗", "price": 32},
 		{"id": "potion:calming_capsule", "name": "镇静胶囊", "price": 22},
 		{"id": "potion:energy_drink", "name": "浓缩能量饮", "price": 22},
-		{"id": "potion:defense_notes", "name": "模拟答辩提纲", "price": 26},
+		{"id": "potion:defense_notes", "name": "信号偏转膜", "price": 26},
 		{"id": "potion:bug_injector", "name": "故障注入剂", "price": 26},
 		{"id": "potion:emergency_bandage", "name": "紧急绷带", "price": 22},
 	]
@@ -313,7 +329,240 @@ static func claim_pending_reward(
 	if index >= 0:
 		state.board.cells[index]["reward_state"] = "claimed"
 	state.inventory["pending_node_reward"] = {}
+	if CORE_V2.enabled(state) and action_id != "abandon" and str(reward.get("source",""))=="key_loot":
+		load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state,"key_loot")
 	return {"claimed": true, "result": result, "reward": reward}
+
+
+static func queue_reward_choices(
+	state: Variant,
+	source_id: String,
+	source_kind: String,
+	card_catalog: Dictionary,
+	equipment_catalog: Dictionary,
+	pet_catalog: Dictionary,
+	source_coord: Array = []
+) -> Dictionary:
+	if state == null or source_id.is_empty():
+		return {"queued": false, "reason": "奖励来源无效"}
+	var existing: Dictionary = state.inventory.get("pending_reward_choices", {})
+	if not existing.is_empty():
+		return existing.duplicate(true)
+	if CORE_V2.enabled(state):
+		return V2_REWARDS.queue(state, source_id, source_kind, card_catalog, source_coord)
+	var rng: RandomNumberGenerator = state.make_rng(
+		"reward_choices:%s:%s" % [source_kind, source_id],
+		0
+	)
+	var choices: Array[Dictionary] = []
+	var card_choice: Dictionary = _make_card_choice(state, card_catalog, rng)
+	if not card_choice.is_empty():
+		choices.append(card_choice)
+	var relic_choice: Dictionary = _make_relic_choice(state, rng)
+	if not relic_choice.is_empty():
+		choices.append(relic_choice)
+	var special_choice: Dictionary
+	match source_kind:
+		"treasure", "boss":
+			special_choice = _make_cargo_choice(
+				pet_catalog,
+				"pet",
+				rng,
+				"元精核心",
+				80
+			)
+		"elite":
+			special_choice = _make_cargo_choice(
+				equipment_catalog,
+				"equipment",
+				rng,
+				"战术装备",
+				60
+			)
+		_:
+			special_choice = {
+				"id": "gold:%s" % source_id,
+				"kind": "gold",
+				"name": "回收代币",
+				"description": "立即获得局内金币，可在游商终端消费。",
+				"value": rng.randi_range(16, 28),
+			}
+	if not special_choice.is_empty():
+		choices.append(special_choice)
+	if choices.is_empty():
+		return {"queued": false, "reason": "奖励池为空"}
+	var pending := {
+		"source_id": source_id.left(128),
+		"source_kind": source_kind.left(32),
+		"coord": source_coord.duplicate(),
+		"choices": choices,
+	}
+	state.inventory["pending_reward_choices"] = pending
+	return pending.duplicate(true)
+
+
+static func claim_reward_choice(
+	state: Variant,
+	choice_id: String,
+	card_catalog: Dictionary,
+	equipment_catalog: Dictionary,
+	pet_catalog: Dictionary
+) -> Dictionary:
+	if state == null:
+		return {"claimed": false, "reason": "缺少一局状态"}
+	var pending: Dictionary = state.inventory.get("pending_reward_choices", {})
+	if pending.is_empty():
+		return {"claimed": false, "reason": "没有待选择奖励"}
+	var choice: Dictionary = {"id": "skip", "kind": "gold", "name": "跳过选牌", "value": 8} if CORE_V2.enabled(state) and choice_id == "skip" else {}
+	for raw_choice in pending.get("choices", []):
+		if raw_choice is Dictionary and str(raw_choice.get("id", "")) == choice_id:
+			choice = (raw_choice as Dictionary).duplicate(true)
+			break
+	if choice.is_empty():
+		return {"claimed": false, "reason": "奖励选项不存在"}
+	var result: Dictionary = {}
+	match str(choice.get("kind", "")):
+		"card":
+			var card_id := str(choice.get("content_id", ""))
+			if not card_catalog.has(card_id):
+				return {"claimed": false, "reason": "卡牌定义不存在"}
+			var deck: Array = state.inventory.get("deck", [])
+			deck.append(card_id)
+			state.inventory["deck"] = deck
+			result = {"added_card_id": card_id}
+		"relic":
+			var relic_id := str(choice.get("content_id", ""))
+			var relics: Array = state.inventory.get("relic_ids", [])
+			if relic_id in relics:
+				return {"claimed": false, "reason": "遗物已持有"}
+			relics.append(relic_id)
+			state.inventory["relic_ids"] = relics
+			result = {"added_relic_id": relic_id}
+		"equipment", "pet":
+			var catalog_name := "equipment" if str(choice.kind) == "equipment" else "pets"
+			var content_id := str(choice.get("content_id", ""))
+			var catalog := equipment_catalog if catalog_name == "equipment" else pet_catalog
+			var definition: Dictionary = catalog.get(content_id, {})
+			if definition.is_empty():
+				return {"claimed": false, "reason": "货物定义不存在"}
+			var reward := {
+				"catalog": catalog_name,
+				"content_id": content_id,
+				"name": str(definition.get("name", content_id)),
+				"quantity": 1,
+				"stack_limit": 1,
+				# 三选一获得的是封装核心，只占一格，确保满货舱时可用单格替换处理。
+				"slots": 1,
+				"value": int(choice.get("value", 60)),
+				"source": str(pending.get("source_kind", "reward_choice")),
+			}
+			result = CargoSystemScript.add_reward(state, reward)
+			if not bool(result.get("added", false)):
+				state.inventory["pending_node_reward"] = {
+					"coord": (pending.get("coord", []) as Array).duplicate(),
+					"reward": reward,
+				}
+		"gold":
+			var amount := maxi(0, int(choice.get("value", 0)))
+			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + amount
+			result = {"gold": amount}
+		_:
+			return {"claimed": false, "reason": "奖励类型无效"}
+	var coord: Array = pending.get("coord", [])
+	var index: int = state.board.get_cell_index(coord) if not coord.is_empty() else -1
+	if index >= 0:
+		var source_kind := str(pending.get("source_kind", ""))
+		var node_type := str(state.board.cells[index].get("node_type", "empty"))
+		# 追猎敌人可能在安全屋、商店等功能节点追上玩家。战后奖励只能结算敌人本身，
+		# 不能顺带消耗脚下节点的独立服务；固定战斗节点和秘藏才共享该结算状态。
+		if source_kind == "treasure" or (
+			source_kind in ["battle", "elite", "boss"]
+			and node_type in ["battle", "elite", "boss"]
+		):
+			state.board.cells[index]["reward_state"] = "claimed"
+		if source_kind == "treasure":
+			ContractSystemScript.add_progress(state, "open_treasure", 1)
+	if CORE_V2.enabled(state):
+		V2_REWARDS.finish(state, pending, choice)
+	state.inventory["pending_reward_choices"] = {}
+	return {"claimed": true, "choice": choice, "result": result}
+
+
+static func _make_card_choice(
+	state: Variant,
+	card_catalog: Dictionary,
+	rng: RandomNumberGenerator
+) -> Dictionary:
+	var pool: Array[Resource] = []
+	for raw_card in card_catalog.values():
+		var card := raw_card as Resource
+		if (
+			card != null
+			and str(card.world_id) == "meme_extraction"
+			and str(card.acquisition_channel) not in ["starter", "boss"]
+		):
+			pool.append(card)
+	pool.sort_custom(func(first: Resource, second: Resource) -> bool: return str(first.id) < str(second.id))
+	if pool.is_empty():
+		return {}
+	var selected: Resource = pool[rng.randi_range(0, pool.size() - 1)]
+	return {
+		"id": "card:%s" % str(selected.id),
+		"kind": "card",
+		"content_id": str(selected.id),
+		"name": str(selected.name),
+		"description": str(selected.description),
+		"rarity": str(selected.rarity),
+		"card_type": str(selected.type),
+	}
+
+
+static func _make_relic_choice(state: Variant, rng: RandomNumberGenerator) -> Dictionary:
+	var owned: Array = state.inventory.get("relic_ids", [])
+	var pool: Array[Dictionary] = []
+	for relic in MEME_RELICS:
+		if str(relic.id) not in owned:
+			pool.append((relic as Dictionary).duplicate(true))
+	if pool.is_empty():
+		return {}
+	pool.sort_custom(func(first: Dictionary, second: Dictionary) -> bool: return str(first.id) < str(second.id))
+	var selected: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+	return {
+		"id": "relic:%s" % str(selected.id),
+		"kind": "relic",
+		"content_id": str(selected.id),
+		"name": str(selected.name),
+		"description": str(selected.description),
+	}
+
+
+static func _make_cargo_choice(
+	catalog: Dictionary,
+	kind: String,
+	rng: RandomNumberGenerator,
+	fallback_name: String,
+	value: int
+) -> Dictionary:
+	var ids: Array[String] = []
+	for raw_id in catalog.keys():
+		ids.append(str(raw_id))
+	ids.sort()
+	if ids.is_empty():
+		return {}
+	var content_id := ids[rng.randi_range(0, ids.size() - 1)]
+	var definition: Dictionary = catalog.get(content_id, {})
+	return {
+		"id": "%s:%s" % [kind, content_id],
+		"kind": kind,
+		"content_id": content_id,
+		"name": str(definition.get("name", fallback_name)),
+		"description": (
+			"获得元精核心，成功撤离后永久解锁。"
+			if kind == "pet"
+			else "获得战术装备，成功撤离后送入仓库。"
+		),
+		"value": value,
+	}
 
 
 static func get_upgrade_choices(
@@ -563,40 +812,21 @@ static func _resolve_treasure(
 	var cell: Dictionary = state.board.cells[cell_index]
 	if str(cell.get("reward_state", "available")) not in ["available", "hidden"]:
 		return {"kind": "treasure", "claimed": false, "reason": "宝藏已被处理"}
-	var entry := _roll_loot_entry(state, cell, "mx_loot_treasure", loot_catalog)
-	var catalog := str(entry.get("catalog", "equipment"))
-	var content_id := str(entry.get("id", ""))
-	var definition: Dictionary = (
-		equipment_catalog.get(content_id, {})
-		if catalog == "equipment"
-		else pet_catalog.get(content_id, {})
+	var reward_choices := queue_reward_choices(
+		state,
+		"treasure:%s" % state.board.coord_key(cell.coord),
+		"treasure",
+		Config.cards,
+		equipment_catalog,
+		pet_catalog,
+		cell.coord
 	)
-	var reward := {
-		"catalog": catalog,
-		"content_id": content_id,
-		"name": str(definition.get("name", content_id)),
-		"quantity": 1,
-		"stack_limit": 1,
-		"slots": 1,
-		"value": 80 if catalog == "pets" else 60,
-		"source": "treasure",
-	}
-	var cargo_result := CargoSystemScript.add_reward(state, reward)
 	PressureSystemScript.add_global_hunt(state, 4)
-	if bool(cargo_result.get("added", false)):
-		state.board.cells[cell_index]["reward_state"] = "claimed"
-		ContractSystemScript.add_progress(state, "open_treasure", 1)
-	else:
-		state.board.cells[cell_index]["reward_state"] = "pending"
-		state.inventory["pending_node_reward"] = {
-			"coord": (cell.coord as Array).duplicate(),
-			"reward": reward,
-		}
+	state.board.cells[cell_index]["reward_state"] = "pending"
 	return {
 		"kind": "treasure",
-		"claimed": bool(cargo_result.get("added", false)),
-		"reward": reward,
-		"cargo": cargo_result,
+		"claimed": false,
+		"reward_choices": reward_choices.get("choices", []),
 		"hunt_gain": 4,
 	}
 

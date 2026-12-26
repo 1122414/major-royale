@@ -19,6 +19,7 @@ const INITIAL_ENEMY_IDS := [
 static func seed_initial_entities(state: Variant, enemy_catalog: Dictionary) -> Dictionary:
 	if state == null or not state.board.entities.is_empty():
 		return {"spawned": 0, "entity_ids": []}
+	if state.gameplay_version == 2: return {"spawned":0,"entity_ids":[]}
 	var candidates := _spawn_cells(state, true)
 	var rng: RandomNumberGenerator = state.make_rng("initial_deployment", 0)
 	var spawned_ids: Array[String] = []
@@ -49,6 +50,7 @@ static func resolve_tick(state: Variant, enemy_catalog: Dictionary) -> Dictionar
 	}
 	if state == null or not state.encounter.is_empty():
 		return result
+	if state.gameplay_version == 2: return _resolve_v2_tick(state, enemy_catalog)
 	var effect_flags: Dictionary = state.inventory.get("run_effect_flags", {})
 	var has_first_delay := (
 		SupportSystemScript.get_equipment_effect(state, "first_deployment_delay") > 0
@@ -154,7 +156,8 @@ static func _choose_enemy(
 
 
 static func _spawn_cells(state: Variant, initial: bool = false) -> Array[Array]:
-	var output: Array[Array] = []
+	var preferred: Array[Array] = []
+	var fallback: Array[Array] = []
 	var player_coord: Array = state.player.get("coord", [])
 	for cell in state.board.cells:
 		var coord: Array = cell.get("coord", [])
@@ -168,10 +171,24 @@ static func _spawn_cells(state: Variant, initial: bool = false) -> Array[Array]:
 			continue
 		if _distance(coord, player_coord) <= (2 if initial else 1):
 			continue
-		if initial or "deployment_gate" in cell.get("terrain_tags", []) or str(cell.get("zone", "")) == "outer":
-			output.append(coord.duplicate())
-	output.sort_custom(_sort_coords)
-	return output
+		var tags: Array = cell.get("terrain_tags", [])
+		var on_macro_route := "macro_route" in tags
+		var on_deployment_gate := "deployment_gate" in tags
+		if initial:
+			if on_macro_route:
+				preferred.append(coord.duplicate())
+			else:
+				fallback.append(coord.duplicate())
+		elif on_deployment_gate or (on_macro_route and str(cell.get("zone", "")) == "outer"):
+			preferred.append(coord.duplicate())
+		elif str(cell.get("zone", "")) == "outer":
+			fallback.append(coord.duplicate())
+	preferred.sort_custom(_sort_coords)
+	fallback.sort_custom(_sort_coords)
+	if not preferred.is_empty() and (not initial or preferred.size() >= INITIAL_ENEMY_IDS.size()):
+		return preferred
+	preferred.append_array(fallback)
+	return preferred
 
 
 static func _choose_spawn_coord(state: Variant, rng: RandomNumberGenerator) -> Array:
@@ -278,3 +295,36 @@ static func _sort_coords(first: Array, second: Array) -> bool:
 	if int(first[1]) == int(second[1]):
 		return int(first[0]) < int(second[0])
 	return int(first[1]) < int(second[1])
+
+static func schedule_v2(state: Variant, milestone: String) -> Dictionary:
+	if milestone in state.journey.deployments: return {}
+	var candidates: Array = state.board.get_coords_by_node_type("empty")
+	for coord in candidates:
+		if state.board.get_cell(coord).get("v2_deep", false) or _distance(coord, state.player.coord) < 2: continue
+		if not str(state.board.get_cell(coord).get("occupied_entity_id", "")).is_empty(): continue
+		var warning := {"coord":coord.duplicate(),"arrives_at_tick":int(state.world_tick)+2,"direction":_direction_from_player(state.player.coord,coord),"milestone":milestone}
+		state.hunt.deployment_warnings.append(warning)
+		state.journey.deployments.append(milestone)
+		return warning
+	return {}
+
+static func _resolve_v2_tick(state: Variant, catalog: Dictionary) -> Dictionary:
+	if not catalog.has("mx_cache_hound"): return {"deployed":[],"warnings":state.hunt.deployment_warnings,"budget":0,"interval":0}
+	var deployed: Array = []
+	var remaining: Array = []
+	for warning in state.hunt.deployment_warnings:
+		if int(warning.arrives_at_tick) > int(state.world_tick):
+			remaining.append(warning)
+			continue
+		var coord: Array = warning.coord
+		if not str(state.board.get_cell(coord).get("occupied_entity_id", "")).is_empty() or coord == state.player.coord:
+			warning.arrives_at_tick = int(state.world_tick)+1
+			remaining.append(warning)
+			continue
+		var entity := _create_entity(state, catalog["mx_cache_hound"], coord, int(state.hunt.next_entity_serial))
+		state.hunt.next_entity_serial += 1
+		state.board.entities.append(entity)
+		_set_occupied(state.board,coord,entity.id)
+		deployed.append(entity.id)
+	state.hunt.deployment_warnings = remaining
+	return {"deployed":deployed,"warnings":remaining,"budget":0,"interval":0}

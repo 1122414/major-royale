@@ -3,7 +3,7 @@ extends RefCounted
 ## 手牌区纯布局计算，保证 3～10 张牌始终落在固定安全区。
 
 const AREA_LEFT := 168.0
-const AREA_RIGHT := 1120.0
+const AREA_RIGHT := 1072.0
 const MAX_CARD_WIDTH := 148.0
 const SEPARATION := 7.0
 

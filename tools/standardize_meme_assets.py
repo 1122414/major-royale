@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import argparse
 from collections import deque
 from pathlib import Path
 
@@ -16,12 +17,24 @@ from PIL import Image, ImageFilter, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs" / "7.27版本docs" / "image2生成素材"
 GENERATED = SOURCE / "generated_phase7"
+CURRENT_SOURCE = ROOT / "assets" / "source"
 
 BACKGROUND_SOURCES = {
     "map_extraction_base_v1.png": "meme_extraction_map.png",
     "battle_bg_data_corridor_v1.png": "meme_extraction_battle_corridor.png",
     "battle_bg_treasure_vault_v1.png": "meme_extraction_battle_treasure.png",
     "battle_bg_extraction_platform_v1.png": "meme_extraction_battle_extraction.png",
+}
+
+CURRENT_BACKGROUND_SOURCES = {
+    "meme_extraction_map_source_v1.png": "meme_extraction_map.png",
+    "meme_extraction_battle_corridor_source_v1.png": "meme_extraction_battle_corridor.png",
+    "meme_extraction_battle_version_garden_source_v1.png": "meme_extraction_battle_version_garden.png",
+    "meme_extraction_battle_treasure_source_v1.png": "meme_extraction_battle_treasure.png",
+    "meme_extraction_battle_extraction_source_v1.png": "meme_extraction_battle_extraction.png",
+    "meme_extraction_battle_nest_courtyard_source_v1.png": "meme_extraction_battle_nest_courtyard.png",
+    "meme_extraction_battle_zero_maintenance_source_v1.png": "meme_extraction_battle_zero_maintenance.png",
+    "meme_extraction_archive_hall_source_v1.png": "meme_extraction_archive_hall.png",
 }
 
 CARD_SOURCES = {
@@ -38,6 +51,72 @@ CARD_SOURCES = {
     "card_flame_marketing_v1.png": "mx_flame_marketing.png",
     "card_global_comeback_v1.png": "mx_global_comeback.png",
 }
+
+CURRENT_CARD_IDS = [
+    "mx_barrage",
+    "mx_defense",
+    "mx_memo",
+    "mx_emergency_ration",
+    "mx_clear_cache",
+    "mx_temporary_overtime",
+    "mx_coffee_lifeline",
+    "mx_version_adaptation",
+    "mx_compensation_mail",
+    "mx_record",
+    "mx_storm_rollback",
+]
+
+ITEM_IDS = [
+    "mx_acceleration_ticket",
+    "mx_phase_key",
+    "mx_teleport_beacon",
+    "mx_route_scanner",
+    "mx_coffee_cell",
+    "mx_emergency_beacon",
+]
+
+EQUIPMENT_IDS = [
+    "mx_calibration_lens",
+    "mx_recording_core",
+    "mx_topic_amplifier",
+    "mx_translation_bus",
+    "mx_buffer_vest",
+    "mx_emergency_shell",
+    "mx_trace_dampener",
+    "mx_contest_plating",
+    "mx_scanner_array",
+    "mx_route_compressor",
+    "mx_cargo_harness",
+    "mx_deployment_scrambler",
+]
+
+PET_IDS = [
+    "mx_pet_path_moth",
+    "mx_pet_cache_fox",
+    "mx_pet_echo_jelly",
+]
+
+EVENT_IDS = [
+    "mx_event_broken_index",
+    "mx_event_gray_site",
+    "mx_event_trend_sink",
+    "mx_event_bug_bounty",
+    "mx_event_abandoned_cache",
+    "mx_event_false_extraction",
+    "mx_event_protocol_fork",
+    "mx_event_ownerless_vault",
+    "mx_event_maintenance_broadcast",
+    "mx_event_core_echo",
+]
+
+CONTRACT_IDS = [
+    "mx_contract_samples",
+    "mx_contract_elite_core",
+    "mx_contract_reveal",
+    "mx_contract_treasure",
+    "mx_contract_core_event",
+    "mx_contract_boss",
+]
 
 EXPRESSION_IDS = ["neutral", "alert", "determined", "relieved"]
 POSE_IDS = ["ready", "walk", "cast", "defend", "recover", "extract"]
@@ -238,12 +317,119 @@ def standardize_enemies() -> None:
         )
 
 
+def standardize_current_catalog() -> list[Path]:
+    """导出当前已审核源图，不对复杂玻璃与金属做破坏性自动去背。"""
+    outputs: list[Path] = []
+
+    for source_name, target_name in CURRENT_BACKGROUND_SOURCES.items():
+        target = ROOT / "assets/sprites/bg" / target_name
+        _save(
+            _cover(_open(CURRENT_SOURCE / "backgrounds" / source_name), (1600, 900)),
+            target,
+        )
+        outputs.append(target)
+
+    for card_id in CURRENT_CARD_IDS:
+        target = ROOT / "assets/sprites/cards" / f"{card_id}.png"
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "cards" / f"{card_id}_source_v1.png"),
+                (512, 512),
+            ),
+            target,
+        )
+        outputs.append(target)
+
+    for item_id in ITEM_IDS:
+        target = ROOT / "assets/sprites/items" / f"{item_id}.png"
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "props" / f"{item_id}_source_v1.png"),
+                (512, 512),
+            ),
+            target,
+        )
+        outputs.append(target)
+
+    for equipment_id in EQUIPMENT_IDS:
+        target = ROOT / "assets/sprites/equipment" / f"{equipment_id}.png"
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "props" / f"{equipment_id}_source_v1.png"),
+                (512, 512),
+            ),
+            target,
+        )
+        outputs.append(target)
+
+    for pet_id in PET_IDS:
+        main_target = ROOT / "assets/sprites/pets" / f"{pet_id}_main.png"
+        map_target = ROOT / "assets/sprites/pets" / f"{pet_id}_map.png"
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "pets" / f"{pet_id}_main_source_v1.png"),
+                (512, 512),
+            ),
+            main_target,
+        )
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "pets" / f"{pet_id}_icon_source_v1.png"),
+                (128, 128),
+            ),
+            map_target,
+        )
+        outputs.extend([main_target, map_target])
+
+    for event_id in EVENT_IDS:
+        target = ROOT / "assets/sprites/events" / f"{event_id}.png"
+        _save(
+            _cover(
+                _open(CURRENT_SOURCE / "events" / f"{event_id}_source_v1.png"),
+                (1280, 720),
+            ),
+            target,
+        )
+        outputs.append(target)
+
+    for contract_id in CONTRACT_IDS:
+        target = ROOT / "assets/sprites/contracts" / f"{contract_id}.png"
+        _save(
+            _cover(
+                _open(
+                    CURRENT_SOURCE / "contracts" / f"{contract_id}_source_v1.png"
+                ),
+                (256, 256),
+            ),
+            target,
+        )
+        outputs.append(target)
+
+    for output in outputs:
+        if not output.exists() or output.stat().st_size == 0:
+            raise RuntimeError(f"运行时素材导出失败：{output}")
+    return outputs
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--current-catalog",
+        action="store_true",
+        help="仅导出 assets/source 下当前已审核素材",
+    )
+    args = parser.parse_args()
+
+    if args.current_catalog:
+        outputs = standardize_current_catalog()
+        print(f"当前美术目录标准化完成：{len(outputs)} 个运行时文件。")
+        return
+
     standardize_backgrounds()
     standardize_cards()
     standardize_mimo()
     standardize_enemies()
-    print("模因远征运行时素材标准化完成。")
+    print("模因远征旧版运行时素材标准化完成。")
 
 
 if __name__ == "__main__":

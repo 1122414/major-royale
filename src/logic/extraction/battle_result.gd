@@ -7,6 +7,7 @@ var encounter_id: String = ""
 var entity_id: String = ""
 var enemy_id: String = ""
 var victory: bool = false
+var escaped: bool = false
 var player_hp: int = 0
 var run_xp: int = 0
 var loot_table_id: String = ""
@@ -44,6 +45,7 @@ static func from_dict(value: Variant) -> Variant:
 	result.entity_id = str(source.get("entity_id", "")).left(96)
 	result.enemy_id = str(source.get("enemy_id", "")).left(96)
 	result.victory = bool(source.get("victory", false))
+	result.escaped = bool(source.get("escaped", false))
 	result.player_hp = clampi(int(source.get("player_hp", 0)), 0, 9999)
 	result.run_xp = clampi(int(source.get("run_xp", 0)), 0, 9999)
 	result.loot_table_id = str(source.get("loot_table_id", "")).left(96)
@@ -70,6 +72,7 @@ func to_dict() -> Dictionary:
 		"entity_id": entity_id,
 		"enemy_id": enemy_id,
 		"victory": victory,
+		"escaped": escaped,
 		"player_hp": player_hp,
 		"run_xp": run_xp,
 		"loot_table_id": loot_table_id,

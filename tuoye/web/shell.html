@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101c">
+  <meta name="application-version" content="TUOYE_VERSION">
+  <title>驮夜行</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html,body,canvas,#load{width:100%;height:100%;margin:0;overflow:hidden;background:#060d18}
+    body{color:#f8ead2;font:16px/1.6 system-ui,"PingFang SC",sans-serif}
+    canvas{display:block;outline:none;touch-action:none}
+    #load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;
+      background:linear-gradient(#07101cac,#050915e8),url("night.webp") center/cover}
+    #load[hidden]{display:none}
+    main{width:min(73vw,510px)}
+    img{width:min(98%,55vh);display:block;margin:auto}
+    progress{appearance:none;width:75%;height:4px;border:0;background:#6e5743;border-radius:9px}
+    progress::-webkit-progress-bar{background:#655143}
+    progress::-webkit-progress-value{background:#ffcf83}
+    progress::-moz-progress-bar{background:#ffcf83}
+    small{display:block;font-size:.88em;color:#aab9cb}
+    button{font:inherit;background:#f9cf89;color:#091220;border:0;padding:.6em 2em;cursor:pointer}
+    #saveWarning{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#101c29;
+      border:1px solid #cf8860;color:#ffe4b9;padding:8px 15px;pointer-events:none}
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="驮夜行动作卡牌游戏">请使用支持 WebGL 2 的浏览器。</canvas>
+  <div hidden id="saveWarning" role="alert">浏览器无法保存进度，请保持本页打开。</div>
+  <div id="load" role="status">
+    <main>
+      <img src="title.webp" alt="驮夜行">
+      <progress id="progress" max="100"></progress>
+      <p id="message">加载中</p>
+      <small>vTUOYE_VERSION</small>
+      <button hidden id="retry">重新加载</button>
+    </main>
+  </div>
+  <script src="$GODOT_URL"></script>
+  <script>
+    // 只在启动时为引擎和游戏包重组分片。进度按实际接收的压缩字节统计。
+    const pieces = {} /* TUOYE_PARTS */
+    const nativeFetch = window.fetch
+    const packedSize = Object.values(pieces).reduce((sum, file) => sum + file.size, 0)
+    const received = new Map()
+    const downloads = new Map()
+    const progress = document.querySelector("#progress")
+    function showProgress(current, total) {
+      if (!total) return
+      const value = Math.floor(current * 100 / total)
+      if (value <= progress.value || !document.querySelector("#retry").hidden) return
+      progress.value = value
+      document.querySelector("#message").textContent = value < 100 ? "加载中 " + value + "%" : "启动中"
+    }
+    async function downloadPart(name) {
+      const response = await nativeFetch.call(window, name)
+      if (!response.ok) throw new Error("未能读取游戏资源 " + name)
+      let loaded = 0
+      const stream = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          loaded += chunk.byteLength
+          received.set(name, loaded)
+          showProgress([...received.values()].reduce((sum, n) => sum + n, 0), packedSize)
+          controller.enqueue(chunk)
+        }
+      }))
+      return new Response(stream).blob()
+    }
+    // 引擎按整包重试。复用已成功和仍在下载的分片，避免弱网重复下载。
+    function getPart(name) {
+      if (!downloads.has(name)) {
+        downloads.set(name, downloadPart(name).catch(error => {
+          downloads.delete(name)
+          throw error
+        }))
+      }
+      return downloads.get(name)
+    }
+    async function loadParts(file, init) {
+      if (!Object.hasOwn(pieces, file)) return nativeFetch.call(window, file, init)
+      const chunks = await Promise.all(pieces[file].parts.map(getPart))
+      const kind = file.endsWith(".wasm") ? "application/wasm" : "application/octet-stream"
+      const body = new Blob(chunks).stream().pipeThrough(new DecompressionStream("gzip"))
+      return new Response(body, {headers: {"Content-Type": kind}})
+    }
+    function warnSave() {
+      const warning = document.querySelector("#saveWarning")
+      warning.hidden = false
+      setTimeout(() => warning.hidden = true, 5000)
+    }
+    async function connectSave() {
+      if (!window.claude?.use) return
+      try {
+        const db = await window.claude.use("db")
+        const viewer = await window.claude.use("user")
+        if (!db || !viewer || !await viewer.isOwner()) return
+        const ref = db.doc("saves/main")
+        const snap = await ref.get()
+        const save = snap.data() || {}
+        let queue = Promise.resolve()
+        window.tuoyeProgress = {
+          current: save.current || "", previous: save.previous || "",
+          write(current, fromBackup = false) {
+            if (current === this.current) return true
+            const previous = fromBackup ? this.previous : this.current
+            this.previous = previous
+            this.current = current
+            queue = queue.then(() => ref.set({current, previous})).catch(() => {
+              if (this.current === current) this.current = previous
+              warnSave()
+            })
+            return true
+          }
+        }
+      } catch {
+        window.tuoyeProgress = {current: "", previous: "", write: () => false}
+        warnSave()
+      }
+    }
+    const begin = async () => {
+      const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED})
+      if (missing.length) throw new Error("浏览器缺少 " + missing.join("、") + "。请开启硬件加速或使用桌面版。")
+      const canvas = document.querySelector("canvas")
+      canvas.addEventListener("contextmenu", e => e.preventDefault())
+      await connectSave()
+      const config = $GODOT_CONFIG
+      if (window.tuoyeProgress) config.persistentPaths = []
+      config.focusCanvas = window.self === window.top
+      if (!config.focusCanvas) {
+        canvas.addEventListener("pointerdown", () => canvas.focus())
+        if (window.claude?.use) {
+          // 预览宿主右下角有悬浮工具。优先用画面自带的黑边，避免挡住闪避代价。
+          const fitPreview = () => {
+            const bottom = (innerHeight + Math.min(innerHeight, innerWidth * 9 / 16)) / 2
+            const scale = Math.min(1, Math.max(0.85, (innerHeight - 60) / bottom))
+            canvas.style.transformOrigin = "top center"
+            canvas.style.transform = "scale(" + scale + ")"
+          }
+          fitPreview()
+          window.addEventListener("resize", fitPreview)
+        }
+      }
+      const engine = new Engine(config)
+      const useParts = packedSize && window.DecompressionStream && window.TransformStream
+      if (useParts) window.fetch = loadParts
+      else if (packedSize && window.claude?.use) {
+        throw new Error("浏览器无法解压游戏，请使用新版浏览器或桌面版。")
+      }
+      await engine.startGame({
+        canvas, onProgress(current, total) {
+          if (!useParts) showProgress(current, total)
+        }
+      }).finally(() => {
+        window.fetch = nativeFetch
+        downloads.clear()
+      })
+      document.querySelector("#load").hidden = true
+    }
+    begin().catch(err => {
+      console.error(err)
+      document.querySelector("#message").textContent = err.message || "游戏资源加载失败，请刷新后重试。"
+      document.querySelector("#retry").hidden = false
+      document.querySelector("#retry").onclick = () => window.location.reload()
+    })
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@ class_name ExtractionRunState
 extends RefCounted
 ## 模因远征一局纯数据根状态。任何场景表现都必须从此状态重建。
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const RUN_SEED_MODULUS := 2147483647
 const DEFAULT_MAX_HP := 72
 const DEFAULT_ACTION_POINTS := 18
@@ -16,6 +16,9 @@ const TutorialSystemScript := preload("res://src/logic/extraction/tutorial_syste
 const BehaviorLogScript := preload("res://src/logic/extraction/behavior_log.gd")
 
 var schema_version: int = SCHEMA_VERSION
+var gameplay_version: int = 1
+var dungeon: Dictionary = {}
+var journey: Dictionary = {"deep_entered": false, "reward_count": 0, "tutorial_battle_done": false, "deployments": []}
 var run_id: String = ""
 var seed: int = 1
 var difficulty: int = 0
@@ -78,12 +81,14 @@ static func create(
 		"utility_items": [],
 		"battle_potion_ids": [],
 		"pending_loot": [],
+		"battle_checkpoint": {},
 		"local_gold": 0,
 		"cargo_capacity": DEFAULT_CARGO_SLOTS,
 		"cargo_items": [],
 		"next_cargo_serial": 1,
 		"shop_inventories": {},
 		"pending_node_reward": {},
+		"pending_reward_choices": {},
 		"equipped_run_gear": {},
 		"active_pet_id": "",
 		"pet_cooldown_until_tick": 0,
@@ -100,6 +105,7 @@ static func create(
 		"completed_tick": -1,
 		"decision_count": 0,
 		"history": [],
+		"emergency_sacrifice": {},
 	}
 	state.contract = {
 		"id": _sanitize_id(contract_id, 64),
@@ -123,7 +129,7 @@ static func from_dict(value: Variant) -> Variant:
 	if value is not Dictionary:
 		return null
 	var source: Dictionary = value
-	if int(source.get("schema_version", 0)) != SCHEMA_VERSION:
+	if int(source.get("schema_version", 0)) not in [1, SCHEMA_VERSION]:
 		return null
 	var contract_source: Dictionary = source.get("contract", {}) if source.get("contract", {}) is Dictionary else {}
 	var state: Variant = create(
@@ -133,11 +139,25 @@ static func from_dict(value: Variant) -> Variant:
 		str(contract_source.get("id", "")),
 		str(source.get("run_id", ""))
 	)
+	state.gameplay_version = clampi(int(source.get("gameplay_version", 1)), 1, 2)
+	var raw_dungeon = source.get("dungeon", {})
+	if raw_dungeon is not Dictionary:
+		return null
+	state.dungeon = raw_dungeon.duplicate(true)
+	var raw_journey: Dictionary = source.get("journey", {}) if source.get("journey", {}) is Dictionary else {}
+	state.journey = {"deep_entered": bool(raw_journey.get("deep_entered", false)), "reward_count": clampi(int(raw_journey.get("reward_count", 0)), 0, 999), "tutorial_battle_done": bool(raw_journey.get("tutorial_battle_done", false)), "deployments": _sanitize_id_array(raw_journey.get("deployments", []))}
 	state.world_tick = clampi(int(source.get("world_tick", 0)), 0, 1000000)
 	state.board = BoardStateScript.from_dict(source.get("board", {}))
 	state.player = _sanitize_player(source.get("player", {}))
 	state.hunt = _sanitize_hunt(source.get("hunt", {}))
 	state.inventory = _sanitize_inventory(source.get("inventory", {}))
+	if state.gameplay_version == 2:
+		var saved_deck = source.get("inventory", {}).get("deck", [])
+		state.inventory["deck"] = []
+		if saved_deck is Array:
+			for id in saved_deck.slice(0, 200):
+				var normalized := _sanitize_id(id, 96)
+				if not normalized.is_empty(): state.inventory.deck.append(normalized)
 	state.extraction = _sanitize_extraction(source.get("extraction", {}))
 	state.contract = _sanitize_contract(source.get("contract", {}))
 	state.encounter = _sanitize_encounter(source.get("encounter", {}))
@@ -152,6 +172,9 @@ static func from_dict(value: Variant) -> Variant:
 func to_dict() -> Dictionary:
 	return {
 		"schema_version": schema_version,
+		"gameplay_version": gameplay_version,
+		"dungeon": dungeon.duplicate(true),
+		"journey": journey.duplicate(true),
 		"run_id": run_id,
 		"seed": seed,
 		"difficulty": difficulty,
@@ -175,6 +198,7 @@ func to_dict() -> Dictionary:
 func validate() -> bool:
 	return (
 		schema_version == SCHEMA_VERSION
+		and (dungeon.is_empty() or load("res://src/logic/extraction/sky_city.gd").validate(self))
 		and seed > 0
 		and difficulty >= 0
 		and difficulty <= 2
@@ -252,6 +276,7 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 	var cargo_capacity := clampi(int(source.get("cargo_capacity", DEFAULT_CARGO_SLOTS)), 1, 12)
 	var shops = source.get("shop_inventories", {})
 	var pending_node_reward = source.get("pending_node_reward", {})
+	var pending_reward_choices = source.get("pending_reward_choices", {})
 	return {
 		"deck": _sanitize_id_array(source.get("deck", [])),
 		"upgraded_indices": _sanitize_int_array(source.get("upgraded_indices", []), 0, 999),
@@ -260,6 +285,7 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 		"utility_items": _sanitize_id_array(source.get("utility_items", [])),
 		"battle_potion_ids": _sanitize_id_array(source.get("battle_potion_ids", [])).slice(0, 3),
 		"pending_loot": _sanitize_dict_array(source.get("pending_loot", [])),
+		"battle_checkpoint": source.get("battle_checkpoint", {}).duplicate(true) if source.get("battle_checkpoint", {}) is Dictionary else {},
 		"local_gold": clampi(int(source.get("local_gold", 0)), 0, 9999999),
 		"cargo_capacity": cargo_capacity,
 		"cargo_items": CargoSystemScript.sanitize_items(source.get("cargo_items", []), cargo_capacity),
@@ -268,6 +294,11 @@ static func _sanitize_inventory(value: Variant) -> Dictionary:
 		"pending_node_reward": (
 			(pending_node_reward as Dictionary).duplicate(true)
 			if pending_node_reward is Dictionary
+			else {}
+		),
+		"pending_reward_choices": (
+			(pending_reward_choices as Dictionary).duplicate(true)
+			if pending_reward_choices is Dictionary
 			else {}
 		),
 		"equipped_run_gear": SupportSystemScript.sanitize_run_gear(equipped),
@@ -304,6 +335,9 @@ static func _sanitize_extraction(value: Variant) -> Dictionary:
 		"completed_tick": clampi(int(source.get("completed_tick", -1)), -1, 1000000),
 		"decision_count": clampi(int(source.get("decision_count", 0)), 0, 9999),
 		"history": _sanitize_dict_array(source.get("history", [])),
+		"emergency_sacrifice": CargoSystemScript.normalize_reward(
+			source.get("emergency_sacrifice", {})
+		),
 	}
 
 

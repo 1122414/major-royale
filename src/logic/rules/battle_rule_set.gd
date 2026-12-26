@@ -10,6 +10,10 @@ func uses_defense_window() -> bool:
 	return true
 
 
+func modify_unanswered_attack_multiplier(_battle, multiplier: float) -> float:
+	return multiplier
+
+
 func get_starting_energy_bonus(_battle) -> int:
 	return 0
 
@@ -39,6 +43,14 @@ func process_card_effect(_battle, _card: Resource, _effect: Resource, _caster, _
 
 
 func use_active_skill(_battle) -> String:
+	return ""
+
+
+func can_use_active_skill(_battle) -> bool:
+	return true
+
+
+func get_active_skill_unavailable_reason(_battle) -> String:
 	return ""
 
 
@@ -88,3 +100,31 @@ func on_player_damaged(_battle) -> void:
 
 func get_resource_snapshot(_battle) -> Dictionary:
 	return {}
+
+
+func card_problem(_battle, _card: Resource) -> String:
+	return ""
+
+func card_detail(_battle, _card: Resource) -> String:
+	return ""
+
+func uses_character_stats() -> bool:
+	return true
+
+func preview_effects(_battle, card: Resource) -> Array:
+	return card.effects
+
+func enemy_intent(_battle) -> Dictionary:
+	return {}
+
+func execute_enemy_action(_battle) -> bool:
+	return false
+
+func on_attack_damage(_battle, _amount: int) -> void:
+	pass
+
+func after_battle_initialized(_battle) -> void:
+	pass
+
+func save_checkpoint(_battle) -> void:
+	pass

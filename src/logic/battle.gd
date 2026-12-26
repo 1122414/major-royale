@@ -88,6 +88,7 @@ var enemy_resource: Resource
 
 var energy: int = BASE_ENERGY
 var max_energy: int = BASE_ENERGY
+var enemy_escaped: bool = false
 var turn_count: int = 1
 var state: BattleState = BattleState.PLAYER_TURN
 
@@ -145,6 +146,7 @@ func _init(p_player: Character, p_enemy_resource: Resource) -> void:
 		state = BattleState.PLAYER_LOST
 		return
 	_start_player_turn()
+	_world_rules.after_battle_initialized(self)
 	# 表达≥7：开局揭示意图
 	if GameState.get_effective_stat("表达") >= 7:
 		reveal_intent()
@@ -187,6 +189,7 @@ func play_card(card_index: int) -> bool:
 
 	_check_end_conditions()
 	_update_boss_phase()
+	_world_rules.save_checkpoint(self)
 	return true
 
 
@@ -195,7 +198,7 @@ func can_play_card(card_index: int) -> bool:
 		return false
 	if card_index < 0 or card_index >= player.hand.size():
 		return false
-	return get_card_cost(card_index) <= energy
+	return get_card_cost(card_index) <= energy and _world_rules.card_problem(self, player.hand[card_index]).is_empty()
 
 
 func get_card_cost(card_index: int) -> int:
@@ -205,8 +208,130 @@ func get_card_cost(card_index: int) -> int:
 	return maxi(0, _world_rules.get_card_cost(self, card, card.cost))
 
 
+func get_card_immediate_preview(card_index: int) -> Dictionary:
+	if card_index < 0 or card_index >= player.hand.size():
+		return {}
+	var card: Resource = player.hand[card_index]
+	var cost := get_card_cost(card_index)
+	var preview := {
+		"card_name": str(card.name),
+		"rule_detail": _world_rules.card_detail(self, card),
+		"reason": _world_rules.card_problem(self, card),
+		"can_play": can_play_card(card_index),
+		"cost": cost,
+		"energy_before": energy,
+		"energy_after": energy - cost,
+		"enemy_hp_before": enemy.hp,
+		"enemy_hp_after": enemy.hp,
+		"enemy_shield_before": enemy.shield,
+		"enemy_shield_after": enemy.shield,
+		"player_hp_before": player.hp,
+		"player_hp_after": player.hp,
+		"player_shield_before": player.shield,
+		"player_shield_after": player.shield,
+		"player_statuses_after": player.statuses.duplicate(),
+		"enemy_statuses_after": enemy.statuses.duplicate(),
+		"draw_count": 0,
+		"has_unlisted_effects": false,
+	}
+	for effect in _world_rules.preview_effects(self, card):
+		if not _world_rules.uses_character_stats() and (int(preview.enemy_hp_after)<=0 or int(preview.player_hp_after)<=0): break
+		var effect_type := str(effect.type)
+		match effect_type:
+			"damage":
+				_preview_card_damage(card, effect, preview)
+			"shield":
+				_preview_card_shield(effect, preview)
+			"heal":
+				_preview_card_heal(effect, preview)
+			"draw":
+				preview.draw_count = int(preview.draw_count) + maxi(0, int(effect.value))
+			"buff", "debuff", "status":
+				var status_key := "player_statuses_after" if str(effect.target)=="self" or (str(effect.type)=="buff" and str(effect.target).is_empty()) else "enemy_statuses_after"
+				var statuses: Dictionary = preview[status_key]
+				statuses[str(effect.status_id)] = int(statuses.get(str(effect.status_id),0)) + int(effect.status_stacks)
+				preview.has_unlisted_effects = true
+			"energy":
+				preview.energy_after = int(preview.energy_after) + int(effect.value)
+			_:
+				preview.has_unlisted_effects = true
+	return preview
+
+
+func _preview_card_damage(card: Resource, effect: Resource, preview: Dictionary) -> void:
+	var targets_player := str(effect.target) == "self"
+	var target: Character = player if targets_player else enemy
+	var amount := int(effect.value)
+	if str(effect.params.get("preview_card_type",card.type)) == "attack":
+		amount += int(preview.player_statuses_after.get("adrenaline",0))
+	if _world_rules.uses_character_stats():
+		amount += int(GameState.get_effective_stat("学识") / 3)
+	if not targets_player:
+		var enemy_id := str(GameState.player_stats.get("current_enemy_id", ""))
+		var configured_enemy = Config.enemies.get(enemy_id)
+		if configured_enemy is EnemyResource and (configured_enemy as EnemyResource).spirit_weak:
+			amount = int(round(float(amount) * 1.3))
+	amount = maxi(0, modify_card_damage(card, player, target, amount))
+	if int(preview["player_statuses_after" if targets_player else "enemy_statuses_after"].get("vulnerable",0))>0:
+		amount = int(amount * 1.5)
+	if targets_player:
+		var shield_loss := mini(int(preview.player_shield_after), amount)
+		preview.player_shield_after = int(preview.player_shield_after) - shield_loss
+		preview.player_hp_after = maxi(0, int(preview.player_hp_after) - (amount - shield_loss))
+		return
+	var shield_loss := mini(int(preview.enemy_shield_after), amount)
+	preview.enemy_shield_after = int(preview.enemy_shield_after) - shield_loss
+	preview.enemy_hp_after = maxi(0, int(preview.enemy_hp_after) - (amount - shield_loss))
+
+
+func _preview_card_shield(effect: Resource, preview: Dictionary) -> void:
+	if str(effect.target) not in ["", "self"]:
+		preview.has_unlisted_effects = true
+		return
+	var amount := maxi(0, modify_shield_amount(player, player, int(effect.value)))
+	preview.player_shield_after = int(preview.player_shield_after) + amount
+
+
+func _preview_card_heal(effect: Resource, preview: Dictionary) -> void:
+	if str(effect.target) not in ["", "self"]:
+		preview.has_unlisted_effects = true
+		return
+	var amount := maxi(0, modify_heal_amount(player, player, int(effect.value)))
+	preview.player_hp_after = mini(player.max_hp, int(preview.player_hp_after) + amount)
+
+
+func can_use_active_skill() -> bool:
+	return (
+		state == BattleState.PLAYER_TURN
+		and not _skill_used_this_battle
+		and not _defense_window_open
+		and not has_world_choice_pending()
+		and (_world_rules == null or _world_rules.can_use_active_skill(self))
+	)
+
+
+func get_active_skill_unavailable_reason() -> String:
+	if _skill_used_this_battle:
+		return "本场战斗已经使用"
+	if state != BattleState.PLAYER_TURN:
+		return "仅可在你的回合使用"
+	if _defense_window_open:
+		return "先完成当前应对"
+	if has_world_choice_pending():
+		return "先完成当前选择"
+	return (
+		str(_world_rules.get_active_skill_unavailable_reason(self))
+		if _world_rules != null
+		else "主动技能不可用"
+	)
+
+
+func is_active_skill_used() -> bool:
+	return _skill_used_this_battle
+
+
 func use_active_skill() -> bool:
-	if state != BattleState.PLAYER_TURN or _skill_used_this_battle or _defense_window_open or has_world_choice_pending():
+	if not can_use_active_skill():
 		return false
 
 	var skill_name: String = str(_world_rules.use_active_skill(self))
@@ -242,6 +367,7 @@ func use_potion(slot_index: int) -> bool:
 	hand_updated.emit()
 	character_resource_updated.emit()
 	_check_end_conditions()
+	_world_rules.save_checkpoint(self)
 	return true
 
 
@@ -373,6 +499,11 @@ func _execute_enemy_turn() -> void:
 		_end_enemy_turn()
 		return
 
+	if _world_rules.execute_enemy_action(self):
+		_check_end_conditions()
+		if state == BattleState.ENEMY_TURN: _end_enemy_turn()
+		return
+
 	# 执行意图
 	var action := _enemy_intent
 	match action.get("id", ""):
@@ -468,6 +599,18 @@ func _enemy_control_connects() -> bool:
 
 
 func _apply_damage_to_player(damage: int) -> void:
+	damage = _calculate_incoming_damage(damage)
+	player.take_damage(damage)
+	_world_rules.on_player_damaged(self)
+
+	# 敌人反击
+	if player.has_status("counter"):
+		GameState.run_damage_dealt += enemy.take_damage(player.get_status_stacks("counter") * 3)
+		player.remove_status("counter")
+
+
+func _calculate_incoming_damage(base_damage: int) -> int:
+	var damage := base_damage
 	damage += _elite_damage_bonus + _difficulty_damage_bonus
 	# 敌人压力会削弱其所有直接伤害，每层 10%，最多 50%。
 	var enemy_pressure := enemy.get_status_stacks("pressure")
@@ -478,7 +621,7 @@ func _apply_damage_to_player(damage: int) -> void:
 	if player_pressure > 0:
 		damage = int(round(float(damage) * (1.0 + minf(0.5, float(player_pressure) * 0.1))))
 	if _is_unanswered_attack() and _defense_outcome == "miss":
-		damage = int(round(float(damage) * UNANSWERED_ATTACK_MULTIPLIER))
+		damage = int(round(float(damage) * get_unanswered_attack_multiplier()))
 
 	# 压力圈：每点进度 +5% 敌伤，上限 +40%（Boss 不受此加成）
 	var enemy_id := str(GameState.player_stats.get("current_enemy_id", ""))
@@ -489,13 +632,7 @@ func _apply_damage_to_player(damage: int) -> void:
 		damage = int(round(float(damage) * mult))
 
 	damage = maxi(0, int(round(float(damage) * _incoming_damage_multiplier)))
-	player.take_damage(damage)
-	_world_rules.on_player_damaged(self)
-
-	# 敌人反击
-	if player.has_status("counter"):
-		GameState.run_damage_dealt += enemy.take_damage(player.get_status_stacks("counter") * 3)
-		player.remove_status("counter")
+	return damage
 
 
 func _end_enemy_turn() -> void:
@@ -538,7 +675,7 @@ func _start_player_turn() -> void:
 
 	# 创造：额外抽牌概率
 	var create_stat := GameState.get_effective_stat("创造")
-	if not has_draw_override and _rng.randf() < float(create_stat) * 0.03:
+	if not (GameState.current_world_id == "meme_extraction" and GameState.extraction_run_state != null and GameState.extraction_run_state.gameplay_version == 2) and not has_draw_override and _rng.randf() < float(create_stat) * 0.03:
 		draw_amount += 1
 
 	var hand_limit := _next_hand_limit
@@ -547,12 +684,17 @@ func _start_player_turn() -> void:
 	_world_rules.on_player_hand_drawn(self)
 	_decide_enemy_intent()
 	_update_boss_phase()
+	_world_rules.save_checkpoint(self)
 	turn_changed.emit(true)
 	energy_updated.emit()
 	hand_updated.emit()
 
 
 func _decide_enemy_intent() -> void:
+	var scripted: Dictionary = _world_rules.enemy_intent(self)
+	if not scripted.is_empty():
+		_enemy_intent = scripted
+		return
 	if enemy_resource.is_ai_native and Settings.ai_enabled:
 		# 使用本地兜底作为默认意图，并触发 AI 请求
 		_ai_request_serial += 1
@@ -701,12 +843,70 @@ func get_enemy_intent_text() -> String:
 	return _enemy_intent.get("description", "敌人正在准备行动...")
 
 
+func get_enemy_intent_preview() -> Dictionary:
+	var intent_id := get_enemy_intent_id()
+	var base_damage := _intent_base_damage(intent_id, _enemy_intent)
+	if base_damage <= 0:
+		return {
+			"intent_id": intent_id,
+			"is_attack": false,
+			"incoming_damage": 0,
+			"hp_loss": 0,
+			"shield_absorbed": 0,
+		}
+	if intent_id in ["attack", "heavy_attack"]:
+		if enemy.has_status("charged"):
+			base_damage *= 2
+		if enemy.has_status("举证失败"):
+			base_damage = maxi(1, base_damage / 2)
+	var incoming_damage := _calculate_incoming_damage(base_damage)
+	if player.has_status("vulnerable"):
+		incoming_damage = int(float(incoming_damage) * 1.5)
+	var shield_absorbed := mini(player.shield, incoming_damage)
+	var hp_loss := mini(player.hp, maxi(0, incoming_damage - shield_absorbed))
+	return {
+		"intent_id": intent_id,
+		"is_attack": true,
+		"base_damage": base_damage,
+		"incoming_damage": incoming_damage,
+		"shield_absorbed": shield_absorbed,
+		"hp_loss": hp_loss,
+		"unanswered_multiplier": (
+			get_unanswered_attack_multiplier()
+			if _is_unanswered_attack() and _defense_outcome == "miss"
+			else 1.0
+		),
+	}
+
+
+func _intent_base_damage(intent_id: String, action: Dictionary) -> int:
+	match intent_id:
+		"attack": return int(action.get("value", 5))
+		"heavy_attack": return int(action.get("value", 10))
+		"bleed_attack": return int(action.get("value", 4))
+		"ask_algorithm": return 5
+		"resume_challenge": return 4
+		"question_method": return 3
+		"desk_reject": return 12
+	return 0
+
+
 func get_enemy_intent_id() -> String:
 	return str(_enemy_intent.get("id", ""))
 
 
 func get_intent_response_type() -> String:
 	return str(INTENT_RESPONSE_TYPES.get(get_enemy_intent_id(), ""))
+
+
+func get_unanswered_attack_multiplier() -> float:
+	return maxf(
+		1.0,
+		float(_world_rules.modify_unanswered_attack_multiplier(
+			self,
+			UNANSWERED_ATTACK_MULTIPLIER
+		))
+	)
 
 
 func is_intent_response_met() -> bool:
@@ -725,15 +925,21 @@ func is_card_recommended(card: Resource) -> bool:
 func get_turn_guide() -> String:
 	var response_type := get_intent_response_type()
 	if response_type.is_empty():
-		return "本回合：优先打出红色攻击牌，尽快结束战斗。"
+		return "本回合：优先打出带★标记的攻击牌，尽快结束战斗。"
 	var type_name: String = str({"attack": "攻击", "defense": "防御", "control": "控制"}.get(response_type, response_type))
 	if is_intent_response_met():
 		return "本回合应对已完成：可以按你的构筑继续出牌。"
 	if response_type == "defense":
-		return "敌方即将造成伤害：优先打出【%s】牌，否则本次伤害 ×5。" % type_name
+		var unanswered_multiplier := get_unanswered_attack_multiplier()
+		if unanswered_multiplier > 1.0:
+			return "敌方即将造成伤害：优先打出带★标记的【%s】牌，否则本次伤害 ×%s。" % [
+				type_name,
+				str(unanswered_multiplier).trim_suffix(".0"),
+			]
+		return "敌方即将造成伤害：查看结束回合的预计损失；打出带★标记的【%s】牌可获得护盾。" % type_name
 	if response_type == "control":
-		return "敌方正在施压或蓄力：优先打出【%s】牌，可削弱这次意图。" % type_name
-	return "敌方准备回复或设防：优先打出【%s】牌，可削弱这次意图。" % type_name
+		return "敌方正在施压或蓄力：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name
+	return "敌方准备回复或设防：优先打出带★标记的【%s】牌，可削弱这次意图。" % type_name
 
 
 func _is_card_intent_response(card: Resource) -> bool:
@@ -808,7 +1014,9 @@ func roll_int(minimum: int, maximum: int) -> int:
 func deal_direct_damage_to_enemy(amount: int) -> int:
 	if enemy == null or amount <= 0:
 		return 0
+	var before := enemy.hp + enemy.shield
 	var actual_damage := enemy.take_damage(amount)
+	_world_rules.on_attack_damage(self, before - enemy.hp - enemy.shield)
 	GameState.run_damage_dealt += actual_damage
 	return actual_damage
 
@@ -906,6 +1114,9 @@ func _get_current_world_rule_set_id() -> String:
 func _select_and_apply_elite_affix() -> void:
 	if str(enemy_resource.enemy_type) != "elite":
 		return
+	# 校园精英词缀属于旧世界规则，不能泄漏进模因远征的独立战斗规则集。
+	if get_rule_set_id() == "meme_extraction":
+		return
 	var affix_ids: Array = ELITE_AFFIXES.keys()
 	affix_ids.sort()
 	var affix_rng := GameState.make_run_rng("elite_affix:%s:%s" % [enemy.id, GameState.player_major_id], GameState.run_battles_won)
@@ -950,3 +1161,10 @@ func _notify_battle_finished(victory: bool) -> void:
 func get_reward_card_ids() -> Array[String]:
 	var candidates := ["strike", "defend", "draw_card"]
 	return candidates
+
+func finish_enemy_escape() -> void:
+	if state != BattleState.ENEMY_TURN: return
+	enemy_escaped = true
+	state = BattleState.PLAYER_WON
+	_notify_battle_finished(false)
+	battle_ended.emit(false)

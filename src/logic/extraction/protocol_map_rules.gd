@@ -5,14 +5,14 @@ extends RefCounted
 const SupportSystemScript := preload("res://src/logic/extraction/support_system.gd")
 
 const PROTOCOL_NAMES := {
-	"pity": "垫池",
-	"record": "录制",
-	"trending": "嗯呢",
+	"pity": "概率校准",
+	"record": "脚本复演",
+	"trending": "话题热榜",
 }
 
 
 static func get_protocol_name(protocol_id: String) -> String:
-	return str(PROTOCOL_NAMES.get(protocol_id, "垫池"))
+	return str(PROTOCOL_NAMES.get(protocol_id, "概率校准"))
 
 
 static func get_combo_window(state: Variant) -> int:

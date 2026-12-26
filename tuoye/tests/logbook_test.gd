@@ -1,0 +1,112 @@
+extends "res://tests/interface_test.gd"
+## 通过真实点击核对开局、旧局继续及战绩详情。多页数据只写在隔离内存。
+const Record := preload("res://core/record.gd")
+
+
+func _run() -> void:
+	g = Scene.instantiate()
+	g.isolated = true
+	root.add_child(g)
+	current_scene = g
+	g.set_physics_process(false)
+	await frames(4)
+	await press("history")
+	await snap("history_empty")
+	check(not g.overlay.areas.has("record/0"),"空历史不造数据")
+	await press("back")
+	await press("ascent")
+	await snap("ascent0")
+	for i in range(10,-1,-1):
+		await press("level/"+str(i))
+		check(g.selected_level==i and g.profile.data.level==0,"点击进阶只预览")
+	await press("level/10")
+	await snap("ascent10")
+	await press("apply_level")
+	await snap("title10")
+	await press("new")
+	check(g.run.s.level==10 and g.run.s.gold==26,"按选定进阶开局")
+	await press("ascent")
+	check(not g.overlay.areas.has("level/1") and not g.overlay.areas.has("apply_level"),"途中只读")
+	await snap("ascent_locked")
+	await press("back")
+	await press("travel")
+	await frames(4)
+	check(g.run.fight.s.hand.size()==4,"浓雾起手")
+	await press("card/0")
+	await press("pause")
+	var frozen: float = g.run.s.time
+	await frames(6)
+	check(g.run.s.time==frozen,"设置与教学暂停计时")
+	await press("home")
+	await snap("title_saved")
+	await press("history")
+	await snap("history_active")
+	await press("record/0")
+	check(g.viewed.played==1 and g.viewed.result=="active" and g.viewed.deck.size()==10,"途中出牌数")
+	await snap("report_active")
+	await press("memory")
+	await snap("memory")
+	await press("back")
+	await press("back")
+	await press("back")
+	await press("ascent")
+	await press("level/3")
+	await press("apply_level")
+	await press("resume")
+	check(g.run.s.level==10 and g.run.fight.s.hand.size()==4,"继续旧局不跟随新选的进阶")
+	await press("pause")
+	await press("home")
+	await press("new")
+	await press("back")
+	check(g.profile.history.is_empty(),"取消覆盖不会放弃")
+	await press("new")
+	await press("yes")
+	check(g.profile.history.size()==1 and g.profile.history[0].result=="retired" and g.run.s.level==3,"确认替换只放弃原局")
+	await press("travel")
+	await frames(4)
+	g.run.fight.s.hp = 1
+	g.run.fight._execute(g.run.fight.s.foes[1])
+	g.finish_fight()
+	await frames()
+	check(g.run.s.phase=="lost" and g.profile.history.size()==2,"战败自动归档")
+	await press("recap")
+	check(g.viewed.result=="lost" and g.viewed.cause.contains("横扫"),"结算看战败原因")
+	await snap("report_loss")
+	await press("back")
+	await press("again")
+	check(g.run.s.level==3 and g.profile.history.size()==2,"同种重试沿用难度")
+	await press("pause")
+	await press("home")
+	for i in 8:
+		var item: Dictionary = g.profile.history[1].duplicate(true)
+		item.kills = 8+i
+		item.seconds = 1037+i*111
+		item.hero = ["duo","fei","qing"][i%3]
+		item.result = ["lost","clear","retired"][i%3]
+		item.level = i+2
+		item.hp = 0 if item.result=="lost" else 63
+		item.played = 54+i*40
+		item.seed = 56212+i
+		item.deck.append_array(["guard+","read","sew+","needle+","cut","tangle","speed+"])
+		item.relics = ["thorn","jade","trap"]
+		item.legs = [{"world":1,"size":16,"places":["落枫关","阿玖市集","铁匠铺"]},{"world":2,"size":16,"places":["烽火台","地心熔炉","不落王座"]},{"world":5,"size":16,"places":["入梦渡","悬空铁锚","织梦天台"]}]
+		Record.append(g.profile.history,g.profile.data.blocks,item)
+	await press("history")
+	await snap("history_full")
+	await press("next")
+	check(g.overlay.book_page==1,"列表下一页")
+	await press("record/6")
+	await press("memory")
+	await press("next")
+	await snap("memory_last")
+	await press("back")
+	await press("back")
+	check(g.overlay.book_page==1 and g.overlay.areas.has("record/6"),"退出战绩牌组保留列表页")
+	await press("prev")
+	await press("record/1")
+	await snap("report_full")
+	await press("back")
+	await press("back")
+	check(g.profile.data.run.level==3 and g.run.s.phase=="map","查看战绩不改变本局")
+	print("LOGBOOK checks=%d failures=%d viewport=%s" % [checks,failures,root.get_visible_rect().size])
+	g.shutdown(int(failures>0))

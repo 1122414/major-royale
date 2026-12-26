@@ -12,6 +12,8 @@ func _init(battle: Battle) -> void:
 
 func process_card(card: Resource, caster: Character, target: Character) -> void:
 	for effect in card.effects:
+		var battle := _get_battle()
+		if battle != null and not battle._world_rules.uses_character_stats() and (not caster.is_alive() or not target.is_alive()): break
 		_process_effect(effect, caster, target, card)
 
 
@@ -33,7 +35,7 @@ func _process_effect(effect: Resource, caster: Character, target: Character, car
 			var damage := value
 			if card_type == "attack" and caster.has_status("adrenaline"):
 				damage += caster.get_status_stacks("adrenaline")
-			if caster.is_player:
+			if caster.is_player and (world_battle == null or world_battle._world_rules.uses_character_stats()):
 				damage += int(GameState.get_effective_stat("学识") / 3)
 			if actual_target != null and not actual_target.is_player:
 				var eid := str(GameState.player_stats.get("current_enemy_id", ""))
@@ -41,7 +43,10 @@ func _process_effect(effect: Resource, caster: Character, target: Character, car
 				if er is EnemyResource and (er as EnemyResource).spirit_weak:
 					damage = int(round(float(damage) * 1.3))
 			damage = _modify_card_damage(card, caster, actual_target, damage)
+			var before := actual_target.hp + actual_target.shield
 			var actual_damage := actual_target.take_damage(damage)
+			if world_battle != null and caster.is_player and actual_target == world_battle.enemy:
+				world_battle._world_rules.on_attack_damage(world_battle, before - actual_target.hp - actual_target.shield)
 			if caster.is_player:
 				GameState.run_damage_dealt += actual_damage
 		"shield":

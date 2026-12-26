@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://src/ui/screens/settings.gd" id="1_settings"]
 [ext_resource type="Theme" path="res://src/ui/theme.tres" id="2_theme"]
-[ext_resource type="Script" path="res://src/ui/pixel_background.gd" id="3_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/meme_extraction_archive_hall.png" id="3_archive"]
 
 [node name="SettingsScreen" type="Control"]
 layout_mode = 3
@@ -14,43 +14,63 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_settings")
 
-[node name="PixelBackground" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("3_bg")
+mouse_filter = 2
+modulate = Color(0.36, 0.46, 0.54, 1)
+texture = ExtResource("3_archive")
+expand_mode = 1
+stretch_mode = 6
+texture_filter = 1
 
-[node name="TitleLabel" type="Label" parent="."]
+[node name="Shade" type="ColorRect" parent="."]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -100.0
-offset_top = 40.0
-offset_right = 100.0
-offset_bottom = 90.0
-grow_horizontal = 2
-theme_override_font_sizes/font_size = 40
-text = "设置"
-horizontal_alignment = 1
-
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -250.0
-offset_top = -270.0
-offset_right = 250.0
-offset_bottom = 330.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 6
+mouse_filter = 2
+color = Color(0.003, 0.013, 0.023, 0.78)
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 290.0
+offset_top = 22.0
+offset_right = 990.0
+offset_bottom = 698.0
+theme_type_variation = &"PanelGold"
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 340.0
+offset_top = 42.0
+offset_right = 940.0
+offset_bottom = 78.0
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 27
+text = "⚙ 系统设置"
+horizontal_alignment = 1
+
+[node name="TitleRule" type="HSeparator" parent="."]
+layout_mode = 0
+offset_left = 340.0
+offset_top = 84.0
+offset_right = 940.0
+offset_bottom = 88.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 340.0
+offset_top = 100.0
+offset_right = 940.0
+offset_bottom = 680.0
+theme_override_constants/separation = 5
 
 [node name="AIEnabledCheck" type="CheckBox" parent="VBoxContainer"]
 layout_mode = 2
@@ -58,37 +78,59 @@ text = "启用在线 AI 增强（默认关闭，离线玩法完整）"
 
 [node name="AIServerLabel" type="Label" parent="VBoxContainer"]
 layout_mode = 2
-text = "AI 服务地址（仅在线增强使用）"
+theme_type_variation = &"MutedLabel"
+text = "AI 服务地址"
 
 [node name="AIServerEdit" type="LineEdit" parent="VBoxContainer"]
 layout_mode = 2
 text = "http://127.0.0.1:8000"
 
-[node name="MasterLabel" type="Label" parent="VBoxContainer"]
+[node name="OnlineRule" type="HSeparator" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="AudioTitle" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 17
+text = "声音与显示"
+
+[node name="AudioGrid" type="GridContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 2
+columns = 2
+
+[node name="MasterLabel" type="Label" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "主音量"
 
-[node name="MasterSlider" type="HSlider" parent="VBoxContainer"]
+[node name="MasterSlider" type="HSlider" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(488, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="SFXLabel" type="Label" parent="VBoxContainer"]
+[node name="SFXLabel" type="Label" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "音效音量"
 
-[node name="SFXSlider" type="HSlider" parent="VBoxContainer"]
+[node name="SFXSlider" type="HSlider" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(488, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.05
 value = 1.0
 
-[node name="MusicLabel" type="Label" parent="VBoxContainer"]
+[node name="MusicLabel" type="Label" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(96, 0)
 layout_mode = 2
 text = "音乐音量"
 
-[node name="MusicSlider" type="HSlider" parent="VBoxContainer"]
+[node name="MusicSlider" type="HSlider" parent="VBoxContainer/AudioGrid"]
+custom_minimum_size = Vector2(488, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.05
@@ -98,39 +140,52 @@ value = 1.0
 layout_mode = 2
 text = "全屏显示"
 
+[node name="AccessibilityRule" type="HSeparator" parent="VBoxContainer"]
+layout_mode = 2
+
 [node name="AccessibilityTitle" type="Label" parent="VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.427, 0.969, 1, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.26, 0.835, 0.875, 1)
+theme_override_font_sizes/font_size = 17
 text = "可访问性与手柄"
 
 [node name="ActionWindowLabel" type="Label" parent="VBoxContainer"]
 layout_mode = 2
-text = "答辩窗口反应时间"
+text = "战斗反应窗口"
 
 [node name="ActionWindowOption" type="OptionButton" parent="VBoxContainer"]
 layout_mode = 2
 
 [node name="ReducedMotionCheck" type="CheckBox" parent="VBoxContainer"]
 layout_mode = 2
-text = "减少动态效果（关闭待机晃动与冲刺）"
+text = "减少动态效果"
+tooltip_text = "关闭待机晃动、冲刺和部分高频反馈。"
 
 [node name="VibrationCheck" type="CheckBox" parent="VBoxContainer"]
 layout_mode = 2
 text = "启用手柄震动反馈"
 
-[node name="SaveButton" type="Button" parent="VBoxContainer"]
+[node name="Actions" type="HBoxContainer" parent="VBoxContainer"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 42)
-text = "保存设置"
+theme_override_constants/separation = 10
 
-[node name="BackButton" type="Button" parent="VBoxContainer"]
-layout_mode = 2
+[node name="BackButton" type="Button" parent="VBoxContainer/Actions"]
 custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
 text = "返回"
 
-[node name="MessageLabel" type="Label" parent="VBoxContainer"]
+[node name="SaveButton" type="Button" parent="VBoxContainer/Actions"]
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "保存设置"
+
+[node name="MessageLabel" type="Label" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.659, 0.22, 1)
+theme_override_font_sizes/font_size = 13
 text = ""
 horizontal_alignment = 1

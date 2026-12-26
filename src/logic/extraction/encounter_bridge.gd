@@ -52,7 +52,12 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 	var extraction_result: Dictionary = {}
 	var node_result: Dictionary = {}
 	var drop_result: Dictionary = {}
-	if result.victory:
+	if result.escaped and state.gameplay_version == 2:
+		_clear_occupied_cell(state.board, removed_entity)
+		_remove_entity(state.board.entities, result.entity_id)
+		if str(pending.contact_type) == "extraction_contest":
+			extraction_result = ExtractionSystemScript.resume_after_contest(state)
+	elif result.victory:
 		if not removed_entity.is_empty():
 			var raw_carried = removed_entity.get("carried_loot", {})
 			if raw_carried is Dictionary:
@@ -78,15 +83,29 @@ static func apply_battle_result(state: Variant, result: Variant) -> Dictionary:
 				"recovered_loot": recovered_loot,
 			})
 			state.inventory["pending_loot"] = pending_loot
-			drop_result = NodeEconomyScript.grant_enemy_drop(
+			drop_result = NodeEconomyScript.queue_reward_choices(
 				state,
 				result.result_id,
-				result.loot_table_id,
-				Config.items,
+				(
+					"boss"
+					if enemy != null and str(enemy.enemy_type) == "boss"
+					else (
+						"elite"
+						if enemy != null and str(enemy.enemy_type) == "elite"
+						else "battle"
+					)
+				),
+				Config.cards,
 				Config.equipment,
 				Config.pets,
-				Config.loot_tables
+				state.player.get("coord", [])
 			)
+		if state.gameplay_version == 2 and not recovered_loot.is_empty():
+			var cargo_result: Dictionary = load("res://src/logic/extraction/cargo_system.gd").add_reward(state, recovered_loot)
+			if not cargo_result.get("added", false):
+				state.inventory.pending_node_reward = {"coord":state.player.coord.duplicate(),"reward":recovered_loot}
+			if cargo_result.get("added",false) and str(recovered_loot.get("source", "")) == "key_loot":
+				load("res://src/logic/extraction/deployment_director.gd").schedule_v2(state, "key_loot")
 		var receipt_gold := SupportSystemScript.get_relic_effect(state, "kill_gold")
 		if receipt_gold > 0:
 			state.inventory["local_gold"] = int(state.inventory.get("local_gold", 0)) + receipt_gold

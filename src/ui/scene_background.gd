@@ -4,6 +4,7 @@ class_name SceneBackground
 
 @export var texture_path: String = "res://assets/sprites/bg/menu_campus.png"
 @export var dim: float = 0.35
+@export var use_linear_filter := false
 
 
 func _ready() -> void:
@@ -13,7 +14,11 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists(texture_path):
 		texture = load(texture_path)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = (
+		CanvasItem.TEXTURE_FILTER_LINEAR
+		if use_linear_filter
+		else CanvasItem.TEXTURE_FILTER_NEAREST
+	)
 	# dim overlay
 	var overlay := ColorRect.new()
 	overlay.color = Color(0, 0, 0, dim)

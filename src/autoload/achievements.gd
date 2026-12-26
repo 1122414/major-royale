@@ -1,5 +1,5 @@
 extends Node
-## 成就系统：分难度解锁，持久化到 user://achievements.cfg。
+## 成就系统：模因远征使用真实局外档案派生成就，旧版挑战记录继续兼容。
 
 signal achievement_unlocked(id: String)
 
@@ -22,6 +22,57 @@ const CATALOG := [
 	{"id": "sole_survivor", "name": "唯一上岸者", "desc": "通关终极答辩。", "difficulty": "legendary"},
 	{"id": "perfectionist", "name": "完美答辩", "desc": "通关时生命高于 80%。", "difficulty": "legendary"},
 	{"id": "all_majors", "name": "全专业通关", "desc": "用 5 个不同专业通关（累计）。", "difficulty": "legendary"},
+]
+
+const EXTRACTION_CATALOG := [
+	{
+		"id": "mx_first_extraction", "category": "expedition", "icon": "◇",
+		"name": "首次带出", "desc": "完成第一次成功撤离。", "metric": "successes", "target": 1,
+	},
+	{
+		"id": "mx_stable_operator", "category": "expedition", "icon": "↗",
+		"name": "稳定回收员", "desc": "累计成功带出 3 次。", "metric": "successes", "target": 3,
+	},
+	{
+		"id": "mx_field_veteran", "category": "expedition", "icon": "◎",
+		"name": "档案常客", "desc": "完成 10 次远征结算。", "metric": "attempts", "target": 10,
+	},
+	{
+		"id": "mx_fast_route", "category": "expedition", "icon": "⚡",
+		"name": "抢先离场", "desc": "通过快速撤离成功带出一次。", "metric": "fast_success", "target": 1,
+	},
+	{
+		"id": "mx_first_gear", "category": "archive", "icon": "▣",
+		"name": "实体入库", "desc": "仓库中拥有第一件远征装备。", "metric": "warehouse", "target": 1,
+	},
+	{
+		"id": "mx_first_blueprint", "category": "archive", "icon": "⌘",
+		"name": "蓝图回收", "desc": "解锁第一张装备蓝图。", "metric": "blueprints", "target": 1,
+	},
+	{
+		"id": "mx_sample_archive", "category": "archive", "icon": "◆",
+		"name": "模因归档", "desc": "档案中持有 5 份模因样本。", "metric": "samples", "target": 5,
+	},
+	{
+		"id": "mx_first_pet", "category": "archive", "icon": "◉",
+		"name": "元精同行", "desc": "成功带出并收录第一只元精。", "metric": "pets", "target": 1,
+	},
+	{
+		"id": "mx_account_level_3", "category": "mastery", "icon": "△",
+		"name": "三级权限", "desc": "回收账号达到 Lv.3。", "metric": "account_level", "target": 3,
+	},
+	{
+		"id": "mx_full_loadout", "category": "mastery", "icon": "▦",
+		"name": "三槽就绪", "desc": "同时装配战斗、防护、探索三个装备槽。", "metric": "equipped", "target": 3,
+	},
+	{
+		"id": "mx_insured", "category": "mastery", "icon": "⬡",
+		"name": "风险隔离", "desc": "为一件远征装备完成投保。", "metric": "insured", "target": 1,
+	},
+	{
+		"id": "mx_emergency_exit", "category": "mastery", "icon": "!",
+		"name": "应急抛载", "desc": "通过应急抛载撤离成功带出一次。", "metric": "emergency_success", "target": 1,
+	},
 ]
 
 var unlocked: Dictionary = {}  # id -> unix time
@@ -138,3 +189,98 @@ func get_by_difficulty(diff: String) -> Array:
 		if a.difficulty == diff:
 			out.append(a)
 	return out
+
+
+func get_extraction_by_category(category: String) -> Array:
+	var output := []
+	for achievement in EXTRACTION_CATALOG:
+		if str(achievement.get("category", "")) == category:
+			output.append(achievement)
+	return output
+
+
+func get_extraction_progress(achievement_id: String, profile: Dictionary) -> Dictionary:
+	for achievement in EXTRACTION_CATALOG:
+		if str(achievement.get("id", "")) != achievement_id:
+			continue
+		var target := maxi(1, int(achievement.get("target", 1)))
+		var raw_value := _extraction_metric_value(profile, str(achievement.get("metric", "")))
+		return {
+			"current": mini(raw_value, target),
+			"raw": raw_value,
+			"target": target,
+			"complete": raw_value >= target or is_unlocked(achievement_id),
+		}
+	return {"current": 0, "raw": 0, "target": 1, "complete": false}
+
+
+func sync_extraction_profile(profile: Dictionary) -> int:
+	var newly_unlocked := 0
+	for achievement in EXTRACTION_CATALOG:
+		var achievement_id := str(achievement.get("id", ""))
+		if achievement_id.is_empty() or is_unlocked(achievement_id):
+			continue
+		if bool(get_extraction_progress(achievement_id, profile).get("complete", false)):
+			unlock(achievement_id)
+			newly_unlocked += 1
+	return newly_unlocked
+
+
+func get_extraction_unlocked_count() -> int:
+	var count := 0
+	for achievement in EXTRACTION_CATALOG:
+		if is_unlocked(str(achievement.get("id", ""))):
+			count += 1
+	return count
+
+
+func _extraction_metric_value(profile: Dictionary, metric: String) -> int:
+	var settlements: Dictionary = profile.get("settlements", {})
+	match metric:
+		"successes":
+			return _count_successful_settlements(settlements)
+		"attempts":
+			return settlements.size()
+		"fast_success":
+			return _count_successful_method(settlements, "fast")
+		"emergency_success":
+			return _count_successful_method(settlements, "emergency")
+		"warehouse":
+			return (profile.get("warehouse", []) as Array).size()
+		"blueprints":
+			return (profile.get("blueprint_ids", []) as Array).size()
+		"samples":
+			return maxi(0, int(profile.get("meme_samples", 0)))
+		"pets":
+			return (profile.get("owned_pet_ids", []) as Array).size()
+		"account_level":
+			return maxi(1, int(profile.get("account_level", 1)))
+		"equipped":
+			return (profile.get("equipped_instance_ids", {}) as Dictionary).size()
+		"insured":
+			var count := 0
+			for raw_entry in profile.get("warehouse", []):
+				if raw_entry is Dictionary and bool(raw_entry.get("insured", false)):
+					count += 1
+			return count
+	return 0
+
+
+func _count_successful_settlements(settlements: Dictionary) -> int:
+	var count := 0
+	for raw_result in settlements.values():
+		if raw_result is Dictionary and bool(raw_result.get("success", false)):
+			count += 1
+	return count
+
+
+func _count_successful_method(settlements: Dictionary, method: String) -> int:
+	var count := 0
+	for raw_result in settlements.values():
+		if (
+			raw_result is Dictionary
+			and bool(raw_result.get("success", false))
+			and str(raw_result.get("method", "")) == method
+		):
+			count += 1
+	return count

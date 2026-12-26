@@ -22,6 +22,7 @@ static func resolve_world_tick(
 	var ordered: Array[Dictionary] = state.board.entities.duplicate()
 	ordered.sort_custom(_sort_entities)
 	for entity in ordered:
+		if state.gameplay_version == 2 and (entity.get("v2_fixed", false) or (entity.get("v2_deep", false) and not state.journey.deep_entered)): continue
 		if int(entity.get("last_acted_tick", -1)) == int(state.world_tick):
 			continue
 		if int(entity.get("next_action_tick", 0)) > int(state.world_tick):
@@ -110,6 +111,7 @@ static func _plan_destination(
 	movement_catalog: Dictionary
 ) -> Array:
 	var current: Array = entity.get("coord", [])
+	if state.gameplay_version == 2 and entity.get("v2_fixed", false): return current.duplicate()
 	if str(enemy.enemy_type) == "boss":
 		return current.duplicate()
 	var target := _select_target(state, entity)

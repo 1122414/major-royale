@@ -11,19 +11,50 @@ FULL_RUN_SCENE = ROOT / "tests" / "full_run_runner.tscn"
 PERFORMANCE_SCENE = ROOT / "tests" / "performance_runner.tscn"
 BALANCE_SCENE = ROOT / "tests" / "balance_runner.tscn"
 GRACEFUL_QUIT_SCENE = ROOT / "tests" / "graceful_quit_runner.tscn"
+FATAL_MARKERS = (
+    "SCRIPT ERROR:",
+    "Assertion failed:",
+    "Parse Error:",
+    "Compile Error:",
+)
+
+_imports_ready = False
+
+
+def _ensure_godot_imports() -> None:
+    """在首次运行场景前刷新导入缓存，兼容全新检出和新增图片。"""
+    global _imports_ready
+    if _imports_ready:
+        return
+
+    cmd = [
+        str(GODOT_PATH),
+        "--headless",
+        "--editor",
+        "--path",
+        str(ROOT),
+        "--quit",
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    combined_output = f"{result.stdout}\n{result.stderr}"
+    if result.returncode != 0 or any(marker in combined_output for marker in FATAL_MARKERS):
+        print(result.stdout)
+        print(result.stderr, file=sys.stderr)
+        raise AssertionError(f"Godot 资源导入失败，返回码: {result.returncode}")
+    _imports_ready = True
 
 
 def _run_godot_scene(scene: Path) -> subprocess.CompletedProcess[str]:
     if not GODOT_PATH.exists():
         raise FileNotFoundError(f"未找到 Godot 编辑器: {GODOT_PATH}")
 
+    _ensure_godot_imports()
     cmd = [str(GODOT_PATH), "--headless", "--path", str(ROOT), "--scene", str(scene)]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
 
     print(result.stdout)
     combined_output = f"{result.stdout}\n{result.stderr}"
-    fatal_markers = ("SCRIPT ERROR:", "Assertion failed:", "Parse Error:", "Compile Error:")
-    if result.returncode != 0 or any(marker in combined_output for marker in fatal_markers):
+    if result.returncode != 0 or any(marker in combined_output for marker in FATAL_MARKERS):
         print(result.stderr, file=sys.stderr)
         raise AssertionError(f"Godot 测试失败或日志含断言/编译错误，返回码: {result.returncode}")
     return result
@@ -66,3 +97,15 @@ def test_graceful_quit_releases_audio():
     assert "QUIT: 开始执行统一退出清理" in result.stdout
     assert "instances leaked at exit" not in combined_output
     assert "resources still in use at exit" not in combined_output
+
+
+def test_sky_city_graph_and_save_contracts():
+    """验证四层限步路网、道具、存档及两种构筑的真实战斗。"""
+    result = _run_godot_scene(ROOT / "tests" / "sky_city_runner.tscn")
+    assert "SKY_RESULT" in result.stdout and "failures=0" in result.stdout
+
+
+def test_sky_city_scene_journey():
+    """验证推荐入口到四层归航的真实UI场景闭环。"""
+    result = _run_godot_scene(ROOT / "tests" / "sky_city_ui_runner.tscn")
+    assert "SKY_UI_JOURNEY_OK" in result.stdout
