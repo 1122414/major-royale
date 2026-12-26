@@ -22,6 +22,7 @@
     progress::-moz-progress-bar{background:#ffcf83}
     small{display:block;font-size:.88em;color:#aab9cb}
     button{font:inherit;background:#f9cf89;color:#091220;border:0;padding:.6em 2em;cursor:pointer}
+    #temporary{background:transparent;color:#f8ead2;text-decoration:underline}
     #saveWarning{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#101c29;
       border:1px solid #cf8860;color:#ffe4b9;padding:8px 15px;pointer-events:none}
   </style>
@@ -35,8 +36,9 @@
       <img src="title.webp" alt="驮夜行">
       <progress id="progress" max="100"></progress>
       <p id="message">加载中</p>
-      <small>vTUOYE_VERSION</small>
       <button hidden id="retry">重新加载</button>
+      <button hidden id="temporary">不存档试玩</button>
+      <small>vTUOYE_VERSION</small>
     </main>
   </div>
   <script src="$GODOT_URL"></script>
@@ -47,19 +49,26 @@
     const packedSize = Object.values(pieces).reduce((sum, file) => sum + file.size, 0)
     const received = new Map()
     const downloads = new Map()
+    const waiting = []
+    let active = 0
     const progress = document.querySelector("#progress")
+    let readingSave = false
     function showProgress(current, total) {
       if (!total) return
       const value = Math.floor(current * 100 / total)
       if (value <= progress.value || !document.querySelector("#retry").hidden) return
       progress.value = value
-      document.querySelector("#message").textContent = value < 100 ? "加载中 " + value + "%" : "启动中"
+      document.querySelector("#message").textContent = value < 100 ? "加载中 " + value + "%" :
+        (readingSave ? "读取存档中" : "启动中")
     }
     function track(name, bytes) {
       received.set(name, bytes)
       showProgress([...received.values()].reduce((sum, n) => sum + n, 0), packedSize)
     }
     async function downloadPart(name, size) {
+      // 限速时浏览器会把超出连接数的请求排队。拿到下载位之后再计时。
+      if (active < 4) active++
+      else await new Promise(resolve => waiting.push(resolve))
       const controller = new AbortController()
       const idle = () => setTimeout(() => controller.abort(), 12000)
       let timer = idle()
@@ -96,6 +105,8 @@
         throw new Error("游戏资源下载中断，请检查网络后重试。")
       } finally {
         clearTimeout(timer)
+        if (waiting.length) waiting.shift()()
+        else active--
       }
     }
     // 引擎按整包重试。复用已成功和仍在下载的分片，避免弱网重复下载。
@@ -123,33 +134,70 @@
       warning.hidden = false
       setTimeout(() => warning.hidden = true, 5000)
     }
+    async function readSave() {
+      const [db, viewer] = await Promise.all([window.claude.use("db"), window.claude.use("user")])
+      if (!db || !viewer || !await viewer.isOwner()) return
+      const ref = db.doc("saves/main")
+      const save = (await ref.get()).data() || {}
+      let confirmed = save.current || ""
+      let queue = Promise.resolve()
+      let revision = 0
+      return {
+        current: confirmed, previous: save.previous || "",
+        write(current, fromBackup = false) {
+          if (current === this.current) return true
+          if (fromBackup) confirmed = this.previous
+          this.current = current
+          const request = ++revision
+          // 前一次保存可能仍在途中。轮到自己时再选最近成功的备份。
+          queue = queue.then(async () => {
+            await ref.set({current, previous: confirmed})
+            this.previous = confirmed
+            confirmed = current
+          }).catch(() => {
+            if (request === revision) this.current = confirmed
+            warnSave()
+          })
+          return true
+        }
+      }
+    }
     async function connectSave() {
       if (!window.claude?.use) return
-      try {
-        const db = await window.claude.use("db")
-        const viewer = await window.claude.use("user")
-        if (!db || !viewer || !await viewer.isOwner()) return
-        const ref = db.doc("saves/main")
-        const snap = await ref.get()
-        const save = snap.data() || {}
-        let queue = Promise.resolve()
-        window.tuoyeProgress = {
-          current: save.current || "", previous: save.previous || "",
-          write(current, fromBackup = false) {
-            if (current === this.current) return true
-            const previous = fromBackup ? this.previous : this.current
-            this.previous = previous
-            this.current = current
-            queue = queue.then(() => ref.set({current, previous})).catch(() => {
-              if (this.current === current) this.current = previous
-              warnSave()
-            })
-            return true
+      const retry = document.querySelector("#retry")
+      const temporary = document.querySelector("#temporary")
+      const message = document.querySelector("#message")
+      while (true) {
+        let timer
+        try {
+          // 超时后返回的旧请求不能再接管当前旅程。
+          const storage = await Promise.race([readSave(), new Promise((_, reject) => {
+            timer = setTimeout(reject, 8000)
+          })])
+          if (storage) window.tuoyeProgress = storage
+          return
+        } catch {
+          message.textContent = "读取存档失败。临时试玩的进度会在关闭或刷新后丢失。"
+          retry.textContent = "重试读档"
+          retry.hidden = temporary.hidden = false
+          const again = await new Promise(resolve => {
+            retry.onclick = () => resolve(true)
+            temporary.onclick = () => resolve(false)
+          })
+          retry.hidden = temporary.hidden = true
+          retry.onclick = temporary.onclick = null
+          retry.textContent = "重新加载"
+          message.textContent = again ? "读取存档中" : "启动中"
+          if (!again) {
+            window.tuoyeProgress = {current: "", previous: "", write(value) {
+              this.current = value
+              return true
+            }}
+            return
           }
+        } finally {
+          clearTimeout(timer)
         }
-      } catch {
-        window.tuoyeProgress = {current: "", previous: "", write: () => false}
-        warnSave()
       }
     }
     const begin = async () => {
@@ -158,7 +206,15 @@
       if (missing.length) throw new Error("浏览器缺少 " + missing.join("、") + "。请开启硬件加速或使用桌面版。")
       const canvas = document.querySelector("canvas")
       canvas.addEventListener("contextmenu", e => e.preventDefault())
+      const useParts = packedSize && window.DecompressionStream && window.AbortController
+      // 读档决定引擎的存储路径。先并行下载，失败的片交给引擎启动时重新请求。
+      if (useParts && window.claude?.use) {
+        readingSave = true
+        for (const pack of Object.values(pieces)) getChunks(pack).catch(() => {})
+      }
       await connectSave()
+      readingSave = false
+      if (progress.value === 100) document.querySelector("#message").textContent = "启动中"
       const config = $GODOT_CONFIG
       if (window.tuoyeProgress) config.persistentPaths = []
       config.focusCanvas = window.self === window.top
@@ -177,7 +233,6 @@
         }
       }
       const engine = new Engine(config)
-      const useParts = packedSize && window.DecompressionStream && window.AbortController
       if (useParts) window.fetch = loadParts
       else if (packedSize && window.claude?.use) {
         throw new Error("浏览器无法解压游戏，请使用新版浏览器或桌面版。")

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { runInNewContext } from "node:vm"
 import { gzipSync } from "node:zlib"
+import { setImmediate as flush, setTimeout as wait } from "node:timers/promises"
 
 const html = readFileSync(new URL("../tuoye/web/shell.html", import.meta.url), "utf8")
 const script = html.split("<script>")[1].split("    begin().catch")[0]
@@ -24,11 +25,11 @@ function page(fetch, options = {}) {
       return elements[id] ??= {value: 0, hidden: true, addEventListener() {}}
     }},
     AbortController, Blob, DecompressionStream, Response, clearTimeout,
-    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 100)).unref(),
+    setTimeout: (fn, ms) => ms === 5000 ? setTimeout(fn, ms).unref() : setTimeout(fn, 100),
     $GODOT_CONFIG: {}, $GODOT_THREADS_ENABLED: false
   }
   runInNewContext(script.replace("{} /* TUOYE_PARTS */", JSON.stringify(pieces)) +
-    "\nthis.launch = begin; this.load = loadParts", context)
+    "\nthis.launch = begin; this.load = loadParts; this.connect = connectSave; this.part = downloadPart", context)
   return {window, elements, context}
 }
 
@@ -72,3 +73,95 @@ test("普通请求保留参数，无法流式解压时使用原包，退出后�
   await context.launch()
   assert.equal(window.fetch, original)
 })
+
+test("排队不计入传输超时，成功和失败都会释放下载位", {timeout: 2000}, async () => {
+  const pending = []
+  let started
+  const allStarted = new Promise(resolve => { started = resolve })
+  const {context} = page(() => new Promise(resolve => {
+    pending.push(resolve)
+    if (pending.length === 6) started()
+  }))
+  const results = Promise.allSettled(Array.from({length: 6}, () => context.part(parts[0], 20)))
+  assert.equal(pending.length, 4)
+  pending[0](new Response("", {status: 503}))
+  pending[1](new Response(chunks[0]))
+  await allStarted
+  assert.equal(pending.length, 6)
+  for (const resolve of pending.slice(2)) resolve(new Response(chunks[0]))
+  assert.deepEqual((await results).map(r => r.status), ["rejected", ...Array(5).fill("fulfilled")])
+})
+
+function host(get, set) {
+  const db = {doc: () => ({get, set})}
+  return {claude: {use: async key => key === "db" ? db : {isOwner: async () => true}}}
+}
+
+test("按写入成功的顺序轮换备份，失败可重试，同内容不重复保存", async () => {
+  const saves = []
+  const {context, window} = page(null, host(async () => ({data: () => ({current: "A", previous: "Z"})}),
+    async ({current, previous}) => {
+      saves.push([current, previous])
+      if (current === "B") throw new Error("离线")
+    }))
+  await context.connect()
+  const progress = window.tuoyeProgress
+  for (const value of ["A", "B", "C", "C", "D"]) progress.write(value)
+  await flush()
+  assert.deepEqual(saves, [["B", "A"], ["C", "A"], ["D", "C"]])
+  progress.write("B")
+  await flush()
+  assert.equal(progress.current, "D")
+  progress.write("B")
+  await flush()
+  assert.deepEqual(saves.slice(3), [["B", "D"], ["B", "D"]])
+})
+
+test("从备份恢复后首次保存失败仍保留好档", async () => {
+  const backups = []
+  const {context, window} = page(null, host(async () => ({data: () => ({current: "坏", previous: "好"})}),
+    async ({previous}) => {
+      backups.push(previous)
+      if (backups.length === 1) throw new Error()
+    }))
+  await context.connect()
+  window.tuoyeProgress.write("一", true)
+  window.tuoyeProgress.write("二")
+  window.tuoyeProgress.write("三")
+  await flush()
+  assert.deepEqual(backups, ["好", "好", "二"])
+})
+
+for (const retry of [true, false]) {
+  test("读档超时后" + (retry ? "重试" : "临时试玩") + "，旧响应不能覆盖新进度", async () => {
+    let late, calls = 0, reads = 0, writes = 0
+    const {context, elements, window} = page(async name => {
+      calls++
+      return new Response(chunks[parts.indexOf(name)])
+    }, host(async () => {
+      if (++reads === 1) return new Promise(resolve => { late = resolve })
+      return {data: () => ({current: "原档"})}
+    }, async () => { writes++ }))
+    context.Engine = class {
+      static getMissingFeatures() { return [] }
+      async startGame() {
+        assert.equal(await (await window.fetch("index.pck")).text(), text)
+      }
+    }
+    const done = context.launch()
+    await flush()
+    assert.equal(calls, 2)
+    assert.equal(reads, 1)
+    await wait(120)
+    assert.equal(elements["#retry"].hidden, false)
+    elements[retry ? "#retry" : "#temporary"].onclick()
+    await done
+    assert.equal(calls, 2)
+    assert.equal(window.tuoyeProgress.current, retry ? "原档" : "")
+    window.tuoyeProgress.write("新档")
+    late({data: () => ({current: "迟到的旧档"})})
+    await flush()
+    assert.equal(window.tuoyeProgress.current, "新档")
+    assert.equal(writes, Number(retry))
+  })
+}
