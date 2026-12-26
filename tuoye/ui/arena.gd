@@ -504,8 +504,9 @@ func _player() -> void:
 	if state.armor > 0:
 		draw_arc(p-Vector2(0,h*.38),h*.47,-1.05,1.22,36,Color("7deeeac5"),3.6,true)
 	if state.lamps > 0:
-		for i in mini(state.lamps,7):
-			var a: float = i*TAU/mini(state.lamps,7)+g.clock*.83
+		var count := mini(state.lamps,Book.SPARK_EXTRA_LIMIT)
+		for i in count:
+			var a: float = i*TAU/count+g.clock*.83
 			var d := p+Vector2(96*cos(a),33*sin(a)-100)
 			draw_circle(d,14,Color("26f6ba44"))
 			diamond(d,7,MINT,1.5)

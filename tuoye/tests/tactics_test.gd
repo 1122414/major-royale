@@ -88,14 +88,22 @@ func _fight(b: Battle) -> void:
 
 
 func _try_break(b: Battle, index: int) -> bool:
-	if not b.break_reason().is_empty(): return false
-	if tactic=="judge":
+	var chosen := break_index(b,index,7 if tactic=="judge" else -1)
+	if chosen<0: return false
+	if b.break_shock(chosen): return true
+	failures+=1
+	return false
+
+
+static func break_index(b: Battle, index: int, threshold: int) -> int:
+	if not b.break_reason().is_empty(): return -1
+	if threshold>=0:
 		var source := b.shock_source()
 		var gap: int = source.intent.damage - b.s.armor
-		if gap<7 and b.s.hp>gap: return false
+		if gap<mini(threshold,b.s.hp): return -1
 		if index>=0:
 			var next := b.preview(index)
-			if next.stops_shock or next.energy>=Battle.BREAK_COST or next.armor>=gap: return false
+			if next.stops_shock or next.energy>=Battle.BREAK_COST or next.armor>=gap: return -1
 	# 只看公开预览，弃当前直接伤害最小的攻击牌。不读取未来牌序。
 	var cheapest := -1
 	var least := INF
@@ -106,9 +114,7 @@ func _try_break(b: Battle, index: int) -> bool:
 		if damage<least:
 			least=damage
 			cheapest=i
-	if cheapest>=0 and b.break_shock(cheapest): return true
-	failures+=1
-	return false
+	return cheapest
 
 
 func _move(b: Battle, gap: int, react: bool) -> void:

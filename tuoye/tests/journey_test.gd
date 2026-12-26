@@ -111,6 +111,7 @@ func _initialize() -> void:
 			_route(hero,variant)
 		_reserve(hero)
 	_test_maps()
+	_test_patrol()
 	_test_shop()
 	_test_loot()
 	print("JOURNEY checks=%d failures=%d" % [checks, failures])
@@ -242,6 +243,27 @@ func _at_node(world: int, id: String, seed_num := 555) -> Journey:
 	check(preload("res://tests/paths.gd").reach(j,id),"可达前缀 "+id)
 	check(j.travel(j.choice_index(id)),"实际路网可达 "+id)
 	return j
+
+
+func _test_patrol() -> void:
+	for world in Journey.WORLDS.size():
+		var j := _at_node(world,"patrol")
+		var id: String = Journey.FIGHTS[world][1][0]
+		var base: int = Journey.Foes.make(id,0,j.s.act,"normal").hp
+		var expected: int = {2:58,3:68}.get(world,base)
+		for level in [0,5,10]:
+			j.s.level = level
+			var armor := 12 if level==0 else 16
+			var note: String = j.node("patrol").cost
+			check(note.contains("%d 生命" % expected) and note.contains("%d 护甲" % armor),
+				"地图注明哨兵开场生命与实际总甲 %d/%d" % [world,level])
+			check(j.restore(j.s),"重载哨兵战 %d/%d" % [world,level])
+			var foe := j.fight.target()
+			check(j.fight.s.foes.size()==1 and foe.id==id and foe.hp==expected and foe.max_hp==expected and foe.armor==armor,
+				"只加强第二幕落单哨兵，重载不叠加 %d/%d" % [world,level])
+		j.s.choice = j.node("nest")
+		j._start_fight()
+		check(j.fight.target().hp==base and j.fight.target().armor==4,"同种敌人在小队中保留原数值")
 
 
 func _test_maps() -> void:

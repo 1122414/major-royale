@@ -122,6 +122,13 @@ func rest_value() -> int:
 	return (28 if "gourd" in s.relics else 18) - (6 if s.level>=Ascent.ASHES else 0)
 
 
+func _patrol(foe: Dictionary) -> void:
+	if s.act==1:
+		foe.hp = roundi(foe.hp * 1.35)
+		foe.max_hp = foe.hp
+	foe.armor += 12
+
+
 func node(id: String) -> Dictionary:
 	var p := place()
 	if Tales.DATA.has(id):
@@ -152,7 +159,11 @@ func node(id: String) -> Dictionary:
 		"gate": return _stop(id,"巡夜队","battle","10 金、卡牌奖励","",_matchup(3))
 		"risk": return _stop(id,"挑战精英","battle","18 金、卡牌奖励、遗物","至少 1 张紫卡或金卡",ELITES[s.world],"elite")
 		"boss": return _stop(id,p[6],"battle","25 金、强化金卡奖励、遗物" if s.act<2 else "最终首领",Foes.TIPS[boss_id()],[boss_id()],"boss")
-		"patrol": return _stop(id,"落单哨兵","battle","7 金、卡牌奖励","哨兵开场加 12 护甲",[FIGHTS[s.world][1][0]])
+		"patrol":
+			var foe := Foes.make(FIGHTS[s.world][1][0],0,s.act,"normal")
+			Ascent.opening(s.level,foe,"normal",false)
+			_patrol(foe)
+			return _stop(id,"落单哨兵","battle","7 金、卡牌奖励","开场 %d 生命、%d 护甲" % [foe.hp,foe.armor],[foe.id])
 		"convoy": return _stop(id,"押镖队","battle","15 金、卡牌奖励","敌人开场各加 4 护甲",_matchup(3))
 		"coins": return _stop(id,"失物匣","pickup","获得 6 金","")
 		"spring": return _stop(id,"小茶摊","pickup","恢复 5 生命","")
@@ -217,7 +228,8 @@ func reserve(index: int) -> bool:
 func _start_fight() -> void:
 	fight = Battle.new()
 	fight.start(s, s.choice.enemies, s.choice.tier, s.act, _rng(41).randi())
-	var armor: int = {"cache":8,"patrol":12,"convoy":4}.get(s.choice.id,0)
+	if s.choice.id=="patrol": _patrol(fight.target())
+	var armor: int = {"cache":8,"convoy":4}.get(s.choice.id,0)
 	for foe in fight.s.foes: foe.armor += armor
 	if s.choice.tier=="boss" and not s.reserved.is_empty() and not fight.s.hand.has(s.reserved):
 		# 保留牌只和牌堆中对应的一张对换，不额外抽牌，也不消耗随机数。

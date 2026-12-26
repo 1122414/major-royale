@@ -11,8 +11,8 @@ func marks(fight: Battle) -> Array:
 		"fei":
 			items.append(["lines","缠线",fight.target().get("lines",0),Color("ff887c"),
 				"收线引爆全部线，每根打 6，强化打 9。\n满 6 根时，每根额外打 3。"])
-		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯使流萤多打一次。灯火跨轮保留，万灯落耗尽灯火。"])
-		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每格挡 1 点伤害，积累 1 点钟鸣。钟鸣跨轮保留，震钟耗尽钟鸣。"])
+		"qing": items.append(["lamps","灯火",p.lamps,GOLD,"每盏灯让流萤多打 1 击，最多追加 %d 击。\n灯火跨轮保留，万灯落耗尽全部灯火。" % Book.SPARK_EXTRA_LIMIT])
+		"duo": items.append(["chime","钟鸣",p.chime,GOLD,"每挡 1 点伤害积 1 点钟鸣，跨轮保留。\n地动最多加 %d 伤害，震钟耗尽全部钟鸣。" % Book.QUAKE_BONUS_LIMIT])
 	if p.bonus: items.append(["bonus","聚锋",p.bonus,BRICK,"本轮攻击牌每击增加 %d 伤害。" % p.bonus])
 	if p.echo: items.append(["echo","回光",p.echo,LILAC,"本轮下张攻击牌免费再打 %d 次。" % p.echo])
 	if p.bobbin: items.append(["bobbin","飞梭",p.bobbin,BRICK,"本轮出牌前，给当前目标缠 %d 根线。" % p.bobbin])

@@ -1,11 +1,12 @@
 extends "res://tests/interface_test.gd"
 ## 以真实菜单、鼠标和键盘打穿一局。测试时按固定步长快进，不设置角色数值、敌人或手牌。
-const Pilot := preload("res://tests/pilot_test.gd")
+const Pilot := preload("res://tests/tactics_test.gd")
 const Book := preload("res://core/catalog.gd")
 var boss_damage: Array = []
 var turns := 0
 var use_aid := "--aid" in OS.get_cmdline_user_args()
 var calls: Array = []
+var breaks := 0
 
 
 func _run() -> void:
@@ -25,6 +26,8 @@ func _run() -> void:
 		match s.phase:
 			"map":
 				var option := Pilot.route_option(g.run,1-s.act)
+				# 承诺路线优先见同伴，避免低血改走营地而漏测第二名援手。
+				if use_aid and g.run.choice_index("shrine")>=0: option = g.run.choice_index("shrine")
 				if option > 0: await press("choose/"+str(option))
 				await press("travel")
 				if g.travel.walking_to >= 0: g.travel.advance(2)
@@ -87,8 +90,9 @@ func _run() -> void:
 			"clear","lost": break
 			_: check(false,"未覆盖的阶段 "+s.phase)
 	var end := g.run.s
+	check(breaks>0,"实战用破招躲过致命震场")
 	if use_aid:
-		# 同一个种子下，自动选路会受血量影响。见人都换承诺、每战一开场就求援，会在第三幕战败。
+		# 固定种子，优先拿两份承诺，每战一开场就求援。
 		check(end.phase=="lost" and end.kills==13 and end.past.size()==2 and end.hp==0,"求援耗尽后第三幕自然战败")
 		check(end.friends.is_empty() and end.aid.size()==3 and calls.count("random")==1 and end.aid.random==0,"三幕获得两份承诺，开局随机只有一次")
 		for id in ["duo","qing"]:
@@ -118,8 +122,8 @@ func _run() -> void:
 		await press("alt")
 		await press("starter")
 		await snap("alternate")
-	print("PLAYTHROUGH checks=%d failures=%d seed=%s wins=%d cards=%d turns=%d bosses=%s best=%d friends=%s aid=%s calls=%s result=%s" % [
-		checks,failures,end.seed,end.kills,end.played,turns,boss_damage,end.best,end.friends,end.aid,calls,end.get("cause",end.phase)])
+	print("PLAYTHROUGH checks=%d failures=%d seed=%s wins=%d cards=%d turns=%d bosses=%s best=%d friends=%s aid=%s calls=%s breaks=%d result=%s" % [
+		checks,failures,end.seed,end.kills,end.played,turns,boss_damage,end.best,end.friends,end.aid,calls,breaks,end.get("cause",end.phase)])
 	g.shutdown(int(failures>0))
 
 
@@ -150,6 +154,20 @@ func _fight() -> void:
 		for n in 70:
 			if not b.active(): break
 			var i := Pilot.best_card(b)
+			var discard := Pilot.break_index(b,i,b.s.hp)
+			if discard>=0:
+				var energy: int = b.s.energy
+				var played_before: int = b.s.played
+				key(KEY_X)
+				key(KEY_X,false)
+				key(KEY_1+discard)
+				key(KEY_1+discard,false)
+				check(b.s.broke and b.shock_source().is_empty() and b.s.energy==energy-b.BREAK_COST
+					and b.s.played==played_before,"致命震场前按 X 弃攻击牌，扣能量且不算出牌")
+				if failures: break
+				breaks+=1
+				await frames(1)
+				continue
 			if i == -1: break
 			var played: int = b.s.played
 			key(KEY_1+i)

@@ -377,7 +377,7 @@ func _resolve(card: Dictionary) -> int:
 			s.lamps += 3 if up else 2
 			_draw(1)
 		"spark":
-			return _attack(5 if up else 4,1 + s.lamps)
+			return _attack(5 if up else 4,1 + mini(s.lamps,Book.SPARK_EXTRA_LIMIT))
 		"burst":
 			var lamps: int = s.lamps
 			s.lamps = 0
@@ -413,7 +413,7 @@ func _resolve(card: Dictionary) -> int:
 		"forge":
 			s.carry = true
 		"quake":
-			return _attack(s.chime + (18 if up else 12),1,0,true)
+			return _attack(mini(s.chime,Book.QUAKE_BONUS_LIMIT) + (18 if up else 12),1,0,true)
 		"anvil":
 			s.chime += 5 if up else 3
 			return _attack(9 if up else 6)
@@ -421,7 +421,7 @@ func _resolve(card: Dictionary) -> int:
 			_block(s.armor)
 			if up: _draw(1)
 		"step":
-			_block(4 if up else 2)
+			_block(3 if up else 2)
 			_draw(1)
 		"read":
 			_draw(2)

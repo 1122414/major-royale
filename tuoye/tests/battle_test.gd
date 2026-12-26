@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_timing()
 	_test_guests()
 	_test_defense()
+	_test_scaling()
 	_test_starters()
 	_test_movement()
 	_test_dodge_cost()
@@ -247,7 +248,7 @@ func _test_defense() -> void:
 	b = game("qing",["queen"],["mirror"])
 	b.s.hand=["light+","light+","prism+","spark+"]
 	for i in 4: check(b.play(0),"点灯、琉璃镜、流萤")
-	check(b.s.lamps==10 and b.s.total==110,"琉璃镜最多新增四灯，奇数轮引魂镜重放")
+	check(b.s.lamps==10 and b.s.total==90,"琉璃镜最多新增四灯，引魂镜重放的两次流萤各打九击")
 	b._next_round()
 	b.s.hand=["veil","veil+","spark"]
 	check(b.play(0) and b.s.armor==5 and b.play(0) and b.s.armor==13 and b.s.lamps==12,"灯罩固定五甲，强化八甲，有灯就多点一盏")
@@ -267,6 +268,52 @@ func _test_defense() -> void:
 	var p := b.preview(0)
 	check(p.armor==-16 and p.chime==32 and before==b.s,"共鸣明确预告失去的护甲")
 	check(b.play(0) and b.s.armor==0 and b.s.chime==32 and b.play(0) and b.s.total==110,"用尽护甲爆发后要另想办法防守")
+
+
+func _test_scaling() -> void:
+	for code in ["quake","quake+"]:
+		check(Book.read(code).text.contains("最多加 30 伤害"),"地动写明单敌加成上限 "+code)
+		for power in [0,29,30,31,60]:
+			var b := game("duo",["queen","king"],["fan","fire"])
+			b.s.hand = [code,"chime+"]
+			b.s.chime = power
+			var per_foe := (18 if code=="quake+" else 12)+mini(power,30)+5
+			var p := b.preview(0)
+			check(p.damage==per_foe*2 and p.chime==power and p.energy==1 and b.s.total==0,
+				"地动不消耗钟鸣，遗物仍对每个目标生效 %s %d" % [code,power])
+			check(b.play(0) and b.s.chime==power and b.s.foes.all(func(f): return f.max_hp-f.hp==per_foe),
+				"地动最多计三十点钟鸣，多目标独立结算")
+			if power>30:
+				check(b.preview(0).damage==16+3*power and b.play(0) and b.s.chime==0 and b.s.total==per_foe*2+16+3*power,
+					"地动后震钟仍可用光超过三十点的钟鸣")
+	for code in ["step","step+"]:
+		var b := game("duo",["king"],["clapper"])
+		b.s.hand = [code]
+		b.s.deck = ["guard"]
+		var armor := 3 if code=="step+" else 2
+		var p := b.preview(0)
+		check(Book.read(code).text.begins_with("得 %d 护甲" % armor) and p.armor==armor and p.drawn==1 and p.energy==3,
+			"侧身零费抽一，牌面与预览一致 "+code)
+		check(b.play(0) and b.s.armor==armor and b.s.hand==["guard"] and b.s.energy==3 and b.s.chime==1,
+			"侧身获得的护甲按单次下取整转钟鸣 "+code)
+	for code in ["spark","spark+"]:
+		check(Book.read(code).text.contains("最多追加 8 击"),"流萤牌面明确追加次数 "+code)
+		for lamps in [0,1,7,8,9,24]:
+			var b := game("qing",["queen"],["fire"])
+			b.s.hand = [code,"burst"]
+			b.s.lamps = lamps
+			b.s.bonus = 3
+			var before := b.s.duplicate(true)
+			var rng_state := b.rng.state
+			var damage := (10 if code=="spark+" else 9) * (1+mini(8,lamps))
+			var p := b.preview(0)
+			check(p.damage==damage and p.lamps==lamps and before==b.s and rng_state==b.rng.state,
+				"流萤预览按击加成且不灭灯 %s %d" % [code,lamps])
+			check(b.play(0) and b.s.total==damage and b.s.lamps==lamps and b.s.energy==2,
+				"流萤单次至多九击 %s %d" % [code,lamps])
+			if lamps>8:
+				check(b.preview(0).damage==lamps*7+5 and b.play(0) and b.s.lamps==0 and b.s.total==damage+lamps*7+5,
+					"万灯落仍耗尽并结算全部灯火")
 
 
 func _test_starters() -> void:
