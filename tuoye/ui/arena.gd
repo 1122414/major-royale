@@ -56,6 +56,14 @@ func begin() -> void:
 	consume()
 
 
+func _invalidate_hand() -> void:
+	# 手牌会重排，破招也会改变点击的含义。等重绘再接受鼠标，数字键始终按当前手牌结算。
+	for key in areas.keys():
+		if key.begins_with("card/"): areas.erase(key)
+	preview_index = -1
+	g._clear_focus()
+
+
 func toggle_break() -> void:
 	if not breaking:
 		var reason := b.break_reason()
@@ -66,8 +74,7 @@ func toggle_break() -> void:
 			b.toggle()
 			walking = false
 	breaking = not breaking
-	preview_index = -1
-	g._clear_focus()
+	_invalidate_hand()
 
 
 func choose_card(index: int) -> void:
@@ -76,10 +83,11 @@ func choose_card(index: int) -> void:
 			_notify(b.break_reason(index))
 			return
 		toggle_break()
-	elif not b.play(index):
+	elif b.play(index):
+		_invalidate_hand()
+	else:
 		if index < state.hand.size(): _notify(b.blocked_reason(index))
 		return
-	g._clear_focus()
 	consume()
 
 
@@ -137,7 +145,7 @@ func consume() -> void:
 			"round":
 				aid_time = 0
 				if e.value > 1:
-					g._clear_focus()
+					_invalidate_hand()
 					g.sound("round")
 					if state.fatigued:
 						_notify("休整中 · 回风叶补回 1 张" if state.leaf_saved else "闪避后休整 · 少抽 1 张",1.8)

@@ -20,6 +20,7 @@ func _run() -> void:
 	await _rumors()
 	await _markets()
 	await _cards()
+	await _queued_cards()
 	await _combat()
 	await _dodge()
 	print("FEATURES checks=%d failures=%d viewport=%s" % [checks,failures,root.get_visible_rect().size])
@@ -234,6 +235,39 @@ func _cards() -> void:
 	_setup("qing","relic")
 	g.run.s.offers=["gourd","trap"]
 	await snap("artifacts")
+
+
+func _queued_cards() -> void:
+	_setup("fei","map",0)
+	g.run.travel(0)
+	g.changed()
+	await frames()
+	var b := g.run.fight
+	var pos: Vector2 = g.arena.areas["card/0"].get_center()
+	_click_now(pos)
+	_click_now(pos)
+	check(b.s.played==1 and b.s.energy==2 and b.target().hp==23,"重绘前连点只打出一张穿针")
+	key(KEY_1)
+	check(b.s.played==2 and b.s.energy==1 and b.target().hp==14,"键盘可以立即按新序号接牌")
+	await frames()
+	_click_now(g.arena.areas["card/0"].get_center())
+	check(b.s.unwound and b.s.hand.back()=="needle","显示新手牌后正常点击拆线")
+	await frames()
+	pos = g.arena.areas["card/0"].get_center()
+	b._next_round()
+	b.s.hand = ["needle","guard","cut"]
+	g.arena.consume()
+	_click_now(pos)
+	check(b.s.acted==0 and b.s.energy==3,"换轮重绘前不点击下一手")
+	await frames()
+	pos = g.arena.areas["card/0"].get_center()
+	key(KEY_X)
+	_click_now(pos)
+	check(g.arena.breaking and not b.s.broke,"进入破招后不能用上一帧的普通手牌按钮弃牌")
+	await frames()
+	_click_now(pos)
+	_click_now(pos)
+	check(b.s.broke and b.s.acted==0 and b.s.energy==1 and b.s.hand==["guard","cut"],"破招后连点不误打护身")
 
 
 func _combat() -> void:
