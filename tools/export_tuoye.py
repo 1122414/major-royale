@@ -62,7 +62,7 @@ def web() -> None:
         settings = source / "project.godot"
         settings.write_text(settings.read_text().replace(
             '"mipmaps/generate": true',
-            '"mipmaps/generate": true,\n"compress/mode": 1,\n"compress/lossy_quality": 0.90'))
+            '"mipmaps/generate": true,\n"compress/mode": 1,\n"compress/lossy_quality": 0.82'))
         subset = shutil.which("pyftsubset")
         if subset:
             alphabet = Path(temporary) / "text.txt"
@@ -102,14 +102,20 @@ def split_resources(target: Path) -> None:
         for start in range(0, len(compressed), chunk_size):
             part = name + "." + str(start // chunk_size) + ".bin"
             chunk = compressed[start:start+chunk_size]
-            (target / part).write_bytes(chunk)
+            # 保留没变的分片时间戳，按时间校验缓存的静态站也能复用这些文件。
+            path = target / part
+            if not path.exists() or path.read_bytes() != chunk:
+                path.write_bytes(chunk)
             parts.append(part)
             # 仅更换发生变化的分片地址，浏览器仍可复用相同的引擎和美术资源。
             urls.append(part + "?v=" + hashlib.sha256(chunk).hexdigest()[:16])
         combined = b"".join((target / item).read_bytes() for item in parts)
         if gzip.decompress(combined) != data:
             raise SystemExit("分片还原失败 " + name)
-        names[name] = {"parts": urls, "size": len(compressed)}
+        for old in target.glob(name + ".*.bin"):
+            if old.name not in parts and re.fullmatch(re.escape(name) + r"\.\d+\.bin", old.name):
+                old.unlink()
+        names[name] = {"parts": urls, "size": len(compressed), "chunkSize": chunk_size}
     page = target / "index.html"
     marker = "{} /* TUOYE_PARTS */"
     html = page.read_text()
