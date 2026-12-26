@@ -9,6 +9,7 @@ const PRIORITY := ["shuttle","mirror","clapper","sun","lotus","fire","ring","sca
 var failures := 0
 var routes := 0
 var starter_only := false
+var promise_guests := []
 var period := 12
 var lost_hp := 0
 var enemy_hits := 0
@@ -108,8 +109,9 @@ func _play(j: Journey, variant: int) -> void:
 				if not taken: j.leave()
 			"passage":
 				j.sail((s.act + 1)*2 + ((variant >> (s.act+1)) % 2))
-			"wanderer": j.souvenir(0,true)
-			"rest","guest": j.leave()
+			"wanderer": j.souvenir(0,true,j.souvenir_guest(0) in promise_guests)
+			"guest": j.choose_guest(s.choice.guest in promise_guests)
+			"rest": j.leave()
 			"lost","clear":
 				routes += 1
 				return

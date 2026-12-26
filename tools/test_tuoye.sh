@@ -27,6 +27,8 @@ for name in music battle aid journey atlas roads ascent records pilot opening pa
   label="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
   check_godot "$name" "^$label .*failures=0" --headless --quit-after 4200 --script "res://tests/${name}_test.gd" -- --test
 done
+check_godot pressure_aid '^PRESSURE_AID .*failures=0' --headless --quit-after 4200 \
+  --script res://tests/pressure_test.gd -- --test --aid
 check_godot aid_route '^PLAYTHROUGH .*failures=0' --headless --quit-after 4200 \
   --script res://tests/playthrough_test.gd -- --test --aid
 check_godot smoke 'TUOYE_SMOKE_OK' --headless --quit-after 300 -- --tuoye-smoke

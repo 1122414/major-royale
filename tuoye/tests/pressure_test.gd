@@ -11,6 +11,11 @@ var loss := 0
 
 func _initialize() -> void:
 	var sample := 64 if "--extended" in OS.get_cmdline_user_args() else 2
+	if "--aid" in OS.get_cmdline_user_args():
+		_compare_aid(sample)
+		print("PRESSURE_AID runs=%d failures=%d" % [routes,failures])
+		quit(int(failures>0))
+		return
 	for base in [371,791]:
 		for rule in [[0,24,"first"],[0,24,"judge"],[0,24,"judge",true],[0,36,"judge"],
 				[0,12,"judge"],[10,24,"judge"],[10,12,"judge"]]:
@@ -18,6 +23,34 @@ func _initialize() -> void:
 				_measure(base,sample,hero,rule[0],rule[1],rule[2],rule.size()==4)
 	print("PRESSURE runs=%d failures=%d" % [routes,failures])
 	quit(int(failures>0))
+
+
+func _compare_aid(sample: int) -> void:
+	tactic = "judge"
+	period = 24
+	for group in [["passive",[],["keep","opening","spare","danger"]],
+			["promise",Book.HEROES.keys(),["opening","spare","danger"]],
+			["ask_qing",["qing"],["opening"]],["learn_qing",["fei","duo"],["opening","danger"]]]:
+		promise_guests = group[1]
+		for timing in group[2]:
+			aid_timing = timing
+			for hero in Book.HEROES:
+				var wins := 0
+				var previous := routes
+				aid_calls = 0
+				for base in [371,791]:
+					for i in sample:
+						run = Journey.new()
+						run.begin(hero,base+i,i%2)
+						var before := aid_calls
+						_play(run,i)
+						wins += int(run.s.phase=="clear")
+						var spent: int = 1 + (run.s.aid.size()-1)*Journey.PROMISE_USES
+						for left in run.s.aid.values(): spent -= left
+						if aid_calls-before!=spent or (timing=="keep" and spent!=0): failures+=1
+				if routes-previous!=sample*2 or (timing=="opening" and aid_calls<sample*2): failures+=1
+				print("CHOICE reward=%s timing=%s hero=%s wins=%d/%d calls=%d" % [
+					group[0],timing,hero,wins,sample*2,aid_calls])
 
 
 func _measure(base: int, sample: int, hero: String, level: int, gap: int, choice: String, alt: bool) -> void:

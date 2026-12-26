@@ -4,6 +4,8 @@ var tactic := ""
 var shocks := 0
 var breaks := 0
 var extended := false
+var aid_timing := ""
+var aid_calls := 0
 
 
 func _initialize() -> void:
@@ -79,12 +81,40 @@ func _fight(b: Battle) -> void:
 			if tactic in ["always","judge"] and _try_break(b,index):
 				breaks+=1
 				continue
+			if aid_timing!="" and _try_aid(b,index): continue
 			if index<0: break
 			if not b.play(index):
 				failures+=1
 				return
 		if not b.active(): return
 		_move(b,period,tactic not in ["once","first"])
+
+
+func _try_aid(b: Battle, index: int) -> bool:
+	if not b.aid_limit().is_empty(): return false
+	match aid_timing:
+		"opening":
+			if b.s.round!=1 or b.s.acted!=0: return false
+		"spare":
+			if index>=0: return false
+		"danger":
+			# 优先破招。没有安全的下一张时才赌震场，否则把余能留到强敌、低血或第三幕。
+			var shock := b.shock_source()
+			var gap: int = shock.intent.damage-b.s.armor if not shock.is_empty() else 0
+			if gap>=mini(7,b.s.hp):
+				if index>=0:
+					var next := b.preview(index)
+					if next.stops_shock or next.energy>0 or next.armor>=gap: return false
+			elif index>=0 or (b.s.tier=="normal" and b.s.hp>24 and b.s.act<2):
+				return false
+		_: return false
+	# 先用开局的随机求援，再按相逢顺序用承诺。确认前不读取结果。
+	for source in b.s.aid:
+		if b.s.aid[source]>0 and b.call_aid(source):
+			aid_calls+=1
+			return true
+	failures+=1
+	return false
 
 
 func _try_break(b: Battle, index: int) -> bool:
