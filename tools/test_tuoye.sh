@@ -23,10 +23,12 @@ check_godot() {
 }
 
 check_godot import 'Godot Engine' --headless --import --quit
-for name in music battle aid journey atlas roads ascent records pilot opening pace tactics raid interface features logbook lesson playthrough; do
+for name in music battle aid journey atlas roads ascent records pilot opening pace tactics raid interface features aid_ui logbook lesson playthrough; do
   label="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
   check_godot "$name" "^$label .*failures=0" --headless --quit-after 4200 --script "res://tests/${name}_test.gd" -- --test
 done
+check_godot aid_route '^PLAYTHROUGH .*failures=0' --headless --quit-after 4200 \
+  --script res://tests/playthrough_test.gd -- --test --aid
 check_godot smoke 'TUOYE_SMOKE_OK' --headless --quit-after 300 -- --tuoye-smoke
 if [[ "${1:-}" == "--visual" ]]; then
   for size in 960x540 1280x720 1440x900; do
@@ -34,6 +36,8 @@ if [[ "${1:-}" == "--visual" ]]; then
       --quit-after 1500 --script res://tests/interface_test.gd -- --test "--capture=$output/$size"
     check_godot "features-$size" '^FEATURES .*failures=0' --windowed --resolution "$size" \
       --quit-after 1700 --script res://tests/features_test.gd -- --test "--capture=$output/$size"
+    check_godot "aid_ui-$size" '^AID_UI .*failures=0' --windowed --resolution "$size" \
+      --quit-after 1000 --script res://tests/aid_ui_test.gd -- --test "--capture=$output/$size"
     check_godot "logbook-$size" '^LOGBOOK .*failures=0' --windowed --resolution "$size" \
       --quit-after 1500 --script res://tests/logbook_test.gd -- --test "--capture=$output/$size"
     check_godot "lesson-$size" '^LESSON .*failures=0' --windowed --resolution "$size" \
@@ -41,5 +45,7 @@ if [[ "${1:-}" == "--visual" ]]; then
   done
   check_godot live '^PLAYTHROUGH .*failures=0' --windowed --resolution 1280x720 \
     --quit-after 4200 --script res://tests/playthrough_test.gd -- --test "--capture=$output/playthrough"
+  check_godot aid_live '^PLAYTHROUGH .*failures=0' --windowed --resolution 1280x720 \
+    --quit-after 4200 --script res://tests/playthrough_test.gd -- --test --aid "--capture=$output/playthrough"
 fi
 echo "《驮夜行》检查通过。记录在 $output"

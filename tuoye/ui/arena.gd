@@ -29,6 +29,8 @@ var preview := {}
 var preview_index := -1
 var breaking := false
 var look := 1.0
+var aid_time := 0.0
+var guest_pos := Vector2.ZERO
 
 
 func begin() -> void:
@@ -50,6 +52,7 @@ func begin() -> void:
 	notice_left = 0.0
 	flash_left = 0.0
 	look = 1.0
+	aid_time = 0.0
 	consume()
 
 
@@ -92,12 +95,23 @@ func _fx(kind: String, at_point: Vector2, value: Variant, color: Color, life: fl
 func consume() -> void:
 	preview_index = -1
 	var repeats := 0
+	var actor: String = state.hero
 	var recent := ""
 	var recovered := ""
 	var visual_lane := 0
 	for e in b.events:
 		match e.kind:
+			"aid":
+				actor = e.hero
+				guest_pos = state.pos+Vector2(150 if state.pos.x<310 else -150,-17)
+				guest_pos.y = clampf(guest_pos.y,307,565)
+				aid_time = 2.65
+				combo_time = 0
+				notice_left = 0
+				_fx("ring",guest_pos,0,Color(Book.HEROES[actor].color).lightened(0.24),0.63)
+				g.sound("open")
 			"card":
+				aid_time = 0
 				g.sound("play")
 				pose = 3 if e.attack else 5
 				pose_left = 0.27
@@ -121,6 +135,7 @@ func consume() -> void:
 				_fx("text",e.pos-Vector2(0,78),"已打断",MINT,1.0,0.18)
 				g.sound("stop")
 			"round":
+				aid_time = 0
 				if e.value > 1:
 					g._clear_focus()
 					g.sound("round")
@@ -136,7 +151,7 @@ func consume() -> void:
 				recoil[e.slot] = 0.25
 				impulse = 0.21 if e.source == "attack" else 0.13
 				focus_at = e.pos-Vector2(0,99)
-				var color := Color(Book.HEROES[state.hero].color).lightened(0.16)
+				var color := Color(Book.HEROES[actor].color).lightened(0.16)
 				if e.source == "auto":
 					_notify("普攻   ·   %d" % e.value,0.67)
 					pose = 3
@@ -151,15 +166,15 @@ func consume() -> void:
 				var count := mini(e.hits,5)
 				for i in count:
 					var delay := i*0.059 + minf(visual_lane*0.045,0.14)
-					var origin: Vector2 = state.pos-Vector2(0,96)
-					_fx("cut",focus_at,origin,color,0.27,delay,i)
+					var origin: Vector2 = (state.pos if actor==state.hero else guest_pos)-Vector2(0,96)
+					_fx("cut",focus_at,{"origin":origin,"hero":actor},color,0.27,delay,i)
 					var hp_damage := maxi(0,e.value-clampi(e.blocked-i*e.value,0,e.value))
 					var number := str(hp_damage) if e.hits <= 5 else str(e.value*e.hits-e.blocked)
 					if (e.hits <= 5 and hp_damage>0) or (e.hits > 5 and i == 0):
 						var offset := Vector2((i-(count-1)*0.5)*44,16*sin(i*2.7)-i*12)
 						_fx("num",focus_at+offset,number,HONEY,0.79,delay,i)
 				visual_lane += 1
-				if visual_lane == 1: g.sound("heavy" if e.value*e.hits >= 28 or e.lethal else state.hero)
+				if visual_lane == 1: g.sound("heavy" if e.value*e.hits >= 28 or e.lethal else actor)
 			"end_card":
 				damage_total = e.value
 				combo = recent + ("  × %d" % (repeats+1) if repeats else "")
@@ -201,13 +216,17 @@ func consume() -> void:
 				_notify("追击    ·    " + e.value,0.72)
 	b.events.clear()
 	if not b.active() and ending <= 0:
-		cut_in = state.phase == "win" and (state.tier in ["boss","duel"] or state.round_hit >= 100)
-		ending_max = (1.55 if cut_in else 0.81) if g.profile.data.motion else 0.4
+		var assisted: bool = state.aid_result.get("finished",false)
+		if not assisted: aid_time = 0
+		cut_in = state.phase == "win" and (assisted or state.tier in ["boss","duel"] or state.round_hit >= 100)
+		ending_max = 0.81 if g.profile.data.motion else 0.4
+		if assisted or (cut_in and g.profile.data.motion): ending_max = 1.55
 		ending = ending_max
 		g.sound("win" if state.phase == "win" else "loss")
 
 
 func advance(dt: float) -> void:
+	aid_time = maxf(0,aid_time-dt)
 	pose_left = maxf(0,pose_left-dt)
 	impulse = maxf(0,impulse-dt)
 	notice_left = maxf(0,notice_left-dt)
@@ -251,6 +270,7 @@ func paint() -> void:
 	for e in effects:
 		if e.type == "zone" and motion:
 			draw_colored_polygon(e.value,Color(e.color,0.55*e.left/e.life))
+	if aid_time>1.4: _guest_sprite()
 	_actors()
 	if not finishing or ending_max-ending < 0.32: _show_effects()
 	# 受击判定点永远在最上方。近身时怪物、数字和区域颜色都不应挡住它。
@@ -267,6 +287,25 @@ func paint() -> void:
 	_hud()
 	foot_marks(b,offset+state.pos*zoom)
 	_hand()
+
+
+func _guest_sprite() -> void:
+	var hero: String = state.aid_result.hero
+	var elapsed := 2.65-aid_time
+	var fade := 1.0-smoothstep(0.81,1.25,elapsed)
+	var tint := Color(Book.HEROES[hero].color).lightened(0.35)
+	var frame := 3 if Book.read(state.aid_result.card).attack else 5
+	var h := 221.0 if hero=="duo" else 205.0
+	var at := guest_pos
+	if g.profile.data.motion:
+		at.x -= 65.0*(1.0-smoothstep(0.0,0.18,elapsed))
+		if elapsed>0.56: frame = 0
+	_ellipse(at,67,14,Color(tint,fade*0.28))
+	_ellipse(at,67,14,Color(tint,fade),true)
+	var rect := Rect2(at.x-h/2,at.y-h*BASELINES[hero][frame]/512.0,h,h)
+	if b.target().get("pos",Vector2(1200,400)).x<at.x: rect.size.x = -h
+	tile("pose_"+hero,frame,3,2,rect,Color(1.12,1.12,1.12,fade*0.94))
+	txt(Book.HEROES[hero].name+" · 援",at.x-65,at.y+15,20,Color(tint,fade),130,MID,true,4)
 
 
 func _warning(e: Dictionary) -> void:
@@ -484,10 +523,10 @@ func _show_effects() -> void:
 				txt(str(e.value),p.x-91,p.y-34-fall,size_px,c,182,MID,true,7)
 			"cut":
 				if not g.profile.data.motion: continue
-				var from: Vector2 = e.value
+				var from: Vector2 = e.value.origin
 				var d := Vector2.from_angle(0.83+e.lane*1.74)
 				var r := 40*(1.0-progress)
-				if state.hero == "duo":
+				if e.value.hero == "duo":
 					draw_arc(p,119*progress,0,TAU,36,c,5*alpha+1,true)
 				else:
 					var now := from.lerp(p,minf(progress*4.5,1.0))
@@ -575,6 +614,13 @@ func _controls(live: bool, source: Dictionary, drill := false) -> void:
 	center(str(state.energy),Rect2(61,688,110,66),49,HONEY,true)
 	center("能 量",Rect2(61,751,110,32),18,GOLD,true)
 	if not drill:
+		var limit := b.aid_limit()
+		var label := "求援   Q   × %d" % b.aid_left()
+		if not state.aid_result.is_empty(): label = "本场已求援"
+		elif b.aid_left()==0: label = "求援已用尽"
+		elif state.energy<1: label = "求援需留 1 能量"
+		var lethal: bool = not source.is_empty() and source.intent.damage>=state.hp+state.armor
+		btn("aid",label,AID_BUTTON,"gold" if lethal else "mint",limit.is_empty() and not breaking,21)
 		var cycle_label := "本轮可重洗 1 次" if state.can_shuffle else "本轮重洗已用"
 		center(cycle_label,Rect2(22,800,192,38),18,MINT if state.can_shuffle else SILVER)
 		btn("draw","抽 %d" % state.deck.size(),Rect2(23,839,82,43),"bare",true,19)
@@ -636,6 +682,9 @@ func _hand() -> void:
 		_preview_line()
 	else:
 		if count == 0: center("手牌已用完",Rect2(375,722,850,90),26,SILVER)
+		if aid_time>0 and state.phase=="plan" and not breaking and tooltip_id.is_empty():
+			_aid_banner()
+			return
 		var text := "数字 1–9 出牌    ·    虚线追踪，变成实线后用 WASD 离开"
 		if state.phase == "live": text = "虚线追踪，实线锁定    ·    WASD 走位    右键暂停出牌"
 		if s.world == 0 and s.step == 0 and not s.alts and state.round == 1 and state.phase == "plan":
@@ -665,6 +714,52 @@ func _hand() -> void:
 
 func _card_reason(index: int) -> String:
 	return b.break_reason(index) if breaking else b.blocked_reason(index)
+
+
+func aid_effects(result: Dictionary) -> String:
+	var parts := PackedStringArray()
+	if result.damage: parts.append("%d 伤害" % result.damage)
+	if result.blocked: parts.append("破甲 %d" % result.blocked)
+	if result.armor: parts.append("护甲 +%d" % result.armor)
+	if result.lines: parts.append("目标缠线 +%d" % result.lines)
+	if result.lamps: parts.append("灯火 +%d" % result.lamps)
+	if result.chime: parts.append("钟鸣 %+d" % result.chime)
+	if result.draw: parts.append("抽 %d 张" % result.draw)
+	elif result.card=="light": parts.append("未抽到牌")
+	if result.card=="echo": parts.append("本轮下张攻击再打一次")
+	if result.card=="parry": parts.append("本轮出过牌可反弹")
+	return "  ·  ".join(parts)
+
+
+func aid_box() -> Rect2:
+	# 状态图标跟着镜头缩放后的脚点走。先在手牌上方横移，实在放不下再移到上方。
+	var box := Rect2(429,537,742,108)
+	var marks_box: Rect2 = areas["mark/armor"]
+	for key in areas:
+		if key.begins_with("mark/"): marks_box = marks_box.merge(areas[key])
+	marks_box = marks_box.grow_individual(16,70,16,10)
+	if box.intersects(marks_box):
+		var x := marks_box.end.x if state.pos.x<800 else marks_box.position.x-box.size.x
+		box.position = Vector2(x,537) if x>=222 and x+box.size.x<=1340 else Vector2(429,141)
+	return box
+
+
+func _aid_banner() -> void:
+	var result: Dictionary = state.aid_result
+	var hero: Dictionary = Book.HEROES[result.hero]
+	var data := Book.read(result.card)
+	var box := aid_box()
+	var x := box.position.x
+	var y := box.position.y
+	var tint := Color(hero.color).lightened(0.36)
+	plaque(box,Color("081321f8"),tint,14,1.8)
+	var art := Rect2(x+12,y+10,180,88)
+	var shape := clipped(art,8)
+	_card_texture("cards_"+result.hero,data.art%10,Vector2i(3,4),shape,art,Color.WHITE,6)
+	stroke(shape,tint,1.2)
+	txt("%s  ·  %s" % [hero.name,data.name],x+211,y+12,28,tint,277,LEFT,true)
+	txt("消耗 %d    余 %d 能量" % [result.cost,state.energy],x+475,y+19,21,HONEY,234,END,true)
+	txt(aid_effects(result),x+212,y+57,23,MILK,499,LEFT,true)
 
 
 func _preview_line() -> void:
@@ -710,18 +805,28 @@ func _card_cue(text: String, tint: Color) -> void:
 
 func _closing(special: bool) -> void:
 	var won: bool = state.phase == "win"
+	var assisted: bool = state.aid_result.get("finished",false)
 	if special and ending_max - ending > 0.32:
 		shade(FULL,Color("09132850"),Color("030918e9"))
 		var h := 234.0
-		var sheet: String = "cards_" + state.hero
+		var actor: String = state.aid_result.hero if assisted else state.hero
+		var sheet: String = "cards_" + actor
 		tile(sheet,10,3,4,Rect2(15,274,563,h),Color.WHITE,7)
 		shade(Rect2(358,274,255,h),Color("07102100"),INK,true)
 		draw_rect(Rect2(596,274,1020,h),INK)
 		for y in [273,508]:
 			draw_line(Vector2(0,y),Vector2(1600,y),GOLD,3)
-		txt("一 击 终 幕",675,306,53,HONEY,650,LEFT,true)
-		txt("本轮  %d  伤害" % state.round_hit,680,400,38,MILK,743,LEFT,true)
+		var title := "一 击 终 幕"
+		var summary := "本轮  %d  伤害" % state.round_hit
+		if assisted:
+			title = "%s来援  ·  %s" % [Book.HEROES[actor].name,Book.read(state.aid_result.card).name]
+			summary = "花费 %d 能量    ·    援助 %d 伤害" % [state.aid_result.cost,state.aid_result.damage]
+		txt(title,675,306,53,HONEY,715,LEFT,true)
+		txt(summary,680,400,38,MILK,743,LEFT,true)
 		emblem(Vector2(1453,387),3.1,GOLD)
 	elif not special:
 		txt("战 斗 胜 利" if won else "灯 火 熄 灭",300,527,61,HONEY if won else BRICK,1000,MID,true,7)
+		if won and assisted:
+			var a: Dictionary = state.aid_result
+			txt("%s来援  ·  %s    消耗 %d 能量" % [Book.HEROES[a.hero].name,Book.read(a.card).name,a.cost],300,636,28,MILK,1000,MID,true,4)
 	txt("点击跳过",1311,820,21,MILK,235,END,false,3)

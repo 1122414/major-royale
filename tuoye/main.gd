@@ -281,6 +281,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton and event.pressed:
 		var table := {JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_X:KEY_SPACE,
 			JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_Y:KEY_TAB,JOY_BUTTON_RIGHT_SHOULDER:KEY_E,
+			JOY_BUTTON_LEFT_SHOULDER:KEY_Q,
 			JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
 			JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN}
 		key_press(table.get(event.button_index,0),false,true)
@@ -323,6 +324,14 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			lesson._notify("时间暂停中，右键或 E 继续。",1.1)
 		return
 	if code == KEY_F1 and panels.is_empty(): push("help")
+	if modal()=="aid":
+		if code==KEY_Q:
+			back()
+			return
+		if code>=KEY_1 and code<=KEY_3:
+			var sources := overlay.areas.keys().filter(func(k): return k.begins_with("call/"))
+			if code-KEY_1<sources.size(): command(sources[code-KEY_1])
+			return
 	if panels.is_empty() and is_fighting():
 		if arena.ending > 0:
 			if code in [KEY_ENTER,KEY_SPACE]: finish_fight()
@@ -337,6 +346,9 @@ func key_press(code: int, shift: bool = false, pad: bool = false) -> void:
 			return
 		if code == KEY_X:
 			command("break")
+			return
+		if code == KEY_Q:
+			command("aid")
 			return
 		if code == KEY_F:
 			command("end_round")
@@ -459,6 +471,25 @@ func command(key: String) -> void:
 			travel.walk(choice)
 		"break":
 			arena.toggle_break()
+		"aid":
+			if not is_fighting() or not panels.is_empty(): return
+			if arena.breaking:
+				arena._notify("先按 X 取消破招。")
+				return
+			var limit := run.fight.aid_limit()
+			if not limit.is_empty():
+				arena._notify(limit)
+				return
+			push("aid")
+		"call":
+			if modal()!="aid" or not is_fighting() or not overlay.areas.has(key): return
+			if run.fight.call_aid(arg):
+				back()
+				# 确认后给玩家接牌的时间，重绘前的旧手牌、目标和按钮也随之失效。
+				if run.fight.s.phase=="live": run.fight.toggle()
+				arena.walking = false
+				arena.areas.clear()
+				arena.consume()
 		"card":
 			arena.choose_card(i)
 		"dodge":
@@ -512,8 +543,16 @@ func command(key: String) -> void:
 				changed()
 		"leave":
 			if run.leave(): changed()
+		"learn","promise":
+			var promise := action=="promise"
+			if modal()=="reunion":
+				if not run.souvenir_guest(choice).is_empty() and not run.souvenir(choice,true,promise).is_empty(): changed()
+			elif panels.is_empty() and run.choose_guest(promise): changed()
 		"souvenir":
-			if not run.souvenir(i,true).is_empty(): changed()
+			if not run.souvenir_guest(i).is_empty():
+				choice = i
+				push("reunion")
+			elif not run.souvenir(i,true).is_empty(): changed()
 		"board","sail":
 			if run.sail(i):
 				sound("open")

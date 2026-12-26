@@ -4,6 +4,8 @@ const Pilot := preload("res://tests/pilot_test.gd")
 const Book := preload("res://core/catalog.gd")
 var boss_damage: Array = []
 var turns := 0
+var use_aid := "--aid" in OS.get_cmdline_user_args()
+var calls: Array = []
 
 
 func _run() -> void:
@@ -76,18 +78,35 @@ func _run() -> void:
 								break
 					if taken: break
 				if not taken: await press("leave")
-			"guest","rest": await press("leave")
-			"wanderer": await press("souvenir/0")
+			"guest": await press("promise" if use_aid else "learn")
+			"rest": await press("leave")
+			"wanderer":
+				await press("souvenir/0")
+				if g.modal()=="reunion": await press("promise" if use_aid else "learn")
 			"passage": await press("board/"+str((s.act+1)*2))
 			"clear","lost": break
 			_: check(false,"未覆盖的阶段 "+s.phase)
 	var end := g.run.s
-	check(end.phase == "clear" and end.kills==15 and end.step==15 and end.past.size()==2 and boss_damage.size()==3,"自然三幕通关")
+	if use_aid:
+		# 同一个种子下，自动选路会受血量影响。见人都换承诺、每战一开场就求援，会在第三幕战败。
+		check(end.phase=="lost" and end.kills==13 and end.past.size()==2 and end.hp==0,"求援耗尽后第三幕自然战败")
+		check(end.friends.is_empty() and end.aid.size()==3 and calls.count("random")==1 and end.aid.random==0,"三幕获得两份承诺，开局随机只有一次")
+		for id in ["duo","qing"]:
+			check(calls.count(id)==2 and end.aid.get(id)==0,"用尽承诺 "+id)
+		if end.phase=="lost":
+			await press("recap")
+			check(g.viewed.result=="lost" and g.viewed.cause==end.cause and g.viewed.aid==end.aid and g.viewed.friends==[],"战败归档保留承诺和死因")
+			check(g.profile.data.wins.is_empty() and g.profile.data.run.is_empty(),"战败不解锁异构并清理途中档")
+			await snap("aid_lost")
+	else:
+		check(end.phase == "clear" and end.kills==15 and end.step==15 and end.past.size()==2 and boss_damage.size()==3,"自然三幕通关")
+		check(end.aid=={"random":1} and end.friends==["qing"],"学会借灯，保留随机求援")
 	if end.phase=="clear":
 		await snap("actual_ending")
 		await press("recap")
 		var record := g.viewed
 		check(record.result=="clear" and record.played==end.played and record.deck==end.deck and record.level==0 and record.kills==end.kills,"真实通关战绩与结算一致")
+		check(record.aid==end.aid and record.friends==end.friends,"通关战绩保留承诺和被动")
 		check(record.legs.size()==3 and record.legs.all(func(leg): return leg.places.size()==16),"真实通关 48 个地点")
 		await snap("actual_record")
 		await press("memory")
@@ -99,8 +118,8 @@ func _run() -> void:
 		await press("alt")
 		await press("starter")
 		await snap("alternate")
-	print("PLAYTHROUGH checks=%d failures=%d seed=%s wins=%d cards=%d turns=%d bosses=%s best=%d" % [
-		checks,failures,end.seed,end.kills,end.played,turns,boss_damage,end.best])
+	print("PLAYTHROUGH checks=%d failures=%d seed=%s wins=%d cards=%d turns=%d bosses=%s best=%d friends=%s aid=%s calls=%s result=%s" % [
+		checks,failures,end.seed,end.kills,end.played,turns,boss_damage,end.best,end.friends,end.aid,calls,end.get("cause",end.phase)])
 	g.shutdown(int(failures>0))
 
 
@@ -117,6 +136,14 @@ func _fight() -> void:
 	var b := g.run.fight
 	var boss: bool = b.s.tier == "boss"
 	if boss: await snap("live_boss_"+str(g.run.s.act))
+	if use_aid and b.aid_left()>0:
+		await press("aid")
+		for source in b.s.aid:
+			if b.s.aid[source]<=0: continue
+			await press("call/"+source)
+			check(b.s.aid_result.get("source")==source and b.s.played==0,"实战求援不占亲手出牌")
+			calls.append(source)
+			break
 	for turn in 40:
 		if not b.active() or failures: break
 		turns += 1

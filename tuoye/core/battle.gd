@@ -251,14 +251,20 @@ func call_aid(source: String) -> bool:
 	var armor: int = s.armor
 	var hand: int = s.hand.size()
 	var blocked: int = s.absorbed
+	var lamps: int = s.lamps
+	var chime: int = s.chime
+	var original := target()
+	var lines: int = original.lines
 	s.aid[source] -= 1
 	s.energy -= card.cost
 	# 旅人的牌只结算自身效果，不进入手牌或弃牌，也不抢玩家的首击、回光和第三张牌。
 	s.aid_result = {"source":source,"hero":hero,"card":card.id,"cost":card.cost}
 	events.append({"kind":"aid","hero":hero,"card":card.id})
 	_resolve(card)
-	s.aid_result.merge({"damage":s.total-before,"armor":s.armor-armor,
-		"draw":s.hand.size()-hand,"blocked":s.absorbed-blocked})
+	s.aid_result.merge({"finished":s.phase=="win","damage":s.total-before,"armor":s.armor-armor,
+		"draw":s.hand.size()-hand,"blocked":s.absorbed-blocked,
+		"lamps":s.lamps-lamps,"chime":s.chime-chime,
+		"lines":original.lines-lines if original.hp>0 else 0})
 	return true
 
 

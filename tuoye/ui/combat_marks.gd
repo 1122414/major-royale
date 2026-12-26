@@ -1,5 +1,6 @@
 extends "res://ui/ink.gd"
 ## 图标在战场投影后绘制。数值、持续时间和提示都从同一份即时状态读取。
+const AID_BUTTON := Rect2(25,607,184,53)
 var tooltip_id := ""
 
 
@@ -81,6 +82,8 @@ func foot_marks(fight: Battle, feet: Vector2) -> void:
 	var values := marks(fight)
 	var width := float(values.size())*67.0
 	var start := Vector2(clampf(feet.x-width/2,15,1585-width),minf(620.0,feet.y+21))
+	if AID_BUTTON.grow(9).intersects(Rect2(start,Vector2(width,36))):
+		start.x = AID_BUTTON.end.x+11
 	var tip := []
 	var box := Rect2()
 	for i in values.size():

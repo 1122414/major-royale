@@ -43,6 +43,7 @@ func _pools() -> void:
 		others.erase(hero)
 		for energy in [1,2,3]:
 			var seen := {}
+			var cards := {}
 			for source in ["random"]+others:
 				for n in 80:
 					var b := _battle(hero,n,energy)
@@ -53,6 +54,7 @@ func _pools() -> void:
 					var a: Dictionary = b.s.aid_result
 					if a.is_empty(): continue
 					var card := Book.read(a.card)
+					cards[a.card] = true
 					if source=="random": seen[a.hero] = true
 					check(a.hero in others and (source=="random" or a.hero==source),"只来指定旅人或未上场的其他人")
 					check(a.card in Book.HEROES[a.hero].pool and a.card in Book.HEROES[a.hero].aid,
@@ -62,12 +64,21 @@ func _pools() -> void:
 					check(b.s.acted==0 and b.s.played==0 and b.s.first_attack and b.s.gone==[] and b.s.discard==[],
 						"援助不计手牌、不入弃牌和消耗堆")
 					check(b.s.hand.size()+b.s.deck.size()==10 and b.s.hand.size()==5+a.draw,"援助抽牌守恒")
+					check(a.damage==b.s.total and a.blocked==b.s.absorbed and a.armor==b.s.armor
+						and a.chime==b.s.chime and a.lamps==b.s.lamps and a.lines==b.target().lines,"登场反馈与实际结算一致")
 					var expected: Dictionary = before.aid
 					expected[source] -= 1
 					check(b.s.aid==expected and b.events[0].kind=="aid","只扣所选来源，独立标记演出")
 					var settled := b.s.duplicate(true)
 					check(not b.call_aid(others[0]) and settled==b.s,"同一战切换来源也不能连用")
 			check(seen.size()==2,"两位候选均可响应")
+			for guest in others:
+				var free := false
+				for code in Book.HEROES[guest].aid:
+					var cost: int = Book.read(code).cost
+					if cost==0: free = true
+					check(cards.has(code)==(cost<=energy),"只抽得到付得起的牌 "+code)
+				check(free,"每位旅人的求援都有机会零费")
 	var b := _battle("fei",55,0)
 	var before := b.s.duplicate(true)
 	check(not b.call_aid("random") and b.s==before and b.events.is_empty(),"零能量不能赌免费牌")
@@ -77,6 +88,17 @@ func _pools() -> void:
 	for phase in ["win","lose"]:
 		b.s.phase = phase
 		check(not b.call_aid("random"),"战后不能扣次数")
+	var lit := false
+	for n in 80:
+		var full := _battle("fei",n,1)
+		full._draw(Battle.HAND_LIMIT-full.s.hand.size())
+		full.call_aid("qing")
+		if full.s.aid_result.card!="light": continue
+		lit = true
+		check(full.s.aid_result.draw==0 and full.s.aid_result.lamps==2 and full.s.hand.size()==Battle.HAND_LIMIT,
+			"满手点灯仍加灯火，不虚报抽牌")
+		break
+	check(lit,"点灯样本")
 
 
 func _stakes() -> void:

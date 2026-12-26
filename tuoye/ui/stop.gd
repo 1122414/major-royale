@@ -270,21 +270,40 @@ func _encounter() -> void:
 			var r := Rect2(765,433+i*119,654,92)
 			plaque(r,PANEL,MINT if hot(id) else HAIR)
 			txt(s.offers[i].title,792,r.position.y+27,26,HONEY,228,LEFT,true)
-			txt(j.souvenir(i),1026,r.position.y+29,23,MINT,352,END)
+			var guest := j.souvenir_guest(i)
+			var caption := j.souvenir(i) if guest.is_empty() else "遇见%s · 技艺或承诺  〉" % Book.HEROES[guest].name
+			txt(caption,1026,r.position.y+29,23,MINT,352,END)
 			area(id,r)
 		return
-	var guest: String = s.choice.guest
+	_guest_choice(s.choice.guest)
+
+
+func _guest_choice(guest: String, reunion := false) -> void:
 	var hero: Dictionary = Book.HEROES[guest]
 	_portrait(guest,0)
 	txt(hero.name,75,727,50,HONEY,454,LEFT,true,4)
-	txt("“"+hero.voice+"”",76,801,23,MILK,545)
-	txt("路 上 相 逢",780,203,23,MINT,672)
-	txt(hero.name+" · "+hero.gift,773,273,54,MILK,683,LEFT,true)
-	draw_line(Vector2(780,381),Vector2(1394,381),HAIR,1.5)
-	diamond(Vector2(1394,381),4,GOLD)
-	lines(hero.effect,Rect2(780,429,575,90),30,HONEY,15)
-	txt("从下一场战斗起生效，直到这次旅程结束。",782,565,21,SILVER,668)
-	btn("leave","收下帮助   〉",Rect2(779,673,296,72),"gold",true,27)
+	txt("“"+hero.promise+"”",76,801,25,MILK,563)
+	txt("拾 途 者   /   重 逢" if reunion else "路 上 相 逢",756,137,23,MINT,552,LEFT,true)
+	txt("只带走一样",750,183,52,MILK,696,LEFT,true)
+	for i in 2:
+		var passive := i==0
+		var key := "learn" if passive else "promise"
+		var tint := GOLD if passive else MINT
+		var r := Rect2(751,296+i*223,707,196)
+		var y := r.position.y
+		plaque(r,Color("0a1524f5"),tint if hot(key) else Color(tint,0.57),15,2.5 if hot(key) else 1.4)
+		shade(r.grow(-6),Color(tint,0.19 if hot(key) else 0.08),Color(tint,0),true)
+		diamond(Vector2(786,y+46),8,tint,1.4)
+		var title: String = "传授技艺   ·   "+hero.gift if passive else "许下承诺   ·   "+hero.name+"来援"
+		txt(title,813,y+24,30,tint,435,LEFT,true)
+		txt("本局被动" if passive else "主动  × %d" % Journey.PROMISE_USES,1253,y+31,22,tint,135,END,true)
+		draw_line(Vector2(785,y+78),Vector2(1420,y+78),Color(tint,0.31))
+		var detail: String = hero.effect if passive else "擅长%s。按 Q 求援，每战限一次。\n随机出一张牌，费用从你的能量中扣除。" % hero.specialty
+		lines(detail,Rect2(786,y+99,588,86),24,MILK,10)
+		txt("〉",1393,y+94,34,tint,52,MID,true)
+		area(key,r)
+	txt("选定后无法改选。承诺可留到后面几幕，用完就没有了。",755,754,22,SILVER,708)
+	if reunion: btn("back","返回拾途者",Rect2(753,803,214,54),"ink",true,21)
 
 
 func _camp() -> void:
@@ -411,7 +430,12 @@ func deck_edit(mode: String) -> void:
 			var effects := PackedStringArray([Book.HEROES[s.hero].weapon])
 			for friend in s.friends: effects.append(Book.HEROES[friend].name+" · "+Book.HEROES[friend].gift)
 			txt("    /    ".join(effects),94,734,24,GOLD,950,LEFT,true)
-			txt("旅程编号  %d" % s.seed,94,778,18,SILVER)
+			var aid: Dictionary = j.fight.s.aid if g.is_fighting() else s.aid
+			var remaining := PackedStringArray()
+			for id in aid:
+				remaining.append(("随机" if id=="random" else Book.HEROES[id].name)+" × "+str(aid[id]))
+			txt("求援    "+"    /    ".join(remaining),94,775,20,MINT,742)
+			txt("旅程编号  %d" % s.seed,853,778,18,SILVER,243,END)
 		if mode in ["draw","discard"]:
 			var left := "本轮还可重洗一次" if j.fight.s.can_shuffle else "本轮已使用重洗"
 			txt(left+"。出牌期间每轮最多重洗一次，轮首补牌不占次数。",95,744,22,HONEY,1057)

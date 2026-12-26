@@ -13,6 +13,11 @@ func paint() -> void:
 			"report": report()
 			"help": _help()
 			"status": _status()
+			"aid": _aid()
+			"reunion":
+				picture("map_"+Journey.WORLDS[s.world],FULL)
+				shade(FULL,Color("070e1bb9"),Color("050b17ee"))
+				_guest_choice(j.souvenir_guest(g.choice),true)
 			"route": _route()
 			"raid": _raid()
 			"pause": _settings()
@@ -103,8 +108,9 @@ func _help() -> void:
 		var y := 240+(i/2)*167
 		txt(tips[i][0],x,y,25,MINT if i%2==0 else HONEY,507,LEFT,true)
 		lines(tips[i][1],Rect2(x,y+45,508,108),21,MILK,8)
-	draw_line(Vector2(238,740),Vector2(1362,740),HAIR)
-	txt("新旅程共三幕，每幕 15 站后迎战首领。「行程」可看分岔。金币只在本局有效，遗物最多三件。",226,760,20,GOLD,1150,MID)
+	draw_line(Vector2(238,715),Vector2(1362,715),HAIR)
+	txt("Q  求援    ·    开局 1 次随机求援，至少留 1 能量。遇见旅人可学技艺，或换指定求援。",226,728,21,MINT,1150,MID,true)
+	txt("旅程共三幕，每幕 15 站后迎战首领。「行程」可看分岔。金币只在本局有效，遗物最多三件。",226,767,20,GOLD,1150,MID)
 
 
 func _confirm(mode: String) -> void:
@@ -159,6 +165,62 @@ func _gear() -> void:
 	btn("back","返回",Rect2(698,607,204,56),"gold")
 
 
+func _aid() -> void:
+	var b := j.fight
+	var sources := []
+	for id in b.s.aid:
+		if b.s.aid[id]>0: sources.append(id)
+	var height := 334+sources.size()*136
+	var top := (900-height)/2
+	plaque(Rect2(320,top,960,height),Color("091625fc"),GOLD,20,2)
+	emblem(Vector2(401,top+74),1.32)
+	txt("向谁求援？",451,top+43,41,MILK,430,LEFT,true)
+	var target := b.target()
+	txt("目标  %s   ·   %d 血   %d 甲" % [target.name,target.hp,target.armor],795,top+59,22,HONEY,417,END,true)
+	txt("旅人随机打出一张牌，费用从你的 %d 点能量中扣除。" % b.s.energy,388,top+124,24,MILK,826)
+	var max_cost := 0
+	for i in sources.size():
+		max_cost = maxi(max_cost,_aid_row(sources[i],i,top+226+136*i))
+	var risk := "可能花光能量，仍挡不住下一击。" if max_cost==b.s.energy else "至少还剩 %d 能量，未必能挡住下一击。" % (b.s.energy-max_cost)
+	txt("每战只能选一次。"+risk,388,top+164,22,Color("ffaf90"),826)
+	var y := top+height-88
+	txt("不计入你打出的牌。次数可跨幕保留，用完不补。",388,y+16,21,SILVER,573)
+	btn("back","先不用   Esc",Rect2(999,y,211,58),"ink",true,22)
+
+
+func _aid_row(source: String, index: int, y: float) -> int:
+	var key := "call/"+source
+	var b := j.fight
+	var random_guest := source=="random"
+	var heroes := LEADS.duplicate() if random_guest else [source]
+	heroes.erase(s.hero)
+	var names := PackedStringArray()
+	var max_cost := 0
+	for id in heroes:
+		names.append(Book.HEROES[id].name)
+		for code in b.aid_pool(id): max_cost = maxi(max_cost,Book.read(code).cost)
+	var tint := GOLD if random_guest else MINT
+	var r := Rect2(385,y,830,114)
+	plaque(r,Color("1c3240") if hot(key) else Color("122335"),tint if hot(key) else Color(tint,0.53),11,2.1 if hot(key) else 1.3)
+	var tag := Rect2(406,y+39,35,36)
+	plaque(tag,INK,tint,5)
+	center(str(index+1),tag,21,tint,true)
+	for i in heroes.size():
+		var size_px := 62 if random_guest else 82
+		var box := Rect2(466+i*41,y+(13+i*26 if random_guest else 16),size_px,size_px)
+		face(heroes[i],box)
+		draw_rect(box,tint,false,1.3)
+	var title: String = "随机求援" if random_guest else "呼叫"+Book.HEROES[source].name
+	var hint: String = "或".join(names)+"等概率出现" if random_guest else Book.HEROES[source].specialty
+	txt(title,592,y+14,28,tint,245,LEFT,true)
+	txt("剩 %d 次" % b.s.aid[source],771,y+22,20,MILK,119)
+	txt(hint,593,y+61,21,SILVER,351)
+	txt("消耗 0–%d 能量" % max_cost,903,y+37,24,MILK,242,END,true)
+	txt("〉",1157,y+32,31,tint,47,MID,true)
+	area(key,r)
+	return max_cost
+
+
 func _status() -> void:
 	var fight := j.fight.s
 	plaque(Rect2(196,106,1208,688),Color("0b1727fc"),GOLD,19)
@@ -176,14 +238,26 @@ func _status() -> void:
 	txt("已打出 %d 张牌    ·    累计 %d 伤害" % [fight.acted,fight.round_hit],257,329,24,HONEY,487)
 	for i in buffs.size():
 		txt(buffs[i],257+(i%2)*244,380+(i/2)*38,22,MILK,226)
-	txt("本局援助",793,273,27,MINT,528,LEFT,true)
-	if s.friends.is_empty(): txt("路上遇见其他旅人时，可以获得帮助。",796,334,22,SILVER,540)
-	for i in s.friends.size():
-		var f: Dictionary = Book.HEROES[s.friends[i]]
-		var y: int = 329+i*119
-		face(s.friends[i],Rect2(796,y,78,78))
-		txt(f.name+"  ·  "+f.gift,900,y-3,23,HONEY,426,LEFT,true)
-		lines(f.effect,Rect2(900,y+34,432,80),21,MILK,5)
+	txt("求援   Q",793,273,27,MINT,210,LEFT,true)
+	txt("随机  × %d    /    共余 %d 次" % [fight.aid.random,j.fight.aid_left()],996,280,21,HONEY,341,END,true)
+	var receipt: Dictionary = fight.aid_result
+	var note := "每战限一次。遇见旅人时，技艺和承诺只能选一样。"
+	if not receipt.is_empty():
+		note = "本场    %s · %s    花费 %d 能量" % [Book.HEROES[receipt.hero].name,Book.read(receipt.card).name,receipt.cost]
+		txt(g.arena.aid_effects(receipt),795,354,19,SILVER,542)
+	txt(note,795,327,21,MILK,542)
+	var companions: Array = s.friends.duplicate()
+	for id in fight.aid:
+		if id!="random": companions.append(id)
+	for i in companions.size():
+		var id: String = companions[i]
+		var f: Dictionary = Book.HEROES[id]
+		var y := 389+i*108
+		var passive: bool = id in s.friends
+		face(id,Rect2(796,y,78,78))
+		var name_text: String = f.gift if passive else "承诺  × %d" % fight.aid[id]
+		txt(f.name+"  ·  "+name_text,900,y-3,23,HONEY if passive else MINT,426,LEFT,true)
+		lines(f.effect if passive else "指定求援，随机出牌。"+f.specialty+"。",Rect2(900,y+32,432,73),20,MILK,4)
 	draw_line(Vector2(257,618),Vector2(1341,618),HAIR)
 	var caps: Array = Foes.LIMITS[fight.tier]
 	txt("同场最多 %d 个敌人    ·    本场已召唤 %d / %d 次    ·    每轮最多 1 次" % [caps[0],fight.spawned,caps[1]],253,653,24,GOLD,1087,MID)

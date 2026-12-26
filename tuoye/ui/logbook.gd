@@ -178,8 +178,11 @@ func report() -> void:
 		relic(e.relics[i],r)
 		txt(Book.RELICS[e.relics[i]][0],r.end.x+9,686,20,MILK,164)
 	var companions := PackedStringArray()
-	for hero in e.friends: companions.append(Book.HEROES[hero].name)
+	for hero in e.friends: companions.append(Book.HEROES[hero].name+"·"+Book.HEROES[hero].gift)
+	for hero in e.get("aid",{}):
+		if hero!="random": companions.append("%s·承诺余%d" % [Book.HEROES[hero].name,e.aid[hero]])
 	var label := "同行    "+("独行" if companions.is_empty() else "、".join(companions))
+	if e.has("aid") and e.aid.random==0: label += "    /    已用随机求援"
 	if e.merchant in ["won","lost"]: label += "     /     "+("击败阿玖" if e.merchant=="won" else "败给阿玖")
 	txt(label,548,770,21,SILVER,567)
 	btn("memory","查看牌组   %d 张    〉" % e.deck.size(),Rect2(1174,750,303,66),"gold",true,24)
