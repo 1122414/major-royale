@@ -21,6 +21,7 @@ func _run() -> void:
 	await _markets()
 	await _cards()
 	await _queued_cards()
+	await _damage_preview()
 	await _combat()
 	await _dodge()
 	print("FEATURES checks=%d failures=%d viewport=%s" % [checks,failures,root.get_visible_rect().size])
@@ -268,6 +269,45 @@ func _queued_cards() -> void:
 	_click_now(pos)
 	_click_now(pos)
 	check(b.s.broke and b.s.acted==0 and b.s.energy==1 and b.s.hand==["guard","cut"],"破招后连点不误打护身")
+
+
+func _damage_preview() -> void:
+	_setup("fei","map",0)
+	g.run.travel(0)
+	var b := g.run.fight
+	b.start(g.run.s,["caller","guard","ranger"],"normal",0,301)
+	b.s.hand = ["needle","tangle+","guard","cut","needle"]
+	b.target().hp = 4
+	b.foe_at(1).armor = 5
+	b.foe_at(2).armor = 14
+	b.foe_at(2).lines = 7
+	b.foe_at(2).rage = 3
+	g.changed()
+	await press("card/1",true)
+	var p: Dictionary = g.arena.preview
+	check(p.lost==11 and p.absorbed==17 and p.targets.size()==3 and p.targets[2].armor==2,
+		"群攻悬停同时预告击杀、掉血和破甲")
+	await snap("damage_preview")
+	await press("card/0",true)
+	check(g.arena.preview.dead and g.arena.preview.lost==4 and g.arena.preview.damage==6,"致命伤只扣剩余生命")
+	key(KEY_TAB)
+	await frames()
+	check(g.arena.preview.targets.keys()==[1] and g.arena.preview.lost==4 and not g.arena.preview.dead,
+		"手牌不动时 Tab 换目标会重算预览")
+	await press("card/3",true)
+	check(not g.arena.preview.reason.is_empty() and not g.arena.preview.has("targets"),"不可出的牌不会沿用上一次扣血")
+	await press("foe/1",true)
+	check(g.arena.preview_index<0 and g.arena.preview.is_empty(),"移开鼠标后清除血条预测")
+	key(KEY_1)
+	key(KEY_1,false)
+	key(KEY_4)
+	key(KEY_4,false)
+	var numbers := g.arena.effects.filter(func(e): return e.type=="damage")
+	check(numbers.size()==1 and numbers[0].lane==1 and numbers[0].value=={"lost":13,"hits":6},
+		"同一敌人的连击合并显示实扣血量与命中次数")
+	await snap("damage_combo")
+	g.arena.advance(0.82)
+	check(not g.arena.effects.any(func(e): return e.type=="damage"),"连击飘字按时退场")
 
 
 func _combat() -> void:

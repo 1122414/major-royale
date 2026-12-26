@@ -47,6 +47,7 @@ func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_se
 func _next_round() -> void:
 	s.best = maxi(s.best, s.round_hit)
 	s.round_hit = 0
+	s.round_overkill = 0
 	s.round += 1
 	s.discard.append_array(s.hand)
 	s.hand.clear()
@@ -248,6 +249,7 @@ func call_aid(source: String) -> bool:
 	if pool.is_empty(): return false
 	var card := Book.read(pool[roll.randi_range(0,pool.size()-1)])
 	var before: int = s.total
+	var overkill: int = s.round_overkill
 	var armor: int = s.armor
 	var hand: int = s.hand.size()
 	var blocked: int = s.absorbed
@@ -262,6 +264,7 @@ func call_aid(source: String) -> bool:
 	events.append({"kind":"aid","hero":hero,"card":card.id})
 	_resolve(card)
 	s.aid_result.merge({"finished":s.phase=="win","damage":s.total-before,"armor":s.armor-armor,
+		"overkill":s.round_overkill-overkill,
 		"draw":s.hand.size()-hand,"blocked":s.absorbed-blocked,
 		"lamps":s.lamps-lamps,"chime":s.chime-chime,
 		"lines":original.lines-lines if original.hp>0 else 0})
@@ -281,7 +284,15 @@ func preview(index: int) -> Dictionary:
 	var lotus_draw := false
 	var repeated := 0
 	var exhausted := false
+	var targets := {}
+	var kills := []
+	var lost := 0
 	for event in trial.events:
+		if event.kind == "hit":
+			# 保留各槽位最后一次受击的结果。首领倒下会清空全场，撤退的随从没有被击杀。
+			targets[event.slot] = {"hp":event.hp,"armor":event.armor}
+			lost += event.lost
+			if event.lethal: kills.append(Foes.MONSTERS[event.id][0])
 		if event.kind == "return":
 			returns = event.value
 		if event.kind == "lotus": lotus_draw = not event.value.is_empty()
@@ -290,9 +301,12 @@ func preview(index: int) -> Dictionary:
 			repeated += 1
 	var after: Dictionary = trial.s
 	var foe: Dictionary = trial.foe_at(s.target)
+	var dead: bool = s.target in targets and targets[s.target].hp==0
 	return {"reason":"", "damage":after.total - s.total, "absorbed":after.absorbed - s.absorbed, "energy":after.energy,
+		"targets":targets, "lost":lost, "kills":kills,
 		"armor":after.armor - s.armor, "drawn":after.hand.size() - s.hand.size() + 1,
-		"return":returns, "lotus":lotus_draw, "stops_shock":not shock_source().is_empty() and trial.shock_source().is_empty(), "lines":foe.get("lines", 0), "dead":foe.is_empty(),
+		"return":returns, "lotus":lotus_draw, "stops_shock":not shock_source().is_empty() and trial.shock_source().is_empty(),
+		"lines":foe.get("lines",0 if dead else target().lines), "dead":dead,
 		"lamps":after.lamps, "chime":after.chime, "echoes":repeated, "exhausted":exhausted}
 
 
@@ -302,6 +316,7 @@ func play(index: int) -> bool:
 	var code: String = s.hand.pop_at(index)
 	var card := Book.read(code)
 	var prev: int = s.total
+	var overkill: int = s.round_overkill
 	s.energy -= card.cost
 	s.acted += 1
 	s.played += 1
@@ -331,7 +346,7 @@ func play(index: int) -> bool:
 		var count: int = s.hand.size()
 		_draw(1)
 		events.append({"kind":"lotus","value":Book.read(s.hand.back()).name if s.hand.size() > count else ""})
-	events.append({"kind":"end_card","name":card.name,"value":s.total - prev})
+	events.append({"kind":"end_card","name":card.name,"value":s.total-prev,"overkill":s.round_overkill-overkill})
 	return true
 
 
@@ -520,11 +535,14 @@ func _hit(foe: Dictionary, damage: int, hits: int, source: String) -> void:
 	foe.armor -= blocked
 	s.absorbed += blocked
 	var amount := damage * hits - blocked
+	var lost := mini(foe.hp,amount)
 	foe.hp -= amount
 	s.total += amount
 	s.round_hit += amount
+	s.round_overkill += amount-lost
 	s.best = maxi(s.best, s.round_hit)
 	events.append({"kind":"hit","pos":foe.pos,"slot":foe.slot,"value":damage,"hits":hits,"source":source,"blocked":blocked,
+		"hp":maxi(0,foe.hp), "armor":foe.armor, "lost":lost,
 		"lethal":foe.hp <= 0, "id":foe.id, "boss":foe.boss})
 	if foe.hp > 0:
 		return

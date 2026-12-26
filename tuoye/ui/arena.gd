@@ -20,7 +20,6 @@ var ending := 0.0
 var ending_max := 0.0
 var toast := ""
 var notice_left := 0.0
-var damage_total := 0
 var flash_left := 0.0
 var combo := ""
 var combo_time := 0.0
@@ -46,7 +45,6 @@ func begin() -> void:
 	cut_in = false
 	walking = false
 	pose = 0
-	damage_total = 0
 	preview_index = -1
 	breaking = false
 	notice_left = 0.0
@@ -98,6 +96,18 @@ func _notify(label: String, duration := 1.05) -> void:
 
 func _fx(kind: String, at_point: Vector2, value: Variant, color: Color, life: float, wait := 0.0, lane := 0) -> void:
 	effects.append({"type":kind,"point":at_point,"value":value,"color":color,"left":life+wait,"life":life,"lane":lane})
+
+
+func _damage_number(hit: Dictionary) -> void:
+	if hit.lost<=0: return
+	# 连击保留每一刀的轨迹，每个敌人同时只有一个扣血数字。
+	for e in effects:
+		if e.type!="damage" or e.lane!=hit.slot: continue
+		e.value.lost += hit.lost
+		e.value.hits += hit.hits
+		e.left = e.life
+		return
+	_fx("damage",hit.pos,{"lost":hit.lost,"hits":hit.hits},HONEY,0.79,0,hit.slot)
 
 
 func consume() -> void:
@@ -170,22 +180,18 @@ func consume() -> void:
 				if e.lethal:
 					_fx("ghost",e.pos,e.id,Color.WHITE,0.39)
 				if e.blocked > 0:
-					_fx("text",focus_at+Vector2(0,44),"抵消 %d" % e.blocked,MINT,0.8)
+					_fx("text",e.pos+Vector2(-75,14),"抵消 %d" % e.blocked,MINT,0.8)
+				_damage_number(e)
 				var count := mini(e.hits,5)
 				for i in count:
 					var delay := i*0.059 + minf(visual_lane*0.045,0.14)
 					var origin: Vector2 = (state.pos if actor==state.hero else guest_pos)-Vector2(0,96)
 					_fx("cut",focus_at,{"origin":origin,"hero":actor},color,0.27,delay,i)
-					var hp_damage := maxi(0,e.value-clampi(e.blocked-i*e.value,0,e.value))
-					var number := str(hp_damage) if e.hits <= 5 else str(e.value*e.hits-e.blocked)
-					if (e.hits <= 5 and hp_damage>0) or (e.hits > 5 and i == 0):
-						var offset := Vector2((i-(count-1)*0.5)*44,16*sin(i*2.7)-i*12)
-						_fx("num",focus_at+offset,number,HONEY,0.79,delay,i)
 				visual_lane += 1
 				if visual_lane == 1: g.sound("heavy" if e.value*e.hits >= 28 or e.lethal else actor)
 			"end_card":
-				damage_total = e.value
 				combo = recent + ("  × %d" % (repeats+1) if repeats else "")
+				if e.value>0: combo += "    " + _damage_text(e.value,e.overkill)
 				combo_time = 1.18
 			"miss":
 				_fx("text",e.pos-Vector2(0,89),"避开",MINT,0.54)
@@ -279,8 +285,7 @@ func paint() -> void:
 		if e.type == "zone" and motion:
 			draw_colored_polygon(e.value,Color(e.color,0.55*e.left/e.life))
 	if aid_time>1.4: _guest_sprite()
-	_actors()
-	if not finishing or ending_max-ending < 0.32: _show_effects()
+	_actors(not finishing or ending_max-ending < 0.32)
 	# 受击判定点永远在最上方。近身时怪物、数字和区域颜色都不应挡住它。
 	draw_circle(state.pos,7.5,INK,true,-1,true)
 	draw_circle(state.pos,5,BRICK if state.stun>0 else MINT,true,-1,true)
@@ -364,7 +369,8 @@ func _warning(e: Dictionary) -> void:
 			draw_line(a.aim+v*9,a.aim+v*20,tint,3,true)
 
 
-func _actors() -> void:
+func _actors(show_effects := true) -> void:
+	_prepare_preview()
 	var order: Array = state.foes.duplicate()
 	order.sort_custom(func(a,other): return a.pos.y < other.pos.y)
 	var drawn := false
@@ -374,6 +380,8 @@ func _actors() -> void:
 			drawn = true
 		_enemy(foe)
 	if not drawn: _player()
+	# 血条、出招与倒计时始终在特效上方，战斗和教学共用此绘制顺序。
+	if show_effects: _show_effects()
 	for foe in order: _enemy_label(foe)
 
 
@@ -453,11 +461,20 @@ func _enemy_label(foe: Dictionary) -> void:
 	elif aim.id in Foes.SUPPORT: intent_color = MINT
 	elif aim.id in ["coin","pin","shock"]: intent_color = GOLD
 	plaque(r,Color("0a111ee9"),GOLD if active or hot(id) else Color("5d6172"),6,1.7)
-	txt(foe.name,r.position.x+9,r.position.y+3,20,tint,w-90,LEFT,true)
-	txt("%d / %d" % [foe.hp,foe.max_hp],r.end.x-92,r.position.y+5,18,MILK,82,END,true)
+	var projected: Dictionary = preview.get("targets",{}).get(foe.slot,{})
+	var hp: int = projected.get("hp",foe.hp)
+	var armor: int = projected.get("armor",foe.armor)
+	var health := "%d / %d" % [foe.hp,foe.max_hp]
+	if hp<foe.hp: health = "%d → %d" % [foe.hp,hp]
+	var space := 110 if foe.boss else 85
+	txt(foe.name,r.position.x+9,r.position.y+3,20,tint,w-space-17,LEFT,true)
+	txt(health,r.end.x-space-8,r.position.y+5,18,HONEY if hp<foe.hp else MILK,space,END,true)
 	var bar := Rect2(r.position.x+8,r.position.y+31,w-16,5)
 	draw_rect(bar,Color("643034"))
-	bar.size.x *= float(foe.hp)/foe.max_hp
+	var unit: float = bar.size.x/foe.max_hp
+	if hp<foe.hp:
+		draw_rect(Rect2(bar.position,Vector2(unit*foe.hp,5)),HONEY)
+	bar.size.x = unit*hp
 	draw_rect(bar,Color("f86345"))
 	var caption := Foes.caption(aim)
 	if not aim.is_empty() and not aim.done:
@@ -468,10 +485,17 @@ func _enemy_label(foe: Dictionary) -> void:
 	var x := r.position.x
 	for badge in [[foe.armor,"甲",Color("0d575b"),MINT],[foe.rage,"攻",Color("87342b"),HONEY],[foe.lines,"线",Color("7f191a"),Color("ffb699")]]:
 		if badge[0] <= 0: continue
-		var stamp := Rect2(x,r.end.y+3,64,28)
+		var text := "%s %d" % [badge[1],badge[0]]
+		var width := 64
+		if armor<foe.armor:
+			width = 52
+			if badge[1]=="甲":
+				width = 88
+				text = "甲 %d→%d" % [foe.armor,armor]
+		var stamp := Rect2(x,r.end.y+3,width,28)
 		plaque(stamp,badge[2],badge[3],4)
-		center("%s %d" % [badge[1],badge[0]],stamp,17,MILK,true)
-		x += 66
+		center(text,stamp,17,MILK,true)
+		x += width+2
 	areas[id] = r.merge(areas[id])
 
 
@@ -548,6 +572,15 @@ func _show_effects() -> void:
 					var v := Vector2.from_angle(k*2.4)
 					var at_pos := p+v*(12+progress*(68+k*7))
 					draw_line(at_pos,at_pos+v*(16*alpha+1),c,2.5,true)
+	# 避免后续斩击划过前一击的数字。
+	for e in effects:
+		if e.type!="damage": continue
+		var progress: float = 1.0-e.left/e.life
+		var alpha := 1.0-smoothstep(0.45,1,progress)
+		var y: float = e.point.y-74-32*(1.0-pow(1.0-progress,2))
+		txt(str(e.value.lost),e.point.x+27,y,41,Color(HONEY,alpha),112,MID,true,6)
+		if e.value.hits>1:
+			txt("%d 击" % e.value.hits,e.point.x+27,y+43,18,Color(MILK,alpha),112,MID,true,4)
 
 
 func _hud() -> void:
@@ -595,9 +628,7 @@ func _hud() -> void:
 		if notice_left > 0:
 			txt(toast,40,168,22,HONEY,400,LEFT,true,4)
 	if combo_time > 0 and source.is_empty():
-		var summary := combo
-		if damage_total > 0: summary += "    " + str(damage_total) + " 伤害"
-		txt(summary,39,218,30,GOLD,346,LEFT,true,5)
+		txt(combo,39,218,30,GOLD,346,LEFT,true,5)
 	_controls(live,source)
 
 
@@ -662,17 +693,29 @@ func _controls(live: bool, source: Dictionary, drill := false) -> void:
 	center(auto,Rect2(1352,858,230,30),18,SILVER)
 
 
+func _prepare_preview() -> void:
+	var hover := -1
+	if b.active():
+		for i in state.hand.size():
+			if hot("card/"+str(i)):
+				hover = i
+				break
+	if hover<0:
+		preview = {}
+	elif hover!=preview_index:
+		preview = {"reason":b.break_reason(hover)} if breaking else b.preview(hover)
+	preview_index = hover
+
+
 func _hand() -> void:
 	var count: int = state.hand.size()
 	var step := minf(201.0,1120.0/maxi(1,count))
 	var width := minf(190.0,step-9.0)
 	var offset := 789.0 - step*count*0.5
-	var hover := -1
+	var hover := preview_index
 	for i in count:
 		var key := "card/"+str(i)
-		if hot(key):
-			hover = i
-			continue
+		if i==hover: continue
 		var r := Rect2(offset+step*i,662,width,218)
 		card(state.hand[i],r,key,_card_reason(i).is_empty(),false,i+1)
 	if hover >= 0:
@@ -680,9 +723,6 @@ func _hand() -> void:
 		var x := clampf(offset+step*hover-(full-width)*0.5,215,1347-full)
 		var r := Rect2(x,628,full,253)
 		card(state.hand[hover],r,"card/"+str(hover),_card_reason(hover).is_empty(),true,hover+1)
-		if preview_index != hover:
-			preview = {"reason":b.break_reason(hover)} if breaking else b.preview(hover)
-			preview_index = hover
 		_preview_line()
 	else:
 		if count == 0: center("手牌已用完",Rect2(375,722,850,90),26,SILVER)
@@ -698,9 +738,14 @@ func _card_reason(index: int) -> String:
 	return b.break_reason(index) if breaking else b.blocked_reason(index)
 
 
+func _damage_text(damage: int, overkill: int) -> String:
+	if overkill>0: return "扣血 %d  ·  溢出 %d" % [damage-overkill,overkill]
+	return "%d 伤害" % damage
+
+
 func aid_effects(result: Dictionary) -> String:
 	var parts := PackedStringArray()
-	if result.damage: parts.append("%d 伤害" % result.damage)
+	if result.damage: parts.append(_damage_text(result.damage,result.overkill))
 	if result.blocked: parts.append("破甲 %d" % result.blocked)
 	if result.armor: parts.append("护甲 +%d" % result.armor)
 	if result.lines: parts.append("目标缠线 +%d" % result.lines)
@@ -753,9 +798,12 @@ func _preview_line() -> void:
 		parts.append("弃掉「%s」打断震场   ·   不造成伤害   ·   剩 %d 能量" % [Book.read(state.hand[preview_index]).name,state.energy-Battle.BREAK_COST])
 	else:
 		if preview.absorbed > 0: parts.append("破甲 %d" % preview.absorbed)
-		if preview.damage > 0: parts.append("预计 %d 伤害" % preview.damage)
-		if preview.dead: parts.append("击杀 " + b.target().name)
-		elif preview.lines != b.target().lines: parts.append("缠线 %d" % preview.lines)
+		if preview.lost>0:
+			parts.append(("合计扣血 %d" if preview.targets.size()>1 else "扣血 %d") % preview.lost)
+		if preview.damage>preview.lost: parts.append("溢出 %d" % (preview.damage-preview.lost))
+		if preview.kills.size()==1: parts.append("击杀 " + preview.kills[0])
+		elif preview.kills.size()>1: parts.append("击杀 %d 名" % preview.kills.size())
+		if not preview.dead and preview.lines != b.target().lines: parts.append("缠线 %d" % preview.lines)
 		if preview.lamps != state.lamps: parts.append("灯 %d" % preview.lamps)
 		if preview.chime != state.chime: parts.append("钟鸣 %d" % preview.chime)
 		if preview.armor > 0: parts.append("护甲 +%d" % preview.armor)
@@ -799,10 +847,10 @@ func _closing(special: bool) -> void:
 		for y in [273,508]:
 			draw_line(Vector2(0,y),Vector2(1600,y),GOLD,3)
 		var title := "战斗胜利"
-		var summary := "本轮  %d  伤害" % state.round_hit
+		var summary := "本轮  " + _damage_text(state.round_hit,state.round_overkill)
 		if assisted:
 			title = "%s来援  ·  %s" % [Book.HEROES[actor].name,Book.read(state.aid_result.card).name]
-			summary = "花费 %d 能量    ·    援助 %d 伤害" % [state.aid_result.cost,state.aid_result.damage]
+			summary = "花费 %d 能量    ·    " % state.aid_result.cost + _damage_text(state.aid_result.damage,state.aid_result.overkill)
 		txt(title,675,306,53,HONEY,715,LEFT,true)
 		txt(summary,680,400,38,MILK,743,LEFT,true)
 		emblem(Vector2(1453,387),3.1,GOLD)
@@ -810,5 +858,5 @@ func _closing(special: bool) -> void:
 		txt("战斗胜利" if won else "战败",300,527,61,HONEY if won else BRICK,1000,MID,true,7)
 		if won and assisted:
 			var a: Dictionary = state.aid_result
-			txt("%s来援  ·  %s    消耗 %d 能量" % [Book.HEROES[a.hero].name,Book.read(a.card).name,a.cost],300,636,28,MILK,1000,MID,true,4)
+			txt("%s来援  ·  %s    消耗 %d 能量    %s" % [Book.HEROES[a.hero].name,Book.read(a.card).name,a.cost,_damage_text(a.damage,a.overkill)],300,636,28,MILK,1000,MID,true,4)
 	txt("点击跳过",1311,820,21,MILK,235,END,false,3)

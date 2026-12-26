@@ -219,6 +219,8 @@ func _guest_kill(motion: bool) -> void:
 	await press("call/fei")
 	if b.s.phase=="win":
 		check(b.s.aid_result.finished and g.arena.cut_in and g.arena.ending_max>=1.5 and g.arena.aid_time>0,"旅人击杀时出现本人终幕")
+		check(b.s.aid_result.overkill==b.s.aid_result.damage-1 and g.arena.aid_effects(b.s.aid_result).contains("扣血 1  ·  溢出"),
+			"旅人收尾区分剩余一点生命和溢出伤害")
 		g.arena.advance(0.46)
 		await snap("aid_final" if motion else "aid_still")
 	else:

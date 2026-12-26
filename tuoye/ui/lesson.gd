@@ -183,7 +183,6 @@ func paint() -> void:
 		_warning(b.target())
 		_actors()
 		areas.erase("foe/0")
-		_show_effects()
 	draw_circle(state.pos,11,INK,true,-1,true)
 	draw_circle(state.pos,7,MINT,true,-1,true)
 	if state.dash_left>0: draw_circle(state.pos,15,HONEY,false,2,true)

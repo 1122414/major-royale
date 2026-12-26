@@ -27,6 +27,7 @@ func advance(b: Battle, ticks: int, dir := Vector2.ZERO) -> void:
 func _initialize() -> void:
 	_test_chain()
 	_test_tangle()
+	_test_damage_preview()
 	_test_timing()
 	_test_guests()
 	_test_defense()
@@ -135,6 +136,42 @@ func _test_chain() -> void:
 	for i in [0,0,1,0]:
 		check(b.play(i),"提前攒线后的强化爆发")
 	check(b.s.phase=="win" and b.s.total==156,"前轮留线和强化收线仍能击败满血首领")
+
+
+func _test_damage_preview() -> void:
+	var b := game("fei",["caller","guard","ranger"],[],[],"normal")
+	b.s.hand = ["tangle+","guard"]
+	b.target().hp = 1
+	b.foe_at(1).armor = 5
+	b.foe_at(2).armor = 14
+	var before := b.s.duplicate(true)
+	var seed_before := b.rng.state
+	var p := b.preview(0)
+	check(p.damage==11 and p.absorbed==17 and p.get("lost")==8 and p.get("kills")==["提铃鸦使"],
+		"百结+ 分开显示破甲、实际扣血和溢出的三点")
+	check(p.get("targets")=={0:{"hp":0,"armor":0},1:{"hp":21,"armor":0},2:{"hp":44,"armor":2}},
+		"三名敌人分别被击杀、破甲扣血、只掉甲")
+	check(b.preview(1).get("targets")=={} and b.preview(0)==p and before==b.s and seed_before==b.rng.state,
+		"防御牌不预测敌方损失，重复悬停不消耗状态")
+	check(b.play(0) and b.s.total==11 and b.foe_at(0).is_empty() and b.foe_at(1).hp==21 and b.foe_at(2).armor==2,
+		"实际结算与血条相同，历史伤害仍含溢出")
+	check(b.s.round_overkill==3 and b.events.back().overkill==3 and b.play(0) and b.events.back().overkill==0,
+		"本轮溢出和单张溢出分别计算")
+	b._next_round()
+	check(b.s.round_overkill==0 and b.s.best==11,"换轮清空溢出，不改变历史最高伤害")
+	b = game("fei",["guard","caller"],[],["qing"],"normal")
+	b.target().hp = 2
+	b.s.hand = ["needle"]
+	p = b.preview(0)
+	check(p.get("targets")=={0:{"hp":0,"armor":0},1:{"hp":23,"armor":0}} and p.get("lost")==11
+		and p.dead and p.echoes==1 and b.play(0) and b.target().hp==23,"借灯重放转向幸存目标，分别预告")
+	b = game("fei",["crow","chick"])
+	b.target().hp = 2
+	b.select(1)
+	b.s.hand = ["sweep"]
+	p = b.preview(0)
+	check(not p.dead and p.get("kills")==["噬钟鸦"] and p.get("lost")==2 and p.get("targets")=={0:{"hp":0,"armor":0}},
+		"首领倒下时撤退的雏鸦不能显示为被击杀")
 
 
 func _test_tangle() -> void:
