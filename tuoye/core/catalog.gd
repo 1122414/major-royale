@@ -9,6 +9,8 @@ const HEROES := {
 		"style": "连击   /   爆发", "gift": "飞针", "effect": "本轮出过牌后，用闪避挡下攻击，绯会对目标打 8 点。每轮一次。",
 		"starter": ["needle","needle","cut","unwind","sweep","sew","seam","guard","step","read"],
 		"pool": ["needle","cut","unwind","sweep","sew","seam","stitch","ribbon","tangle","bobbin"],
+		"aid": ["needle","sweep","sew","seam","stitch","tangle"],
+		"promise": "放出这根红线，我来接下一招。", "specialty": "连击、横扫、补甲",
 		"signature": "shuttle",
 	},
 	"qing": {
@@ -18,6 +20,8 @@ const HEROES := {
 		"style": "蓄灯   /   回响", "gift": "借灯", "effect": "每战首张 1 费攻击牌免费再打一次。",
 		"starter": ["light","light","spark","spark","burst","swarm","guard","veil","step","read"],
 		"pool": ["light","spark","burst","swarm","veil","echo","wick","night","moth","prism"],
+		"aid": ["light","spark","swarm","veil","echo","moth"],
+		"promise": "点亮这盏灯，隔着夜色我也看得见。", "specialty": "抽牌、回响、攻守",
 		"signature": "mirror",
 	},
 	"duo": {
@@ -27,6 +31,8 @@ const HEROES := {
 		"style": "格挡   /   反震", "gift": "铸甲", "effect": "本轮出过牌后，首次完全挡下攻击时，向攻击者反弹等量伤害。",
 		"starter": ["brace","chime","slam","slam","chime","clang","guard","parry","step","read"],
 		"pool": ["brace","slam","chime","clang","parry","toll","forge","quake","anvil","temper"],
+		"aid": ["brace","slam","chime","clang","parry","quake","anvil"],
+		"promise": "敲响这枚铜铃，老夫就来。", "specialty": "护甲、反震、重击",
 		"signature": "clapper",
 	},
 }

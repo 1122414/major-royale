@@ -15,7 +15,7 @@ static func duration(seconds: int) -> String:
 static func capture(run: Journey, result: String) -> Dictionary:
 	var s := run.s
 	var entry := {"result":result, "date":Time.get_datetime_string_from_system(false,true).left(16),
-		"hero":s.hero,"alts":s.alts,"deck":s.deck.duplicate(),"friends":s.friends.duplicate(),
+		"hero":s.hero,"alts":s.alts,"deck":s.deck.duplicate(),"friends":s.friends.duplicate(),"aid":s.aid.duplicate(),
 		"relics":s.relics.duplicate(),"merchant":s.merchant,"seconds":int(s.time),"cause":s.get("cause",""),
 		"legs":s.legs.duplicate(true)+[run.leg()]}
 	for key in NUMBERS: entry[key] = s[key]
@@ -41,6 +41,7 @@ static func valid(entry: Variant) -> bool:
 	if not entry.get("friends") is Array or entry.friends.size()>2: return false
 	for hero in entry.friends:
 		if not Book.HEROES.has(hero): return false
+	if entry.has("aid") and not Journey.valid_aid(entry.aid,entry.hero,entry.friends): return false
 	return entry.get("merchant") in ["open","won","lost","duel"]
 
 

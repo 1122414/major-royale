@@ -14,15 +14,18 @@ var s: Dictionary
 var events: Array = []
 var rng := RandomNumberGenerator.new()
 var timing := RandomNumberGenerator.new()
+var aid_seed: int
 
 
 func start(player: Dictionary, enemies: Array, tier: String, act: int, battle_seed: int) -> void:
 	rng.seed = battle_seed
 	timing.seed = battle_seed ^ 0x52714
+	aid_seed = battle_seed ^ 0x71AC35
 	events.clear()
 	s = {
 		"hero":player.hero, "hp":player.hp, "relics":player.relics.duplicate(),
 		"friends":player.friends.duplicate(), "level":player.get("level",0), "act":act, "tier":tier, "round":0,
+		"aid":player.get("aid",{}).duplicate(), "aid_result":{},
 		"phase":"plan", "elapsed":0.0, "pos":Vector2(415, 489), "dir":Vector2.UP,
 		"deck":Book.shuffled(player.deck, rng), "hand":[], "discard":[], "gone":[],
 		"armor":0, "lamps":0, "chime":0, "oil":0, "bank":0, "carry":false,
@@ -184,7 +187,10 @@ func _can_recover() -> bool:
 func blocked_reason(index: int) -> String:
 	if not active() or index < 0 or index >= s.hand.size():
 		return "没有这张牌"
-	var card := Book.read(s.hand[index])
+	return _card_limit(Book.read(s.hand[index]))
+
+
+func _card_limit(card: Dictionary) -> String:
 	if s.energy < card.cost:
 		return "还差 %d 能量" % (card.cost - s.energy)
 	var foe := target()
@@ -203,6 +209,57 @@ func blocked_reason(index: int) -> String:
 		"toll","temper":
 			if s.armor == 0: return "需要先获得护甲"
 	return ""
+
+
+func aid_left() -> int:
+	var count := 0
+	for key in s.aid: count += s.aid[key]
+	return count
+
+
+func aid_limit() -> String:
+	if not active(): return "战斗已结束"
+	if not s.aid_result.is_empty(): return "本场已求援"
+	if aid_left()==0: return "求援已用尽"
+	if s.energy<1: return "求援至少留 1 能量"
+	if target().is_empty(): return "请选择目标"
+	return ""
+
+
+func aid_pool(hero: String) -> Array:
+	var pool := []
+	if not Book.HEROES.has(hero) or hero==s.hero: return pool
+	for code in Book.HEROES[hero].aid:
+		if _card_limit(Book.read(code)).is_empty(): pool.append(code)
+	return pool
+
+
+func call_aid(source: String) -> bool:
+	if not aid_limit().is_empty() or s.aid.get(source,0)<=0: return false
+	# 每场只能兑现一次。只在确认时按战斗种子抽取，不占用洗牌或敌人出招的随机序列。
+	var roll := RandomNumberGenerator.new()
+	roll.seed = aid_seed
+	var hero := source
+	if source=="random":
+		var others := Book.HEROES.keys()
+		others.erase(s.hero)
+		hero = others[roll.randi_range(0,others.size()-1)]
+	var pool := aid_pool(hero)
+	if pool.is_empty(): return false
+	var card := Book.read(pool[roll.randi_range(0,pool.size()-1)])
+	var before: int = s.total
+	var armor: int = s.armor
+	var hand: int = s.hand.size()
+	var blocked: int = s.absorbed
+	s.aid[source] -= 1
+	s.energy -= card.cost
+	# 旅人的牌只结算自身效果，不进入手牌或弃牌，也不抢玩家的首击、回光和第三张牌。
+	s.aid_result = {"source":source,"hero":hero,"card":card.id,"cost":card.cost}
+	events.append({"kind":"aid","hero":hero,"card":card.id})
+	_resolve(card)
+	s.aid_result.merge({"damage":s.total-before,"armor":s.armor-armor,
+		"draw":s.hand.size()-hand,"blocked":s.absorbed-blocked})
+	return true
 
 
 ## 在完全独立的状态和同一个随机序列上试出一张牌，不推进实战的随机流。

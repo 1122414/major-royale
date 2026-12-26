@@ -44,7 +44,8 @@ const Tales := preload("res://core/tales.gd")
 const CLASSIC := Itinerary.CLASSIC
 const STOPS := Itinerary.STOPS
 const RESERVE_COST := 25
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
+const PROMISE_USES := 2
 var s: Dictionary = {}
 var fight: Battle
 
@@ -53,6 +54,7 @@ func begin(hero: String, seed_number: int, world: int = 0, alternate: bool = fal
 	level = clampi(level,Ascent.BASE,Ascent.STORM)
 	var data: Dictionary = Book.HEROES[hero]
 	s = {"version":SAVE_VERSION,"seed":seed_number,"hero":hero,"hp":data.hp,"max_hp":data.hp,
+		"aid":{"random":1},
 		"level":level,"gold":26 if level>=Ascent.TOLL else 42,"deck":data.starter.duplicate(),"friends":[],"relics":[],"act":0,"step":0,
 		"world":clampi(world,0,1),"route":[],"past":[],"legs":[],"phase":"map","choice":{},"offers":[],
 		"found":false,"shop":{},"removed":0,"last":"","kills":0,"best":0,"played":0,"stops":0,
@@ -83,6 +85,8 @@ func _friend() -> String:
 	var guests := Book.HEROES.keys()
 	guests.erase(s.hero)
 	for hero in s.friends: guests.erase(hero)
+	# 即便已用完承诺，也保留这位旅人的名字，不能再从另一条路补拿被动。
+	for hero in s.aid: guests.erase(hero)
 	if guests.is_empty():
 		return ""
 	return Book.shuffled(guests,_rng(8))[0]
@@ -142,13 +146,14 @@ func node(id: String) -> Dictionary:
 		"cache": return _stop(id,"封印宝匣","battle","得 16 金，必出紫阶以上的选项。","宝匣守卫开场各有 8 护甲。",ELITES[s.world])
 		"shrine":
 			var guest := _friend()
-			var aid := _stop(id,p[5],"guest","有位同行者在等你。","旅人的援助在本局余下战斗中生效。")
+			var aid := _stop(id,p[5],"guest","","")
 			aid.guest = guest
 			if guest.is_empty():
 				aid.gain = "两位旅人留下礼物，可再强化一张。"
 				aid.type = "upgrade"
 			else:
-				aid.gain = "遇见%s，获得本局援助「%s」。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
+				aid.gain = "遇见%s。学会「%s」或换 %d 次指定求援。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift,PROMISE_USES]
+				aid.cost = "技艺持续到旅程结束。求援随机出牌，可能用光能量。"
 			return aid
 		"camp": return _stop(id,"篝火营地","rest","恢复 %d 生命，或免费删牌。" % rest_value(),"删牌和恢复只能选一项。")
 		"gate": return _stop(id,"巡夜队","battle","得 10 金和一次选牌。","普通遭遇不会掉落遗物。",_matchup(3))
@@ -265,6 +270,8 @@ func resolve() -> bool:
 	s.reserved = ""
 	s.boon = {}
 	s.hp = end.hp
+	# 读档从战前重打，求援和本场其他消耗一样随战果一起结算，包含阿玖单挑。
+	s.aid = end.aid.duplicate()
 	_tally(s,end)
 	fight = null
 	if s.choice.tier == "duel":
@@ -561,14 +568,31 @@ func heal(value: int) -> int:
 	return restored
 
 
+func _guest_reward(guest: String, promise: bool, take: bool) -> String:
+	if guest==s.hero or guest in s.friends or guest in s.aid or not Book.HEROES.has(guest): return ""
+	var hero: Dictionary = Book.HEROES[guest]
+	if promise:
+		if take: s.aid[guest] = PROMISE_USES
+		return "%s许下承诺，可指定求援 %d 次。" % [hero.name,PROMISE_USES]
+	if take: s.friends.append(guest)
+	return "%s传授了「%s」。" % [hero.name,hero.gift]
+
+
+func choose_guest(promise: bool) -> bool:
+	if s.phase!="guest": return false
+	var reward := _guest_reward(s.choice.guest,promise,true)
+	if reward.is_empty(): return false
+	s.last = reward
+	_finish()
+	return true
+
+
 func leave() -> bool:
 	match s.phase:
 		"rest":
 			s.last = "篝火旁休息，恢复 %d 生命。" % heal(rest_value())
 		"guest":
-			var guest: String = s.choice.guest
-			s.friends.append(guest)
-			s.last = "%s送来了「%s」。" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
+			return choose_guest(false)
 		"shop":
 			s.last = "告别阿玖，带着 %d 金上路。" % s.gold
 		"spoils":
@@ -600,17 +624,22 @@ func _finish() -> void:
 		s.offers = Book.shuffled(s.missed,_rng(53)).slice(0,2)
 
 
-func souvenir(index: int, take: bool = false) -> String:
+func souvenir_guest(index: int) -> String:
+	if s.phase!="wanderer" or index<0 or index>=s.offers.size(): return ""
+	return _friend() if s.offers[index].id in ["shrine","nest"] else ""
+
+
+func souvenir(index: int, take: bool = false, promise: bool = false) -> String:
 	if s.phase != "wanderer" or index < 0 or index >= s.offers.size(): return ""
 	var id: String = s.offers[index].id
+	var guest := souvenir_guest(index)
+	if promise and guest.is_empty(): return ""
 	var result := "拾回 25 金"
 	if id == "camp" and s.hp < s.max_hp:
 		result = "恢复 18 点生命"
 		if take: heal(18)
-	elif id in ["shrine","nest"] and not _friend().is_empty():
-		var guest := _friend()
-		result = "得到%s的「%s」" % [Book.HEROES[guest].name,Book.HEROES[guest].gift]
-		if take: s.friends.append(guest)
+	elif not guest.is_empty():
+		result = _guest_reward(guest,promise,take)
 	else:
 		if take: s.gold += 25
 	if take:
@@ -634,10 +663,21 @@ func sail(world: int) -> bool:
 	return true
 
 
+static func valid_aid(aid: Variant, hero: String, friends: Array) -> bool:
+	if not aid is Dictionary or not aid.has("random"): return false
+	for id in aid:
+		if not id is String or not aid[id] is int: return false
+		if id!="random" and (not Book.HEROES.has(id) or id==hero or id in friends): return false
+		if aid[id]<0 or aid[id]>(1 if id=="random" else PROMISE_USES): return false
+	return true
+
+
 func restore(state: Variant) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,2,3,SAVE_VERSION]: return false
+	if not state is Dictionary or state.get("version") not in [1,2,3,4,SAVE_VERSION]: return false
 	if state.version<SAVE_VERSION:
 		state = state.duplicate(true)
+		state.aid = {"random":1}
+	if state.version<4:
 		state.level = 0
 		state.legs = []
 		if state.version<3: state.boon = {}
@@ -645,12 +685,12 @@ func restore(state: Variant) -> bool:
 		# 旧档保留所在幕的路线和已售商品，下一次换乘才启用新路网。
 		state.plan = CLASSIC.duplicate(true)
 		state.merchant = "open"
-	if state.version<SAVE_VERSION:
+	if state.version<4:
 		if state.version<3 and (not state.get("plan") is Array or state.plan.size()!=CLASSIC.size()): return false
 		if not state.get("past") is Array or state.get("act") not in [0,1,2] or not state.act is int: return false
 		for previous in state.past.slice(0,state.act):
 			state.legs.append({"world":previous,"size":CLASSIC.size(),"places":[]})
-		state.version = SAVE_VERSION
+	if state.version<SAVE_VERSION: state.version = SAVE_VERSION
 	if not Ascent.valid(state.get("level")): return false
 	if not state.get("boon") is Dictionary: return false
 	for key in state.boon:
@@ -676,7 +716,8 @@ func restore(state: Variant) -> bool:
 	for world in state.past:
 		if world not in range(6): return false
 	for hero in state.friends:
-		if not Book.HEROES.has(hero) or hero==state.hero: return false
+		if not Book.HEROES.has(hero) or hero==state.hero or state.friends.count(hero)>1: return false
+	if not valid_aid(state.get("aid"),state.hero,state.friends): return false
 	for code in state.deck:
 		if not code is String or not Book.CARDS.has(Book.base(code)): return false
 	for id in state.relics:
@@ -728,6 +769,7 @@ func _valid_stop(state: Dictionary) -> bool:
 	match state.phase:
 		"guest":
 			if not Book.HEROES.has(c.get("guest")) or c.guest==state.hero: return false
+			if c.guest in state.friends or c.guest in state.aid: return false
 		"draft":
 			if state.offers.size()!=3: return false
 			for code in state.offers:
