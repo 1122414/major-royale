@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://main.gd" id="1_game"]
 
-[node name="Tuoye" type="Control"]
+[node name="Tuoye" type="Control" unique_id=1745391627]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
