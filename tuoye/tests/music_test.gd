@@ -51,16 +51,30 @@ func _listen() -> void:
 	check(mixer.tracks[mixer.current].stream.resource_path == paths[1],"快速切换保留最后选择")
 	options.music = true
 	mixer.mix(options,true,1)
-	mixer._received(HTTPRequest.RESULT_SUCCESS,404,[],PackedByteArray(),3)
+	mixer._received(3,PackedByteArray())
 	check(mixer.downloaded.is_empty() and mixer.playing_world==1,"错误响应不替换当前曲目")
-	mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],"html".to_ascii_buffer(),3)
-	check(mixer.downloaded.is_empty(),"错误内容不喂给音频解码器")
+	var first: int = mixer.retries[3].at
+	check(first>Time.get_ticks_msec() and mixer.retries[3].attempts==1,"首次错误后等待重试")
+	mixer._received(3,"html".to_ascii_buffer())
+	check(mixer.downloaded.is_empty() and mixer.retries[3].at>first,"错误内容不送解码且延长等待")
+	mixer._received(3,PackedByteArray())
+	check(mixer.retries[3].attempts==Sound.RETRY_WAIT_MS.size(),"连续三次失败后停止自动重试")
+	mixer.requests[2] = true
+	options.music = false
+	mixer.mix(options,false,1)
+	check(mixer.requests.is_empty() and mixer.retries.is_empty(),"关闭音乐同时取消预取和等待")
+	options.music = true
+	mixer.mix(options,false,1)
+	mixer.requests[2] = true
+	mixer._received(2,PackedByteArray())
+	check(mixer.requests.is_empty() and 2 in mixer.retries,"只释放本次请求")
 	for index in range(2,6):
 		var body := FileAccess.get_file_as_bytes(paths[index])
-		mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],body,index)
+		mixer._received(index,body)
 		check(mixer.playing_world==1 and mixer.downloaded[index].get_length()>30,"预取不打断当前曲目")
+		check(index not in mixer.retries,"恢复后清除重试状态")
 		mixer.world = index
-		mixer._received(HTTPRequest.RESULT_SUCCESS,200,[],body,index)
+		mixer._received(index,body)
 		check(mixer.playing_world==index and mixer.tracks[mixer.current].stream.loop,"选择后续地图开始循环")
 		mixer.mix(options,false,1)
 	await mixer.silence()

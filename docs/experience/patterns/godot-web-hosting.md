@@ -1,5 +1,13 @@
 # Godot 网页存档与缓存验收
 
+## 2026-12-27　引擎释放请求和浏览器停止下载要分别验证
+
+在本机 Chrome 载入第二幕临时存档，令地图曲目返回 503。旧版切换音效、镜头、速度各两次，共请求 7 次。不操作时失败后等待 5.8 秒也没有主动重试。第一版修正用 [HTTPRequest.cancel_request](https://docs.godotengine.org/en/4.4/classes/class_httprequest.html) 释放引擎请求。服务端把第一次响应延迟 6 秒，静音后立刻重开，浏览器仍等原请求结束，第二个请求才到达服务器。
+
+[网页端](../../../tuoye/web/shell.html) 改用同一套限时读取和分片校验，静音直接中止浏览器请求。[混音器](../../../tuoye/ui/sound.gd) 用 [JavaScriptBridge](https://docs.godotengine.org/en/4.4/classes/class_javascriptbridge.html) 持有回调至完成或取消。只给当前曲目安排 4 秒、16 秒两次自动重试，连续失败后冷却 60 秒，等待下次切场或设置操作。取消时清空等待记录。以前台重新开启音乐作为主动重试。
+
+隔离 Chrome 复测同样六次设置切换只有 1 个请求，静音出现浏览器中止记录，1.8 秒内重开即重新请求。后两幕四张地图分别测试等长坏文件、首次 503、静音重开和一次成功，均收到正确大小文件，有音频输出。自动回归分别见 [Web 测试](../../../tools/test_tuoye_web.mjs) 和[音频测试](../../../tuoye/tests/music_test.gd)。结果适用于本机 Chrome 和所用导出模板，其他浏览器需另验。
+
 ## 2026-12-27　排队和传输分开计时，备份只用已确认的写入
 
 本机限速 448 KiB/s、延迟 90 ms、模拟宿主用时 1.8 秒。并行预取全部分片时，排在浏览器连接队列里的请求也开始倒计时，53 秒后加载失败。将同时下载的分片限制为 4 个，拿到位置后才启动[中止计时器](https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort)，失败时只让该片[跳过缓存重新下载](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)。同条件复测 84.7 秒启动，10 片各请求一次。连接上限和时间是本项目实测取值。

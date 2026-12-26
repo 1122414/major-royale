@@ -45,6 +45,7 @@
   <script>
     // 只在启动时为引擎和游戏包重组分片。进度按实际接收的压缩字节统计。
     const pieces = {} /* TUOYE_PARTS */
+    const musicFiles = {} /* TUOYE_MUSIC */
     const nativeFetch = window.fetch
     const packedSize = Object.values(pieces).reduce((sum, file) => sum + file.size, 0)
     const received = new Map()
@@ -65,19 +66,14 @@
       received.set(name, bytes)
       showProgress([...received.values()].reduce((sum, n) => sum + n, 0), packedSize)
     }
-    async function downloadPart(name, size) {
-      // 限速时浏览器会把超出连接数的请求排队。拿到下载位之后再计时。
-      if (active < 4) active++
-      else await new Promise(resolve => waiting.push(resolve))
-      const controller = new AbortController()
+    async function readBytes(name, limit, controller, cache = "default", onRead) {
       const idle = () => setTimeout(() => controller.abort(), 12000)
       let timer = idle()
       try {
-        const cache = received.has(name) ? "reload" : "default"
         const response = await nativeFetch.call(window, name, {signal: controller.signal, cache})
-        if (!response.ok || !response.body) throw new Error()
+        if (response.status !== 200 || !response.body) throw new Error()
         const reader = response.body.getReader()
-        const bytes = new Uint8Array(size)
+        const bytes = new Uint8Array(limit)
         let offset = 0
         while (true) {
           const {done, value} = await reader.read()
@@ -88,15 +84,28 @@
           timer = idle()
           bytes.set(value, offset)
           offset += value.length
-          track(name, Math.min(size - 1, offset))
+          onRead?.(offset)
         }
-        if (offset !== size) throw new Error()
-        // HTTP 200 也可能是损坏的缓存。解压之前验证，才能单独重取坏片。
+        if (offset !== limit) throw new Error()
+        // HTTP 200 也可能是损坏的缓存。解压或解码前核对导出时的摘要。
         if (window.crypto?.subtle) {
           const digest = await window.crypto.subtle.digest("SHA-256", bytes)
           const hash = [...new Uint8Array(digest, 0, 8)].map(b => b.toString(16).padStart(2, "0")).join("")
           if (!name.endsWith("?v=" + hash)) throw new Error()
         }
+        return bytes
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    async function downloadPart(name, size) {
+      // 限速时浏览器会把超出连接数的请求排队。拿到下载位之后再计时。
+      if (active < 4) active++
+      else await new Promise(resolve => waiting.push(resolve))
+      const controller = new AbortController()
+      try {
+        const cache = received.has(name) ? "reload" : "default"
+        const bytes = await readBytes(name, size, controller, cache, n => track(name, Math.min(size - 1, n)))
         track(name, size)
         return bytes
       } catch {
@@ -104,7 +113,6 @@
         received.set(name, 0)
         throw new Error("游戏资源下载中断，请检查网络后重试。")
       } finally {
-        clearTimeout(timer)
         if (waiting.length) waiting.shift()()
         else active--
       }
@@ -128,6 +136,36 @@
       const kind = file.endsWith(".wasm") ? "application/wasm" : "application/octet-stream"
       const body = new Blob(chunks).stream().pipeThrough(new DecompressionStream("gzip"))
       return new Response(body, {headers: {"Content-Type": kind}})
+    }
+    // 静音时直接中止浏览器下载。再次开启后，旧连接不能调用已释放的引擎回调。
+    const musicRequests = new Map()
+    const failedMusic = new Set()
+    window.tuoyeMusic = {
+      async load(id, done) {
+        const file = musicFiles[id]
+        if (!file || !file.size || file.size > 5 * 1024 * 1024 || !window.AbortController) {
+          done(new Uint8Array(0))
+          return
+        }
+        const controller = new AbortController()
+        musicRequests.set(id, controller)
+        let bytes
+        try {
+          bytes = await readBytes(file.url, file.size, controller, failedMusic.has(id) ? "reload" : "default")
+        } catch {
+          controller.abort()
+          bytes = new Uint8Array(0)
+        }
+        if (musicRequests.get(id) !== controller) return
+        musicRequests.delete(id)
+        if (bytes.length) failedMusic.delete(id)
+        else failedMusic.add(id)
+        done(bytes)
+      },
+      cancel() {
+        for (const controller of musicRequests.values()) controller.abort()
+        musicRequests.clear()
+      }
     }
     function warnSave() {
       const warning = document.querySelector("#saveWarning")

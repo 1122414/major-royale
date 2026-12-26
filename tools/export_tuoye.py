@@ -44,6 +44,13 @@ def desktop() -> None:
     print("macOS 试玩包通过签名与首战检查", bundle)
 
 
+def web_asset(path: Path, data: bytes) -> str:
+    """相同内容保留地址和修改时间，便于按时间校验缓存的静态站复用。"""
+    if not path.exists() or path.read_bytes() != data:
+        path.write_bytes(data)
+    return path.name + "?v=" + hashlib.sha256(data).hexdigest()[:16]
+
+
 def web() -> None:
     engine = os.getenv("GODOT_WEB_BIN", "godot")
     target = OUTPUT / "web"
@@ -54,10 +61,14 @@ def web() -> None:
             ".godot", "*.uid", "*.import", ".DS_Store", "tests", "music"))
         # 浏览器先加载两张初始地图的曲目，后四首随旅程从同一站点取得。
         (source / "music").mkdir()
+        music = {}
         for track in (PROJECT / "music").glob("*.ogg"):
-            location = (source / "music" / track.name if track.stem in ("chinatown", "ohayashi2")
-                        else target / ("music_" + track.name))
-            shutil.copyfile(track, location)
+            if track.stem in ("chinatown", "ohayashi2"):
+                shutil.copyfile(track, source / "music" / track.name)
+            else:
+                data = track.read_bytes()
+                url = web_asset(target / ("music_" + track.name), data)
+                music[track.stem] = {"url": url, "size": len(data)}
         # 只改变浏览器副本的导入质量。保留原图、桌面版的完整字体和项目缓存。
         settings = source / "project.godot"
         settings.write_text(settings.read_text().replace(
@@ -86,11 +97,11 @@ def web() -> None:
         check = 'if("serviceWorker"in navigator)'
         loader.write_text(loader.read_text().replace(
             check, 'if(self.origin!=="null"&&"serviceWorker"in navigator)', 1))
-        split_resources(target)
+        split_resources(target, music)
     print("Web 试玩包", target)
 
 
-def split_resources(target: Path) -> None:
+def split_resources(target: Path, music: dict) -> None:
     """让浏览器逐片复用压缩资源，同时保留原始包供标准托管回退。"""
     names = {}
     chunk_size = 4 * 1024 * 1024
@@ -102,13 +113,8 @@ def split_resources(target: Path) -> None:
         for start in range(0, len(compressed), chunk_size):
             part = name + "." + str(start // chunk_size) + ".bin"
             chunk = compressed[start:start+chunk_size]
-            # 保留没变的分片时间戳，按时间校验缓存的静态站也能复用这些文件。
-            path = target / part
-            if not path.exists() or path.read_bytes() != chunk:
-                path.write_bytes(chunk)
             parts.append(part)
-            # 仅更换发生变化的分片地址，浏览器仍可复用相同的引擎和美术资源。
-            urls.append(part + "?v=" + hashlib.sha256(chunk).hexdigest()[:16])
+            urls.append(web_asset(target / part, chunk))
         combined = b"".join((target / item).read_bytes() for item in parts)
         if gzip.decompress(combined) != data:
             raise SystemExit("分片还原失败 " + name)
@@ -118,13 +124,15 @@ def split_resources(target: Path) -> None:
         names[name] = {"parts": urls, "size": len(compressed), "chunkSize": chunk_size}
     page = target / "index.html"
     marker = "{} /* TUOYE_PARTS */"
+    music_marker = "{} /* TUOYE_MUSIC */"
     html = page.read_text()
-    if marker not in html:
-        raise SystemExit("网页缺少资源分片标记")
+    if marker not in html or music_marker not in html:
+        raise SystemExit("网页缺少资源分片或音乐标记")
     version = re.search(r'^config/version="([0-9.]+)"$', (PROJECT / "project.godot").read_text(), re.M)
     if not version or "TUOYE_VERSION" not in html:
         raise SystemExit("网页缺少游戏版本号")
-    page.write_text(html.replace(marker, json.dumps(names)).replace("TUOYE_VERSION", version[1]))
+    html = html.replace(marker, json.dumps(names)).replace(music_marker, json.dumps(music, sort_keys=True))
+    page.write_text(html.replace("TUOYE_VERSION", version[1]))
 
 
 if __name__ == "__main__":

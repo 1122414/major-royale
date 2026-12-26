@@ -15,6 +15,10 @@ const chunks = [zip.subarray(0, 20), zip.subarray(20)]
 const parts = chunks.map((bytes, i) =>
   "index.pck." + i + ".bin?v=" + createHash("sha256").update(bytes).digest("hex").slice(0, 16))
 const pieces = {"index.pck": {parts, size: zip.length, chunkSize: 20}}
+const music = Object.fromEntries(["a","b"].map(id => [id, {
+  url: "music_" + id + ".ogg?v=" + createHash("sha256").update(new Uint8Array([1,2,3])).digest("hex").slice(0,16),
+  size: 3
+}]))
 
 function page(fetch, options = {}) {
   const elements = {}
@@ -28,7 +32,8 @@ function page(fetch, options = {}) {
     setTimeout: (fn, ms) => ms === 5000 ? setTimeout(fn, ms).unref() : setTimeout(fn, 100),
     $GODOT_CONFIG: {}, $GODOT_THREADS_ENABLED: false
   }
-  runInNewContext(script.replace("{} /* TUOYE_PARTS */", JSON.stringify(pieces)) +
+  runInNewContext(script.replace("{} /* TUOYE_PARTS */", JSON.stringify(pieces))
+    .replace("{} /* TUOYE_MUSIC */", JSON.stringify(music)) +
     "\nthis.launch = begin; this.load = loadParts; this.connect = connectSave; this.part = downloadPart", context)
   return {window, elements, context}
 }
@@ -96,6 +101,35 @@ function host(get, set) {
   const db = {doc: () => ({get, set})}
   return {claude: {use: async key => key === "db" ? db : {isOwner: async () => true}}}
 }
+
+test("音乐静音中止浏览器请求，重开时丢弃先前的响应", async () => {
+  const pending = [], heard = []
+  const {window} = page((file, init) => new Promise(resolve => pending.push({file, init, resolve})))
+  const play = id => window.tuoyeMusic.load(id, bytes => heard.push([...bytes]))
+  const a = play("a"), b = play("b")
+  window.tuoyeMusic.cancel()
+  assert.ok(pending.every(req => req.init.signal.aborted))
+  const next = play("a")
+  assert.equal(pending[2].file, music.a.url)
+  pending[0].resolve(new Response("old"))
+  pending[1].resolve(new Response("old"))
+  pending[2].resolve(new Response(new Uint8Array([1, 2, 3])))
+  await Promise.all([a, b, next])
+  assert.deepEqual(heard, [[1, 2, 3]])
+})
+
+test("网页音乐拒绝错误状态、过短、过长与等长坏缓存，第二次绕过缓存", async () => {
+  for (const [status, body] of [[404, "x"], [206, "x"], [200, "x"], [200, "long"], [200, "bad"]]) {
+    const cache = [], sizes = []
+    const {window} = page((file, init) => {
+      cache.push(init.cache)
+      return cache.length === 1 ? new Response(body, {status}) : new Response(new Uint8Array([1,2,3]))
+    })
+    for (let n=0; n<2; n++) await window.tuoyeMusic.load("a", data => sizes.push(data.length))
+    assert.deepEqual(sizes, [0, 3])
+    assert.deepEqual(cache, ["default", "reload"])
+  }
+})
 
 test("按写入成功的顺序轮换备份，失败可重试，同内容不重复保存", async () => {
   const saves = []

@@ -9,9 +9,11 @@ const MUSIC := [
 	["ametsuchi","Ametsuchi",-8.9],
 ]
 const FADE_SECONDS := 1.15
+const RETRY_WAIT_MS := [4000,16000,60000]
 var world := -1
 var playing_world := -1
 var requests := {}
+var retries := {}
 var downloaded := {}
 var current := 0
 var blend := 1.0
@@ -53,6 +55,7 @@ func _player(bus: String) -> AudioStreamPlayer:
 
 func mix(options: Dictionary, battle: bool, next_world: int) -> void:
 	enabled = options.sound
+	if music_on and not options.music: _cancel_requests()
 	music_on = options.music
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Effects"),not enabled)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not music_on)
@@ -72,24 +75,28 @@ func mix(options: Dictionary, battle: bool, next_world: int) -> void:
 func prepare(index: int) -> void:
 	if not OS.has_feature("web") or not music_on or index<2 or index>=MUSIC.size(): return
 	if index in requests or index in downloaded: return
-	var client := HTTPRequest.new()
-	client.timeout = 45
-	client.body_size_limit = 5*1024*1024
-	add_child(client)
-	requests[index] = client
-	client.request_completed.connect(_received.bind(index),CONNECT_ONE_SHOT)
-	var base: String = JavaScriptBridge.get_interface("document").baseURI
-	var url := base.split("#")[0].split("?")[0].get_base_dir().path_join("music_"+MUSIC[index][0]+".ogg")
-	if client.request(url) != OK: _received(HTTPRequest.RESULT_CANT_CONNECT,0,[],PackedByteArray(),index)
+	if index in retries and Time.get_ticks_msec()<retries[index].at: return
+	var music = JavaScriptBridge.get_interface("window").tuoyeMusic
+	if music == null: return
+	# 在下载完成或取消前持有回调。浏览器负责实际中止连接和过滤迟到的结果。
+	requests[index] = JavaScriptBridge.create_callback(_web_music.bind(index))
+	music.load(MUSIC[index][0],requests[index])
 
 
-func _received(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray, index: int) -> void:
-	if index in requests:
-		requests[index].queue_free()
-		requests.erase(index)
-	if result!=HTTPRequest.RESULT_SUCCESS or status!=200 or body.slice(0,4).get_string_from_ascii()!="OggS": return
-	var stream := AudioStreamOggVorbis.load_from_buffer(body)
-	if stream == null: return
+func _web_music(args: Array, index: int) -> void:
+	_received(index,JavaScriptBridge.js_buffer_to_packed_byte_array(args[0]))
+
+
+func _received(index: int, body: PackedByteArray) -> void:
+	requests.erase(index)
+	var stream: AudioStreamOggVorbis
+	if body.slice(0,4).get_string_from_ascii()=="OggS":
+		stream = AudioStreamOggVorbis.load_from_buffer(body)
+	if stream == null:
+		var step := mini(retries.get(index,{}).get("attempts",0),RETRY_WAIT_MS.size()-1)
+		retries[index] = {"attempts":step+1,"at":Time.get_ticks_msec()+RETRY_WAIT_MS[step]}
+		return
+	retries.erase(index)
 	downloaded[index] = stream
 	if index==world and music_on and playing_world!=index: _switch_to(index,stream)
 
@@ -125,6 +132,9 @@ func cue(id: String) -> void:
 
 
 func _process(delta: float) -> void:
+	# 当前地图最多自动重试两次。预取失败等选中地图后再试。
+	if world in retries and world not in requests and retries[world].attempts<RETRY_WAIT_MS.size():
+		if Time.get_ticks_msec()>=retries[world].at: prepare(world)
 	damp = maxf(0.0,damp - delta)
 	blend = minf(1.0,blend + delta / FADE_SECONDS)
 	for i in tracks.size():
@@ -140,13 +150,17 @@ func _process(delta: float) -> void:
 		player.volume_db = move_toward(player.volume_db,target,delta*120.0)
 
 
+func _cancel_requests() -> void:
+	if OS.has_feature("web") and not requests.is_empty():
+		JavaScriptBridge.get_interface("window").tuoyeMusic.cancel()
+	requests.clear()
+	retries.clear()
+
+
 func silence() -> void:
 	set_process(false)
 	enabled = false
-	for request in requests.values():
-		request.cancel_request()
-		request.queue_free()
-	requests.clear()
+	_cancel_requests()
 	downloaded.clear()
 	var ending: Array[WeakRef] = []
 	for player in tracks + pool:
