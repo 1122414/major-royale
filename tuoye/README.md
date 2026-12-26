@@ -1,4 +1,4 @@
-# 驮夜行 · v0.4.4
+# 驮夜行 · v0.4.5
 
 每幕从两只巨兽中选择一只，走过 15 站后迎战首领。战斗中可暂停出牌、走位或按 **Q** [求援](#旅人求援)。击败第三幕首领即可通关。
 
@@ -156,6 +156,10 @@ done
 参考 [Godot 开源示例](https://github.com/godotengine/godot-demo-projects) 的独立工程组织方式。战斗按 [固定物理步长](https://docs.godotengine.org/en/4.4/tutorials/scripting/idle_and_physics_processing.html) 结算，镜头和 [画布绘制](https://docs.godotengine.org/en/4.4/tutorials/2d/custom_drawing_in_2d.html) 仅读取演出事件。网页选用 [单线程导出](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html)，避免依赖跨域隔离的额外响应头。
 
 对照了 [Godot Deckbuilder Kit](https://github.com/BennyTheHeal/godot-deckbuilder-kit) 的牌堆、状态和意图划分。本项目保留既有的出牌和实时走位结算，路线使用 [AStar2D](https://docs.godotengine.org/en/4.4/classes/class_astar2d.html) 的路口寻路，网页用 [AudioStreamOggVorbis](https://docs.godotengine.org/en/4.4/classes/class_audiostreamoggvorbis.html) 解码后续曲目。以上调整没有引入新的运行时插件。
+
+### v0.4.5 的百结
+
+绯的「百结+」仍耗 2 能量，每个敌人受到 3 次 4 点伤害，三击共缠 4 根线。每击都享受遗物和聚锋的加成。对零线、无甲的单个目标，花 4 能量打出百结+ 和普通收线，共造成 36 点伤害。燕尾梭补足 6 根线后，这套连招可打出 66 点。普通百结及求援中的百结保持每敌 9 点伤害、3 根线。
 
 ### v0.4.3 的求援取舍
 

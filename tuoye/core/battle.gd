@@ -340,10 +340,8 @@ func _resolve(card: Dictionary) -> int:
 	var foe := target()
 	var lines: int = foe.lines
 	match card.id:
-		"needle":
-			var hits := _attack(4 if up else 3,3,1)
-			if up and hits == 3: foe.lines += 1
-			return hits
+		"needle","tangle":
+			return _attack(4 if up else 3,3,1,card.id=="tangle",int(up))
 		"cut":
 			foe.lines = 0
 			var per_line := (9 if up else 6) + (3 if lines>=6 else 0)
@@ -373,8 +371,6 @@ func _resolve(card: Dictionary) -> int:
 			return _attack(8 if up else 5,1,2 if up else 1)
 		"ribbon":
 			foe.lines *= 2
-		"tangle":
-			return _attack(5 if up else 3,3,2 if up else 1,true)
 		"bobbin":
 			s.bobbin += 3 if up else 2
 		"light":
@@ -499,7 +495,7 @@ func _block(amount: int) -> void:
 		events.append({"kind":"block","value":amount,"pos":s.pos})
 
 
-func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> int:
+func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false, full_hit_lines: int = 0) -> int:
 	var victims: Array = s.foes.duplicate() if all else [target()]
 	var count := 0
 	for foe in victims:
@@ -509,6 +505,7 @@ func _attack(damage: int, hits: int = 1, lines: int = 0, all: bool = false) -> i
 		if foe.armor > 0 and has("fang"): power += 3
 		var landed := mini(hits, ceili(float(foe.hp + foe.armor) / power))
 		foe.lines += landed * lines
+		if landed == hits: foe.lines += full_hit_lines
 		if landed >= 3 and has("shuttle") and not s.shuttled:
 			s.shuttled = true
 			foe.lines += 2

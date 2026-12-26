@@ -26,6 +26,7 @@ func advance(b: Battle, ticks: int, dir := Vector2.ZERO) -> void:
 
 func _initialize() -> void:
 	_test_chain()
+	_test_tangle()
 	_test_timing()
 	_test_guests()
 	_test_defense()
@@ -133,6 +134,32 @@ func _test_chain() -> void:
 	for i in [0,0,1,0]:
 		check(b.play(i),"提前攒线后的强化爆发")
 	check(b.s.phase=="win" and b.s.total==156,"前轮留线和强化收线仍能击败满血首领")
+
+
+func _test_tangle() -> void:
+	var b := game("fei",["crow","guard","caller"])
+	b.s.hand = ["tangle"]
+	check(b.play(0) and b.s.energy==1 and b.s.total==27 and b.s.foes.all(
+		func(f): return f.lines==3 and f.max_hp-f.hp==9),"普通百结仍为每敌 9 伤害、3 线")
+	for shuttle in [false,true]:
+		b = game("fei",["crow"],["shuttle"] if shuttle else [])
+		b.s.hand = ["tangle+","cut"]
+		b.s.energy = 4
+		var lines := 6 if shuttle else 4
+		var p := b.preview(0)
+		check(p.damage==12 and p.lines==lines and p.energy==2 and b.target().lines==0,"百结+ 预览显示三击和实际缠线")
+		check(b.play(0) and b.target().lines==lines and b.s.energy==2,"百结+ 仅在燕尾梭补线后达到六线")
+		check(b.play(0) and b.s.total==(66 if shuttle else 36) and b.s.energy==0,"百结+ 接收线的四能量伤害")
+	b = game("fei",["chick","guard","caller"],["shuttle"])
+	b.s.hand = ["tangle+"]
+	b.target().hp = 4
+	b.foe_at(1).armor = 12
+	check(b.play(0) and b.foe_at(0).is_empty() and b.s.absorbed==12 and b.s.total==16
+		and b.foe_at(1).lines==6 and b.foe_at(2).lines==4,"提前击杀不占三连，挡下三击也缠线，燕尾梭只触发一次")
+	b = game("fei",["lion","ranger","viper"],["fire","fan"],[],"elite")
+	b.s.hand = ["focus+","tangle+"]
+	check(b.play(0) and b.preview(0).damage==126 and b.play(0) and b.s.total==126
+		and b.s.foes.all(func(f): return f.lines==4 and f.max_hp-f.hp==42),"百结+ 对每个敌人的每一击都享受聚锋和遗物增伤")
 
 
 func _test_timing() -> void:
