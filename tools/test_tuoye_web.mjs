@@ -29,7 +29,7 @@ function page(fetch, options = {}) {
       return elements[id] ??= {value: 0, hidden: true, addEventListener() {}}
     }},
     AbortController, Blob, DecompressionStream, Response, clearTimeout,
-    setTimeout: (fn, ms) => ms === 5000 ? setTimeout(fn, ms).unref() : setTimeout(fn, 100),
+    setTimeout: fn => setTimeout(fn, 100),
     $GODOT_CONFIG: {}, $GODOT_THREADS_ENABLED: false
   }
   runInNewContext(script.replace("{} /* TUOYE_PARTS */", JSON.stringify(pieces))
@@ -164,6 +164,38 @@ test("从备份恢复后首次保存失败仍保留好档", async () => {
   window.tuoyeProgress.write("三")
   await flush()
   assert.deepEqual(backups, ["好", "好", "二"])
+})
+
+test("写入迟迟不返回时提示未保存，不越过旧请求，最新进度确认后清除提示", async () => {
+  const saves = []
+  let complete
+  const {context, window} = page(null, host(async () => ({data: () => ({current: "A"})}),
+    async ({current, previous}) => {
+      saves.push([current, previous])
+      if (current === "B") return new Promise(resolve => { complete = resolve })
+      if (current === "D") throw new Error("离线")
+    }))
+  await context.connect()
+  const progress = window.tuoyeProgress
+  const notice = context.document.querySelector("#saveWarning")
+  progress.write("B")
+  progress.write("C")
+  await wait(125)
+  assert.equal(notice.hidden, false)
+  assert.match(notice.textContent, /仍在保存/)
+  assert.deepEqual(saves, [["B", "A"]])
+  complete()
+  await flush()
+  assert.equal(notice.hidden, true)
+  assert.deepEqual(saves, [["B", "A"], ["C", "B"]])
+  progress.write("D")
+  await flush()
+  assert.equal(notice.hidden, false)
+  assert.match(notice.textContent, /保存失败/)
+  progress.write("E")
+  await flush()
+  assert.equal(notice.hidden, true)
+  assert.deepEqual(saves.at(-1), ["E", "C"])
 })
 
 for (const retry of [true, false]) {

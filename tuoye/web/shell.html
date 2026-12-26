@@ -23,14 +23,17 @@
     small{display:block;font-size:.88em;color:#aab9cb}
     button{font:inherit;background:#f9cf89;color:#091220;border:0;padding:.6em 2em;cursor:pointer}
     #temporary{background:transparent;color:#f8ead2;text-decoration:underline}
-    #saveWarning{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#101c29;
-      border:1px solid #cf8860;color:#ffe4b9;padding:8px 15px;pointer-events:none}
+    /* 对齐 16:9 画面左上生命条与回合栏之间的空位，避开敌人血条。 */
+    #saveWarning{--unit:min(1vw,1.77778vh);position:fixed;left:calc(50% - 23.7 * var(--unit));
+      top:calc(50% - 25 * var(--unit));transform:translate(-50%,-50%);background:#101c29;
+      border:1px solid #cf8860;color:#ffe4b9;padding:.25em .65em;pointer-events:none;
+      white-space:pre;text-align:center;font-size:min(18px,1.25 * var(--unit));line-height:1.3}
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
 <body>
   <canvas id="canvas" tabindex="0" aria-label="驮夜行动作卡牌游戏">请使用支持 WebGL 2 的浏览器。</canvas>
-  <div hidden id="saveWarning" role="alert">浏览器无法保存进度，请保持本页打开。</div>
+  <div hidden id="saveWarning" role="alert"></div>
   <div id="load" role="status">
     <main>
       <img src="title.webp" alt="驮夜行">
@@ -167,10 +170,10 @@
         musicRequests.clear()
       }
     }
-    function warnSave() {
+    function saveNotice(message) {
       const warning = document.querySelector("#saveWarning")
-      warning.hidden = false
-      setTimeout(() => warning.hidden = true, 5000)
+      warning.textContent = message
+      warning.hidden = !message
     }
     async function readSave() {
       const [db, viewer] = await Promise.all([window.claude.use("db"), window.claude.use("user")])
@@ -187,14 +190,20 @@
           if (fromBackup) confirmed = this.previous
           this.current = current
           const request = ++revision
-          // 前一次保存可能仍在途中。轮到自己时再选最近成功的备份。
+          // 写入无法撤回。超时只提醒，仍按顺序保存，避免旧请求晚到覆盖新进度。
           queue = queue.then(async () => {
-            await ref.set({current, previous: confirmed})
-            this.previous = confirmed
-            confirmed = current
-          }).catch(() => {
-            if (request === revision) this.current = confirmed
-            warnSave()
+            const timer = setTimeout(() => saveNotice("仍在保存\n请勿关闭"), 8000)
+            try {
+              await ref.set({current, previous: confirmed})
+              this.previous = confirmed
+              confirmed = current
+              if (request === revision) saveNotice("")
+            } catch {
+              if (request === revision) this.current = confirmed
+              saveNotice("保存失败\n请检查网络")
+            } finally {
+              clearTimeout(timer)
+            }
           })
           return true
         }
